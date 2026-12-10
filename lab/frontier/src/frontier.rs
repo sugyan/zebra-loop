@@ -1,4 +1,4 @@
-//! The frontier automaton behind counting.
+//! The frontier automaton behind counting and unranking.
 //!
 //! The scan visits the cells in row-major order and decides, for every cell, which
 //! of its east and south sides the loop crosses. The *frontier* is the set of sides
@@ -275,6 +275,11 @@ impl Edge {
     pub(crate) fn from(self) -> usize {
         ((self.0 >> 1) & ((1 << FROM_BITS) - 1)) as usize
     }
+
+    /// 1 if the move crosses the east side of the cell, else 0.
+    pub(crate) fn east(self) -> usize {
+        (self.0 & 1) as usize
+    }
 }
 
 /// Replaces `edges` with all moves from `states` across the cell of `rule`, sorted
@@ -435,15 +440,21 @@ mod tests {
         let states = [word("(.).."), word("()...")];
         let mut edges = Vec::new();
         expand(&inner(1), &states, &mut edges);
-        let seen: Vec<_> = edges.iter().map(|edge| (edge.to(), edge.from())).collect();
+        let seen: Vec<_> = edges
+            .iter()
+            .map(|edge| (edge.to(), edge.from(), edge.east()))
+            .collect();
         let (south, east) = (word("()..."), word("(.).."));
         assert!(south < east);
-        assert_eq!(seen, [(south, 0), (south, 1), (east, 0), (east, 1)]);
+        assert_eq!(
+            seen,
+            [(south, 0, 0), (south, 1, 0), (east, 0, 1), (east, 1, 1)]
+        );
         // A state that uses the top slot of the largest board survives packing.
         let wide = word(".(.............()");
         let last = (1 << FROM_BITS) - 1;
         let edge = Edge::new(wide, last, 1);
-        assert_eq!((edge.to(), edge.from()), (wide, last));
+        assert_eq!((edge.to(), edge.from(), edge.east()), (wide, last, 1));
     }
 
     #[test]
