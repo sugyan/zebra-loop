@@ -55,3 +55,8 @@ pub use board::Board;
 pub use count::{ScanStats, count_loops, count_loops_with_stats};
 pub use sample::{sample_blocked, sample_board};
 pub use table::LoopTable;
+
+/// Compiles the example of the README as a doctest.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;
