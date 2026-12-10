@@ -1,4 +1,4 @@
-//! Side-state engine: propagation with switchable rules and generic solution search.
+//! Side-state engine: propagation, generic solution search, technique-agnostic tiers.
 //!
 //! The engine works on puzzles built from every [`lab_core::Clue`] kind. A
 //! solution is a [`lab_core::Loop`] that satisfies every clue;
@@ -30,11 +30,14 @@
 //!   [`Rules::ALL`]. [`propagate_rounds`] exposes the synchronous rounds that
 //!   depth measurements are based on.
 //! - [`solve`], [`is_unique`], [`solve_random`]: exact depth-first search.
+//! - [`agnostic`]: difficulty tiers by the depth of the what-ifs a puzzle
+//!   needs, [`agnostic::trace`] and the fast [`agnostic::solvable_within`].
 //!
 //! Everything is deterministic: no hash maps, no randomness except through an
 //! explicit [`lab_core::Rng64`], and no result that depends on the width of
 //! `usize`.
 
+pub mod agnostic;
 mod propagate;
 mod rules;
 mod solve;
