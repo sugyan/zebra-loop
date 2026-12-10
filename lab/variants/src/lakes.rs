@@ -7,10 +7,15 @@
 
 use lab_core::{CellId, Dir, Grid, Loop, Rng64};
 
+/// The largest lake that [`cut_lakes`] cuts and [`stroke_count`] counts.
+pub const MAX_LAKE_CELLS: usize = 32;
+
 /// The knobs of [`cut_lakes`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct LakeOptions {
-    /// Smallest and largest number of cells of a lake.
+    /// Smallest and largest number of cells of a lake. A lake has at least one
+    /// cell and at most [`MAX_LAKE_CELLS`], and never all the cells of the
+    /// loop, whatever these say.
     pub min_cells: usize,
     pub max_cells: usize,
     /// After a lake, up to this many cells of the loop are skipped.
@@ -37,10 +42,13 @@ impl Default for LakeOptions {
 /// `cap`.
 ///
 /// # Panics
-/// If there are more than 32 cells.
+/// If there are more than [`MAX_LAKE_CELLS`] cells.
 pub fn stroke_count(grid: Grid, cells: &[CellId], cap: u32) -> u32 {
     let k = cells.len();
-    assert!(k <= 32, "stroke_count handles at most 32 cells");
+    assert!(
+        k <= MAX_LAKE_CELLS,
+        "stroke_count handles at most {MAX_LAKE_CELLS} cells"
+    );
     if k <= 1 {
         return (k as u32).min(cap);
     }
@@ -89,17 +97,20 @@ fn extend(adjacent: &[u32], full: u32, visited: u32, last: usize, limit: u32, fo
 /// that passes the [`LakeOptions::min_strokes`] test, followed by a random gap.
 /// Where no length passes, the walk moves on by one cell. Each lake is returned
 /// with its cells sorted.
+///
+/// A lake is never the whole loop: the loop would have to enter and leave a
+/// lake that has nothing outside it.
 pub fn cut_lakes(lp: &Loop, opts: &LakeOptions, rng: &mut Rng64) -> Vec<Vec<CellId>> {
     let grid = lp.grid();
     let cycle = lp.cycle();
     let m = cycle.len();
     let start = rng.index(m);
+    let shortest = opts.min_cells.max(1);
     let mut lakes = Vec::new();
     let mut pos = 0;
-    while pos + opts.min_cells <= m {
-        let mut lengths: Vec<usize> = (opts.min_cells..=opts.max_cells)
-            .filter(|&len| pos + len <= m)
-            .collect();
+    while m.saturating_sub(pos) >= shortest {
+        let longest = opts.max_cells.min(MAX_LAKE_CELLS).min(m - pos).min(m - 1);
+        let mut lengths: Vec<usize> = (shortest..=longest).collect();
         rng.shuffle(&mut lengths);
         let lake = lengths.into_iter().find_map(|len| {
             let cells: Vec<CellId> = (0..len).map(|i| cycle[(start + pos + i) % m]).collect();
@@ -107,7 +118,8 @@ pub fn cut_lakes(lp: &Loop, opts: &LakeOptions, rng: &mut Rng64) -> Vec<Vec<Cell
         });
         match lake {
             Some(mut cells) => {
-                pos += cells.len() + rng.index(opts.max_gap + 1);
+                let gap = rng.index(opts.max_gap.saturating_add(1));
+                pos = pos.saturating_add(cells.len()).saturating_add(gap);
                 cells.sort_unstable();
                 lakes.push(cells);
             }
@@ -148,6 +160,57 @@ mod tests {
         ];
         assert_eq!(stroke_count(grid, &square, 10), 4);
         assert_eq!(stroke_count(grid, &square, 3), 3);
+    }
+
+    #[test]
+    fn a_lake_is_never_the_whole_loop() {
+        // On these boards every stretch of the loop that is long enough for
+        // the default options is the whole loop or leaves a single cell out.
+        for ascii in ["┌┐\n└┘", "┌─┐\n│#│\n└─┘"] {
+            let lp = Loop::from_ascii(ascii).unwrap();
+            let open = lp.cycle().len();
+            for seed in 0..50 {
+                let lakes = cut_lakes(&lp, &LakeOptions::default(), &mut Rng64::new(seed));
+                assert!(lakes.iter().all(|lake| lake.len() < open), "{ascii}");
+            }
+        }
+        // The same when the options ask for lakes as large as the board.
+        let lp = Loop::from_ascii("┌──┐\n│┌┐│\n││││\n└┘└┘").unwrap();
+        let opts = LakeOptions {
+            min_cells: 4,
+            max_cells: 16,
+            max_gap: 2,
+            min_strokes: 2,
+        };
+        for seed in 0..400 {
+            let lakes = cut_lakes(&lp, &opts, &mut Rng64::new(seed));
+            assert!(lakes.iter().all(|lake| lake.len() < 16));
+        }
+    }
+
+    #[test]
+    fn the_size_of_a_lake_is_bounded_whatever_the_options_say() {
+        // An 8x8 snake: rows joined at alternating ends, closed along the left.
+        let lp = Loop::from_ascii(
+            "┌──────┐\n│┌─────┘\n│└─────┐\n│┌─────┘\n│└─────┐\n│┌─────┘\n│└─────┐\n└──────┘",
+        )
+        .unwrap();
+        for (min_cells, max_cells) in [(4, 33), (33, 40), (0, usize::MAX), (usize::MAX, 3)] {
+            let opts = LakeOptions {
+                min_cells,
+                max_cells,
+                max_gap: 2,
+                min_strokes: 2,
+            };
+            for seed in 0..20 {
+                let lakes = cut_lakes(&lp, &opts, &mut Rng64::new(seed));
+                assert!(
+                    lakes
+                        .iter()
+                        .all(|lake| (1..=MAX_LAKE_CELLS).contains(&lake.len()))
+                );
+            }
+        }
     }
 
     #[test]

@@ -113,6 +113,73 @@ fn full_drafts_are_trivial_puzzles() {
     }
 }
 
+/// Every loop of a few boards with no more open cells than a lake may have:
+/// the 2x2 board, the ring around a blocked centre, the 3x3 board without a
+/// corner, the 4x4 board, and the 4x4 board without its two upper corners.
+fn tiny_boards() -> Vec<Loop> {
+    let blocked = |n: usize, cells: &[usize]| {
+        let mut flags = vec![false; n * n];
+        for &c in cells {
+            flags[c] = true;
+        }
+        Board::with_blocked(n, flags)
+    };
+    let boards = [
+        Board::open(2),
+        blocked(3, &[4]),
+        blocked(3, &[0]),
+        Board::open(4),
+        blocked(4, &[0, 3]),
+    ];
+    let mut out = Vec::new();
+    for board in &boards {
+        let table = LoopTable::new(board);
+        assert!(table.count() > 0, "a tiny board without a loop");
+        out.extend((0..table.count()).map(|i| table.nth(i)));
+    }
+    out
+}
+
+#[test]
+fn drafts_of_tiny_boards_are_sound() {
+    let large_lakes = Options {
+        lakes: LakeOptions {
+            min_cells: 1,
+            max_cells: usize::MAX,
+            max_gap: 0,
+            min_strokes: 1,
+        },
+        ..Options::default()
+    };
+    let mut all = configs();
+    all.push((VariantId::Lakes, large_lakes, "lakes of any size"));
+    for lp in tiny_boards() {
+        for (variant, opts, name) in &all {
+            for seed in 0..8 {
+                let (mut d, order) = draft_of(*variant, &lp, opts, seed);
+                for slot in &d.slots {
+                    for clue in slot.options.iter().filter_map(|o| o.clue.as_ref()) {
+                        assert!(lp.satisfies(clue), "{name}: {clue:?} on\n{}", lp.to_ascii());
+                    }
+                }
+                let full = d.puzzle();
+                assert!(is_unique(&full), "{name}: not unique");
+                assert!(
+                    solvable_within(&full, Rules::BASIC, None),
+                    "{name}: not solved by basic propagation"
+                );
+                // The caps accept the full draft, so thinning has a start.
+                let mut caps = tier_caps(*variant);
+                let stages = chain(&mut d, &order, &mut caps);
+                for stage in &stages {
+                    assert!(lp.satisfies_all(&stage.puzzle), "{name}");
+                    assert!(is_unique(&stage.puzzle), "{name}: a stage is not unique");
+                }
+            }
+        }
+    }
+}
+
 #[test]
 fn the_solved_loop_satisfies_every_option() {
     for lp in boards(&[(6, 0), (6, 2), (8, 0), (8, 2), (10, 0)], 2) {
