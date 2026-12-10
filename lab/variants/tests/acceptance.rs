@@ -1,0 +1,435 @@
+//! Acceptance tests: drafts, monotone options, reduction and chains for every
+//! variant, on boards sampled with the frontier method.
+
+use lab_core::{CellId, Clue, Grid, Loop, Puzzle, Rng64, sub_seed};
+use lab_engine::agnostic::solvable_within;
+use lab_engine::{Rules, is_unique};
+use lab_frontier::{Board, LoopTable, sample_board};
+use lab_variants::{
+    Cap, Draft, LakeOptions, OneWayOrder, OneWayProfile, Options, PostBias, Tier, VariantId,
+    anchored_points, cap_unique, chain, clue_stats, cut_lakes, draft, reduce, stroke_count,
+};
+
+/// Every variant with every setting of its knobs.
+fn configs() -> Vec<(VariantId, Options, &'static str)> {
+    let base = Options::default();
+    let mut out = vec![
+        (VariantId::Walls, base.clone(), "walls"),
+        (VariantId::Fords, base.clone(), "fords"),
+        (VariantId::Lakes, base.clone(), "lakes"),
+    ];
+    for (bias, name) in [
+        (PostBias::None, "posts"),
+        (PostBias::KeepThrees, "posts keep-threes"),
+        (PostBias::DropThrees, "posts drop-threes"),
+    ] {
+        let opts = Options {
+            post_bias: bias,
+            ..base.clone()
+        };
+        out.push((VariantId::Posts, opts, name));
+    }
+    for (profile, order, dead, name) in [
+        (
+            OneWayProfile::Standard,
+            OneWayOrder::UnusedFirst,
+            100,
+            "oneway",
+        ),
+        (
+            OneWayProfile::Standard,
+            OneWayOrder::Random,
+            50,
+            "oneway random half",
+        ),
+        (
+            OneWayProfile::Standard,
+            OneWayOrder::UsedFirst,
+            0,
+            "oneway used-first none",
+        ),
+        (
+            OneWayProfile::Tutorial,
+            OneWayOrder::UnusedFirst,
+            100,
+            "oneway tutorial",
+        ),
+        (
+            OneWayProfile::Tutorial,
+            OneWayOrder::Random,
+            30,
+            "oneway tutorial random",
+        ),
+    ] {
+        let opts = Options {
+            oneway_profile: profile,
+            oneway_order: order,
+            dead_percent: dead,
+            ..base.clone()
+        };
+        out.push((VariantId::OneWay, opts, name));
+    }
+    out
+}
+
+/// Solved boards: `count` of each size and number of blocked cells.
+fn boards(sizes: &[(usize, usize)], count: u64) -> Vec<Loop> {
+    let mut out = Vec::new();
+    for &(n, k) in sizes {
+        for i in 0..count {
+            let seed = sub_seed(sub_seed(sub_seed(0xB0A2D5, n as u64), k as u64), i);
+            out.push(sample_board(n, k, &mut Rng64::new(seed)).expect("a board"));
+        }
+    }
+    out
+}
+
+fn draft_of(variant: VariantId, lp: &Loop, opts: &Options, seed: u64) -> (Draft, Vec<usize>) {
+    draft(variant, lp, opts, &mut Rng64::new(seed))
+}
+
+#[test]
+fn full_drafts_are_trivial_puzzles() {
+    for lp in boards(&[(6, 0), (6, 2), (8, 0), (8, 2)], 3) {
+        for (variant, opts, name) in configs() {
+            let (d, order) = draft_of(variant, &lp, &opts, 11);
+            let puzzle = d.puzzle();
+            assert!(lp.satisfies_all(&puzzle), "{name}: the loop breaks a clue");
+            assert!(is_unique(&puzzle), "{name}: not unique");
+            assert!(
+                solvable_within(&puzzle, Rules::BASIC, None),
+                "{name}: not solved by basic propagation"
+            );
+            // The order names every slot once.
+            let mut seen = order.clone();
+            seen.sort_unstable();
+            assert_eq!(
+                seen,
+                (0..d.slots.len()).collect::<Vec<_>>(),
+                "{name}: order"
+            );
+        }
+    }
+}
+
+#[test]
+fn the_solved_loop_satisfies_every_option() {
+    for lp in boards(&[(6, 0), (6, 2), (8, 0), (8, 2), (10, 0)], 2) {
+        for (variant, opts, name) in configs() {
+            let (d, _) = draft_of(variant, &lp, &opts, 5);
+            for (i, slot) in d.slots.iter().enumerate() {
+                let last = slot.options.last().expect("options");
+                assert!(
+                    last.clue.is_none(),
+                    "{name}: slot {i} does not end with no clue"
+                );
+                assert!(
+                    slot.options[..slot.options.len() - 1]
+                        .iter()
+                        .all(|o| o.level < last.level && o.clue.is_some()),
+                    "{name}: slot {i} levels"
+                );
+                for option in &slot.options {
+                    if let Some(clue) = &option.clue {
+                        assert!(lp.satisfies(clue), "{name}: slot {i} option {clue:?}");
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn options_weaken_with_their_level() {
+    // Every loop of the open 6x6 board.
+    let table = LoopTable::new(&Board::open(6));
+    let all: Vec<Loop> = (0..table.count()).map(|i| table.nth(i)).collect();
+    assert_eq!(all.len(), 1072);
+    for seed in [3u64, 4] {
+        let lp = table.sample(&mut Rng64::new(seed)).expect("a loop");
+        for (variant, opts, name) in configs() {
+            let (d, _) = draft_of(variant, &lp, &opts, seed);
+            for (i, slot) in d.slots.iter().enumerate() {
+                let holds: Vec<Vec<bool>> = slot
+                    .options
+                    .iter()
+                    .map(|o| match &o.clue {
+                        Some(clue) => all.iter().map(|l| l.satisfies(clue)).collect(),
+                        None => vec![true; all.len()],
+                    })
+                    .collect();
+                for (a, strong) in slot.options.iter().enumerate() {
+                    for (b, weak) in slot.options.iter().enumerate() {
+                        if strong.level < weak.level {
+                            assert!(
+                                holds[a].iter().zip(&holds[b]).all(|(&s, &w)| !s || w),
+                                "{name}: slot {i}: {:?} does not imply {:?}",
+                                strong.clue,
+                                weak.clue
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn reduction_under_the_unique_cap_is_minimal() {
+    for lp in boards(&[(6, 0), (6, 2)], 2) {
+        for (variant, opts, name) in configs() {
+            let (mut d, order) = draft_of(variant, &lp, &opts, 21);
+            let before = d.n_clues();
+            let mut cap = cap_unique();
+            reduce(&mut d, &order, cap.as_mut());
+            let puzzle = d.puzzle();
+            assert!(lp.satisfies_all(&puzzle), "{name}");
+            assert!(is_unique(&puzzle), "{name}: reduced puzzle is not unique");
+            assert!(d.n_clues() < before, "{name}: nothing was removed");
+            for slot in 0..d.slots.len() {
+                let current = d.choice[slot];
+                let level = d.slots[slot].options[current].level;
+                for candidate in 0..d.slots[slot].options.len() {
+                    if d.slots[slot].options[candidate].level > level {
+                        d.choice[slot] = candidate;
+                        assert!(
+                            !is_unique(&d.puzzle()),
+                            "{name}: slot {slot} could still be weakened"
+                        );
+                    }
+                }
+                d.choice[slot] = current;
+            }
+        }
+    }
+}
+
+fn tier_caps<'a>(variant: VariantId) -> Vec<Cap<'a>> {
+    Tier::ALL.into_iter().map(|t| t.cap(variant)).collect()
+}
+
+#[test]
+fn chain_stages_are_nested_and_exact() {
+    for lp in boards(&[(6, 0), (6, 2), (8, 0), (8, 2)], 3) {
+        for (variant, opts, name) in configs() {
+            let (mut d, order) = draft_of(variant, &lp, &opts, 33);
+            let slots = d.slots.clone();
+            let mut caps = tier_caps(variant);
+            let stages = chain(&mut d, &order, &mut caps);
+            assert_eq!(stages.len(), Tier::ALL.len());
+            let mut check = tier_caps(variant);
+            let mut previous: Option<&Vec<usize>> = None;
+            for (i, stage) in stages.iter().enumerate() {
+                let tier = Tier::ALL[i].id();
+                assert!(lp.satisfies_all(&stage.puzzle), "{name} {tier}");
+                assert!(is_unique(&stage.puzzle), "{name} {tier}: not unique");
+                assert!(check[i](&stage.puzzle), "{name} {tier}: own cap fails");
+                if let Some(prev) = previous {
+                    let mut weakened = 0;
+                    for (slot, (&a, &b)) in prev.iter().zip(&stage.choice).enumerate() {
+                        let (la, lb) = (slots[slot].options[a].level, slots[slot].options[b].level);
+                        assert!(a == b || la < lb, "{name} {tier}: slot {slot} got stronger");
+                        weakened += usize::from(a != b);
+                    }
+                    assert_eq!(weakened, stage.weakened, "{name} {tier}");
+                    let still_previous = check[i - 1](&stage.puzzle);
+                    assert_eq!(stage.exact, !still_previous, "{name} {tier}: exact");
+                } else {
+                    assert!(stage.exact);
+                }
+                previous = Some(&stage.choice);
+            }
+            assert_eq!(d.choice, stages.last().expect("stages").choice);
+        }
+    }
+}
+
+#[test]
+fn the_same_seed_gives_the_same_puzzles() {
+    let lp = &boards(&[(8, 2)], 1)[0];
+    for (variant, opts, name) in configs() {
+        let run = |seed: u64| -> (Vec<usize>, Vec<Puzzle>) {
+            let (mut d, order) = draft_of(variant, lp, &opts, seed);
+            let mut caps = tier_caps(variant);
+            let stages = chain(&mut d, &order, &mut caps);
+            (order, stages.into_iter().map(|s| s.puzzle).collect())
+        };
+        assert_eq!(run(7), run(7), "{name}");
+        if variant != VariantId::Fords || lp.n > 2 {
+            assert_ne!(run(7).0, run(8).0, "{name}: the seed has no effect");
+        }
+    }
+}
+
+#[test]
+fn one_way_marks_stay_off_sides_with_a_fixed_direction() {
+    for lp in boards(&[(6, 2), (8, 0), (8, 2)], 3) {
+        let grid = lp.grid();
+        let anchored = anchored_points(&lp);
+        for (variant, opts, name) in configs() {
+            if variant != VariantId::OneWay {
+                continue;
+            }
+            let (d, _) = draft_of(variant, &lp, &opts, 9);
+            let mut dead = 0;
+            for slot in &d.slots {
+                for option in &slot.options {
+                    match &option.clue {
+                        Some(Clue::OneWay { side, .. }) => {
+                            let (p, q) = grid.side_points(*side);
+                            assert!(!anchored[p] && !anchored[q], "{name}: side {side}");
+                            dead += usize::from(!lp.lines[*side]);
+                        }
+                        Some(Clue::Arrow { .. }) => {
+                            assert_eq!(opts.oneway_profile, OneWayProfile::Tutorial, "{name}");
+                        }
+                        Some(Clue::Wall { side }) => assert!(!lp.lines[*side], "{name}"),
+                        Some(other) => panic!("{name}: unexpected clue {other:?}"),
+                        None => {}
+                    }
+                }
+            }
+            if opts.dead_percent == 0 {
+                assert_eq!(dead, 0, "{name}");
+            }
+            if opts.dead_percent == 100 {
+                assert!(dead > 0, "{name}");
+            }
+        }
+    }
+}
+
+#[test]
+fn clue_statistics_add_up() {
+    for lp in boards(&[(8, 0), (8, 2)], 2) {
+        for (variant, opts, name) in configs() {
+            let (mut d, order) = draft_of(variant, &lp, &opts, 1);
+            let mut cap = Tier::Hard.cap(variant);
+            reduce(&mut d, &order, cap.as_mut());
+            let puzzle = d.puzzle();
+            let stats = clue_stats(&puzzle, &lp);
+            assert_eq!(stats.total, puzzle.clues.len(), "{name}");
+            assert_eq!(
+                stats.walls
+                    + stats.n_posts()
+                    + stats.n_one_way()
+                    + stats.arrows
+                    + stats.line_counts
+                    + stats.lakes
+                    + stats.counts,
+                stats.total,
+                "{name}"
+            );
+        }
+    }
+}
+
+#[test]
+fn lakes_are_stretches_with_several_strokes() {
+    let opts = LakeOptions::default();
+    let mut covered = 0;
+    let mut open = 0;
+    for lp in boards(&[(6, 0), (8, 0), (8, 2), (10, 0)], 5) {
+        let grid = lp.grid();
+        let lakes = cut_lakes(&lp, &opts, &mut Rng64::new(77));
+        let mut taken = vec![false; grid.n_cells()];
+        for cells in &lakes {
+            assert!((opts.min_cells..=opts.max_cells).contains(&cells.len()));
+            assert!(cells.windows(2).all(|w| w[0] < w[1]), "cells are sorted");
+            assert!(stroke_count(grid, cells, opts.min_strokes) >= opts.min_strokes);
+            assert!(lp.satisfies(&Clue::Lake {
+                cells: cells.clone()
+            }));
+            for &c in cells {
+                assert!(
+                    !taken[c] && !lp.blocked[c],
+                    "lakes overlap or cover a blocked cell"
+                );
+                taken[c] = true;
+            }
+        }
+        covered += taken.iter().filter(|&&t| t).count();
+        open += lp.n_open();
+    }
+    // Lakes are meant to cover most of a board.
+    assert!(
+        covered * 2 > open,
+        "lakes cover only {covered} of {open} cells"
+    );
+}
+
+/// Hamiltonian paths of the induced grid graph by trying every order of the
+/// cells; a path and its reverse counted once.
+fn strokes_by_permutation(grid: Grid, cells: &[CellId]) -> u32 {
+    fn walk(grid: Grid, cells: &[CellId], used: &mut Vec<bool>, last: CellId, left: usize) -> u32 {
+        if left == 0 {
+            return 1;
+        }
+        let mut total = 0;
+        for i in 0..cells.len() {
+            if !used[i] && grid.side_between(last, cells[i]).is_some() {
+                used[i] = true;
+                total += walk(grid, cells, used, cells[i], left - 1);
+                used[i] = false;
+            }
+        }
+        total
+    }
+    let k = cells.len();
+    if k <= 1 {
+        return k as u32;
+    }
+    let mut directed = 0;
+    for start in 0..k {
+        let mut used = vec![false; k];
+        used[start] = true;
+        directed += walk(grid, cells, &mut used, cells[start], k - 1);
+    }
+    directed / 2
+}
+
+#[test]
+fn stroke_count_matches_brute_force() {
+    let grid = Grid::new(4);
+    let boxes: [Vec<CellId>; 2] = [
+        (0..3)
+            .flat_map(|r| (0..3).map(move |c| (r, c)))
+            .map(|(r, c)| grid.cell(r, c))
+            .collect(),
+        (0..2)
+            .flat_map(|r| (0..4).map(move |c| (r, c)))
+            .map(|(r, c)| grid.cell(r + 1, c))
+            .collect(),
+    ];
+    let mut checked = 0;
+    let mut with_several = 0;
+    for cells_of_box in &boxes {
+        for mask in 0u32..(1 << cells_of_box.len()) {
+            if mask.count_ones() > 6 {
+                continue;
+            }
+            let cells: Vec<CellId> = (0..cells_of_box.len())
+                .filter(|&i| mask & (1 << i) != 0)
+                .map(|i| cells_of_box[i])
+                .collect();
+            let expected = strokes_by_permutation(grid, &cells);
+            assert_eq!(
+                stroke_count(grid, &cells, u32::MAX / 2),
+                expected,
+                "{cells:?}"
+            );
+            for cap in [1, 2, 3] {
+                assert_eq!(
+                    stroke_count(grid, &cells, cap),
+                    expected.min(cap),
+                    "{cells:?}"
+                );
+            }
+            checked += 1;
+            with_several += u32::from(expected >= 2);
+        }
+    }
+    // 713 groups of at most six cells in the two boxes, 49 of them with a choice.
+    assert_eq!((checked, with_several), (713, 49));
+}
