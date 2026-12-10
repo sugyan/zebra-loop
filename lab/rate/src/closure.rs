@@ -342,7 +342,9 @@ pub fn closure(puzzle: &Puzzle, cap: impl Into<Cap>) -> Option<Vec<Mark>> {
 /// or with none.
 ///
 /// This is also the highest technique in `trace(puzzle, Cap::FULL)` of a
-/// puzzle that the ladder solves.
+/// puzzle that the ladder solves, unless the givens decide every side: the
+/// trace of such a puzzle has no step and no highest technique, and its rating
+/// is the first position.
 pub fn rating(puzzle: &Puzzle) -> Option<Technique> {
     let directed = is_directed(puzzle);
     // The positions without a plan first, each from scratch.

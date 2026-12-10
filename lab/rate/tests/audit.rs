@@ -1266,6 +1266,23 @@ fn a_loop_closed_too_early_is_a_contradiction() {
     }
 }
 
+/// A puzzle whose givens decide every side has a trace without a step, so no
+/// highest technique, and the first position of the ladder as its rating.
+#[test]
+fn a_puzzle_decided_by_its_givens_has_the_first_rating() {
+    // The four arrows of the only loop of a 2x2 board, read clockwise.
+    let mut puzzle = Puzzle::new(2, vec![false; 4]);
+    for (cell, dir) in [(0, Dir::E), (1, Dir::S), (3, Dir::W), (2, Dir::N)] {
+        puzzle.clues.push(Clue::Arrow { cell, dir });
+    }
+    assert_eq!(givens(&puzzle), [Mark::Line; 4]);
+    let result = trace(&puzzle, Cap::FULL);
+    assert!(result.solved && result.steps.is_empty());
+    assert_eq!(result.highest, None);
+    assert_eq!(rating(&puzzle), Some(LADDER[0].technique));
+    assert!(solvable(&puzzle, Cap::NONE));
+}
+
 // ----- display strings -----
 
 /// The colours of a region fix a difference, not two numbers: the two middle
