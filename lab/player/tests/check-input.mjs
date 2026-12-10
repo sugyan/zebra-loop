@@ -1,0 +1,353 @@
+// Drawing on the board: strokes, taps, undo and redo, the timer.
+
+import assert from "node:assert/strict";
+import { OTHER_LOOP } from "./fixtures.mjs";
+import { CROSS, SEG, check } from "./harness.mjs";
+import * as M from "./model.mjs";
+
+const fixture = (session, id) => session.env.fixtures.samples.find((sample) => sample.id === id);
+const demo = (session, id) => session.env.demo.samples.find((sample) => sample.id === id);
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const disabled = (board, id) => board.page.locator(`#${id}`).isDisabled();
+
+/** The cells of the solution in travel order, back to the start. */
+function tour(sample) {
+  const cycle = M.cycle(sample.puzzle.n, sample.puzzle.blocked, sample.solution);
+  return [...cycle, cycle[0]];
+}
+
+/** The cells of a path where it starts, turns and ends: a stroke with long straight moves. */
+function turns(cells) {
+  return cells.filter((cell, i) => i === 0 || i === cells.length - 1 || cells[i + 1] - cell !== cell - cells[i - 1]);
+}
+
+async function expectSolved(board, sample) {
+  const where = `${sample.id}:`;
+  const drawn = await board.sides(SEG);
+  const missing = sample.solution.flatMap((on, side) => (on && !drawn.includes(side) ? [side] : []));
+  const extra = drawn.filter((side) => !sample.solution[side]);
+  assert.deepEqual({ missing, extra }, { missing: [], extra: [] }, `${where} the segments are not the solution`);
+  assert.deepEqual(await board.sides(CROSS), [], `${where} x marks appeared`);
+  const run = await board.run();
+  assert.equal(run.complete, "solution", where);
+  assert.equal(run.finished, "solved", where);
+  assert.equal(run.running, false, `${where} the timer still runs`);
+  assert.ok((await board.classes("#board")).includes("solved"), `${where} the board does not look solved`);
+  assert.ok((await board.classes("#timer")).includes("done"), `${where} the timer does not look stopped`);
+  assert.ok((await board.classes("#message")).includes("solved"), `${where} no solved message`);
+  assert.match(await board.text("#message"), /^クリア！ \d+:\d\d/, where);
+}
+
+check("play (desktop): one mouse stroke along the solution solves every demo sample", async (session) => {
+  const board = await session.open("demo.html");
+  for (const sample of session.env.demo.samples) {
+    await board.choose(sample.id);
+    assert.equal((await board.run()).complete, "", `${sample.id}: solved before the first move`);
+    // Cell by cell on two boards; elsewhere the pointer only stops where the loop turns.
+    if (["demo-walls-6", "demo-mixed-10"].includes(sample.id)) await board.drag(tour(sample));
+    else await board.drag(turns(tour(sample)), 1);
+    await expectSolved(board, sample);
+    if (sample.id === "demo-mixed-10") await board.shot("desktop-solved-demo-mixed-10");
+  }
+});
+
+check("play (phone): touch strokes along the solution solve the puzzle", async (session) => {
+  const board = await session.open("demo.html", { device: "phone" });
+  for (const id of ["demo-mixed-6", "demo-one-way-10", "demo-lakes-10"]) {
+    const sample = demo(session, id);
+    await board.choose(id);
+    if (id === "demo-mixed-6") await board.drag(tour(sample), 3);
+    else await board.drag(turns(tour(sample)), 1);
+    await expectSolved(board, sample);
+    await board.shot(`phone-solved-${id}`);
+  }
+
+  // The same in many short strokes, lifting the finger every few cells.
+  const sample = demo(session, "demo-posts-6");
+  await board.choose(sample.id);
+  const cells = tour(sample);
+  for (let at = 0; at + 1 < cells.length; at += 4) await board.drag(cells.slice(at, at + 5));
+  await expectSolved(board, sample);
+});
+
+check("play: every action is one undo step; undo and redo by button and by keyboard", async (session) => {
+  const board = await session.open("fixtures.html", { sample: "fx-plain" });
+  await board.sync();
+  const g = board.grid;
+  const count = (marks, kind) => marks.filter((mark) => mark === kind).length;
+  for (const id of ["undo", "redo", "reset"]) assert.ok(await disabled(board, id), `${id} is enabled on an empty board`);
+  const empty = await board.marks();
+
+  // A stroke of three segments, a stroke of two, an x.
+  await board.drag([g.cell(0, 0), g.cell(0, 1), g.cell(1, 1), g.cell(2, 1)]);
+  const one = await board.marks();
+  await board.drag([g.cell(3, 0), g.cell(3, 1), g.cell(3, 2)]);
+  const two = await board.marks();
+  await board.tap(g.vSide(1, 1));
+  const three = await board.marks();
+  assert.deepEqual([count(one, SEG), count(two, SEG), count(three, SEG), count(three, CROSS)], [3, 5, 5, 1]);
+  assert.ok(await disabled(board, "redo"));
+
+  await board.press("#undo");
+  assert.deepEqual(await board.marks(), two);
+  await board.press("#undo");
+  assert.deepEqual(await board.marks(), one);
+  await board.press("#redo");
+  assert.deepEqual(await board.marks(), two);
+
+  const keys = async (combination, expected, what) => {
+    await board.page.keyboard.press(combination);
+    assert.deepEqual(await board.marks(), expected, what);
+  };
+  await keys("Control+z", one, "Ctrl+Z undoes");
+  await keys("Control+z", empty, "Ctrl+Z undoes the first stroke as a whole");
+  assert.ok(await disabled(board, "undo"));
+  await keys("Control+z", empty, "Ctrl+Z on an empty history does nothing");
+  await keys("Control+Shift+Z", one, "Shift+Ctrl+Z redoes");
+  await keys("Control+y", two, "Ctrl+Y redoes");
+  await keys("Meta+z", one, "Cmd+Z undoes");
+  await keys("Meta+Shift+Z", two, "Shift+Cmd+Z redoes");
+  await keys("Control+y", three, "Ctrl+Y redoes the x");
+  assert.ok(await disabled(board, "redo"));
+  await keys("z", three, "a plain key does nothing");
+
+  // A new action forgets what was undone.
+  await board.press("#undo");
+  await board.tap(g.hSide(1, 2));
+  assert.ok(await disabled(board, "redo"));
+  const four = await board.marks();
+  assert.equal(count(four, CROSS), 1);
+
+  // Reset is a step of its own.
+  await board.press("#reset");
+  assert.deepEqual(await board.marks(), empty);
+  assert.ok(!(await disabled(board, "undo")));
+  await board.press("#undo");
+  assert.deepEqual(await board.marks(), four);
+  await board.press("#redo");
+  assert.deepEqual(await board.marks(), empty);
+});
+
+check("play: the first step of a stroke decides between drawing and erasing", async (session) => {
+  const board = await session.open("fixtures.html", { sample: "fx-plain" });
+  await board.sync();
+  const g = board.grid;
+  const [v, h] = [(r, c) => g.vSide(r, c), (r, c) => g.hSide(r, c)];
+  const segments = async () => board.sides(SEG);
+
+  await board.drag([g.cell(1, 0), g.cell(1, 1), g.cell(1, 2), g.cell(1, 3)]);
+  assert.deepEqual(await segments(), [v(1, 0), v(1, 1), v(1, 2)]);
+
+  // Starting on a drawn segment erases, and draws nothing where there is nothing to erase.
+  await board.drag([g.cell(1, 1), g.cell(1, 2), g.cell(1, 3), g.cell(2, 3)]);
+  assert.deepEqual(await segments(), [v(1, 0)]);
+
+  // Starting with a new segment draws, and keeps the segments it passes over.
+  await board.drag([g.cell(0, 1), g.cell(1, 1), g.cell(1, 0), g.cell(2, 0)]);
+  assert.deepEqual(await segments(), [v(1, 0), h(0, 1), h(1, 0)].sort((a, b) => a - b));
+
+  // Erasing leaves an x alone; drawing replaces it.
+  await board.tap(v(2, 0));
+  await board.drag([g.cell(1, 0), g.cell(2, 0), g.cell(2, 1)]);
+  assert.deepEqual(await segments(), [v(1, 0), h(0, 1)].sort((a, b) => a - b));
+  assert.deepEqual(await board.sides(CROSS), [v(2, 0)]);
+  await board.drag([g.cell(3, 0), g.cell(2, 0), g.cell(2, 1)]);
+  assert.deepEqual(await segments(), [v(1, 0), v(2, 0), h(0, 1), h(2, 0)].sort((a, b) => a - b));
+  assert.deepEqual(await board.sides(CROSS), []);
+
+  // A pointer that jumps several cells at once still draws every segment on its way.
+  await board.sync();
+  await board.page.mouse.move(...board.center(g.cell(3, 0)));
+  await board.page.mouse.down();
+  await board.page.mouse.move(...board.center(g.cell(3, 3)));
+  await board.page.mouse.up();
+  assert.deepEqual(await segments(), [v(1, 0), v(2, 0), v(3, 0), v(3, 1), v(3, 2), h(0, 1), h(2, 0)].sort((a, b) => a - b));
+
+  // A stroke that ends where it began without leaving the cell is no stroke.
+  const before = await board.marks();
+  const [x, y] = board.center(g.cell(0, 3));
+  await board.stroke([[x, y], [x + 3, y + 2], [x, y]]);
+  assert.deepEqual(await board.marks(), before);
+});
+
+check("play: walls and blocked cells refuse the stroke and take no x", async (session) => {
+  const board = await session.open("fixtures.html", { sample: "fx-walls" });
+  await board.sync();
+  const g = board.grid;
+  const [v, h] = [(r, c) => g.vSide(r, c), (r, c) => g.hSide(r, c)];
+
+  // Across the wall between (2,0) and (2,1), then on to (2,2).
+  await board.drag([g.cell(2, 0), g.cell(2, 1), g.cell(2, 2)]);
+  assert.deepEqual(await board.sides(SEG), [v(2, 1)]);
+
+  // Into a blocked cell, through its neighbour, and out again.
+  await board.drag([g.cell(0, 1), g.cell(1, 1), g.cell(1, 2), g.cell(0, 2)]);
+  await board.drag([g.cell(1, 0), g.cell(1, 1)]);
+  assert.deepEqual(await board.sides(SEG), [v(2, 1)]);
+
+  // No x on a wall or beside a blocked cell.
+  await board.tap(v(2, 0));
+  await board.tap(h(0, 1));
+  await board.tap(v(1, 1));
+  await board.rightClick(v(3, 1));
+  await board.rightClick(v(1, 0));
+  assert.deepEqual(await board.sides(CROSS), []);
+
+  // Only the one segment made it into the history.
+  await board.press("#undo");
+  assert.deepEqual(await board.sides(SEG), []);
+  assert.ok(await disabled(board, "undo"));
+});
+
+check("play: a tap toggles an x, a tap on a segment removes it, a right-click toggles an x", async (session) => {
+  const board = await session.open("fixtures.html", { sample: "fx-plain" });
+  await board.sync();
+  const g = board.grid;
+  const side = g.vSide(1, 1);
+  const top = g.vSide(0, 0);
+  const state = async () => [await board.sides(SEG), await board.sides(CROSS)];
+
+  // The middle of a cell and the surroundings of a grid point belong to no side.
+  await board.tapAt(...board.center(g.cell(2, 2)));
+  const [px, py] = board.corner(g.point(2, 2));
+  await board.tapAt(px + 3, py + 2);
+  await board.tapAt(px + board.view.cell * 0.08, py);
+  // Outside the frame there is nothing either.
+  await board.tapAt(board.view.left - 6, board.view.top + board.view.cell / 2);
+  assert.deepEqual(await state(), [[], []]);
+  assert.ok(await disabled(board, "undo"), "a tap that changed nothing became an undo step");
+  assert.equal((await board.run()).running, false, "a tap that changed nothing started the timer");
+
+  await board.tap(side);
+  assert.deepEqual(await state(), [[], [side]]);
+  assert.deepEqual(await board.numbers("#l-x path.x"), [side]);
+  await board.tap(side);
+  assert.deepEqual(await state(), [[], []]);
+  assert.equal(await board.count("#l-x path.x"), 0);
+
+  // A little off the middle of the side still counts.
+  const [mx, my] = board.mid(side);
+  await board.tapAt(mx + board.view.cell * 0.2, my + board.view.cell * 0.25);
+  assert.deepEqual(await state(), [[], [side]]);
+  await board.tap(side);
+
+  await board.drag([g.cell(0, 0), g.cell(0, 1)]);
+  assert.deepEqual(await state(), [[top], []]);
+  await board.tap(top);
+  assert.deepEqual(await state(), [[], []]);
+
+  await board.rightClick(side);
+  assert.deepEqual(await state(), [[], [side]]);
+  await board.rightClick(side);
+  assert.deepEqual(await state(), [[], []]);
+  await board.drag([g.cell(0, 0), g.cell(0, 1)]);
+  await board.rightClick(top);
+  assert.deepEqual(await state(), [[], [top]]);
+
+  // Drawing over an x replaces it.
+  await board.drag([g.cell(0, 0), g.cell(0, 1)]);
+  assert.deepEqual(await state(), [[top], []]);
+});
+
+check("play (phone): taps toggle x marks and remove segments", async (session) => {
+  const board = await session.open("fixtures.html", { device: "phone", sample: "fx-plain" });
+  await board.sync();
+  const g = board.grid;
+  const side = g.hSide(1, 2);
+  await board.tap(side);
+  assert.deepEqual(await board.sides(CROSS), [side]);
+  await board.tap(side);
+  assert.deepEqual(await board.sides(CROSS), []);
+  await board.drag([g.cell(1, 2), g.cell(2, 2), g.cell(2, 3)]);
+  assert.deepEqual(await board.sides(SEG), [g.vSide(2, 2), side].sort((a, b) => a - b));
+  await board.tap(side);
+  assert.deepEqual(await board.sides(SEG), [g.vSide(2, 2)]);
+  assert.deepEqual(await board.sides(CROSS), []);
+});
+
+check("play (phone): a drag on the board draws and does not scroll the page", async (session) => {
+  const board = await session.open("demo.html", { device: "phone", sample: "demo-mixed-10" });
+  const page = board.page;
+  const scrollY = () => page.evaluate(() => window.scrollY);
+  const room = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
+  assert.ok(room > 150, `the page is too short to scroll (${room} px)`);
+  await board.sync();
+  const g = board.grid;
+  const start = await scrollY();
+  assert.ok(start > 0 && start < room, "the page is not somewhere in the middle of its range");
+
+  // Long swipes up and down a column, then along a row.
+  await board.drag([g.cell(8, 3), g.cell(1, 3)]);
+  await board.drag([g.cell(1, 6), g.cell(8, 6)]);
+  await board.drag([g.cell(4, 1), g.cell(4, 8)]);
+  assert.equal(await scrollY(), start, "the page moved under the stroke");
+  assert.ok((await board.sides(SEG)).length >= 6, "the strokes drew nothing");
+
+  // The same swipe beside the board does scroll, so the emulated finger is a real one.
+  const top = (await page.locator("#board").boundingBox()).y;
+  assert.ok(top > 120, "no room above the board for the comparison");
+  await board.stroke([[195, top - 20], [195, top - 110]]);
+  await page.waitForFunction((y) => window.scrollY !== y, start);
+});
+
+check("play: the timer starts with the first move and stops when the puzzle is solved", async (session) => {
+  const board = await session.open("fixtures.html", { sample: "fx-plain" });
+  await board.sync();
+  const g = board.grid;
+  const sample = fixture(session, "fx-plain");
+
+  await sleep(300);
+  let run = await board.run();
+  assert.deepEqual([run.running, run.elapsed, run.finished], [false, 0, ""]);
+  assert.equal(await board.text("#timer"), "0:00");
+  assert.ok((await board.classes("#timer")).includes("idle"));
+
+  // Looking at hints or the question about the solution is not a move.
+  await board.press("#solution");
+  await board.press("#confirm-no");
+  assert.equal((await board.run()).running, false);
+
+  await board.tap(g.vSide(1, 1));
+  run = await board.run();
+  assert.equal(run.running, true, "an x did not start the timer");
+  await board.page.waitForFunction(() => document.getElementById("timer").textContent === "0:01");
+  assert.ok(!(await board.classes("#timer")).includes("idle"));
+
+  await board.drag(tour(sample));
+  run = await board.run();
+  assert.deepEqual([run.running, run.finished, run.complete], [false, "solved", "solution"]);
+  assert.ok(run.elapsed >= 1000);
+  const shown = await board.text("#timer");
+  await sleep(1200);
+  assert.equal((await board.run()).elapsed, run.elapsed, "the timer went on after the puzzle was solved");
+  assert.equal(await board.text("#timer"), shown);
+  assert.ok((await board.text("#message")).includes(shown), "the solved message does not show the time");
+
+  // A solved board is finished: it takes no more input.
+  const marks = await board.marks();
+  await board.drag([g.cell(1, 0), g.cell(1, 1)]);
+  await board.tap(g.vSide(1, 0));
+  await board.rightClick(g.vSide(0, 0));
+  assert.deepEqual(await board.marks(), marks);
+  for (const id of ["check", "hint", "solution"]) assert.ok(await disabled(board, id), `${id} is enabled on a solved board`);
+  await board.shot("desktop-solved-fixture");
+
+  // Reset starts a new run.
+  await board.press("#reset");
+  run = await board.run();
+  assert.deepEqual([run.running, run.elapsed, run.finished, run.complete], [false, 0, "", ""]);
+  assert.equal(await board.text("#timer"), "0:00");
+});
+
+check("play: another loop that satisfies every clue counts as solved", async (session) => {
+  const board = await session.open("fixtures.html", { sample: "fx-plain", lang: "en" });
+  const sample = fixture(session, "fx-plain");
+  const other = M.fromAscii(OTHER_LOOP);
+  assert.notDeepEqual(other.lines, sample.solution);
+  const cycle = M.cycle(4, other.blocked, other.lines);
+  await board.drag([...cycle, cycle[0]]);
+  const run = await board.run();
+  assert.deepEqual([run.complete, run.finished], ["other", "solved"]);
+  assert.match(await board.text("#message"), /^Solved! \d+:\d\d/);
+  assert.match(await board.text("#message"), /differs from the stored solution/);
+});
