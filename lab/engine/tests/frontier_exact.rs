@@ -842,6 +842,137 @@ fn rooms_corridors_and_rings_have_the_same_loops() {
     }
 }
 
+// ----- boards cut in two -----
+
+/// The open board of size `n` with a wall on every side of one full grid
+/// line, except on the sides at the positions in `gaps`.
+fn wall_line(n: usize, vertical: bool, index: usize, gaps: &[usize]) -> Puzzle {
+    let mut puzzle = Puzzle::new(n, vec![false; n * n]);
+    let line = puzzle.grid().line_sides(vertical, index);
+    for (position, side) in line.into_iter().enumerate() {
+        if !gaps.contains(&position) {
+            puzzle.clues.push(Clue::Wall { side });
+        }
+    }
+    puzzle
+}
+
+/// Asserts that `puzzle`, whose open cells are cut in two, has no loop for
+/// either method, and that the solver knows without a search: its only node,
+/// if any, is the root with a contradiction.
+fn assert_cut(puzzle: &Puzzle, context: &str) {
+    assert_eq!(count_loops(&Board::from_puzzle(puzzle)), 0, "{context}");
+    let found = solve(puzzle, usize::MAX);
+    assert!(found.loops.is_empty(), "{context}");
+    assert!(found.nodes <= 1, "{context}: {} nodes", found.nodes);
+    assert!(!is_unique(puzzle), "{context}");
+    assert_eq!(solve_random(puzzle, &mut Rng64::new(1)), None, "{context}");
+}
+
+#[test]
+fn a_line_of_walls_leaves_the_same_loops() {
+    let mut tally = Tally::default();
+    for n in [6, 8, 10, 12] {
+        for vertical in [false, true] {
+            // A room of two rows has one loop, which propagation closes;
+            // larger rooms have many.
+            let mut lines = vec![2, 3, n / 2];
+            lines.dedup();
+            for index in lines {
+                let context = format!("{n}x{n}, vertical {vertical}, line {index}");
+                // No way through the walls, or one, which a loop cannot use.
+                assert_cut(&wall_line(n, vertical, index, &[]), &context);
+                for gap in 0..n {
+                    let context = format!("{context}, gap {gap}");
+                    assert_cut(&wall_line(n, vertical, index, &[gap]), &context);
+                }
+                // Two ways through: a loop takes both, if the rooms let it.
+                if n > 8 {
+                    continue;
+                }
+                for first in 0..n {
+                    for second in first + 1..n {
+                        let context = format!("{context}, gaps {first} and {second}");
+                        let puzzle = wall_line(n, vertical, index, &[first, second]);
+                        let board = Board::from_puzzle(&puzzle);
+                        let count = count_loops(&board);
+                        if count > MAX_LISTED {
+                            tally.skipped += 1;
+                            continue;
+                        }
+                        let table = LoopTable::new(&board);
+                        let solutions = assert_same_set(&puzzle, &table, &context);
+                        assert_eq!(solutions.len() as u128, count, "{context}");
+                        // Without a loop the randomised search takes far longer
+                        // than the plain one to say so.
+                        if !solutions.is_empty() {
+                            let mut rng = Rng64::new(1);
+                            assert_random_search(&puzzle, &solutions, &mut rng, &context);
+                        }
+                        tally.record(solutions.len());
+                    }
+                }
+            }
+        }
+    }
+    // Pairs of gaps that no loop can use, pairs that few loops use, and pairs
+    // with more loops than are listed here.
+    assert!(
+        tally.compared >= 100 && tally.none >= 50 && tally.solutions >= 1000,
+        "{tally:?}"
+    );
+    assert!(tally.skipped >= 50, "{tally:?}");
+}
+
+#[test]
+fn blocked_cells_that_cut_the_board_leave_no_loop() {
+    // Rooms with loops of their own, as many as a search could not go
+    // through on the larger boards.
+    for (name, rows) in [
+        (
+            "two large rooms",
+            "........
+             ........
+             ........
+             ........
+             ########
+             ........
+             ........
+             ........",
+        ),
+        (
+            "a large room in a ring",
+            "..........
+             ..........
+             ..######..
+             ..#....#..
+             ..#....#..
+             ..#....#..
+             ..#....#..
+             ..######..
+             ..........
+             ..........",
+        ),
+        (
+            "three rooms",
+            "............
+             ............
+             ............
+             ............
+             ############
+             ............
+             ............
+             ............
+             ############
+             ............
+             ............
+             ............",
+        ),
+    ] {
+        assert_cut(&picture(rows), name);
+    }
+}
+
 // ----- sizes beyond the tables -----
 
 /// On the boards of [`compare_large_boards`], puzzles with more loops than this

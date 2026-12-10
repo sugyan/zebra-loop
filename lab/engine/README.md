@@ -90,6 +90,10 @@ restarts; it is a source of varied solved boards, not a uniform sampler.
 A loop alternates between the two checkerboard colours, so a board whose open cells
 are not half of each colour has none. Propagation does not see that and a search
 would take exponential time to prove it; both searches reject such a board at once.
+The same goes for a board that is cut in two: a loop joins all open cells, so there
+is none if the first propagation leaves the open cells in several groups with only
+`Cross` sides between them (a row of blocked cells, a line of walls, a line count of
+zero, a wall with a single gap).
 
 ## Tiers
 

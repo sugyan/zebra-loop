@@ -28,11 +28,17 @@ pub struct Solutions {
 /// above the number of solutions it returns every solution once, and it never
 /// returns anything else. The order of the solutions is deterministic.
 ///
-/// One kind of board is settled before the search. A loop alternates between
-/// the two checkerboard colours, so a board whose open cells are not half of
-/// each colour has no solution. Propagation does not see that, and the search
-/// would need time exponential in the size of the board to prove it. For such
-/// a board the result is empty and `nodes` is 0.
+/// Two kinds of board are settled before the search. Neither has a solution,
+/// propagation does not see it, and the search would need time exponential in
+/// the size of the board to prove it. For such a board the result is empty and
+/// `nodes` is 0.
+///
+/// - A loop alternates between the two checkerboard colours, so a board whose
+///   open cells are not half of each colour has no solution.
+/// - A loop joins every open cell to every other one through the sides it
+///   crosses. So a board has no solution if, once it has been propagated as
+///   given, its open cells fall into groups with nothing but `Cross` sides
+///   between them: blocked cells, walls or other clues cut it in two.
 pub fn solve(puzzle: &Puzzle, limit: usize) -> Solutions {
     let mut found = Solutions {
         loops: Vec::new(),
@@ -40,7 +46,7 @@ pub fn solve(puzzle: &Puzzle, limit: usize) -> Solutions {
     };
     if limit > 0 {
         let mut state = State::new(puzzle);
-        if colours_balance(&state) {
+        if colours_balance(&state) && !comes_apart(&mut state) {
             search(&mut state, limit, &mut found);
         }
     }
@@ -58,6 +64,48 @@ fn colours_balance(state: &State) -> bool {
             .count()
     };
     open(true) == open(false)
+}
+
+/// Propagates the state as given and tells whether its open cells then fall
+/// into several groups, see [`cells_connect`]. A contradiction is not reported
+/// here: the state is rolled back and left to the search.
+fn comes_apart(state: &mut State) -> bool {
+    let start = state.checkpoint();
+    if propagate(state, Rules::ALL).is_err() {
+        state.rollback(start);
+        return false;
+    }
+    !cells_connect(state)
+}
+
+/// True if every open cell can be reached from every other one through sides
+/// that are not `Cross`. A loop joins all open cells through the sides it
+/// crosses, so a state without this property admits no solution.
+fn cells_connect(state: &State) -> bool {
+    let Some(start) = state.open.iter().position(|&open| open) else {
+        return true;
+    };
+    let mut seen = vec![false; state.open.len()];
+    seen[start] = true;
+    let mut reached = 1;
+    let mut stack = vec![start];
+    while let Some(cell) = stack.pop() {
+        let sides = state.topo.cell_sides[cell];
+        let nbrs = state.topo.cell_nbrs[cell];
+        for (side, nbr) in sides.into_iter().zip(nbrs) {
+            // A side that is not `Cross` has an open cell on either side.
+            if side == NONE || state.marks[usize::from(side)] == Mark::Cross {
+                continue;
+            }
+            let nbr = usize::from(nbr);
+            if !seen[nbr] {
+                seen[nbr] = true;
+                reached += 1;
+                stack.push(nbr);
+            }
+        }
+    }
+    reached == state.n_open()
 }
 
 /// True if `puzzle` has exactly one solution.
@@ -124,10 +172,13 @@ fn unknown_sides_of(state: &State, cell: usize) -> impl Iterator<Item = SideId> 
 /// The result depends only on the puzzle and on the state of `rng`. It is a
 /// way to obtain varied solved boards from clue-free puzzles, not a uniform
 /// sampler. Like [`solve`] it gives up at once on a board without colour
-/// balance.
+/// balance and on a board whose open cells fall into several groups.
 pub fn solve_random(puzzle: &Puzzle, rng: &mut Rng64) -> Option<Loop> {
     let mut state = State::new(puzzle);
-    if !colours_balance(&state) || propagate(&mut state, Rules::ALL).is_err() {
+    if !colours_balance(&state)
+        || propagate(&mut state, Rules::ALL).is_err()
+        || !cells_connect(&state)
+    {
         return None;
     }
     let root = state.checkpoint();
@@ -226,6 +277,7 @@ fn random_branch_side(state: &State, rng: &mut Rng64) -> Option<SideId> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use lab_core::{Clue, Grid};
 
     #[test]
     fn luby_sequence() {
@@ -281,6 +333,86 @@ mod tests {
         assert!(found.nodes >= 1);
         let lp = solve_random(&even, &mut Rng64::new(1)).expect("the board has loops");
         assert!(lp.satisfies_all(&even));
+    }
+
+    /// The open board of size `n` with a wall on every side of the horizontal
+    /// grid line `n / 2`, except on the sides at the positions in `gaps`.
+    fn wall_line(n: usize, gaps: &[usize]) -> Puzzle {
+        let mut puzzle = Puzzle::new(n, vec![false; n * n]);
+        let line = Grid::new(n).line_sides(false, n / 2);
+        for (position, side) in line.into_iter().enumerate() {
+            if !gaps.contains(&position) {
+                puzzle.clues.push(Clue::Wall { side });
+            }
+        }
+        puzzle
+    }
+
+    #[test]
+    fn boards_cut_in_two_are_settled_without_a_search() {
+        // Two rooms of 8 by 16 cells, or of 8 and 7 rows. Each room has loops
+        // of its own, far too many for a search to go through, and none of
+        // them is a loop of the board.
+        let n = 16;
+        let mut blocked_row = Puzzle::new(n, vec![false; n * n]);
+        blocked_row.blocked[8 * n..9 * n].fill(true);
+        let walls = wall_line(n, &[]);
+        let mut count = Puzzle::new(n, vec![false; n * n]);
+        count.clues.push(Clue::LineCount {
+            vertical: false,
+            index: n / 2,
+            n: 0,
+        });
+        // A loop that goes through a single gap cannot come back.
+        let one_gap = wall_line(n, &[5]);
+        // A room of 3 by 4 cells in the last corner the search would look at.
+        let mut pocket = Puzzle::new(n, vec![false; n * n]);
+        let grid = pocket.grid();
+        let inside = |cell: usize| cell / n >= n - 3 && cell % n >= n - 4;
+        for side in 0..grid.n_sides() {
+            let (a, b) = grid.side_cells(side);
+            if inside(a) != inside(b) {
+                pocket.clues.push(Clue::Wall { side });
+            }
+        }
+        // A board small enough for a search: it would take hundreds of nodes.
+        let mut small = Puzzle::new(8, vec![false; 64]);
+        small.blocked[4 * 8..5 * 8].fill(true);
+        for puzzle in [&small, &blocked_row, &walls, &count, &one_gap, &pocket] {
+            let found = solve(puzzle, usize::MAX);
+            assert!(found.loops.is_empty());
+            assert_eq!(found.nodes, 0);
+            assert!(!is_unique(puzzle));
+            assert_eq!(solve_random(puzzle, &mut Rng64::new(1)), None);
+        }
+    }
+
+    #[test]
+    fn rooms_with_two_ways_between_them_keep_their_loops() {
+        // Two gaps next to each other: a loop goes through one and comes back
+        // through the other.
+        let puzzle = wall_line(8, &[3, 4]);
+        let found = solve(&puzzle, 3);
+        assert_eq!(found.loops.len(), 3);
+        assert!(found.nodes >= 1);
+        let line = puzzle.grid().line_sides(false, 4);
+        for lp in &found.loops {
+            assert!(lp.satisfies_all(&puzzle));
+            assert!(lp.lines[line[3]] && lp.lines[line[4]]);
+        }
+        let lp = solve_random(&puzzle, &mut Rng64::new(1)).expect("the board has loops");
+        assert!(lp.satisfies_all(&puzzle));
+        // A state in which a contradiction hides the cut is left to the
+        // search: the root is a node, as on any board with a contradiction.
+        let mut clash = wall_line(8, &[]);
+        clash.clues.push(Clue::Count {
+            sides: vec![],
+            n: 1,
+        });
+        let found = solve(&clash, usize::MAX);
+        assert!(found.loops.is_empty());
+        assert_eq!(found.nodes, 1);
+        assert_eq!(solve_random(&clash, &mut Rng64::new(1)), None);
     }
 
     #[test]
