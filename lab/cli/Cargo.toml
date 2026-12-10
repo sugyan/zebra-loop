@@ -5,6 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
+description = "Rule lab: the `lab` binary for sample export, verification and the measurement study."
 
 [lints]
 workspace = true
@@ -15,3 +16,8 @@ path = "src/main.rs"
 
 [dependencies]
 lab-core.workspace = true
+lab-engine.workspace = true
+lab-frontier.workspace = true
+lab-variants.workspace = true
+serde.workspace = true
+serde_json.workspace = true

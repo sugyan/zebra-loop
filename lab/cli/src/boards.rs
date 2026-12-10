@@ -1,0 +1,77 @@
+//! Which solved boards the commands work on.
+
+use lab_core::{Loop, Rng64, sub_seed};
+use lab_frontier::sample_board;
+use lab_variants::VariantId;
+
+/// The seed of board number `index` of size `n` with `holes` blocked cells in
+/// the series `series` of a master seed.
+pub fn board_seed(master: u64, series: u64, n: usize, holes: usize, index: u64) -> u64 {
+    let mut seed = sub_seed(master, series);
+    for part in [n as u64, holes as u64, index] {
+        seed = sub_seed(seed, part);
+    }
+    seed
+}
+
+/// The series of a variant's sample puzzles. Each variant has its own, so that
+/// solving one variant's samples does not give away another's. Series 0 is left
+/// to measurements that use the same boards for every variant.
+pub fn sample_series(variant: VariantId) -> u64 {
+    1 + VariantId::ALL
+        .iter()
+        .position(|&v| v == variant)
+        .expect("a known variant") as u64
+}
+
+/// A uniformly sampled solved board, or `None` if the size and the number of
+/// blocked cells do not go together.
+pub fn board(seed: u64, n: usize, holes: usize) -> Option<Loop> {
+    sample_board(n, holes, &mut Rng64::new(seed))
+}
+
+/// The seed for thinning a board for one variant and tier.
+pub fn thin_seed(board_seed: u64, variant: VariantId, tier: usize) -> u64 {
+    sub_seed(
+        sub_seed(board_seed, 100 + sample_series(variant)),
+        tier as u64,
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn seeds_differ_in_every_part() {
+        let base = board_seed(1, 0, 8, 0, 0);
+        for other in [
+            board_seed(2, 0, 8, 0, 0),
+            board_seed(1, 1, 8, 0, 0),
+            board_seed(1, 0, 10, 0, 0),
+            board_seed(1, 0, 8, 2, 0),
+            board_seed(1, 0, 8, 0, 1),
+        ] {
+            assert_ne!(base, other);
+        }
+        assert_eq!(base, board_seed(1, 0, 8, 0, 0));
+    }
+
+    #[test]
+    fn sample_series_are_distinct_and_leave_series_zero_free() {
+        let mut seen = vec![0];
+        for v in VariantId::ALL {
+            assert!(!seen.contains(&sample_series(v)));
+            seen.push(sample_series(v));
+        }
+    }
+
+    #[test]
+    fn boards_are_reproducible() {
+        let seed = board_seed(7, 0, 8, 2, 3);
+        let a = board(seed, 8, 2).expect("a board");
+        assert_eq!(Some(a.clone()), board(seed, 8, 2));
+        assert_eq!(a.blocked.iter().filter(|&&b| b).count(), 2);
+        assert!(board(seed, 8, 1).is_none());
+    }
+}

@@ -13,6 +13,11 @@ name = "lab-cli"
 version = "0.0.0"
 dependencies = [
  "lab-core",
+ "lab-engine",
+ "lab-frontier",
+ "lab-variants",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
