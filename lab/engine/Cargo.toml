@@ -5,6 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
+description = "Rule lab: side-state engine with switchable propagation rules, an exact solver and technique-agnostic difficulty tiers."
 
 [lints]
 workspace = true
