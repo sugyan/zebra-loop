@@ -844,7 +844,7 @@ fn rooms_corridors_and_rings_have_the_same_loops() {
 
 // ----- sizes beyond the tables -----
 
-/// On the boards of [`count_large_boards`], puzzles with more loops than this
+/// On the boards of [`compare_large_boards`], puzzles with more loops than this
 /// are left out: every loop takes the solver longer there, and more boards
 /// tell more than more loops of one board.
 const MAX_COUNTED_LARGE: u128 = 5_000;
@@ -857,9 +857,11 @@ const MAX_LISTED_LARGE: u128 = 500;
 /// loop the walls are read from is found by the randomised search instead,
 /// and the walls are taken away only as long as the solver can count the
 /// loops they leave. Where they leave few, the loops are compared one by one,
-/// and propagation is checked against all of them.
-fn count_large_boards(sizes: RangeInclusive<usize>, boards: u64) -> Tally {
+/// and once more with a few clues of every other kind on top.
+fn compare_large_boards(sizes: RangeInclusive<usize>, boards: u64) -> Tally {
     let mut tally = Tally::default();
+    let mut dressed = 0;
+    let mut narrowed = 0;
     for n in sizes {
         for case in 0..boards {
             let mut rng = Rng64::new(sub_seed(7600 + n as u64, case));
@@ -897,18 +899,43 @@ fn count_large_boards(sizes: RangeInclusive<usize>, boards: u64) -> Tally {
                 assert_sound(&puzzle, &solutions, &context);
                 assert_random_search(&puzzle, &solutions, rng, &context);
                 tally.record(solutions.len());
+
+                // A few clues of every kind on top, read off the loop of the
+                // walls or off another loop of the table: they keep the loops
+                // that satisfy them.
+                let source = if rng.chance(1, 3) {
+                    table.sample(rng).expect("the board has loops")
+                } else {
+                    lp.clone()
+                };
+                let mut clues = walls.to_vec();
+                let more = 1 + rng.index(4);
+                clues.extend(random_clues(&source, rng, more));
+                rng.shuffle(&mut clues);
+                let puzzle = with_clues(&base, clues);
+                let kept = assert_same_set(&puzzle, &table, &context);
+                assert!(kept.contains(&source), "{context}");
+                assert_sound(&puzzle, &kept, &context);
+                assert_random_search(&puzzle, &kept, rng, &context);
+                tally.record(kept.len());
+                dressed += 1;
+                narrowed += usize::from(kept.len() < solutions.len());
                 true
             });
         }
     }
+    assert!(
+        narrowed * 20 >= dressed,
+        "the clues on top left out loops in {narrowed} of {dressed} puzzles"
+    );
     tally
 }
 
 #[test]
 fn walls_leave_the_same_loops_on_boards_up_to_16x16() {
-    let tally = count_large_boards(11..=16, 4);
+    let tally = compare_large_boards(11..=16, 4);
     assert!(
-        tally.compared >= 600 && tally.unique >= 250 && tally.large >= 30,
+        tally.compared >= 1200 && tally.unique >= 500 && tally.large >= 30,
         "{tally:?}"
     );
 }
@@ -927,9 +954,9 @@ fn many_more_counts_and_sizes_up_to_10() {
 #[test]
 #[ignore = "minutes; run with --release -- --ignored"]
 fn many_more_boards_of_sizes_11_to_16() {
-    let tally = count_large_boards(11..=16, 150);
+    let tally = compare_large_boards(11..=16, 150);
     assert!(
-        tally.compared >= 20_000 && tally.none >= 5 && tally.large >= 1000,
+        tally.compared >= 40_000 && tally.none >= 5 && tally.large >= 1000,
         "{tally:?}"
     );
 }
