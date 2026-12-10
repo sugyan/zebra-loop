@@ -79,8 +79,11 @@ cargo run --release -p lab-frontier --example timing -- 6 8 10 12 14
 
 - Known loop counts of open boards up to 16×16 and of rectangles.
 - An independent depth-first enumeration on thousands of random boards of size 3 to
-  6 with blocked cells, forbidden and forced sides: equal counts, and `nth` lists
-  exactly the same loops in the canonical order.
+  6 with blocked cells, forbidden and forced sides, on every board of size 2 and on
+  every set of blocked cells of size 3 and 4: equal counts, and `nth` lists exactly
+  the same loops in the canonical order.
+- A narrow board with more than 2^64 loops: counting, drawing, ranking and
+  unranking with indices that need both halves of a `u128`.
 - Symmetries of the square and the split "crosses a side or does not" on boards up
   to 10×10.
 - Chi-square checks of loop sampling, of blocked-cell sampling and of solved boards,
