@@ -62,7 +62,9 @@
 //! **Basic** (1 to 4). The engine rules `CELL` (in its two halves), `LOOP`
 //! and `EXACT`, applied to one cell, one side or one clue at a time. A lake
 //! is two counting clues: its outline is crossed twice, and of the sides
-//! between its `k` cells `k - 1` are lines.
+//! between its `k` cells `k - 1` are lines. A loop that is closed already
+//! and misses an open cell is a contradiction for "early-loop", and for
+//! "junction" below, as it is for the engine rules `LOOP` and `JUNCTION`.
 //!
 //! **Flow** (5), only in puzzles with a one-way side or an arrow; in other
 //! puzzles the technique yields nothing. The loop is read clockwise, so the

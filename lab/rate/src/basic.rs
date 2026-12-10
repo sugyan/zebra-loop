@@ -78,12 +78,16 @@ fn cell_rule(
 
 /// Places: the sides in ascending order. An `Unknown` side that would join
 /// the two ends of one path becomes `Cross`, unless the path already covers
-/// every open cell. The focus shows the path.
+/// every open cell. The focus shows the path. A loop that is closed already
+/// and misses an open cell is a contradiction.
 pub(crate) fn early_loop(
     state: &State,
     all: bool,
     out: &mut Vec<Step>,
 ) -> Result<(), Contradiction> {
+    if closed_too_early(state) {
+        return Err(Contradiction);
+    }
     let grid = state.grid();
     let n_open = state.n_open();
     for side in state.unknown_sides() {
@@ -112,6 +116,36 @@ pub(crate) fn early_loop(
         }
     }
     Ok(())
+}
+
+/// True if the `Line` sides close a loop that misses an open cell, which no
+/// solution has. The engine rules `LOOP` and `JUNCTION` report such a state as
+/// contradictory, and like them this stands back while some cell has more
+/// than two `Line` sides.
+fn closed_too_early(state: &State) -> bool {
+    let puzzle = state.puzzle();
+    let n_open = state.n_open();
+    // Twice the number of cells on paths that have two ends: the end of a
+    // path of `len` cells counts `len`, a cell without a `Line` side 2.
+    let mut on_paths = 0;
+    let mut full = None;
+    for cell in 0..state.grid().n_cells() {
+        if !puzzle.is_open(cell) {
+            continue;
+        }
+        match (state.cell_lines(cell), state.path_end(cell)) {
+            (2, _) => full = Some(cell),
+            (0, Some(_)) => on_paths += 2,
+            (_, Some((_, len))) => on_paths += len,
+            (_, None) => return false,
+        }
+    }
+    match full {
+        // No path has an end: one loop through every cell, or several loops.
+        Some(cell) if on_paths == 0 => path_cells(state, cell).len() < n_open,
+        // The cells that are on no such path are on closed loops.
+        _ => on_paths < 2 * n_open,
+    }
 }
 
 /// Places: the counters of the state in their order (clue order, the outline
@@ -182,8 +216,12 @@ pub(crate) fn count(state: &State, all: bool, out: &mut Vec<Step>) -> Result<(),
 /// Places: the open cells in ascending order. A cell with fewer than two
 /// `Line` sides is completed by one or two of its `Unknown` sides; sides in
 /// every viable completion become `Line`, `Unknown` sides in none `Cross`
-/// (see the engine rule `JUNCTION`).
+/// (see the engine rule `JUNCTION`). Like that rule, it reports a loop that
+/// is closed already and misses an open cell as a contradiction.
 pub(crate) fn junction(state: &State, all: bool, out: &mut Vec<Step>) -> Result<(), Contradiction> {
+    if closed_too_early(state) {
+        return Err(Contradiction);
+    }
     let puzzle = state.puzzle();
     for cell in 0..state.grid().n_cells() {
         if !puzzle.is_open(cell) || state.cell_lines(cell) >= 2 {

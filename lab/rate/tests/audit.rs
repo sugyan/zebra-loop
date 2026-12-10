@@ -16,7 +16,7 @@ use lab_core::{CellId, Clue, Dir, Grid, Loop, Puzzle, Rng64, SideId};
 use lab_engine::{Mark, Rules, agnostic};
 use lab_frontier::{Board, LoopTable, sample_board};
 use lab_rate::{
-    Cap, LADDER, Outcome, PRESETS, Step, Technique, all_steps, closure, next_step, rating,
+    Cap, EASY, LADDER, Outcome, PRESETS, Step, Technique, all_steps, closure, next_step, rating,
     solvable, solvable_from, trace, trace_from,
 };
 
@@ -1182,5 +1182,86 @@ fn the_bulk_path_does_not_remember_earlier_puzzles() {
             .join()
             .expect("the bulk path does not panic");
         assert_eq!(fresh, reused, "{context}");
+    }
+}
+
+// ----- defects the audit found -----
+
+/// A loop that is closed before every cell is on it leaves no solution. The
+/// techniques that follow the paths have to say so in a trace, as the rules
+/// of the engine do on the bulk path.
+#[test]
+fn a_loop_closed_too_early_is_a_contradiction() {
+    // No line crosses the grid line under the second row, so the two top
+    // rows can only hold a loop of their own, and forced moves close it.
+    let n = 6;
+    let mut puzzle = Puzzle::new(n, vec![false; n * n]);
+    puzzle.clues.push(Clue::LineCount {
+        vertical: false,
+        index: 2,
+        n: 0,
+    });
+    let solutions = loops_of(n, &puzzle.blocked)
+        .iter()
+        .filter(|lp| lp.satisfies_all(&puzzle))
+        .count();
+    assert_eq!(solutions, 0);
+    let caps = [
+        Cap::through(Technique::Count),
+        Cap::through(Technique::Junction),
+        Cap::through(Technique::InsideOutside),
+        Cap::through(Technique::TwoExits)
+            .with(Technique::Count)
+            .with(Technique::Junction),
+        EASY.cap,
+    ];
+    for cap in caps {
+        assert_eq!(
+            trace(&puzzle, cap).outcome,
+            Outcome::Contradiction,
+            "{cap:?}"
+        );
+        assert_eq!(closure(&puzzle, cap), None, "{cap:?}");
+        assert!(!solvable(&puzzle, cap), "{cap:?}");
+    }
+
+    // Marks a player might set: a loop round a 2x2 block of a larger board.
+    let open = Puzzle::new(4, vec![false; 16]);
+    let grid = open.grid();
+    let mut marks = vec![Mark::Unknown; grid.n_sides()];
+    let ring = [
+        grid.v_side(0, 0),
+        grid.v_side(1, 0),
+        grid.h_side(0, 0),
+        grid.h_side(0, 1),
+    ];
+    for side in ring {
+        marks[side] = Mark::Line;
+    }
+    for technique in [Technique::EarlyLoop, Technique::Junction] {
+        assert!(all_steps(&open, &marks, technique).is_err(), "{technique}");
+    }
+    // The same ring is the whole solution of a board with four open cells.
+    let mut blocked = vec![true; 16];
+    for cell in [0, 1, 4, 5] {
+        blocked[cell] = false;
+    }
+    let small = Puzzle::new(4, blocked);
+    for technique in [Technique::EarlyLoop, Technique::Junction] {
+        assert_eq!(all_steps(&small, &marks, technique), Ok(Vec::new()));
+    }
+    // And a loop through every cell with undecided sides left is none.
+    let whole = loops_of(4, &open.blocked).remove(0);
+    let lines: Vec<Mark> = (0..grid.n_sides())
+        .map(|side| {
+            if whole.lines[side] {
+                Mark::Line
+            } else {
+                Mark::Unknown
+            }
+        })
+        .collect();
+    for technique in [Technique::EarlyLoop, Technique::Junction] {
+        assert_eq!(all_steps(&open, &lines, technique), Ok(Vec::new()));
     }
 }
