@@ -1,6 +1,6 @@
 //! Boards as the frontier method sees them.
 
-use lab_core::{Clue, Grid, Puzzle};
+use lab_core::{Clue, Grid, Puzzle, SideId};
 
 /// A board whose loops can be counted: blocked cells and a three-way state per side.
 ///
@@ -11,7 +11,8 @@ use lab_core::{Clue, Grid, Puzzle};
 ///
 /// Cells and sides are numbered as in [`lab_core::Grid`]. A board is well formed
 /// if `n` is in `2..=lab_core::MAX_N`, `blocked` has one entry per cell and
-/// `forbidden` and `forced` have one entry per side.
+/// `forbidden` and `forced` have one entry per side; the functions of this crate
+/// panic on any other board.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Board {
     pub n: usize,
@@ -106,11 +107,40 @@ impl Board {
     pub fn n_open(&self) -> usize {
         self.blocked.iter().filter(|&&b| !b).count()
     }
+
+    /// Whether the loop could cross `side` at all: both of its cells are open and
+    /// it is not forbidden.
+    pub(crate) fn side_is_usable(&self, side: SideId) -> bool {
+        let (a, b) = self.grid().side_cells(side);
+        !self.forbidden[side] && !self.blocked[a] && !self.blocked[b]
+    }
+
+    /// # Panics
+    /// If the board size is not in `2..=lab_core::MAX_N` or a vector has the wrong
+    /// length.
+    pub(crate) fn assert_well_formed(&self) {
+        let grid = Grid::new(self.n);
+        assert_eq!(
+            self.blocked.len(),
+            grid.n_cells(),
+            "blocked must have n*n entries"
+        );
+        assert_eq!(
+            self.forbidden.len(),
+            grid.n_sides(),
+            "forbidden must have one entry per side"
+        );
+        assert_eq!(
+            self.forced.len(),
+            grid.n_sides(),
+            "forced must have one entry per side"
+        );
+    }
 }
 
 #[cfg(test)]
 mod tests {
-    use lab_core::{Dir, SideId};
+    use lab_core::Dir;
 
     use super::*;
 
@@ -130,6 +160,27 @@ mod tests {
         assert_eq!(board.blocked, blocked);
         assert_eq!(board.n_open(), 8);
         assert!(board.forbidden.iter().chain(&board.forced).all(|&set| !set));
+    }
+
+    #[test]
+    fn usable_sides_avoid_blocked_cells_and_forbidden_sides() {
+        let mut board = Board::open(3);
+        let grid = board.grid();
+        board.blocked[grid.cell(1, 1)] = true;
+        board.forbidden[grid.v_side(0, 0)] = true;
+        let usable: Vec<SideId> = (0..grid.n_sides())
+            .filter(|&side| board.side_is_usable(side))
+            .collect();
+        let expected = [
+            grid.v_side(0, 1),
+            grid.v_side(2, 0),
+            grid.v_side(2, 1),
+            grid.h_side(0, 0),
+            grid.h_side(0, 2),
+            grid.h_side(1, 0),
+            grid.h_side(1, 2),
+        ];
+        assert_eq!(usable, expected);
     }
 
     #[test]
