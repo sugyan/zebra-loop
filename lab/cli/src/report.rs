@@ -2,9 +2,10 @@
 
 use std::fmt::Write as _;
 
-use lab_variants::{ClueStats, Tier};
+use lab_rate::{LADDER, Technique};
+use lab_variants::ClueStats;
 
-use crate::study::Row;
+use crate::study::{RUNGS, Row, Scale};
 
 /// The median of a list; of an even number of values, the mean of the two in
 /// the middle. `None` for an empty list.
@@ -133,11 +134,11 @@ fn boards_of(rows: &[&Row]) -> Vec<u64> {
     boards
 }
 
-/// How many of the boards give a puzzle of exactly each of the tiers easy,
-/// medium and hard with one configuration; `None` if the configuration does
-/// not aim at all three.
-fn three_tiers(rows: &[&Row], config: &str) -> Option<usize> {
-    let three: Vec<&str> = Tier::ALL[..3].iter().map(|t| t.id()).collect();
+/// How many of the boards give a puzzle of exactly each of the first three
+/// tiers of the scale with one configuration; `None` if the configuration
+/// does not aim at all three.
+fn three_tiers(scale: Scale, rows: &[&Row], config: &str) -> Option<usize> {
+    let three = &scale.tiers()[..3];
     let reached = |board: u64, target: &str| {
         rows.iter()
             .any(|r| r.board == board && r.config == config && r.target == target && r.exact)
@@ -154,13 +155,19 @@ fn three_tiers(rows: &[&Row], config: &str) -> Option<usize> {
     })
 }
 
+/// "easy, medium and hard".
+fn first_three(scale: Scale) -> String {
+    let tiers = scale.tiers();
+    format!("{}, {} and {}", tiers[0], tiers[1], tiers[2])
+}
+
 /// The tables over all board sizes.
-fn summary(out: &mut String, cells: &[(usize, usize)], rows: &[Row]) {
-    let all: Vec<&Row> = rows.iter().collect();
+fn summary(out: &mut String, scale: Scale, cells: &[(usize, usize)], all: &[&Row]) {
     let groups: Vec<Vec<&Row>> = cells
         .iter()
         .map(|&(n, holes)| {
-            rows.iter()
+            all.iter()
+                .copied()
                 .filter(|r| r.n == n && r.holes == holes)
                 .collect()
         })
@@ -172,20 +179,22 @@ fn summary(out: &mut String, cells: &[(usize, usize)], rows: &[Row]) {
     let mut head = vec!["variant"];
     head.extend(names.iter().map(String::as_str));
 
+    let third = scale.tiers()[2];
     let _ = writeln!(out, "## Summary\n");
     let _ = writeln!(
         out,
-        "Share of the boards that give a puzzle of exactly each of the tiers easy, medium and hard:\n"
+        "Share of the boards that give a puzzle of exactly each of the tiers {}:\n",
+        first_three(scale)
     );
     let mut body = vec![
         std::iter::once("boards".to_string())
             .chain(groups.iter().map(|g| boards_of(g).len().to_string()))
             .collect::<Vec<_>>(),
     ];
-    for config in configs_of(&all) {
+    for config in configs_of(all) {
         let shares: Vec<Option<String>> = groups
             .iter()
-            .map(|g| three_tiers(g, config).map(|three| percent(three, boards_of(g).len())))
+            .map(|g| three_tiers(scale, g, config).map(|three| percent(three, boards_of(g).len())))
             .collect();
         if shares.iter().all(Option::is_none) {
             continue;
@@ -198,17 +207,16 @@ fn summary(out: &mut String, cells: &[(usize, usize)], rows: &[Row]) {
 
     let _ = writeln!(
         out,
-        "Time to make one hard puzzle in milliseconds, all attempts together: median and slowest.\n"
+        "Time to make one {third} puzzle in milliseconds, all attempts together: median and slowest.\n"
     );
-    let hard = Tier::Hard.id();
     let mut body = Vec::new();
-    for config in configs_of(&all) {
+    for config in configs_of(all) {
         let times: Vec<Option<String>> = groups
             .iter()
             .map(|g| {
                 let mut times: Vec<f64> = g
                     .iter()
-                    .filter(|r| r.config == config && r.target == hard)
+                    .filter(|r| r.config == config && r.target == third)
                     .map(|r| r.millis)
                     .collect();
                 let middle = median(&mut times)?;
@@ -226,11 +234,43 @@ fn summary(out: &mut String, cells: &[(usize, usize)], rows: &[Row]) {
     table(out, &head, &body);
 }
 
+/// The techniques after the four basic ones, in ladder order. Following the
+/// flow is one of them, although it belongs to the basic rung.
+fn beyond_basic() -> impl Iterator<Item = Technique> {
+    LADDER
+        .iter()
+        .filter(|entry| entry.tier != lab_rate::Tier::Basic)
+        .map(|entry| entry.technique)
+}
+
+/// The lowest rungs that solve the puzzles, as in "basic 3, regions 12";
+/// "none" counts the puzzles that no rung solves.
+fn rungs_of(rows: &[&Row]) -> String {
+    let count = |rung: Option<usize>| {
+        rows.iter()
+            .filter(|r| r.named.as_ref().is_some_and(|named| named.rung() == rung))
+            .count()
+    };
+    let mut parts: Vec<String> = RUNGS
+        .iter()
+        .enumerate()
+        .filter_map(|(i, rung)| {
+            let puzzles = count(Some(i));
+            (puzzles > 0).then(|| format!("{} {puzzles}", rung.id))
+        })
+        .collect();
+    let none = count(None);
+    if none > 0 {
+        parts.push(format!("none {none}"));
+    }
+    parts.join(", ")
+}
+
 /// The tables for one board size and number of blocked cells.
-fn section(out: &mut String, n: usize, holes: usize, rows: &[&Row]) {
+fn section(out: &mut String, scale: Scale, n: usize, holes: usize, rows: &[&Row]) {
     let configs = configs_of(rows);
     let boards = boards_of(rows);
-    let tiers: Vec<&str> = Tier::ALL.iter().map(|t| t.id()).collect();
+    let tiers = scale.tiers();
     let of = |config: &str, target: &str| -> Vec<&Row> {
         rows.iter()
             .copied()
@@ -254,7 +294,8 @@ fn section(out: &mut String, n: usize, holes: usize, rows: &[&Row]) {
     // Which tiers can be made.
     let _ = writeln!(
         out,
-        "Share of the boards that give a puzzle of exactly the wanted tier, and of the boards that give all of easy, medium and hard:\n"
+        "Share of the boards that give a puzzle of exactly the wanted tier, and of the boards that give all of {}:\n",
+        first_three(scale)
     );
     let mut body = Vec::new();
     for &config in &configs {
@@ -264,14 +305,15 @@ fn section(out: &mut String, n: usize, holes: usize, rows: &[&Row]) {
             line.push(percent(all.iter().filter(|r| r.exact).count(), all.len()));
         }
         line.push(
-            three_tiers(rows, config)
+            three_tiers(scale, rows, config)
                 .map_or_else(|| "–".into(), |three| percent(three, boards.len())),
         );
         body.push(line);
     }
+    let span = format!("{} to {}", tiers[0], tiers[2]);
     let mut head = vec!["variant"];
     head.extend(&tiers);
-    head.push("easy to hard");
+    head.push(&span);
     table(out, &head, &body);
 
     // What the puzzles look like and what they ask for.
@@ -332,6 +374,101 @@ fn section(out: &mut String, n: usize, holes: usize, rows: &[&Row]) {
         ],
         &body,
     );
+
+    // The same puzzles in named techniques.
+    let rated = |config: &str, target: &str| -> Vec<&Row> {
+        exact_of(config, target)
+            .into_iter()
+            .filter(|r| r.named.is_some())
+            .collect()
+    };
+    fn named(row: &Row) -> &crate::study::Named {
+        row.named.as_ref().expect("a rated row")
+    }
+    if rows.iter().any(|r| r.named.is_some()) {
+        let _ = writeln!(
+            out,
+            "The same puzzles in named techniques, always taking the cheapest technique that has a step. *steps* and *techniques*: the steps above the basic rung and the different techniques among them (medians). *no what-if*: the puzzles solved without one. *lowest rung*: the puzzles by the lowest rung of the ladder that solves them.\n"
+        );
+        let mut body = Vec::new();
+        for &config in &configs {
+            for &target in &tiers {
+                let exact = rated(config, target);
+                if exact.is_empty() {
+                    continue;
+                }
+                let above = |r: &Row| named(r).steps_where(|t| !RUNGS[0].cap.contains(t));
+                let kinds = |r: &Row| {
+                    named(r)
+                        .used()
+                        .filter(|&t| !RUNGS[0].cap.contains(t))
+                        .count()
+                };
+                let what_ifs = |r: &Row| named(r).steps_where(|t| t.what_if_depth().is_some());
+                body.push(vec![
+                    config.to_string(),
+                    target.to_string(),
+                    exact.len().to_string(),
+                    show(median_of(&exact, |r| f64::from(above(r)))),
+                    show(median_of(&exact, |r| kinds(r) as f64)),
+                    percent(
+                        exact
+                            .iter()
+                            .filter(|r| named(r).solved && what_ifs(r) == 0)
+                            .count(),
+                        exact.len(),
+                    ),
+                    show(median_of(&exact, |r| f64::from(what_ifs(r)))),
+                    rungs_of(&exact),
+                ]);
+            }
+        }
+        table(
+            out,
+            &[
+                "variant",
+                "tier",
+                "puzzles",
+                "steps",
+                "techniques",
+                "no what-if",
+                "what-if steps",
+                "lowest rung",
+            ],
+            &body,
+        );
+
+        let _ = writeln!(
+            out,
+            "Steps per puzzle of each technique after the four basic ones (means; a dot for none at all). *flow* belongs to the basic rung and is not among the steps of the table above.\n"
+        );
+        let techniques: Vec<Technique> = beyond_basic().collect();
+        let mut body = Vec::new();
+        for &config in &configs {
+            for &target in &tiers {
+                let exact = rated(config, target);
+                if exact.is_empty() {
+                    continue;
+                }
+                let mut line = vec![config.to_string(), target.to_string()];
+                for &technique in &techniques {
+                    let steps: u32 = exact
+                        .iter()
+                        .map(|r| named(r).steps[technique.position() - 1])
+                        .sum();
+                    line.push(if steps == 0 {
+                        "·".into()
+                    } else {
+                        format!("{:.1}", f64::from(steps) / exact.len() as f64)
+                    });
+                }
+                body.push(line);
+            }
+        }
+        let mut head = vec!["variant", "tier"];
+        head.extend(techniques.iter().map(|t| t.id()));
+        table(out, &head, &body);
+    }
 
     // One-way marks that the loop crosses.
     let with_marks: Vec<(&str, &str, Vec<&Row>)> = configs
@@ -406,23 +543,36 @@ fn section(out: &mut String, n: usize, holes: usize, rows: &[&Row]) {
     );
 }
 
-/// The report for the rows of one or more runs of `lab study`: a summary over
-/// all board sizes, then one section per board size and number of blocked
-/// cells, in ascending order.
+/// The report for the rows of one or more runs of `lab study`: for each scale
+/// a summary over all board sizes, then one section per board size and number
+/// of blocked cells, in ascending order. Rows of both scales give two parts
+/// with a heading each.
 pub fn report(rows: &[Row]) -> String {
-    let mut cells: Vec<(usize, usize)> = rows.iter().map(|r| (r.n, r.holes)).collect();
-    cells.sort_unstable();
-    cells.dedup();
+    let parts: Vec<(Scale, Vec<&Row>)> = Scale::ALL
+        .into_iter()
+        .map(|scale| {
+            let of_scale = rows.iter().filter(|r| r.scale == scale.id()).collect();
+            (scale, of_scale)
+        })
+        .filter(|(_, of_scale): &(Scale, Vec<&Row>)| !of_scale.is_empty())
+        .collect();
     let mut out = String::new();
-    if !cells.is_empty() {
-        summary(&mut out, &cells, rows);
-    }
-    for (n, holes) in cells {
-        let group: Vec<&Row> = rows
-            .iter()
-            .filter(|r| r.n == n && r.holes == holes)
-            .collect();
-        section(&mut out, n, holes, &group);
+    for (scale, of_scale) in &parts {
+        if parts.len() > 1 {
+            let _ = writeln!(out, "# Tiers of the {} scale\n", scale.id());
+        }
+        let mut cells: Vec<(usize, usize)> = of_scale.iter().map(|r| (r.n, r.holes)).collect();
+        cells.sort_unstable();
+        cells.dedup();
+        summary(&mut out, *scale, &cells, of_scale);
+        for (n, holes) in cells {
+            let group: Vec<&Row> = of_scale
+                .iter()
+                .copied()
+                .filter(|r| r.n == n && r.holes == holes)
+                .collect();
+            section(&mut out, *scale, n, holes, &group);
+        }
     }
     out
 }
@@ -433,7 +583,34 @@ pub fn parse_rows(text: &str) -> Result<Vec<Row>, String> {
         .enumerate()
         .filter(|(_, line)| !line.trim().is_empty())
         .map(|(number, line)| {
-            serde_json::from_str(line).map_err(|e| format!("line {}: {e}", number + 1))
+            let row: Row =
+                serde_json::from_str(line).map_err(|e| format!("line {}: {e}", number + 1))?;
+            let Some(scale) = Scale::from_id(&row.scale) else {
+                return Err(format!(
+                    "line {}: unknown scale '{}'",
+                    number + 1,
+                    row.scale
+                ));
+            };
+            let tiers = scale.tiers();
+            for tier in [&row.target, &row.tier] {
+                if !tiers.contains(&tier.as_str()) {
+                    return Err(format!(
+                        "line {}: the {} scale has no tier '{tier}'",
+                        number + 1,
+                        scale.id()
+                    ));
+                }
+            }
+            if let Some(named) = &row.named {
+                if named.steps.len() != Technique::COUNT || named.marks.len() != Technique::COUNT {
+                    return Err(format!(
+                        "line {}: the steps are not those of the ladder",
+                        number + 1
+                    ));
+                }
+            }
+            Ok(row)
         })
         .collect()
 }
@@ -441,7 +618,7 @@ pub fn parse_rows(text: &str) -> Result<Vec<Row>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::study::{Plan, configs, run};
+    use crate::study::{Plan, Scale, configs, run};
     use lab_variants::VariantId;
 
     #[test]
@@ -471,7 +648,8 @@ mod tests {
             attempts: 2,
             threads: 2,
         };
-        let rows = run(&plan, &configs(&VariantId::ALL, &Tier::ALL), &|_, _| {});
+        let every = configs(Scale::Agnostic, &VariantId::ALL, &[0, 1, 2, 3, 4]);
+        let rows = run(&plan, &every, &|_, _| {});
         let lines: String = rows
             .iter()
             .map(|row| serde_json::to_string(row).expect("a row") + "\n")
@@ -512,5 +690,73 @@ mod tests {
         assert!(parse_rows("{}\n").is_err());
         assert_eq!(parse_rows("\n\n").expect("no rows"), []);
         assert_eq!(report(&[]), "");
+        // Rows of one scale give no part headings.
+        assert!(!text.contains("\n# "), "{text}");
+    }
+
+    #[test]
+    fn rows_of_both_scales_give_two_parts_with_their_own_tiers() {
+        let plan = Plan {
+            seed: 4,
+            cells: vec![(6, 0)],
+            boards: 3,
+            attempts: 2,
+            threads: 2,
+        };
+        let some = [VariantId::Posts, VariantId::OneWay];
+        let mut rows = run(
+            &plan,
+            &configs(Scale::Named, &some, &[0, 1, 2, 3, 4]),
+            &|_, _| {},
+        );
+        let agnostic = configs(Scale::Agnostic, &[VariantId::Posts], &[0, 1, 2]);
+        rows.extend(run(&plan, &agnostic, &|_, _| {}));
+        let text = report(&rows);
+        let first = text
+            .find("# Tiers of the agnostic scale\n")
+            .expect("the agnostic part");
+        let second = text
+            .find("# Tiers of the named scale\n")
+            .expect("the named part");
+        assert!(first < second);
+        let (agnostic, named) = (&text[first..second], &text[second..]);
+        assert!(agnostic.contains("each of the tiers easy, medium and hard:"));
+        assert!(agnostic.contains("Time to make one hard puzzle"));
+        assert!(agnostic.contains("3 boards, 9 puzzles;"));
+        assert!(named.contains("each of the tiers basic, local and regions:"));
+        assert!(named.contains("Time to make one regions puzzle"));
+        assert!(named.contains("3 boards, 33 puzzles;"));
+        assert!(named.contains(
+            "| variant | basic | local | regions | what-if-1 | what-if-2 | basic to regions |"
+        ));
+        // A puzzle of the basic rung has no step above it and no what-if.
+        assert!(
+            named.contains("| posts | basic | 3 | 0 | 0 | 100% | 0 | basic 3 |"),
+            "{named}"
+        );
+        // Following the flow shows in the table of the techniques only.
+        let head = "| variant | tier | flow | junction | inside-outside | corner-audit | \
+                    cell-patterns | block-patterns | two-ways-in | colour-count | wide-patterns | \
+                    what-if-1 | what-if-2 | what-if-4 | what-if-deep |";
+        assert_eq!(text.matches(head).count(), 2, "{text}");
+        let flow = named
+            .lines()
+            .find(|l| l.starts_with("| oneway-tutorial | basic | "))
+            .and_then(|l| l.split(" | ").nth(2))
+            .expect("the flow steps of the tutorial");
+        assert!(flow.parse::<f64>().is_ok_and(|steps| steps > 0.0), "{flow}");
+
+        // Rows that are not rows of a study.
+        let line = |row: &Row| serde_json::to_string(row).expect("a row");
+        let mut odd = rows[0].clone();
+        odd.scale = "depth".into();
+        assert!(parse_rows(&line(&odd)).is_err());
+        let mut odd = rows[0].clone();
+        odd.target = "hard".into();
+        assert!(parse_rows(&line(&odd)).is_err());
+        let mut odd = rows[0].clone();
+        odd.named.as_mut().expect("rated").steps.pop();
+        assert!(parse_rows(&line(&odd)).is_err());
+        assert_eq!(parse_rows(&line(&rows[0])), Ok(vec![rows[0].clone()]));
     }
 }

@@ -4,8 +4,12 @@
 //! that differences between the rows of one board come from the rules alone.
 //! For every board, variant and tier the study thins the full draft as
 //! [`lab_variants::thin_to`] does and records what comes out: the tier the
-//! puzzle really has, its clues, and how much reasoning it takes on the
-//! technique-agnostic scale of `lab_engine::agnostic`.
+//! puzzle really has, its clues, and how much reasoning it takes, both on the
+//! technique-agnostic scale of `lab_engine::agnostic` and in the named
+//! techniques of `lab_rate`.
+//!
+//! The tiers come from one of two [scales](Scale): what-ifs by depth, or the
+//! rungs of the ladder of named techniques.
 
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -13,6 +17,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use lab_core::{Clue, Loop, Puzzle, sub_seed};
 use lab_engine::agnostic::{self, UNBOUNDED};
 use lab_engine::{Rules, is_unique};
+use lab_rate::Technique;
 use lab_variants::{
     Cap, ClueStats, OneWayProfile, Options, Thinned, Tier, VariantId, clue_stats, thin_to,
 };
@@ -20,31 +25,127 @@ use serde::{Deserialize, Serialize};
 
 use crate::boards::{STUDY_SERIES, board, board_seed};
 
+/// A tier of the named scale: every technique up to a place on the ladder of
+/// `lab_rate`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Rung {
+    pub id: &'static str,
+    pub cap: lab_rate::Cap,
+}
+
+/// The rungs of the named scale, from the strictest to the most lenient: the
+/// groups of the ladder, with the what-ifs split by depth. The first one is
+/// the easy preset of `lab_rate`: the basic techniques and, for puzzles with a
+/// direction, following the flow.
+pub const RUNGS: [Rung; 5] = [
+    Rung {
+        id: "basic",
+        cap: lab_rate::EASY.cap,
+    },
+    Rung {
+        id: "local",
+        cap: lab_rate::Cap::through(Technique::BlockPatterns),
+    },
+    Rung {
+        id: "regions",
+        cap: lab_rate::Cap::through(Technique::WidePatterns),
+    },
+    Rung {
+        id: "what-if-1",
+        cap: lab_rate::Cap::through(Technique::WhatIf1),
+    },
+    Rung {
+        id: "what-if-2",
+        cap: lab_rate::Cap::through(Technique::WhatIf2),
+    },
+];
+
+/// What makes the tiers of a study.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Scale {
+    /// The technique-agnostic tiers of [`Tier`]: propagation, then what-ifs
+    /// by the number of rounds until they fail.
+    Agnostic,
+    /// The [`RUNGS`] of the ladder of named techniques.
+    Named,
+}
+
+impl Scale {
+    pub const ALL: [Scale; 2] = [Scale::Agnostic, Scale::Named];
+
+    /// The id used on the command line and in the rows.
+    pub fn id(self) -> &'static str {
+        match self {
+            Scale::Agnostic => "agnostic",
+            Scale::Named => "named",
+        }
+    }
+
+    /// The scale with the given id.
+    pub fn from_id(id: &str) -> Option<Scale> {
+        Scale::ALL.into_iter().find(|scale| scale.id() == id)
+    }
+
+    /// The ids of the scale's tiers, from the strictest to the most lenient.
+    pub fn tiers(self) -> Vec<&'static str> {
+        match self {
+            Scale::Agnostic => Tier::ALL.iter().map(|tier| tier.id()).collect(),
+            Scale::Named => RUNGS.iter().map(|rung| rung.id).collect(),
+        }
+    }
+
+    /// The caps of the scale's tiers for a variant, in the order of
+    /// [`Scale::tiers`].
+    pub fn caps<'a>(self, variant: VariantId) -> Vec<Cap<'a>> {
+        match self {
+            Scale::Agnostic => Tier::ALL
+                .into_iter()
+                .map(|tier| tier.cap(variant))
+                .collect(),
+            Scale::Named => RUNGS
+                .iter()
+                .map(|rung| -> Cap<'a> {
+                    let cap = rung.cap;
+                    Box::new(move |puzzle| lab_rate::solvable(puzzle, cap))
+                })
+                .collect(),
+        }
+    }
+}
+
 /// One line of the study: a variant with its knobs and the tiers to aim at.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Config {
     pub name: &'static str,
+    pub scale: Scale,
     pub variant: VariantId,
     pub options: Options,
-    /// Indexes into [`Tier::ALL`].
+    /// Indexes into the scale's [tiers](Scale::tiers).
     pub targets: Vec<usize>,
     /// Tells the configurations apart in the seeds; fixed per configuration,
     /// so that a run over fewer variants repeats the rows of a full run.
     stream: u64,
 }
 
-/// The configurations of the given variants: each variant with its default
-/// knobs at each of the given tiers, and the one-way variant's tutorial
-/// profile at the easy tier, which is what it is for. Leaving out a variant or
-/// a tier does not change the rows of the others.
-pub fn configs(variants: &[VariantId], tiers: &[Tier]) -> Vec<Config> {
-    let targets: Vec<usize> = (0..Tier::ALL.len())
-        .filter(|&t| tiers.contains(&Tier::ALL[t]))
+/// The configurations of the given variants on a scale: each variant with its
+/// default knobs at each of the given tiers (indexes into the scale's tiers),
+/// and the one-way variant's tutorial profile at the first tier, which is what
+/// it is for. Leaving out a variant or a tier does not change the rows of the
+/// others.
+pub fn configs(scale: Scale, variants: &[VariantId], tiers: &[usize]) -> Vec<Config> {
+    let targets: Vec<usize> = (0..scale.tiers().len())
+        .filter(|target| tiers.contains(target))
         .collect();
     let mut out = Vec::new();
     if targets.is_empty() {
         return out;
     }
+    // The streams of the agnostic scale are the ones of the first studies,
+    // which had no other scale.
+    let first = match scale {
+        Scale::Agnostic => 0,
+        Scale::Named => 100,
+    };
     for &variant in variants {
         let index = VariantId::ALL
             .iter()
@@ -52,21 +153,23 @@ pub fn configs(variants: &[VariantId], tiers: &[Tier]) -> Vec<Config> {
             .expect("a known variant") as u64;
         out.push(Config {
             name: variant.id(),
+            scale,
             variant,
             options: Options::default(),
             targets: targets.clone(),
-            stream: 2 * index,
+            stream: first + 2 * index,
         });
-        if variant == VariantId::OneWay && tiers.contains(&Tier::Easy) {
+        if variant == VariantId::OneWay && targets.contains(&0) {
             out.push(Config {
                 name: "oneway-tutorial",
+                scale,
                 variant,
                 options: Options {
                     oneway_profile: OneWayProfile::Tutorial,
                     ..Options::default()
                 },
                 targets: vec![0],
-                stream: 2 * index + 1,
+                stream: first + 2 * index + 1,
             });
         }
     }
@@ -86,12 +189,76 @@ pub struct Plan {
     pub threads: usize,
 }
 
+/// A puzzle in the named techniques of `lab_rate`: the trace that always
+/// takes the cheapest technique of the whole ladder that has a step.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Named {
+    /// The number of steps of each technique, in ladder order.
+    pub steps: Vec<u32>,
+    /// The number of marks those steps prove, in ladder order.
+    pub marks: Vec<u32>,
+    /// The trace decides every side. Otherwise not even single what-ifs of
+    /// any depth solve the puzzle.
+    pub solved: bool,
+}
+
+impl Named {
+    pub fn of(puzzle: &Puzzle) -> Named {
+        let trace = lab_rate::trace(puzzle, lab_rate::Cap::FULL);
+        Named {
+            steps: trace.counts.iter().map(|c| c.steps as u32).collect(),
+            marks: trace.counts.iter().map(|c| c.marks as u32).collect(),
+            solved: trace.solved,
+        }
+    }
+
+    /// The techniques with a step, in ladder order.
+    pub fn used(&self) -> impl Iterator<Item = Technique> + '_ {
+        lab_rate::LADDER
+            .iter()
+            .zip(&self.steps)
+            .filter(|&(_, &steps)| steps > 0)
+            .map(|(entry, _)| entry.technique)
+    }
+
+    /// The number of steps of the techniques for which `which` holds.
+    pub fn steps_where(&self, which: impl Fn(Technique) -> bool) -> u32 {
+        lab_rate::LADDER
+            .iter()
+            .zip(&self.steps)
+            .filter(|(entry, _)| which(entry.technique))
+            .map(|(_, &steps)| steps)
+            .sum()
+    }
+
+    /// The lowest of the [`RUNGS`] that solves the puzzle, as an index;
+    /// `None` if none does. The cheapest-first trace never uses a technique
+    /// above the lowest ladder position that solves the puzzle, so this is
+    /// the rung of the highest technique it used.
+    pub fn rung(&self) -> Option<usize> {
+        if !self.solved {
+            return None;
+        }
+        match self.used().last() {
+            None => Some(0),
+            Some(highest) => RUNGS.iter().position(|rung| rung.cap.contains(highest)),
+        }
+    }
+}
+
+fn agnostic_scale() -> String {
+    Scale::Agnostic.id().into()
+}
+
 /// One puzzle of the study.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Row {
     pub n: usize,
     pub holes: usize,
     pub board: u64,
+    /// The id of the [`Scale`] of the tiers.
+    #[serde(default = "agnostic_scale")]
+    pub scale: String,
     pub config: String,
     /// The tier the thinning aimed at.
     pub target: String,
@@ -121,6 +288,9 @@ pub struct Row {
     /// The what-ifs of that trace by depth: 0 to 1, 2, 3 to 4, 5 and more.
     pub what_ifs: [u32; 4],
     pub deepest: u32,
+    /// The puzzle in named techniques. Rows of the first studies have none.
+    #[serde(default)]
+    pub named: Option<Named>,
 }
 
 /// The number of clues that settle a side all by themselves: on the board
@@ -165,13 +335,15 @@ fn measure(
         };
         what_ifs[class] += 1;
     }
+    let tiers = config.scale.tiers();
     Row {
         n: cell.0,
         holes: cell.1,
         board: index,
+        scale: config.scale.id().into(),
         config: config.name.into(),
-        target: Tier::ALL[target].id().into(),
-        tier: Tier::ALL[made.tier].id().into(),
+        target: tiers[target].into(),
+        tier: tiers[made.tier].into(),
         exact: made.exact,
         attempts: made.attempts,
         millis: (made.millis * 1e3).round() / 1e3,
@@ -184,6 +356,7 @@ fn measure(
         depth_tier: deep.tier.name().into(),
         what_ifs,
         deepest: deep.steps.iter().map(|s| s.depth).max().unwrap_or(0),
+        named: Some(Named::of(puzzle)),
     }
 }
 
@@ -197,10 +370,7 @@ fn study_board(plan: &Plan, cell: (usize, usize), index: u64, configs: &[Config]
     };
     let mut rows = Vec::new();
     for config in configs {
-        let mut caps: Vec<Cap<'_>> = Tier::ALL
-            .into_iter()
-            .map(|t| t.cap(config.variant))
-            .collect();
+        let mut caps = config.scale.caps(config.variant);
         for &target in &config.targets {
             let thin_seed = sub_seed(sub_seed(seed, 1000 + config.stream), target as u64);
             let made = thin_to(
@@ -287,9 +457,15 @@ mod tests {
         rows
     }
 
+    /// Every variant at every tier of a scale.
+    fn everything(scale: Scale) -> Vec<Config> {
+        let tiers: Vec<usize> = (0..scale.tiers().len()).collect();
+        configs(scale, &VariantId::ALL, &tiers)
+    }
+
     #[test]
     fn rows_do_not_depend_on_threads_or_on_the_other_variants() {
-        let all = configs(&VariantId::ALL, &Tier::ALL);
+        let all = everything(Scale::Agnostic);
         let one = without_times(run(&plan(1), &all, &|_, _| {}));
         let three = without_times(run(&plan(3), &all, &|_, _| {}));
         assert_eq!(one, three);
@@ -297,7 +473,8 @@ mod tests {
         assert_eq!(one.len(), 6 * (5 * 5 + 1));
 
         let some = [VariantId::OneWay, VariantId::Posts];
-        let fewer = without_times(run(&plan(2), &configs(&some, &Tier::ALL), &|_, _| {}));
+        let fewer = configs(Scale::Agnostic, &some, &[0, 1, 2, 3, 4]);
+        let fewer = without_times(run(&plan(2), &fewer, &|_, _| {}));
         let mut expected = Vec::new();
         for index in 0..6 {
             let board = &one[index * 26..(index + 1) * 26];
@@ -308,8 +485,8 @@ mod tests {
         assert_eq!(fewer, expected);
 
         // Nor on the other tiers. Without the easy tier there is no tutorial.
-        let tiers = [Tier::Hard, Tier::Medium];
-        let harder = without_times(run(&plan(2), &configs(&VariantId::ALL, &tiers), &|_, _| {}));
+        let harder = configs(Scale::Agnostic, &VariantId::ALL, &[2, 1]);
+        let harder = without_times(run(&plan(2), &harder, &|_, _| {}));
         let expected: Vec<Row> = one
             .iter()
             .filter(|r| r.target == "medium" || r.target == "hard")
@@ -317,7 +494,8 @@ mod tests {
             .collect();
         assert_eq!(harder, expected);
         assert_eq!(harder.len(), 6 * 5 * 2);
-        assert!(configs(&VariantId::ALL, &[]).is_empty());
+        assert!(configs(Scale::Agnostic, &VariantId::ALL, &[]).is_empty());
+        assert!(configs(Scale::Named, &VariantId::ALL, &[9]).is_empty());
     }
 
     #[test]
@@ -325,7 +503,7 @@ mod tests {
         let done = AtomicUsize::new(0);
         let rows = run(
             &plan(2),
-            &configs(&VariantId::ALL, &Tier::ALL),
+            &everything(Scale::Agnostic),
             &|finished, total| {
                 assert!(finished <= total && total == 6);
                 done.fetch_add(1, Ordering::Relaxed);
@@ -368,8 +546,86 @@ mod tests {
                 "{name}"
             );
             exact_medium += usize::from(row.exact && row.target == "medium");
+
+            // The named techniques contain the agnostic tiers: propagation
+            // is the basic rung, and what-ifs of one and of two rounds are
+            // within the rungs of that name.
+            assert_eq!(row.scale, "agnostic", "{name}");
+            let named = row.named.as_ref().expect("the puzzle in named techniques");
+            assert_eq!(named.steps.len(), Technique::COUNT, "{name}");
+            assert_eq!(named.marks.len(), Technique::COUNT, "{name}");
+            for (steps, marks) in named.steps.iter().zip(&named.marks) {
+                assert!(steps <= marks, "{name}: a step proves at least one mark");
+            }
+            let proved: u32 = named.marks.iter().sum();
+            assert!(proved as usize <= row.open_sides, "{name}");
+            assert_eq!(named.solved, row.depth_tier != "XX", "{name}");
+            let bound = [Some(0), Some(3), Some(4)];
+            if let Some(&Some(highest)) = bound.get(tier) {
+                assert!(named.rung().is_some_and(|r| r <= highest), "{name}");
+            }
         }
         assert!(exact_medium > 0);
+    }
+
+    #[test]
+    fn the_named_scale_thins_under_the_rungs_of_the_ladder() {
+        assert_eq!(
+            Scale::Named.tiers(),
+            ["basic", "local", "regions", "what-if-1", "what-if-2"]
+        );
+        for pair in RUNGS.windows(2) {
+            assert!(pair[1].cap.includes(pair[0].cap) && pair[0].cap != pair[1].cap);
+        }
+        for scale in Scale::ALL {
+            assert_eq!(Scale::from_id(scale.id()), Some(scale));
+        }
+        assert_eq!(Scale::from_id("depth"), None);
+
+        let rows = run(&plan(2), &everything(Scale::Named), &|_, _| {});
+        assert_eq!(rows.len(), 6 * (5 * 5 + 1));
+        let rung_index = |id: &str| RUNGS.iter().position(|r| r.id == id).expect("a rung");
+        let mut beyond_basic = 0;
+        for row in &rows {
+            let name = format!("{} {} board {}", row.config, row.target, row.board);
+            assert_eq!(row.scale, "named", "{name}");
+            assert!(row.unique, "{name}");
+            let (target, tier) = (rung_index(&row.target), rung_index(&row.tier));
+            assert!(tier <= target, "{name}");
+            assert_eq!(row.exact, tier == target, "{name}");
+            // The tier is the strictest rung whose techniques solve the
+            // puzzle, and the cheapest-first trace finds the same rung.
+            let named = row.named.as_ref().expect("the puzzle in named techniques");
+            assert_eq!(named.rung(), Some(tier), "{name}");
+            let above = named.steps_where(|t| !RUNGS[tier].cap.contains(t));
+            assert_eq!(above, 0, "{name}: a step above the tier");
+            beyond_basic += usize::from(row.exact && tier > 0);
+        }
+        assert!(beyond_basic > 0);
+
+        // The boards are those of the agnostic scale, the puzzles are not
+        // tied to them: the seeds of the two scales differ.
+        let agnostic = run(&plan(2), &everything(Scale::Agnostic), &|_, _| {});
+        assert_eq!(agnostic.len(), rows.len());
+        assert!(
+            rows.iter()
+                .zip(&agnostic)
+                .all(|(a, b)| (a.n, a.holes, a.board, &a.config)
+                    == (b.n, b.holes, b.board, &b.config))
+        );
+    }
+
+    #[test]
+    fn rows_of_the_first_studies_are_still_read() {
+        let mut row = run(&plan(1), &everything(Scale::Named), &|_, _| {}).swap_remove(0);
+        let mut value = serde_json::to_value(&row).expect("a row");
+        let fields = value.as_object_mut().expect("an object");
+        assert!(fields.remove("scale").is_some());
+        assert!(fields.remove("named").is_some());
+        let old: Row = serde_json::from_value(value).expect("a row without the new fields");
+        row.scale = "agnostic".into();
+        row.named = None;
+        assert_eq!(old, row);
     }
 
     #[test]
@@ -427,6 +683,6 @@ mod tests {
             cells: vec![(6, 1)],
             ..plan(1)
         };
-        assert!(run(&lonely, &configs(&VariantId::ALL, &Tier::ALL), &|_, _| {}).is_empty());
+        assert!(run(&lonely, &everything(Scale::Agnostic), &|_, _| {}).is_empty());
     }
 }

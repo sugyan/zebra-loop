@@ -9,7 +9,9 @@ mod verify;
 
 use std::process::ExitCode;
 
-use lab_variants::{Tier, VariantId};
+use lab_variants::VariantId;
+
+use crate::study::Scale;
 
 const USAGE: &str = "\
 usage:
@@ -29,12 +31,15 @@ usage:
   after a lone -- is taken as a file name.
 
   lab study [--seed N] [--sizes LIST] [--holes LIST] [--boards N]
-            [--variants LIST] [--tiers LIST] [--attempts N] [--threads N]
-            [--out FILE]
+            [--variants LIST] [--scale NAME] [--tiers LIST] [--attempts N]
+            [--threads N] [--out FILE]
       Makes one puzzle per tier for every variant from the same boards and
       writes one JSON line per puzzle (to FILE, or to the standard output).
-      The defaults are sizes 6,8 with 0 and 2 blocked cells, 20 boards each,
-      and the tiers easy, medium, hard, expert, minimal.
+      The defaults are sizes 6,8 with 0 and 2 blocked cells and 20 boards
+      each. The scale gives the tiers: agnostic (the default) has easy,
+      medium, hard, expert, minimal, which are what-ifs by depth; named has
+      basic, local, regions, what-if-1, what-if-2, which are the rungs of
+      the ladder of named techniques. Without --tiers every tier is made.
 
   lab report FILE... [--out FILE]
       Turns the lines of one or more runs of lab study into Markdown tables.
@@ -171,17 +176,29 @@ fn variants_of(list: Option<&str>) -> Result<Vec<VariantId>, String> {
     Ok(variants)
 }
 
-fn tiers_of(list: Option<&str>) -> Result<Vec<Tier>, String> {
+fn scale_of(name: Option<&str>) -> Result<Scale, String> {
+    let Some(name) = name else {
+        return Ok(Scale::Agnostic);
+    };
+    Scale::from_id(name.trim()).ok_or_else(|| format!("unknown scale '{name}'"))
+}
+
+/// A choice of the tiers of a scale, as indexes into [`Scale::tiers`].
+fn tiers_of(scale: Scale, list: Option<&str>) -> Result<Vec<usize>, String> {
+    let all = scale.tiers();
     let Some(list) = list else {
-        return Ok(Tier::ALL.to_vec());
+        return Ok((0..all.len()).collect());
     };
     let mut tiers = Vec::new();
     for name in list.split(',') {
         let name = name.trim();
-        let tier = Tier::ALL
-            .into_iter()
-            .find(|t| t.id() == name)
-            .ok_or_else(|| format!("unknown tier '{name}'"))?;
+        let tier = all.iter().position(|&id| id == name).ok_or_else(|| {
+            format!(
+                "unknown tier '{name}': the {} scale has {}",
+                scale.id(),
+                all.join(", ")
+            )
+        })?;
         if tiers.contains(&tier) {
             return Err(format!("the tier {name} is listed twice"));
         }
@@ -295,7 +312,8 @@ fn numbers(args: &Args, name: &str, default: &[usize]) -> Result<Vec<usize>, Str
 
 fn cmd_study(args: &[String]) -> Result<ExitCode, Failure> {
     let known = [
-        "seed", "sizes", "holes", "boards", "variants", "tiers", "attempts", "threads", "out",
+        "seed", "sizes", "holes", "boards", "variants", "scale", "tiers", "attempts", "threads",
+        "out",
     ];
     let args = Args::parse(args, &known)?;
     if let Some(extra) = args.rest.first() {
@@ -327,9 +345,11 @@ fn cmd_study(args: &[String]) -> Result<ExitCode, Failure> {
     if plan.boards == 0 || plan.attempts == 0 || plan.threads == 0 {
         return Err("--boards, --attempts and --threads must be at least 1".into());
     }
+    let scale = scale_of(args.get("scale"))?;
     let configs = study::configs(
+        scale,
         &variants_of(args.get("variants"))?,
-        &tiers_of(args.get("tiers"))?,
+        &tiers_of(scale, args.get("tiers"))?,
     );
     let rows = study::run(&plan, &configs, &|done, total| {
         if done % 10 == 0 || done == total {
@@ -453,12 +473,19 @@ mod tests {
         );
         assert!(variants_of(Some("walls,walls")).is_err());
         assert!(variants_of(Some("")).is_err());
-        assert_eq!(tiers_of(None), Ok(Tier::ALL.to_vec()));
+        assert_eq!(tiers_of(Scale::Agnostic, None), Ok(vec![0, 1, 2, 3, 4]));
+        assert_eq!(tiers_of(Scale::Agnostic, Some("hard,easy")), Ok(vec![2, 0]));
+        assert!(tiers_of(Scale::Agnostic, Some("hard,hard")).is_err());
+        assert!(tiers_of(Scale::Agnostic, Some("harder")).is_err());
+        // Each scale has its own tiers.
         assert_eq!(
-            tiers_of(Some("hard,easy")),
-            Ok(vec![Tier::Hard, Tier::Easy])
+            tiers_of(Scale::Named, Some("regions, basic")),
+            Ok(vec![2, 0])
         );
-        assert!(tiers_of(Some("hard,hard")).is_err());
-        assert!(tiers_of(Some("harder")).is_err());
+        assert!(tiers_of(Scale::Named, Some("hard")).is_err());
+        assert!(tiers_of(Scale::Agnostic, Some("regions")).is_err());
+        assert_eq!(scale_of(None), Ok(Scale::Agnostic));
+        assert_eq!(scale_of(Some("named")), Ok(Scale::Named));
+        assert!(scale_of(Some("depth")).is_err());
     }
 }

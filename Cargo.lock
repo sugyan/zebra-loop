@@ -15,6 +15,7 @@ dependencies = [
  "lab-core",
  "lab-engine",
  "lab-frontier",
+ "lab-rate",
  "lab-variants",
  "serde",
  "serde_json",
