@@ -12,3 +12,6 @@ workspace = true
 
 [dependencies]
 lab-core.workspace = true
+
+[dev-dependencies]
+lab-frontier.workspace = true
