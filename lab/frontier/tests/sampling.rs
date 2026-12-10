@@ -370,6 +370,22 @@ fn solved_boards_repeat_with_the_seed() {
     assert_eq!(lp, Loop::from_ascii(golden).unwrap());
 }
 
+/// Without blocked cells nothing random goes into the blocked set, so a solved
+/// board is one draw from the table of the open board.
+#[test]
+fn solved_boards_without_blocked_cells_are_draws_from_the_open_table() {
+    for n in [2, 4, 6, 8] {
+        let table = LoopTable::new(&Board::open(n));
+        for seed in 0..10 {
+            let (mut direct, mut kept) = (Rng64::new(seed), Rng64::new(seed));
+            let lp = sample_board(n, 0, &mut direct).expect("an even open board has loops");
+            assert_eq!(Some(lp), table.sample(&mut kept), "n {n}, seed {seed}");
+            // Both ways have used the generator equally.
+            assert_eq!(direct.next_u64(), kept.next_u64());
+        }
+    }
+}
+
 /// Blocked sets that pass the plausibility test but have no loop are redrawn, and
 /// the other sets stay equally likely.
 #[test]

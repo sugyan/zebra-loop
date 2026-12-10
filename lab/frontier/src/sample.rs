@@ -99,6 +99,11 @@ fn open_cells_are_plausible(grid: Grid, blocked: &[bool]) -> bool {
 /// is every loop on the chosen set. To draw many loops on one board, build a
 /// [`LoopTable`] once and call [`LoopTable::sample`] instead.
 ///
+/// Every call builds the table of the board it draws. With `k == 0` no random
+/// number goes into the blocked cells, so the result is exactly what
+/// [`LoopTable::sample`] returns for the table of the open board and the same
+/// generator; a caller that draws many open boards can keep that table.
+///
 /// Returns `None` where [`sample_blocked`] does, and also if a large fixed number
 /// of blocked sets in a row have no loop.
 ///
