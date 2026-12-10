@@ -21,6 +21,7 @@ import { fixtures } from "./fixtures.mjs";
 import { Session, checks, loadPlaywright } from "./harness.mjs";
 
 import "./check-data.mjs";
+import "./check-render.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PLAYER = dirname(HERE);
