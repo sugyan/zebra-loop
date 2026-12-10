@@ -13,7 +13,9 @@ use lab_core::Puzzle;
 use lab_engine::{Contradiction, Mark, Outcome, Rules, State, propagate};
 
 use crate::board::{Topo, direction_flags, marks_of};
-use crate::labels::{BASE, CORNER_AUDIT_RULES, FLOW_RULES, INSIDE_OUTSIDE_RULES, Labels};
+use crate::labels::{
+    BASE, CORNER_AUDIT_RULES, FLOW_RULES, INSIDE_OUTSIDE_RULES, Labels, close_labels,
+};
 use crate::ladder::{Cap, LADDER, Technique};
 use crate::region::Regions;
 use crate::solver::{is_directed, trace, trace_from};
@@ -319,14 +321,23 @@ pub fn solvable_from(puzzle: &Puzzle, marks: &[Mark], cap: impl Into<Cap>) -> bo
 }
 
 /// The marks that the techniques of `cap` reach from the givens: the final
-/// marks of `trace(puzzle, cap)`, one per side. `None` if they run into a
+/// marks of `trace(puzzle, cap)`, one per side. `None` if the trace ends in a
 /// contradiction, which only happens for a puzzle without a solution.
 pub fn closure(puzzle: &Puzzle, cap: impl Into<Cap>) -> Option<Vec<Mark>> {
     let cap = cap.into();
     match Plan::of(cap, is_directed(puzzle)) {
         Some(plan) => with_workspace(puzzle, |workspace| {
             let consistent = workspace.close(&plan).is_ok()
-                && (!workspace.state.is_decided() || workspace.is_solved());
+                && if workspace.state.is_decided() {
+                    workspace.is_solved()
+                } else {
+                    // A trace that stops here has closed the labels for
+                    // "corner-audit" or a technique that builds on it. That
+                    // evaluates every rule of the base set, and so it also
+                    // sees what contradicts a technique the cap leaves out.
+                    !cap.contains(Technique::CornerAudit)
+                        || close_labels(&mut workspace.state, BASE) != Outcome::Contradiction
+                };
             consistent.then(|| marks_of(&workspace.state))
         }),
         None => {

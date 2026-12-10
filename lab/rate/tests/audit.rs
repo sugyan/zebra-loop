@@ -587,21 +587,17 @@ fn check_consistency(puzzle: &Puzzle, solutions: &[&Loop], rng: &mut Rng64, rand
             assert_eq!(solutions.len(), 1, "{cap:?} solves {}", context());
         }
         // The bulk path reaches the marks of the trace, and sees a
-        // contradiction where the trace sees one.
+        // contradiction exactly where the trace sees one: under every cap,
+        // and also where there is no solution and anything may be derived.
         let reached = (result.outcome != Outcome::Contradiction).then_some(&result.marks);
+        assert_eq!(
+            closure(puzzle, cap).as_ref(),
+            reached,
+            "closure and trace disagree under {cap:?} on {}",
+            context()
+        );
         if solutions.is_empty() {
             assert!(!result.solved);
-            // Where there is no solution anything may be derived, and only
-            // the ladder positions and the presets are known to derive the
-            // same on both paths.
-            if index < LADDER.len() + PRESETS.len() {
-                assert_eq!(
-                    closure(puzzle, cap).as_ref(),
-                    reached,
-                    "closure and trace disagree under {cap:?} on {}",
-                    context()
-                );
-            }
         } else {
             // A puzzle with a solution: no contradiction and only marks that
             // hold in every solution.
@@ -614,12 +610,6 @@ fn check_consistency(puzzle: &Puzzle, solutions: &[&Loop], rng: &mut Rng64, rand
             for solution in solutions {
                 assert!(agrees(solution, &result.marks), "{cap:?} on {}", context());
             }
-            assert_eq!(
-                closure(puzzle, cap).as_ref(),
-                reached,
-                "closure and trace disagree under {cap:?} on {}",
-                context()
-            );
         }
         for step in &result.steps {
             assert!(cap.contains(step.technique), "{cap:?} on {}", context());
@@ -1358,6 +1348,44 @@ fn a_puzzle_decided_by_its_givens_has_the_first_rating() {
     assert_eq!(result.highest, None);
     assert_eq!(rating(&puzzle), Some(LADDER[0].technique));
     assert!(solvable(&puzzle, Cap::NONE));
+}
+
+/// The bookkeeping of a trace for "corner-audit" also notices what
+/// contradicts a technique that the cap leaves out, here a number that no
+/// loop can meet under a cap without "count". `closure` promises the end of
+/// the trace, so it has to report the same.
+#[test]
+fn the_bulk_path_sees_the_contradictions_of_a_trace_under_any_cap() {
+    let mut puzzle = Puzzle::new(4, vec![false; 16]);
+    // A point on the frame has a single side.
+    let point = puzzle.grid().point(2, 4);
+    puzzle.clues.push(Clue::Post { point, n: 3 });
+    assert!(
+        loops_of(4, &puzzle.blocked)
+            .iter()
+            .all(|lp| !lp.satisfies_all(&puzzle))
+    );
+    let cells = Cap::through(Technique::TwoExits);
+    for cap in [
+        cells.with(Technique::CornerAudit),
+        cells.with(Technique::CornerAudit).with(Technique::Count),
+        cells.with(Technique::BlockPatterns),
+        Cap::through(Technique::CornerAudit),
+    ] {
+        assert_eq!(
+            trace(&puzzle, cap).outcome,
+            Outcome::Contradiction,
+            "{cap:?}"
+        );
+        assert_eq!(closure(&puzzle, cap), None, "{cap:?}");
+        assert!(!solvable(&puzzle, cap), "{cap:?}");
+    }
+    // No technique of these caps looks at the number, in a trace or in bulk.
+    for cap in [cells, cells.with(Technique::InsideOutside)] {
+        let result = trace(&puzzle, cap);
+        assert_eq!(result.outcome, Outcome::Stuck, "{cap:?}");
+        assert_eq!(closure(&puzzle, cap), Some(result.marks), "{cap:?}");
+    }
 }
 
 // ----- display strings -----
