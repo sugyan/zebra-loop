@@ -1,7 +1,7 @@
 //! Loop counts that are known independently of this crate.
 
 use lab_core::Grid;
-use lab_frontier::{Board, count_loops, count_loops_with_stats};
+use lab_frontier::{Board, ScanStats, count_loops, count_loops_with_stats};
 
 /// An `n`×`n` board on which only a `rows`×`cols` rectangle is open, with its top
 /// left cell at `(top, left)`.
@@ -124,4 +124,27 @@ fn statistics_describe_the_scan() {
     // A board that is rejected before the scan starts.
     let (count, stats) = count_loops_with_stats(&Board::with_blocked(2, vec![true; 4]));
     assert_eq!((count, stats.layers, stats.total_states), (0, 0, 0));
+}
+
+/// The size of the automaton of an open board: the largest number of distinct
+/// frontier states in front of one cell and their sum over all cells. Every
+/// row-major frontier scan that pairs up the path ends finds these numbers.
+#[test]
+fn statistics_of_open_boards() {
+    let known: [(usize, usize, u64); 5] = [
+        (2, 1, 4),
+        (4, 11, 77),
+        (6, 59, 1119),
+        (8, 341, 12_852),
+        (10, 2120, 134_010),
+    ];
+    for (n, peak_states, total_states) in known {
+        let (_, stats) = count_loops_with_stats(&Board::open(n));
+        let expected = ScanStats {
+            layers: n * n,
+            peak_states,
+            total_states,
+        };
+        assert_eq!(stats, expected, "{n}x{n}");
+    }
 }
