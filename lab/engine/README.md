@@ -87,6 +87,14 @@ sides, `Line` first, so results and node counts are reproducible. `is_unique` as
 for two solutions. `solve_random` makes the same search with random choices and
 restarts; it is a source of varied solved boards, not a uniform sampler.
 
+Propagation is local, so a wrong choice can leave one part of the board without a
+solution while the search goes through everything the rest of the board allows. One
+12×12 puzzle that single what-ifs solve in 20 ms kept the plain search busy for
+minutes. The search therefore counts its dead ends since the last solution, and
+while there are `PATIENCE` (256) or more of them it also *probes* every node: each
+`Unknown` side is tried with either mark, and a mark that propagation refutes gives
+the side the other one. With that the same puzzle takes 1151 nodes and 20 ms.
+
 A loop alternates between the two checkerboard colours, so a board whose open cells
 are not half of each colour has none. Propagation does not see that and a search
 would take exponential time to prove it; both searches reject such a board at once.

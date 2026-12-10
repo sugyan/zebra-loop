@@ -4,7 +4,7 @@ use lab_core::{Loop, Puzzle, Rng64, SideId};
 
 use crate::propagate::propagate;
 use crate::rules::Rules;
-use crate::state::{Mark, NONE, State};
+use crate::state::{Contradiction, Mark, NONE, State};
 
 /// The result of [`solve`].
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -15,6 +15,9 @@ pub struct Solutions {
     pub nodes: u64,
 }
 
+/// Dead ends in a row after which [`solve`] starts to probe.
+pub const PATIENCE: u32 = 256;
+
 /// Finds up to `limit` solutions of `puzzle`.
 ///
 /// Depth-first search over side marks. Every node is propagated with
@@ -24,9 +27,21 @@ pub struct Solutions {
 /// lowest `Unknown` side of the cell with the fewest `Unknown` sides (the
 /// lowest such cell), trying `Line` before `Cross`.
 ///
+/// Propagation looks at one cell, counter or side at a time, so a wrong
+/// choice can leave a part of the board without a solution and go unnoticed
+/// while the search runs through everything the rest of the board allows. The
+/// search therefore counts its *dead ends* (abandoned nodes and rejected
+/// leaves) since the last solution, or since the start. While that count is
+/// [`PATIENCE`] or more, every node is also *probed*: each `Unknown` side is
+/// tried with either mark, and a mark that propagation refutes gives the side
+/// the other one, until nothing more comes of it. A probed node costs as much
+/// as hundreds of plain ones and is worth it only where the plain search gets
+/// nowhere.
+///
 /// The search is complete and exact for every mix of clues: with a `limit`
 /// above the number of solutions it returns every solution once, and it never
-/// returns anything else. The order of the solutions is deterministic.
+/// returns anything else. The order of the solutions is deterministic, and a
+/// smaller `limit` returns the first solutions of a larger one.
 ///
 /// Two kinds of board are settled before the search. Neither has a solution,
 /// propagation does not see it, and the search would need time exponential in
@@ -47,7 +62,12 @@ pub fn solve(puzzle: &Puzzle, limit: usize) -> Solutions {
     if limit > 0 {
         let mut state = State::new(puzzle);
         if colours_balance(&state) && !comes_apart(&mut state) {
-            search(&mut state, limit, &mut found);
+            let mut hunt = Hunt {
+                limit,
+                found: &mut found,
+                barren: 0,
+            };
+            search(&mut state, &mut hunt);
         }
     }
     found
@@ -113,22 +133,67 @@ pub fn is_unique(puzzle: &Puzzle) -> bool {
     solve(puzzle, 2).loops.len() == 1
 }
 
-fn search(state: &mut State, limit: usize, found: &mut Solutions) {
-    found.nodes += 1;
-    if propagate(state, Rules::ALL).is_err() {
+/// The bookkeeping of one call of [`solve`].
+struct Hunt<'a> {
+    limit: usize,
+    found: &'a mut Solutions,
+    /// Dead ends since the last solution, or since the start.
+    barren: u32,
+}
+
+fn search(state: &mut State, hunt: &mut Hunt<'_>) {
+    hunt.found.nodes += 1;
+    let probing = hunt.barren >= PATIENCE;
+    if propagate(state, Rules::ALL).is_err() || (probing && probe(state).is_err()) {
+        hunt.barren = hunt.barren.saturating_add(1);
         return;
     }
     let Some(side) = branch_side(state) else {
-        found.loops.extend(state.to_loop());
+        match state.to_loop() {
+            Some(lp) => {
+                hunt.found.loops.push(lp);
+                hunt.barren = 0;
+            }
+            None => hunt.barren = hunt.barren.saturating_add(1),
+        }
         return;
     };
     for mark in [Mark::Line, Mark::Cross] {
         let checkpoint = state.checkpoint();
         state.set(side, mark);
-        search(state, limit, found);
+        search(state, hunt);
         state.rollback(checkpoint);
-        if found.loops.len() >= limit {
+        if hunt.found.loops.len() >= hunt.limit {
             return;
+        }
+    }
+}
+
+/// Closes a propagated state under single what-ifs: an `Unknown` side takes a
+/// mark as soon as propagation refutes the other one. The sides are visited in
+/// ascending order, `Line` before `Cross`, over and over until a whole pass
+/// changes nothing. The state is then a fixpoint of propagation again.
+fn probe(state: &mut State) -> Result<(), Contradiction> {
+    loop {
+        let mut changed = false;
+        for side in 0..state.n_sides() {
+            for mark in [Mark::Line, Mark::Cross] {
+                if state.marks[side] != Mark::Unknown {
+                    break;
+                }
+                let checkpoint = state.checkpoint();
+                state.set(side, mark);
+                let refuted = propagate(state, Rules::ALL).is_err();
+                state.rollback(checkpoint);
+                if refuted {
+                    state.set(side, mark.opposite());
+                    propagate(state, Rules::ALL)?;
+                    changed = true;
+                }
+            }
+        }
+        if !changed {
+            return Ok(());
         }
     }
 }

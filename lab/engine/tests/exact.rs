@@ -5,7 +5,9 @@ mod common;
 
 use common::*;
 use lab_core::{Clue, Dir, Loop, MAX_N, Puzzle, Rng64};
-use lab_engine::{Mark, Rules, State, is_unique, propagate, solve, solve_random};
+use lab_engine::{
+    Contradiction, Mark, PATIENCE, Rules, State, is_unique, propagate, solve, solve_random,
+};
 
 /// Asserts that the solver finds exactly the loops of `all` that satisfy the
 /// puzzle, each once, and returns how many there are.
@@ -329,12 +331,56 @@ fn decided_states_pass_all_rules_exactly_when_they_solve() {
     assert!(accepted > 300);
 }
 
+/// Probing as documented, written against the public state API: every
+/// `Unknown` side in ascending order, `Line` before `Cross`; a mark that
+/// propagation refutes gives the side the other one; again until a pass
+/// changes nothing.
+fn reference_probe(state: &mut State) -> Result<(), Contradiction> {
+    loop {
+        let mut changed = false;
+        for side in 0..state.grid().n_sides() {
+            for mark in [Mark::Line, Mark::Cross] {
+                if state.mark(side) != Mark::Unknown {
+                    break;
+                }
+                let checkpoint = state.checkpoint();
+                state.set(side, mark);
+                let refuted = propagate(state, Rules::ALL).is_err();
+                state.rollback(checkpoint);
+                if refuted {
+                    state.set(side, mark.opposite());
+                    propagate(state, Rules::ALL)?;
+                    changed = true;
+                }
+            }
+        }
+        if !changed {
+            return Ok(());
+        }
+    }
+}
+
+/// What the reference search has seen so far.
+#[derive(Default)]
+struct Seen {
+    loops: Vec<Loop>,
+    nodes: u64,
+    /// Nodes that were probed.
+    probed: u64,
+    /// Dead ends since the last solution.
+    barren: u32,
+}
+
 /// The search as documented, written against the public state API: propagate
-/// with every preset rule, branch on the lowest `Unknown` side of the lowest
-/// cell with the fewest `Unknown` sides, `Line` first.
-fn reference_search(state: &mut State, loops: &mut Vec<Loop>, nodes: &mut u64) {
-    *nodes += 1;
-    if propagate(state, Rules::ALL).is_err() {
+/// with every preset rule, and probe as well after `PATIENCE` dead ends in a
+/// row; branch on the lowest `Unknown` side of the lowest cell with the fewest
+/// `Unknown` sides, `Line` first.
+fn reference_search(state: &mut State, seen: &mut Seen) {
+    seen.nodes += 1;
+    let probing = seen.barren >= PATIENCE;
+    seen.probed += u64::from(probing);
+    if propagate(state, Rules::ALL).is_err() || (probing && reference_probe(state).is_err()) {
+        seen.barren += 1;
         return;
     }
     let grid = state.grid();
@@ -342,7 +388,13 @@ fn reference_search(state: &mut State, loops: &mut Vec<Loop>, nodes: &mut u64) {
         .filter(|&cell| state.cell_unknown(cell) > 0)
         .min_by_key(|&cell| (state.cell_unknown(cell), cell));
     let Some(cell) = cell else {
-        loops.extend(state.to_loop());
+        match state.to_loop() {
+            Some(lp) => {
+                seen.loops.push(lp);
+                seen.barren = 0;
+            }
+            None => seen.barren += 1,
+        }
         return;
     };
     let side = grid
@@ -355,9 +407,28 @@ fn reference_search(state: &mut State, loops: &mut Vec<Loop>, nodes: &mut u64) {
     for mark in [Mark::Line, Mark::Cross] {
         let checkpoint = state.checkpoint();
         state.set(side, mark);
-        reference_search(state, loops, nodes);
+        reference_search(state, seen);
         state.rollback(checkpoint);
     }
+}
+
+/// A 12x12 puzzle of walls and one-way sides with one solution, which single
+/// what-ifs find at once and on which a search without probing does not come
+/// to an end: it was still running after two minutes.
+fn a_board_that_needs_probing() -> Puzzle {
+    let walls = [85, 104, 156, 220];
+    let forward = [
+        15, 18, 37, 51, 59, 64, 81, 100, 105, 106, 147, 176, 190, 195, 199, 226, 232, 241, 243,
+        246, 256, 259,
+    ];
+    let backward = [
+        12, 20, 29, 31, 56, 67, 95, 111, 140, 152, 171, 174, 193, 194, 198, 202, 206, 219, 250, 257,
+    ];
+    let mut clues: Vec<Clue> = walls.iter().map(|&side| Clue::Wall { side }).collect();
+    for (sides, forward) in [(&forward[..], true), (&backward[..], false)] {
+        clues.extend(sides.iter().map(|&side| Clue::OneWay { side, forward }));
+    }
+    with_clues(&board(12, &[]), clues)
 }
 
 #[test]
@@ -376,20 +447,41 @@ fn the_search_visits_nodes_in_the_documented_order() {
         }
         puzzles.push(with_clues(&base, clues));
     }
-    let mut branching = 0;
+    puzzles.push(a_board_that_needs_probing());
+    let (mut branching, mut probing) = (0, 0);
     for puzzle in &puzzles {
-        let (mut loops, mut nodes) = (Vec::new(), 0);
-        reference_search(&mut State::new(puzzle), &mut loops, &mut nodes);
+        let mut seen = Seen::default();
+        reference_search(&mut State::new(puzzle), &mut seen);
         let found = solve(puzzle, usize::MAX);
-        assert_eq!(found.loops, loops, "{puzzle:?}");
-        assert_eq!(found.nodes, nodes, "{puzzle:?}");
-        branching += usize::from(nodes > 1);
+        assert_eq!(found.loops, seen.loops, "{puzzle:?}");
+        assert_eq!(found.nodes, seen.nodes, "{puzzle:?}");
+        branching += usize::from(seen.nodes > 1);
+        probing += usize::from(seen.probed > 0);
     }
     assert!(branching > 20, "only {branching} puzzles needed a search");
+    assert!(probing > 0, "no puzzle was probed");
     // The node counts of the open boards are pinned: a change means that the
     // preset rules no longer derive what they did.
     assert_eq!(solve(&puzzles[0], usize::MAX).nodes, 11);
     assert_eq!(solve(&puzzles[1], usize::MAX).nodes, 2143);
+}
+
+#[test]
+fn a_search_that_gets_nowhere_starts_to_probe() {
+    let puzzle = a_board_that_needs_probing();
+    let found = solve(&puzzle, 2);
+    assert_eq!(found.loops.len(), 1);
+    assert!(found.loops[0].satisfies_all(&puzzle));
+    assert!(is_unique(&puzzle));
+    // More dead ends than the search has patience for, twice (before the
+    // solution and after it), and then not many more nodes: the plain search
+    // was given up after millions of them.
+    assert!(
+        found.nodes > 2 * u64::from(PATIENCE),
+        "{} nodes",
+        found.nodes
+    );
+    assert!(found.nodes < 10_000, "{} nodes", found.nodes);
 }
 
 #[test]
