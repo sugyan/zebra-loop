@@ -31,8 +31,9 @@ pub fn sample_blocked(n: usize, k: usize, rng: &mut Rng64) -> Option<Vec<bool>> 
     let grid = Grid::new(n);
     let cells = grid.n_cells();
     // A loop alternates between dark and light cells. An even board has as many
-    // dark as light cells, an odd board has one more dark cell.
-    if k % 2 != n % 2 || k + 4 > cells {
+    // dark as light cells, an odd board has one more dark cell. A board has at
+    // least four cells, so the subtraction cannot wrap, whatever `k` is.
+    if k % 2 != n % 2 || k > cells - 4 {
         return None;
     }
     let (mut dark, mut light): (Vec<CellId>, Vec<CellId>) =

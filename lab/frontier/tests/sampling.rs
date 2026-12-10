@@ -214,6 +214,34 @@ fn blocked_cells_follow_the_parity_of_the_board() {
     assert_eq!(sample_blocked(8, 0, &mut rng), Some(vec![false; 64]));
 }
 
+/// A request for more blocked cells than the board has cells is refused like any
+/// other that leaves fewer than four cells open, however large the number is.
+#[test]
+fn more_blocked_cells_than_cells_are_refused() {
+    let mut rng = Rng64::new(4);
+    let untouched = rng.clone().next_u64();
+    for n in [2, 3, 4, 5, 16] {
+        let cells = n * n;
+        // Of each pair of neighbouring numbers, one has the parity of the board.
+        for k in [
+            cells - 3,
+            cells - 2,
+            cells,
+            cells + 1,
+            usize::MAX - 5,
+            usize::MAX - 4,
+            usize::MAX - 3,
+            usize::MAX - 2,
+            usize::MAX - 1,
+            usize::MAX,
+        ] {
+            assert_eq!(sample_blocked(n, k, &mut rng), None, "n {n}, k {k}");
+            assert_eq!(sample_board(n, k, &mut rng), None, "n {n}, k {k}");
+        }
+    }
+    assert_eq!(rng.next_u64(), untouched);
+}
+
 #[test]
 fn every_plausible_blocked_set_is_equally_likely() {
     for (n, k, seed) in [(3, 1, 1), (4, 2, 2), (5, 3, 3)] {
