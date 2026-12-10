@@ -26,7 +26,8 @@ node lab/player/build.mjs lab/player/demo-samples.json dist/demo.html
 
 The result is standalone: open it from the file system or put it on any static
 host. `player.html` itself only says that it has to be built. A fragment selects
-the sample to start with, as in `demo.html#demo-posts-6`.
+a sample, as in `demo.html#demo-posts-6`, when the page loads and when a link
+changes the fragment of the open page; the address follows the puzzle selector.
 
 The page checks the samples when it loads. A sample it cannot use is left out and
 listed at the bottom of the page with the reason; if nothing is usable, the page
@@ -40,6 +41,11 @@ print next to the sample's id.
 
 The page shows the rule sentences of the current variant (Japanese by default,
 `JA`/`EN` switches the language), the board, and below or beside it the controls.
+
+On a phone the board takes the full width of the screen. In a wider window it is
+at most about 640 px wide with cells of at most 80 px, so a 6×6 board is 480 px
+wide and a 10×10 board about 600 px. In a window of 700 px and more the board
+also shrinks, down to 40 px per cell, to keep the whole page in view.
 
 | Input | Effect |
 |---|---|
