@@ -124,7 +124,8 @@ impl Draft {
 /// the puzzle, and returns the number of slots that changed.
 ///
 /// For each slot the options of a higher level than the current one are tried
-/// from the weakest upwards (within one level in list order) and the first
+/// from the end of the list towards the current one, that is from the weakest
+/// level upwards and within one level the later option first, and the first
 /// accepted one is kept. If `ok` is monotone (a puzzle with stronger clues and
 /// the same solution is accepted whenever the weaker one is) one pass leaves a
 /// draft in which no single slot can be weakened any further.
@@ -194,6 +195,26 @@ mod tests {
         assert_eq!(draft.n_clues(), 2);
         // A second pass finds nothing more.
         assert_eq!(reduce(&mut draft, &[0, 1, 2], &mut ok), 0);
+    }
+
+    #[test]
+    fn reduce_tries_the_later_option_of_a_level_first() {
+        let slots = vec![Slot::with_levels([
+            (0, wall(1)),
+            (1, wall(2)),
+            (1, wall(3)),
+        ])];
+        let mut draft = Draft::new(3, vec![false; 9], slots);
+        let mut tried = Vec::new();
+        let mut ok = |p: &Puzzle| {
+            tried.push(p.clues.clone());
+            p.clues.contains(&wall(2)) || p.clues.contains(&wall(3))
+        };
+        assert_eq!(reduce(&mut draft, &[0], &mut ok), 1);
+        assert_eq!(draft.puzzle().clues, [wall(3)]);
+        // No clue at all first, then the later of the two walls of level 1;
+        // the earlier one is never tried.
+        assert_eq!(tried, [vec![], vec![wall(3)]]);
     }
 
     #[test]
