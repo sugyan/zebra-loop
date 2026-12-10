@@ -272,6 +272,54 @@ fn open_boards() {
     }
 }
 
+/// Every board of size 2: each set of blocked cells with each of the four sides
+/// free, forbidden, forced, or forbidden and forced at once.
+#[test]
+fn every_board_of_size_2() {
+    let mut tally = Tally::default();
+    for cells in 0u32..1 << 4 {
+        for sides in 0u32..1 << 8 {
+            let blocked = (0..4).map(|cell| cells >> cell & 1 == 1).collect();
+            let mut board = Board::with_blocked(2, blocked);
+            for side in 0..4 {
+                board.forbidden[side] = sides >> (2 * side) & 1 == 1;
+                board.forced[side] = sides >> (2 * side + 1) & 1 == 1;
+            }
+            let expected: Vec<_> = loops_ignoring_forced(&board)
+                .into_iter()
+                .filter(|lines| crosses_all_forced(&board, lines))
+                .collect();
+            tally.check(&board, &expected);
+        }
+    }
+    // The ring on the open board is the only loop. Any of its sides may be forced,
+    // none may be forbidden.
+    assert_eq!(
+        (tally.boards, tally.with_loops, tally.loops),
+        (4096, 16, 16)
+    );
+}
+
+/// Every set of blocked cells on the boards of size 3 and 4.
+#[test]
+fn every_set_of_blocked_cells_on_small_boards() {
+    // On 3×3 the sets with a loop leave a ring, the board without one corner, a
+    // 2×3 block or a 2×2 block open, each with one loop.
+    for (n, with_loops, loops) in [(3, 13, 13), (4, 196, 213)] {
+        let mut tally = Tally::default();
+        for cells in 0u32..1 << (n * n) {
+            let blocked = (0..n * n).map(|cell| cells >> cell & 1 == 1).collect();
+            let board = Board::with_blocked(n, blocked);
+            tally.check(&board, &loops_ignoring_forced(&board));
+        }
+        assert_eq!(
+            (tally.with_loops, tally.loops),
+            (with_loops, loops),
+            "{n}x{n}"
+        );
+    }
+}
+
 /// Wider frontiers than an open board would allow the search to handle: a band of
 /// open rows or columns in a larger board.
 #[test]
