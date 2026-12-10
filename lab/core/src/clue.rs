@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::grid::{CellId, Dir, Grid, PointId, SideId};
+use crate::grid::{CellId, Dir, Grid, MAX_N, PointId, SideId};
 
 /// One clue. Every variant under study is a mix of these on top of blocked cells.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -91,6 +91,69 @@ impl Clue {
         }
     }
 
+    /// Checks that the clue names sides, points, cells and a grid line of the
+    /// board, and that a lake or a count lists nothing twice. A clue that passes
+    /// can be handed to every function of the lab; whether a loop can satisfy
+    /// it is another matter (an arrow may point off the board, a number may be
+    /// too large).
+    pub fn validate(&self, grid: Grid) -> Result<(), String> {
+        let side_on_board = |side: SideId| {
+            if side < grid.n_sides() {
+                Ok(())
+            } else {
+                Err(format!("side {side} is not on the board"))
+            }
+        };
+        let cell_on_board = |cell: CellId| {
+            if cell < grid.n_cells() {
+                Ok(())
+            } else {
+                Err(format!("cell {cell} is not on the board"))
+            }
+        };
+        match self {
+            Clue::Wall { side } | Clue::OneWay { side, .. } => side_on_board(*side),
+            Clue::Post { point, .. } => {
+                if *point < grid.n_points() {
+                    Ok(())
+                } else {
+                    Err(format!("point {point} is not on the board"))
+                }
+            }
+            Clue::Arrow { cell, .. } => cell_on_board(*cell),
+            Clue::Count { sides, .. } => {
+                let mut seen = vec![false; grid.n_sides()];
+                for &side in sides {
+                    side_on_board(side)?;
+                    if std::mem::replace(&mut seen[side], true) {
+                        return Err(format!("side {side} is listed twice"));
+                    }
+                }
+                Ok(())
+            }
+            Clue::LineCount { index, .. } => {
+                if (1..grid.n()).contains(index) {
+                    Ok(())
+                } else {
+                    Err(format!("grid line {index} is not in 1..{}", grid.n()))
+                }
+            }
+            Clue::Lake { cells } => {
+                if cells.is_empty() || cells.len() > usize::from(u8::MAX) {
+                    return Err(format!("a lake of {} cells", cells.len()));
+                }
+                let mut seen = vec![false; grid.n_cells()];
+                for &cell in cells {
+                    cell_on_board(cell)?;
+                    if std::mem::replace(&mut seen[cell], true) {
+                        return Err(format!("cell {cell} is listed twice"));
+                    }
+                }
+                Ok(())
+            }
+        }
+    }
+
     /// For the two directed clue kinds: the side and whether a crossing must go
     /// forward. `must_cross` is true for an arrow, false for a one-way side.
     pub fn directed(&self, grid: Grid) -> Option<Directed> {
@@ -164,6 +227,30 @@ impl Puzzle {
             blocked,
             clues: Vec::new(),
         }
+    }
+
+    /// Checks that the puzzle is well-formed: a board size in `2..=MAX_N`, one
+    /// blocked flag per cell and clues that pass [`Clue::validate`]. A puzzle
+    /// built by hand or read from a file should be checked before anything
+    /// else is done with it: the other functions of the lab assume all this
+    /// and panic, or read a wrong id as another one, where it does not hold.
+    pub fn validate(&self) -> Result<(), String> {
+        if !(2..=MAX_N).contains(&self.n) {
+            return Err(format!("board size {} is not in 2..={MAX_N}", self.n));
+        }
+        if self.blocked.len() != self.n * self.n {
+            return Err(format!(
+                "{} blocked flags for {} cells",
+                self.blocked.len(),
+                self.n * self.n
+            ));
+        }
+        let grid = self.grid();
+        for (number, clue) in self.clues.iter().enumerate() {
+            clue.validate(grid)
+                .map_err(|why| format!("clue {number}: {why}"))?;
+        }
+        Ok(())
     }
 
     pub fn grid(&self) -> Grid {
@@ -254,6 +341,125 @@ mod tests {
             }
             .directed(g)
             .is_none()
+        );
+    }
+
+    #[test]
+    fn validation_names_what_is_off_the_board() {
+        let g = Grid::new(6);
+        let mut puzzle = Puzzle::new(6, vec![false; 36]);
+        let good = [
+            Clue::Wall { side: 59 },
+            Clue::OneWay {
+                side: 0,
+                forward: true,
+            },
+            Clue::Post { point: 48, n: 9 },
+            Clue::Arrow {
+                cell: 35,
+                dir: Dir::E,
+            },
+            Clue::Count {
+                sides: vec![3, 4],
+                n: 1,
+            },
+            Clue::LineCount {
+                vertical: false,
+                index: 5,
+                n: 2,
+            },
+            Clue::Lake {
+                cells: vec![0, 1, 35],
+            },
+        ];
+        puzzle.clues = good.to_vec();
+        assert_eq!(puzzle.validate(), Ok(()));
+
+        let bad = [
+            (Clue::Wall { side: 60 }, "side 60 is not on the board"),
+            (
+                Clue::OneWay {
+                    side: 61,
+                    forward: false,
+                },
+                "side 61 is not on the board",
+            ),
+            (
+                Clue::Post { point: 49, n: 0 },
+                "point 49 is not on the board",
+            ),
+            (
+                Clue::Arrow {
+                    cell: 36,
+                    dir: Dir::N,
+                },
+                "cell 36 is not on the board",
+            ),
+            (
+                Clue::Count {
+                    sides: vec![1, 60],
+                    n: 1,
+                },
+                "side 60 is not on the board",
+            ),
+            (
+                Clue::Count {
+                    sides: vec![1, 2, 1],
+                    n: 1,
+                },
+                "side 1 is listed twice",
+            ),
+            (
+                Clue::LineCount {
+                    vertical: true,
+                    index: 0,
+                    n: 2,
+                },
+                "grid line 0 is not in 1..6",
+            ),
+            (
+                Clue::LineCount {
+                    vertical: true,
+                    index: 6,
+                    n: 2,
+                },
+                "grid line 6 is not in 1..6",
+            ),
+            (Clue::Lake { cells: vec![] }, "a lake of 0 cells"),
+            (
+                Clue::Lake { cells: vec![4, 36] },
+                "cell 36 is not on the board",
+            ),
+            (
+                Clue::Lake {
+                    cells: vec![4, 5, 4],
+                },
+                "cell 4 is listed twice",
+            ),
+        ];
+        for (clue, why) in bad {
+            assert_eq!(clue.validate(g), Err(why.to_string()), "{clue:?}");
+            puzzle.clues = vec![good[0].clone(), clue];
+            assert_eq!(puzzle.validate(), Err(format!("clue 1: {why}")));
+        }
+
+        // Sizes are checked before anything is looked up on a grid.
+        for n in [0, 1, MAX_N + 1] {
+            let puzzle = Puzzle {
+                n,
+                blocked: vec![false; n * n],
+                clues: Vec::new(),
+            };
+            assert!(puzzle.validate().is_err(), "size {n}");
+        }
+        let short = Puzzle {
+            n: 6,
+            blocked: vec![false; 35],
+            clues: Vec::new(),
+        };
+        assert_eq!(
+            short.validate(),
+            Err("35 blocked flags for 36 cells".to_string())
         );
     }
 
