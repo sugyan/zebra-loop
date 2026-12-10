@@ -10,7 +10,8 @@
 //! The boards are larger than a brute-force enumeration can handle: sizes 4 to
 //! 8 by default, up to 10 in the tests that are run with `-- --ignored`. Their
 //! blocked cells are random; a few boards drawn by hand add what random cells
-//! never make: separate rooms, corridors and rings.
+//! never make: separate rooms, corridors and rings. Boards of sizes 11 to 16,
+//! the largest there is, are compared as long as their walls leave few loops.
 
 mod common;
 
@@ -841,6 +842,77 @@ fn rooms_corridors_and_rings_have_the_same_loops() {
     }
 }
 
+// ----- sizes beyond the tables -----
+
+/// On the boards of [`count_large_boards`], puzzles with more loops than this
+/// are left out: every loop takes the solver longer there, and more boards
+/// tell more than more loops of one board.
+const MAX_COUNTED_LARGE: u128 = 5_000;
+
+/// On the same boards, puzzles with more loops than this are only counted.
+const MAX_LISTED_LARGE: u128 = 500;
+
+/// Boards of sizes 11 to 16, where the loops of a board without walls are too
+/// many for a table that is built in passing: it takes 2.3 GB at size 16. The
+/// loop the walls are read from is found by the randomised search instead,
+/// and the walls are taken away only as long as the solver can count the
+/// loops they leave. Where they leave few, the loops are compared one by one,
+/// and propagation is checked against all of them.
+fn count_large_boards(sizes: RangeInclusive<usize>, boards: u64) -> Tally {
+    let mut tally = Tally::default();
+    for n in sizes {
+        for case in 0..boards {
+            let mut rng = Rng64::new(sub_seed(7600 + n as u64, case));
+            let context = format!("{n}x{n} board {case}");
+            let k = n % 2 + 2 * rng.index(3);
+            let blocked =
+                sample_blocked(n, k, &mut rng).expect("so few blocked cells are easy to place");
+            let base = Puzzle::new(n, blocked);
+            let Some(lp) = solve_random(&base, &mut rng) else {
+                // The search has been through the whole board: it has no loop.
+                assert_eq!(count_loops(&Board::from_puzzle(&base)), 0, "{context}");
+                tally.record(0);
+                continue;
+            };
+            assert_eq!(lp.validate(), Ok(()), "{context}");
+            let mut walls = wall_clues(&lp);
+            rng.shuffle(&mut walls);
+            descend(&walls, &mut rng, |walls, rng| {
+                let puzzle = with_clues(&base, walls.to_vec());
+                let board = Board::from_puzzle(&puzzle);
+                let count = count_loops(&board);
+                if count > MAX_COUNTED_LARGE {
+                    tally.skipped += 1;
+                    return false;
+                }
+                let table = LoopTable::new(&board);
+                assert_eq!(table.count(), count, "{context}");
+                if count > MAX_LISTED_LARGE {
+                    tally.record(assert_count(&puzzle, count, &context));
+                    return true;
+                }
+                let solutions = assert_same_set(&puzzle, &table, &context);
+                assert_eq!(solutions.len() as u128, count, "{context}");
+                assert!(solutions.contains(&lp), "{context}");
+                assert_sound(&puzzle, &solutions, &context);
+                assert_random_search(&puzzle, &solutions, rng, &context);
+                tally.record(solutions.len());
+                true
+            });
+        }
+    }
+    tally
+}
+
+#[test]
+fn walls_leave_the_same_loops_on_boards_up_to_16x16() {
+    let tally = count_large_boards(11..=16, 4);
+    assert!(
+        tally.compared >= 600 && tally.unique >= 250 && tally.large >= 30,
+        "{tally:?}"
+    );
+}
+
 // ----- more of the same -----
 
 #[test]
@@ -850,6 +922,16 @@ fn many_more_counts_and_sizes_up_to_10() {
     assert!(tally.compared >= 40_000 && tally.large >= 2000, "{tally:?}");
     let tally = count_boards_with_forced_sides(4..=10, 400);
     assert!(tally.compared >= 25_000 && tally.large >= 400, "{tally:?}");
+}
+
+#[test]
+#[ignore = "minutes; run with --release -- --ignored"]
+fn many_more_boards_of_sizes_11_to_16() {
+    let tally = count_large_boards(11..=16, 150);
+    assert!(
+        tally.compared >= 20_000 && tally.none >= 5 && tally.large >= 1000,
+        "{tally:?}"
+    );
 }
 
 #[test]
