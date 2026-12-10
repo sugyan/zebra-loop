@@ -205,10 +205,12 @@ pub struct Entry {
 /// The ladder, cheapest technique first. The position of a technique is its
 /// index in this table plus one.
 ///
-/// Two things have to hold for any order: [`Technique::FullCell`] comes before
-/// [`Technique::EarlyLoop`] and [`Technique::Junction`] (both rely on it for a
-/// cell that has become full), and the what-if techniques come in the order of
-/// their depths. A unit test checks both.
+/// Three things have to hold for any order: [`Technique::FullCell`] comes
+/// before [`Technique::EarlyLoop`] and [`Technique::Junction`] (both rely on it
+/// for a cell that has become full), the what-if techniques come in the order
+/// of their depths, and they are the last entries (a trace turns to the
+/// what-ifs of a cap when all its other techniques have nothing left, and
+/// tries no other technique after them). A unit test checks all three.
 pub const LADDER: [Entry; Technique::COUNT] = [
     Entry {
         technique: Technique::FullCell,
@@ -626,6 +628,13 @@ mod tests {
         assert!(
             what_ifs.windows(2).all(|pair| pair[0].1 < pair[1].1),
             "what-if techniques must come in the order of their depths"
+        );
+        // A trace looks for what-ifs once, after every other technique of the
+        // cap; a technique behind a what-if would never get its turn.
+        let last = Technique::COUNT - what_ifs.len() + 1..=Technique::COUNT;
+        assert!(
+            what_ifs.iter().map(|&(position, _)| position).eq(last),
+            "what-if techniques must be the last entries of the ladder"
         );
     }
 

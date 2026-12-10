@@ -227,7 +227,9 @@ impl Solver {
         for technique in cap.techniques() {
             if technique.what_if_depth().is_some() {
                 // The what-if techniques of a cap share one search for the
-                // shallowest what-if; its depth says whose step it is.
+                // shallowest what-if; its depth says whose step it is. They
+                // are the last entries of the ladder, so no other technique
+                // is left to try after them.
                 let bound = cap
                     .what_if_depth()
                     .expect("the cap has a what-if technique");
