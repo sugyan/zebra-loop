@@ -167,9 +167,9 @@ shape. Ids follow `lab/README.md`: cells `r * n + c`, vertical sides first, poin
       "solution": [true, false, "..."],    // per side: the loop crosses it
       "steps": [                           // optional solver trace, in order
         {
-          "technique": "basic",
+          "technique": "basic",              // text, or { "en": "...", "ja": "..." }
           "marks": [[12, "line"], [13, "cross"]],
-          "note": "optional explanation"
+          "note": "optional explanation"     // text, or { "en": "...", "ja": "..." }
         }
       ],
       "meta": { "tier": "medium", "seed": 1 }   // free-form, shown as small print

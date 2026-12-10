@@ -67,6 +67,23 @@ check("feedback: Check marks what contradicts the solution, counts it and reveal
   assert.equal(await board.count("#board .bad"), 0);
 });
 
+check("feedback: a trace with texts in two languages follows the language switch", async (session) => {
+  const en = await session.open("fixtures.html", { sample: "fx-bilingual", lang: "en" });
+  await en.press("#hint");
+  assert.equal(await en.text("#message"), "Hint [corner] A corner cell has only two sides.Press Hint again to put it on the board.");
+  await en.press("#hint");
+  // A text given in one language only is shown in both.
+  await en.press("#hint");
+  assert.ok((await en.text("#message")).startsWith("Hint [english only] 日本語だけ"), await en.text("#message"));
+
+  const ja = await session.open("fixtures.html", { sample: "fx-bilingual", lang: "ja" });
+  await ja.press("#hint");
+  assert.ok((await ja.text("#message")).startsWith("ヒント［かど］ かどのマスには辺が2つしかありません。"), await ja.text("#message"));
+  await ja.press("#hint");
+  await ja.press("#hint");
+  assert.ok((await ja.text("#message")).startsWith("ヒント［english only］ 日本語だけ"), await ja.text("#message"));
+});
+
 check("feedback: Hint highlights the next step of the trace, a second press applies it", async (session) => {
   const board = await session.open("fixtures.html", { sample: "fx-traced", lang: "en" });
   const sample = fixture(session, "fx-traced");

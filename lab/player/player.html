@@ -772,8 +772,8 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
             return [mark[0], mark[1]];
           });
           return {
-            technique: typeof step.technique === "string" ? step.technique : "",
-            note: typeof step.note === "string" ? step.note : "",
+            technique: typeof step.technique === "string" || isObject(step.technique) ? step.technique : "",
+            note: typeof step.note === "string" || isObject(step.note) ? step.note : "",
             marks,
           };
         });
@@ -1923,8 +1923,10 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
         if (extra.length) add("span", extra.join(" · "), "sub");
       }
     } else if (S.hint) {
-      add("strong", t("hintStep", S.hint.technique));
-      const body = S.hint.kind === "segment" ? t("hintSegment") : S.hint.kind === "remove" ? t("hintRemove") : S.hint.note;
+      // A step's technique and note are plain text or { en, ja }.
+      const say = (value) => bilingual(value, "")[prefs.lang];
+      add("strong", t("hintStep", say(S.hint.technique)));
+      const body = S.hint.kind === "segment" ? t("hintSegment") : S.hint.kind === "remove" ? t("hintRemove") : say(S.hint.note);
       if (body) add("span", ` ${body}`);
       add("span", t("hintAgain"), "sub");
     } else if (S.note) {

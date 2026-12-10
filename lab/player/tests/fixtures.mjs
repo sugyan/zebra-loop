@@ -64,6 +64,18 @@ export function fixtures() {
       ],
     }),
 
+    // A trace whose texts come in both languages, or in one of them only.
+    sample("fx-bilingual", "fx-plain", COMB, [], {
+      steps: [
+        {
+          technique: { en: "corner", ja: "かど" },
+          marks: [[v(0, 0), "line"], [h(0, 0), "line"]],
+          note: { en: "A corner cell has only two sides.", ja: "かどのマスには辺が2つしかありません。" },
+        },
+        { technique: { en: "english only" }, marks: [[v(3, 0), "line"]], note: { ja: "日本語だけ" } },
+      ],
+    }),
+
     // Two blocked cells, a wall on the left of (2,1) and one on the right of (3,1).
     sample(
       "fx-walls",
