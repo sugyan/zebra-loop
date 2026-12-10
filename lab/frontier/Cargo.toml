@@ -5,6 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
+description = "Rule lab: exact loop counting, unranking and uniform sampling with a frontier method."
 
 [lints]
 workspace = true
