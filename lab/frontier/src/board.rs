@@ -15,6 +15,7 @@ use lab_core::{Clue, Grid, Puzzle, SideId};
 /// panic on any other board.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Board {
+    /// The board has `n` rows and `n` columns.
     pub n: usize,
     /// Per cell: true if the loop may not enter it.
     pub blocked: Vec<bool>,
@@ -99,6 +100,10 @@ impl Board {
         board
     }
 
+    /// The grid of the board, which numbers its cells, sides and points.
+    ///
+    /// # Panics
+    /// If `n` is not in `2..=lab_core::MAX_N`.
     pub fn grid(&self) -> Grid {
         Grid::new(self.n)
     }
