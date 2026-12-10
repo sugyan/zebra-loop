@@ -8,6 +8,8 @@
 //! - [`LoopTable`] lists them: [`LoopTable::nth`] returns the loop at a given
 //!   position of a fixed canonical order, [`LoopTable::rank`] finds the position of
 //!   a loop and [`LoopTable::sample`] draws loops with exactly equal probability.
+//! - [`sample_blocked`] and [`sample_board`] draw random blocked cells and random
+//!   solved boards.
 //!
 //! ```
 //! use lab_core::Rng64;
@@ -46,8 +48,10 @@
 mod board;
 mod count;
 mod frontier;
+mod sample;
 mod table;
 
 pub use board::Board;
 pub use count::{ScanStats, count_loops, count_loops_with_stats};
+pub use sample::{sample_blocked, sample_board};
 pub use table::LoopTable;
