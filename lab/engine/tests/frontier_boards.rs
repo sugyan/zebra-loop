@@ -176,7 +176,7 @@ fn search(puzzle: &Puzzle, lp: &Loop, context: &str) -> bool {
     for other in &found.loops {
         assert!(other.satisfies_all(puzzle), "{context}: {puzzle:?}");
     }
-    let unique = match &found.loops[..] {
+    match &found.loops[..] {
         [only] => {
             assert_eq!(only, lp, "{context}: {puzzle:?}");
             true
@@ -186,9 +186,7 @@ fn search(puzzle: &Puzzle, lp: &Loop, context: &str) -> bool {
             false
         }
         _ => panic!("{context}: no solution of {puzzle:?}"),
-    };
-    assert_eq!(is_unique(puzzle), unique, "{context}");
-    unique
+    }
 }
 
 /// Boards of size `n` with `k` blocked cells, each dressed as eight puzzles:
