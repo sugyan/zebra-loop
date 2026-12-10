@@ -44,6 +44,10 @@ cargo test -p lab-rate -- --ignored    # larger samples, a few minutes
 - `tests/agnostic.rs`: the what-if caps contain the technique-agnostic tiers
   of `lab-engine`.
 - `tests/export.rs`: the serialized form.
+- `tests/audit.rs`: a second check of all of the above that shares no code
+  with the other tests: boards from 2x2 to 16x16 with blocked cells
+  anywhere, clues of every kind at every place, puzzles without a solution,
+  caps that are no ladder position, and the bulk path against fresh threads.
 
 ## Measurements
 

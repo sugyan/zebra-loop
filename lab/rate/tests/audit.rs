@@ -1,0 +1,1186 @@
+//! An audit of the techniques that shares nothing with the other tests.
+//!
+//! The boards, the clues and the marks are made here, from scratch: blocked
+//! cells anywhere (corners and the frame included, down to boards with four
+//! or six open cells), clues of every kind at every place a clue can stand
+//! (numbers on frame points, one-way sides in both directions and doubled,
+//! lakes of any length along the loop, counts with repeated sides), and marks
+//! that agree with a solution, taken at random or from where a trace stops.
+//!
+//! Up to 6x6 every loop of a board is listed, so that all the solutions of a
+//! puzzle are known. On larger boards the loops that agree with the marks are
+//! listed where they are few enough, and from 13x13 on the puzzles have one
+//! solution by the count of the exact solver of the engine.
+
+use lab_core::{CellId, Clue, Dir, Grid, Loop, Puzzle, Rng64, SideId};
+use lab_engine::{Mark, Rules, agnostic};
+use lab_frontier::{Board, LoopTable, sample_board};
+use lab_rate::{
+    Cap, LADDER, Outcome, PRESETS, Step, Technique, all_steps, closure, next_step, rating,
+    solvable, solvable_from, trace, trace_from,
+};
+
+// ----- boards -----
+
+/// A random set of blocked cells, in one of several styles.
+fn random_blocked(n: usize, rng: &mut Rng64) -> Vec<bool> {
+    let grid = Grid::new(n);
+    let mut blocked = vec![false; n * n];
+    match rng.index(8) {
+        0 | 1 => {}
+        2 | 3 => {
+            // An open rectangle, everything else blocked.
+            let h = 2 + rng.index(n - 1);
+            let w = 2 + rng.index(n - 1);
+            let (top, left) = (rng.index(n - h + 1), rng.index(n - w + 1));
+            for r in 0..n {
+                for c in 0..n {
+                    let inside = (top..top + h).contains(&r) && (left..left + w).contains(&c);
+                    blocked[grid.cell(r, c)] = !inside;
+                }
+            }
+        }
+        4 => {
+            // Corners.
+            for cell in [0, n - 1, n * (n - 1), n * n - 1] {
+                blocked[cell] = rng.chance(1, 2);
+            }
+        }
+        5 => {
+            // Cells on the frame.
+            for _ in 0..1 + rng.index(n) {
+                let along = rng.index(n);
+                let cell = match rng.index(4) {
+                    0 => grid.cell(0, along),
+                    1 => grid.cell(n - 1, along),
+                    2 => grid.cell(along, 0),
+                    _ => grid.cell(along, n - 1),
+                };
+                blocked[cell] = true;
+            }
+        }
+        _ => {}
+    }
+    // A few cells anywhere on top.
+    if rng.chance(1, 2) {
+        for _ in 0..rng.index(n + 1) {
+            blocked[rng.index(n * n)] = true;
+        }
+    }
+    blocked
+}
+
+/// Every loop of a board.
+fn loops_of(n: usize, blocked: &[bool]) -> Vec<Loop> {
+    let table = LoopTable::new(&Board::with_blocked(n, blocked.to_vec()));
+    (0..table.count()).map(|index| table.nth(index)).collect()
+}
+
+/// A board with at least one loop, and all of its loops.
+fn random_board(n: usize, rng: &mut Rng64) -> (Vec<bool>, Vec<Loop>) {
+    loop {
+        let blocked = random_blocked(n, rng);
+        if blocked.iter().all(|&b| b) {
+            continue;
+        }
+        let loops = loops_of(n, &blocked);
+        if !loops.is_empty() {
+            return (blocked, loops);
+        }
+    }
+}
+
+// ----- clues -----
+
+fn crossed(lp: &Loop, sides: &[SideId]) -> u8 {
+    sides.iter().filter(|&&side| lp.lines[side]).count() as u8
+}
+
+/// One random clue that `lp` satisfies, of any kind and at any place.
+fn random_clue(lp: &Loop, rng: &mut Rng64) -> Clue {
+    let grid = lp.grid();
+    let n = lp.n;
+    loop {
+        match rng.index(9) {
+            0 | 1 => {
+                // A wall, also next to a blocked cell.
+                let side = rng.index(grid.n_sides());
+                if !lp.lines[side] {
+                    return Clue::Wall { side };
+                }
+            }
+            2 => {
+                // A number on any grid point, the frame included.
+                let point = rng.index(grid.n_points());
+                let sides: Vec<SideId> = grid.point_sides(point).into_iter().flatten().collect();
+                return Clue::Post {
+                    point,
+                    n: crossed(lp, &sides),
+                };
+            }
+            3 => {
+                let side = rng.index(grid.n_sides());
+                let forward = lp.forward()[side].unwrap_or_else(|| rng.chance(1, 2));
+                return Clue::OneWay { side, forward };
+            }
+            4 => {
+                let cycle = lp.cycle();
+                let at = rng.index(cycle.len());
+                let (cell, next) = (cycle[at], cycle[(at + 1) % cycle.len()]);
+                let dir = Dir::ALL
+                    .into_iter()
+                    .find(|&d| grid.neighbor(cell, d) == Some(next))
+                    .expect("consecutive cells are neighbours");
+                return Clue::Arrow { cell, dir };
+            }
+            5 => {
+                let vertical = rng.chance(1, 2);
+                let index = 1 + rng.index(n - 1);
+                return Clue::LineCount {
+                    vertical,
+                    index,
+                    n: crossed(lp, &grid.line_sides(vertical, index)),
+                };
+            }
+            6 => {
+                // A count over any sides; now and then one of them twice.
+                let mut sides: Vec<SideId> = (0..1 + rng.index(6))
+                    .map(|_| rng.index(grid.n_sides()))
+                    .collect();
+                if !rng.chance(1, 8) {
+                    sides.sort_unstable();
+                    sides.dedup();
+                }
+                return Clue::Count {
+                    n: crossed(lp, &sides),
+                    sides,
+                };
+            }
+            _ => {
+                // A lake: any stretch of the loop that leaves a cell out.
+                let cycle = lp.cycle();
+                let len = cycle.len();
+                let size = match rng.index(4) {
+                    0 => 1 + rng.index(len - 1),
+                    _ => 1 + rng.index((len - 1).min(6)),
+                };
+                let start = rng.index(len);
+                let mut cells: Vec<CellId> = (0..size).map(|i| cycle[(start + i) % len]).collect();
+                if rng.chance(1, 2) {
+                    cells.sort_unstable();
+                }
+                return Clue::Lake { cells };
+            }
+        }
+    }
+}
+
+/// The marks of the board itself, worked out without the engine: sides of
+/// blocked cells and walls are crosses, the exit of an arrow is a line.
+fn givens(puzzle: &Puzzle) -> Vec<Mark> {
+    let grid = puzzle.grid();
+    let mut marks = vec![Mark::Unknown; grid.n_sides()];
+    for (side, mark) in marks.iter_mut().enumerate() {
+        if !puzzle.side_is_open(side) {
+            *mark = Mark::Cross;
+        }
+    }
+    for clue in &puzzle.clues {
+        match clue {
+            Clue::Wall { side } if marks[*side] == Mark::Unknown => marks[*side] = Mark::Cross,
+            Clue::Arrow { cell, dir } => match grid.cell_side(*cell, *dir) {
+                Some(side) if marks[side] == Mark::Unknown => marks[side] = Mark::Line,
+                _ => {}
+            },
+            _ => {}
+        }
+    }
+    marks
+}
+
+fn agrees(lp: &Loop, marks: &[Mark]) -> bool {
+    marks
+        .iter()
+        .zip(&lp.lines)
+        .all(|(&mark, &line)| match mark {
+            Mark::Unknown => true,
+            Mark::Line => line,
+            Mark::Cross => !line,
+        })
+}
+
+fn mark_of(lp: &Loop, side: SideId) -> Mark {
+    if lp.lines[side] {
+        Mark::Line
+    } else {
+        Mark::Cross
+    }
+}
+
+/// Marks of `lp` on a random share of the sides; in some styles only its
+/// lines or only its crosses.
+fn reveal(lp: &Loop, rng: &mut Rng64) -> Vec<Mark> {
+    let share = rng.index(7) as u64;
+    let style = rng.index(4);
+    (0..lp.lines.len())
+        .map(|side| {
+            let mark = mark_of(lp, side);
+            let wanted = match style {
+                0 => mark == Mark::Line,
+                1 => mark == Mark::Cross,
+                _ => true,
+            };
+            if wanted && rng.chance(share, 6) {
+                mark
+            } else {
+                Mark::Unknown
+            }
+        })
+        .collect()
+}
+
+fn merged(base: &[Mark], extra: &[Mark]) -> Vec<Mark> {
+    base.iter()
+        .zip(extra)
+        .map(|(&a, &b)| if a == Mark::Unknown { b } else { a })
+        .collect()
+}
+
+fn random_cap(rng: &mut Rng64) -> Cap {
+    let mut cap = Cap::NONE;
+    let keep = 1 + rng.index(8) as u64;
+    for entry in &LADDER {
+        if rng.chance(keep, 9) {
+            cap = cap.with(entry.technique);
+        }
+    }
+    // Most caps the bulk path takes have the two cell rules.
+    if rng.chance(3, 4) {
+        cap = cap.with(Technique::FullCell).with(Technique::TwoExits);
+    }
+    if rng.chance(1, 2) {
+        cap = cap.with(Technique::CornerAudit);
+    }
+    if rng.chance(1, 3) {
+        cap = cap
+            .with(Technique::EarlyLoop)
+            .with(Technique::Count)
+            .with(Technique::Junction);
+    }
+    cap
+}
+
+// ----- soundness of single techniques -----
+
+/// Every technique alone at `marks`: what it derives holds in every solution
+/// that agrees with the marks, and it reports a contradiction only if none
+/// does. Counts the steps per technique in `fired`.
+fn check_techniques(puzzle: &Puzzle, marks: &[Mark], solutions: &[&Loop], fired: &mut [usize]) {
+    let known = merged(&givens(puzzle), marks);
+    let agreeing: Vec<&&Loop> = solutions.iter().filter(|lp| agrees(lp, marks)).collect();
+    for entry in &LADDER {
+        let technique = entry.technique;
+        match all_steps(puzzle, marks, technique) {
+            Ok(steps) => {
+                fired[technique.index()] += steps.len();
+                for step in &steps {
+                    check_step(puzzle, marks, &known, step, &agreeing);
+                }
+            }
+            Err(_) => assert!(
+                agreeing.is_empty(),
+                "{technique} sees a contradiction although a solution agrees\n\
+                 puzzle: {}\nmarks: {marks:?}\nsolution: {:?}",
+                json(puzzle),
+                agreeing[0].lines
+            ),
+        }
+    }
+}
+
+fn check_step(puzzle: &Puzzle, marks: &[Mark], known: &[Mark], step: &Step, agreeing: &[&&Loop]) {
+    assert!(!step.marks.is_empty(), "{step:?}");
+    for deduction in &step.marks {
+        assert_eq!(
+            known[deduction.side],
+            Mark::Unknown,
+            "{step:?} marks a decided side\npuzzle: {}\nmarks: {marks:?}",
+            json(puzzle)
+        );
+        for solution in agreeing {
+            assert_eq!(
+                mark_of(solution, deduction.side),
+                deduction.mark,
+                "{} derives {deduction:?}, which fails in a solution\n\
+                 puzzle: {}\nmarks: {marks:?}\nstep: {step:?}\nsolution: {:?}",
+                step.technique,
+                json(puzzle),
+                solution.lines
+            );
+        }
+    }
+}
+
+fn json(puzzle: &Puzzle) -> String {
+    serde_json::to_string(puzzle).expect("a puzzle serializes")
+}
+
+/// A trace and the bulk path from `marks` under one cap: they agree, they
+/// solve only what has one solution left, the trace keeps to every solution
+/// that agrees with the marks, and the hint is its first step.
+fn check_position(puzzle: &Puzzle, marks: &[Mark], solutions: &[&Loop], rng: &mut Rng64) {
+    let cap = match rng.index(3) {
+        0 => PRESETS[rng.index(PRESETS.len())].cap,
+        1 => Cap::through(LADDER[rng.index(LADDER.len())].technique),
+        _ => random_cap(rng),
+    };
+    let context = || format!("{cap:?} on {}\nmarks: {marks:?}", json(puzzle));
+    let agreeing: Vec<&&Loop> = solutions.iter().filter(|lp| agrees(lp, marks)).collect();
+    let result = trace_from(puzzle, marks, cap);
+    assert_eq!(
+        solvable_from(puzzle, marks, cap),
+        result.solved,
+        "solvable_from and trace_from disagree under {}",
+        context()
+    );
+    if result.solved {
+        assert_eq!(agreeing.len(), 1, "{}", context());
+    }
+    if !agreeing.is_empty() {
+        assert_ne!(result.outcome, Outcome::Contradiction, "{}", context());
+    }
+    for solution in &agreeing {
+        assert!(agrees(solution, &result.marks), "{}", context());
+    }
+    match next_step(puzzle, marks, cap) {
+        Ok(hint) => assert_eq!(hint.as_ref(), result.steps.first(), "{}", context()),
+        Err(_) => assert!(agreeing.is_empty(), "{}", context()),
+    }
+}
+
+/// A puzzle on a random board: clues that one loop satisfies, in some
+/// puzzles with a few of another loop.
+fn random_puzzle(n: usize, rng: &mut Rng64) -> (Puzzle, Vec<Loop>, Loop) {
+    let (blocked, loops) = random_board(n, rng);
+    let first = loops[rng.index(loops.len())].clone();
+    let mut puzzle = Puzzle::new(n, blocked);
+    let density = [n / 2, n, 2 * n, 4 * n][rng.index(4)];
+    for _ in 0..rng.index(density + 1) {
+        puzzle.clues.push(random_clue(&first, rng));
+    }
+    if rng.chance(1, 5) {
+        let second = &loops[rng.index(loops.len())];
+        for _ in 0..1 + rng.index(3) {
+            puzzle.clues.push(random_clue(second, rng));
+        }
+        rng.shuffle(&mut puzzle.clues);
+    }
+    (puzzle, loops, first)
+}
+
+/// Checks every technique alone on `puzzles` random puzzles of size `n`, at
+/// several mark sets each. Returns the steps per technique and the numbers of
+/// puzzles without a solution, with one and with several.
+fn soundness(seed: u64, n: usize, puzzles: usize) -> (Vec<usize>, [usize; 3]) {
+    let mut rng = Rng64::new(seed);
+    let mut fired = vec![0; Technique::COUNT];
+    let mut kinds = [0usize; 3];
+    for _ in 0..puzzles {
+        let (puzzle, loops, first) = random_puzzle(n, &mut rng);
+        let solutions: Vec<&Loop> = loops
+            .iter()
+            .filter(|lp| lp.satisfies_all(&puzzle))
+            .collect();
+        kinds[solutions.len().min(2)] += 1;
+        let none = vec![Mark::Unknown; puzzle.grid().n_sides()];
+        check_techniques(&puzzle, &none, &solutions, &mut fired);
+        for round in 0..5 {
+            let source = if solutions.is_empty() || round == 4 {
+                &first
+            } else {
+                solutions[rng.index(solutions.len())]
+            };
+            let mut marks = reveal(source, &mut rng);
+            if round == 3 {
+                // Where a trace under some cap stops, from these marks.
+                let cap = random_cap(&mut rng);
+                marks = trace_from(&puzzle, &marks, cap).marks;
+            }
+            check_techniques(&puzzle, &marks, &solutions, &mut fired);
+            check_position(&puzzle, &marks, &solutions, &mut rng);
+        }
+    }
+    (fired, kinds)
+}
+
+#[test]
+fn every_technique_is_sound_on_tiny_boards() {
+    // 2x2 and 3x3 boards have few loops; all their puzzles are odd cases.
+    soundness(201, 2, 300);
+    soundness(301, 3, 1500);
+}
+
+#[test]
+fn every_technique_is_sound_on_4x4_boards() {
+    let (fired, kinds) = soundness(401, 4, 1500);
+    assert!(kinds.iter().all(|&count| count > 0), "{kinds:?}");
+    for entry in &LADDER {
+        assert!(
+            fired[entry.technique.index()] > 0,
+            "{} never fired",
+            entry.id
+        );
+    }
+}
+
+#[test]
+fn every_technique_is_sound_on_5x5_boards() {
+    let (_, kinds) = soundness(501, 5, 700);
+    assert!(kinds.iter().all(|&count| count > 0), "{kinds:?}");
+}
+
+#[test]
+fn every_technique_is_sound_on_6x6_boards() {
+    let (fired, kinds) = soundness(601, 6, 500);
+    assert!(kinds.iter().all(|&count| count > 0), "{kinds:?}");
+    for entry in &LADDER {
+        assert!(
+            fired[entry.technique.index()] > 0,
+            "{} never fired",
+            entry.id
+        );
+    }
+}
+
+#[test]
+#[ignore = "a larger sample of the same checks; several minutes"]
+fn every_technique_is_sound_on_many_boards() {
+    for seed in 0..6 {
+        soundness(20_000 + seed, 2, 500);
+        soundness(30_000 + seed, 3, 4000);
+        soundness(40_000 + seed, 4, 4000);
+        soundness(50_000 + seed, 5, 2500);
+        soundness(60_000 + seed, 6, 2000);
+    }
+}
+
+// ----- traces against the bulk path -----
+
+/// Removes clues in random order while `keep` holds.
+fn thin(puzzle: &mut Puzzle, rng: &mut Rng64, keep: impl Fn(&Puzzle) -> bool) {
+    let mut order: Vec<usize> = (0..puzzle.clues.len()).collect();
+    rng.shuffle(&mut order);
+    let mut alive = vec![true; order.len()];
+    let all = std::mem::take(&mut puzzle.clues);
+    let pick = |alive: &[bool]| -> Vec<Clue> {
+        (0..all.len())
+            .filter(|&i| alive[i])
+            .map(|i| all[i].clone())
+            .collect()
+    };
+    for index in order {
+        alive[index] = false;
+        puzzle.clues = pick(&alive);
+        if !keep(puzzle) {
+            alive[index] = true;
+        }
+    }
+    puzzle.clues = pick(&alive);
+}
+
+fn caps_to_check(rng: &mut Rng64, random: usize) -> Vec<Cap> {
+    let mut caps: Vec<Cap> = LADDER
+        .iter()
+        .map(|entry| Cap::through(entry.technique))
+        .collect();
+    caps.extend(PRESETS.iter().map(|preset| preset.cap));
+    caps.extend((0..random).map(|_| random_cap(rng)));
+    caps
+}
+
+/// `solvable`, `closure`, `trace` and `rating` on one puzzle, for the ladder
+/// positions, the presets and `random` random caps. `solutions` are all the
+/// solutions of the puzzle.
+fn check_consistency(puzzle: &Puzzle, solutions: &[&Loop], rng: &mut Rng64, random: usize) {
+    let context = || json(puzzle);
+    let mut solved_before = false;
+    let mut lowest = None;
+    for (index, cap) in caps_to_check(rng, random).into_iter().enumerate() {
+        let result = trace(puzzle, cap);
+        assert_eq!(result, trace(puzzle, cap), "{cap:?} on {}", context());
+        assert_eq!(
+            solvable(puzzle, cap),
+            result.solved,
+            "solvable and trace disagree under {cap:?} on {}",
+            context()
+        );
+        assert_eq!(result.solved, result.outcome == Outcome::Solved);
+        if result.solved {
+            assert_eq!(solutions.len(), 1, "{cap:?} solves {}", context());
+        }
+        // The bulk path reaches the marks of the trace, and sees a
+        // contradiction where the trace sees one.
+        let reached = (result.outcome != Outcome::Contradiction).then_some(&result.marks);
+        if solutions.is_empty() {
+            assert!(!result.solved);
+            // Where there is no solution anything may be derived, and only
+            // the ladder positions and the presets are known to derive the
+            // same on both paths.
+            if index < LADDER.len() + PRESETS.len() {
+                assert_eq!(
+                    closure(puzzle, cap).as_ref(),
+                    reached,
+                    "closure and trace disagree under {cap:?} on {}",
+                    context()
+                );
+            }
+        } else {
+            // A puzzle with a solution: no contradiction and only marks that
+            // hold in every solution.
+            assert_ne!(
+                result.outcome,
+                Outcome::Contradiction,
+                "{cap:?} on {}",
+                context()
+            );
+            for solution in solutions {
+                assert!(agrees(solution, &result.marks), "{cap:?} on {}", context());
+            }
+            assert_eq!(
+                closure(puzzle, cap).as_ref(),
+                reached,
+                "closure and trace disagree under {cap:?} on {}",
+                context()
+            );
+        }
+        for step in &result.steps {
+            assert!(cap.contains(step.technique), "{cap:?} on {}", context());
+        }
+        if index < LADDER.len() {
+            assert!(
+                result.solved || !solved_before,
+                "{cap:?} solves less than the position before it on {}",
+                context()
+            );
+            solved_before = result.solved;
+            if result.solved && lowest.is_none() {
+                lowest = Some(LADDER[index].technique);
+            }
+        }
+    }
+    assert_eq!(rating(puzzle), lowest, "{}", context());
+    if let Some(lowest) = lowest {
+        // A trace never reaches above the rating. A puzzle that its givens
+        // decide has no step at all and the first position as its rating.
+        let highest = trace(puzzle, Cap::FULL).highest;
+        assert_eq!(
+            highest.unwrap_or(LADDER[0].technique),
+            lowest,
+            "{}",
+            context()
+        );
+    }
+    let by_preset: Vec<bool> = PRESETS.iter().map(|p| solvable(puzzle, p.cap)).collect();
+    assert!(
+        by_preset.windows(2).all(|pair| pair[1] || !pair[0]),
+        "{}",
+        context()
+    );
+}
+
+/// From marks that agree with a solution: the bulk path and the trace agree,
+/// and more marks never solve less.
+fn check_from_marks(puzzle: &Puzzle, solution: &Loop, unique: bool, rng: &mut Rng64) {
+    let marks = reveal(solution, rng);
+    for cap in caps_to_check(rng, 4) {
+        let result = trace_from(puzzle, &marks, cap);
+        assert_eq!(
+            solvable_from(puzzle, &marks, cap),
+            result.solved,
+            "solvable_from and trace_from disagree under {cap:?} on {}\nmarks: {marks:?}",
+            json(puzzle)
+        );
+        assert_ne!(result.outcome, Outcome::Contradiction);
+        // Without "full-cell" the paths are not kept exact and more marks
+        // may derive less; the crate documents that.
+        if unique && cap.contains(Technique::FullCell) && solvable(puzzle, cap) {
+            assert!(
+                result.solved,
+                "more marks solve less under {cap:?} on {}\nmarks: {marks:?}",
+                json(puzzle)
+            );
+        }
+        // The hint is the first step of such a trace.
+        let hint = next_step(puzzle, &marks, cap).expect("the marks agree with a solution");
+        assert_eq!(hint.as_ref(), result.steps.first(), "{cap:?}");
+    }
+}
+
+/// More clues that the solution satisfies never solve less, under the ladder
+/// positions and the presets.
+fn check_more_clues(puzzle: &Puzzle, solution: &Loop, rng: &mut Rng64) {
+    let mut more = puzzle.clone();
+    for _ in 0..1 + rng.index(3) {
+        let at = rng.index(more.clues.len() + 1);
+        more.clues.insert(at, random_clue(solution, rng));
+    }
+    for cap in caps_to_check(rng, 0) {
+        if solvable(puzzle, cap) {
+            assert!(
+                solvable(&more, cap),
+                "more clues solve less under {cap:?}: {} and {}",
+                json(puzzle),
+                json(&more)
+            );
+        }
+    }
+}
+
+/// Puzzles with one solution, thinned in several ways, and a few with more.
+fn consistency(seed: u64, n: usize, puzzles: usize) -> [usize; 3] {
+    let mut rng = Rng64::new(seed);
+    let mut kinds = [0usize; 3];
+    for index in 0..puzzles {
+        let (blocked, loops) = random_board(n, &mut rng);
+        let lp = loops[rng.index(loops.len())].clone();
+        let mut puzzle = Puzzle::new(n, blocked);
+        let count = |puzzle: &Puzzle| loops.iter().filter(|l| l.satisfies_all(puzzle)).count();
+        // Enough clues for a single solution, as a rule.
+        for _ in 0..6 * n {
+            puzzle.clues.push(random_clue(&lp, &mut rng));
+        }
+        while count(&puzzle) > 1 {
+            puzzle.clues.push(random_clue(&lp, &mut rng));
+        }
+        match index % 6 {
+            0 => {}
+            1 => thin(&mut puzzle, &mut rng, |p| count(p) == 1),
+            2 => thin(&mut puzzle, &mut rng, |p| solvable(p, Cap::FULL)),
+            3 => {
+                let cap = PRESETS[rng.index(PRESETS.len())].cap;
+                thin(&mut puzzle, &mut rng, |p| solvable(p, cap));
+            }
+            4 => {
+                let cap = Cap::through(LADDER[rng.index(LADDER.len())].technique);
+                thin(&mut puzzle, &mut rng, |p| solvable(p, cap));
+            }
+            _ => {
+                // Too few clues, as a rule.
+                puzzle.clues.truncate(rng.index(2 * n));
+            }
+        }
+        let solutions: Vec<&Loop> = loops.iter().filter(|l| l.satisfies_all(&puzzle)).collect();
+        kinds[solutions.len().min(2)] += 1;
+        check_consistency(&puzzle, &solutions, &mut rng, 6);
+        check_from_marks(&puzzle, &lp, solutions.len() == 1, &mut rng);
+        if solutions.len() == 1 {
+            check_more_clues(&puzzle, &lp, &mut rng);
+        }
+    }
+    kinds
+}
+
+#[test]
+fn solvable_and_trace_agree_on_small_boards() {
+    consistency(302, 3, 150);
+    let kinds = consistency(402, 4, 300);
+    assert!(kinds[1] > 0 && kinds[2] > 0, "{kinds:?}");
+    consistency(502, 5, 120);
+    let kinds = consistency(602, 6, 100);
+    assert!(kinds[1] > 0 && kinds[2] > 0, "{kinds:?}");
+}
+
+#[test]
+#[ignore = "a larger sample of the same checks; several minutes"]
+fn solvable_and_trace_agree_on_many_small_boards() {
+    for seed in 0..5 {
+        consistency(3_000 + seed, 3, 1500);
+        consistency(4_000 + seed, 4, 3000);
+        consistency(5_000 + seed, 5, 1200);
+        consistency(6_000 + seed, 6, 1000);
+    }
+}
+
+// ----- odd puzzles -----
+
+/// Blocked cells without any regard for loops, up to a board without open
+/// cells.
+fn wild_blocked(n: usize, rng: &mut Rng64) -> Vec<bool> {
+    let share = rng.index(6) as u64;
+    (0..n * n).map(|_| rng.chance(share, 5)).collect()
+}
+
+/// A clue that no loop was asked about: any kind at any place with any
+/// number. Arrows may point off the board or at a blocked cell, lakes may
+/// repeat cells, hold blocked ones, fall apart or be empty, counts may ask
+/// for more sides than they have.
+fn wild_clue(puzzle: &Puzzle, rng: &mut Rng64) -> Clue {
+    let grid = puzzle.grid();
+    let n = puzzle.n;
+    match rng.index(8) {
+        0 => Clue::Wall {
+            side: rng.index(grid.n_sides()),
+        },
+        1 => Clue::Post {
+            point: rng.index(grid.n_points()),
+            n: rng.index(6) as u8,
+        },
+        2 => Clue::OneWay {
+            side: rng.index(grid.n_sides()),
+            forward: rng.chance(1, 2),
+        },
+        3 => Clue::Arrow {
+            cell: rng.index(grid.n_cells()),
+            dir: Dir::ALL[rng.index(4)],
+        },
+        4 => Clue::LineCount {
+            vertical: rng.chance(1, 2),
+            index: 1 + rng.index(n - 1),
+            n: rng.index(n + 2) as u8,
+        },
+        5 => Clue::Count {
+            sides: (0..rng.index(5))
+                .map(|_| rng.index(grid.n_sides()))
+                .collect(),
+            n: rng.index(4) as u8,
+        },
+        _ => Clue::Lake {
+            cells: (0..rng.index(6))
+                .map(|_| rng.index(grid.n_cells()))
+                .collect(),
+        },
+    }
+}
+
+/// Puzzles on any board, with clues of a loop (where the board has one) and
+/// clues of none: the techniques, the traces and the bulk path on them.
+/// Returns the numbers of puzzles without a solution, with one and with
+/// several.
+fn wild(seed: u64, n: usize, puzzles: usize) -> [usize; 3] {
+    let mut rng = Rng64::new(seed);
+    let mut fired = vec![0; Technique::COUNT];
+    let mut kinds = [0usize; 3];
+    for _ in 0..puzzles {
+        let blocked = if rng.chance(1, 2) {
+            wild_blocked(n, &mut rng)
+        } else {
+            random_blocked(n, &mut rng)
+        };
+        let loops = loops_of(n, &blocked);
+        let mut puzzle = Puzzle::new(n, blocked);
+        if !loops.is_empty() {
+            let lp = &loops[rng.index(loops.len())];
+            for _ in 0..rng.index(2 * n + 1) {
+                puzzle.clues.push(random_clue(lp, &mut rng));
+            }
+        }
+        for _ in 0..rng.index(4) {
+            let clue = wild_clue(&puzzle, &mut rng);
+            puzzle.clues.push(clue);
+        }
+        rng.shuffle(&mut puzzle.clues);
+        let solutions: Vec<&Loop> = loops
+            .iter()
+            .filter(|lp| lp.satisfies_all(&puzzle))
+            .collect();
+        kinds[solutions.len().min(2)] += 1;
+        let none = vec![Mark::Unknown; puzzle.grid().n_sides()];
+        check_techniques(&puzzle, &none, &solutions, &mut fired);
+        if !loops.is_empty() {
+            let marks = reveal(&loops[rng.index(loops.len())], &mut rng);
+            check_techniques(&puzzle, &marks, &solutions, &mut fired);
+            for cap in caps_to_check(&mut rng, 2) {
+                let result = trace_from(&puzzle, &marks, cap);
+                assert_eq!(
+                    solvable_from(&puzzle, &marks, cap),
+                    result.solved,
+                    "solvable_from and trace_from disagree under {cap:?} on {}\nmarks: {marks:?}",
+                    json(&puzzle)
+                );
+                if result.solved {
+                    assert_eq!(solutions.iter().filter(|lp| agrees(lp, &marks)).count(), 1);
+                }
+            }
+        }
+        check_consistency(&puzzle, &solutions, &mut rng, 4);
+    }
+    kinds
+}
+
+#[test]
+fn odd_puzzles_are_handled() {
+    for (seed, n, puzzles) in [(211, 2, 300), (311, 3, 500), (411, 4, 300)] {
+        let kinds = wild(seed, n, puzzles);
+        assert!(kinds[0] > 0 && kinds[1] > 0, "{n}: {kinds:?}");
+    }
+}
+
+#[test]
+#[ignore = "a larger sample of the same checks; a few minutes"]
+fn many_odd_puzzles_are_handled() {
+    for seed in 0..4 {
+        wild(21_000 + seed, 2, 2000);
+        wild(31_000 + seed, 3, 4000);
+        wild(41_000 + seed, 4, 3000);
+        wild(51_000 + seed, 5, 600);
+    }
+}
+
+// ----- large boards -----
+
+/// A loop on a board of any size with a few blocked cells.
+fn sampled_loop(n: usize, rng: &mut Rng64) -> Loop {
+    loop {
+        // The number of blocked cells has the parity of the board.
+        let blocked = n % 2 + 2 * rng.index(n / 2 + 1);
+        if let Some(lp) = sample_board(n, blocked, rng) {
+            return lp;
+        }
+    }
+}
+
+/// A puzzle of clues that a sampled loop satisfies.
+fn sampled_puzzle(n: usize, rng: &mut Rng64) -> (Puzzle, Loop) {
+    let lp = sampled_loop(n, rng);
+    let mut puzzle = Puzzle::new(n, lp.blocked.clone());
+    let density = [n, 2 * n, 4 * n, 8 * n][rng.index(4)];
+    for _ in 0..rng.index(density + 1) {
+        puzzle.clues.push(random_clue(&lp, rng));
+    }
+    (puzzle, lp)
+}
+
+/// Every solution of `puzzle` that agrees with `marks`, by listing the loops
+/// of the board that respect the givens and the marks; `None` if there are
+/// more than `limit` such loops.
+fn agreeing_solutions(puzzle: &Puzzle, marks: &[Mark], limit: u128) -> Option<Vec<Loop>> {
+    let mut board = Board::with_blocked(puzzle.n, puzzle.blocked.clone());
+    for (side, (&given, &mark)) in givens(puzzle).iter().zip(marks).enumerate() {
+        board.forbidden[side] = given == Mark::Cross || mark == Mark::Cross;
+        board.forced[side] = given == Mark::Line || mark == Mark::Line;
+    }
+    let table = LoopTable::new(&board);
+    (table.count() <= limit).then(|| {
+        (0..table.count())
+            .map(|index| table.nth(index))
+            .filter(|lp| lp.satisfies_all(puzzle))
+            .collect()
+    })
+}
+
+/// The marks of a trace after its first `steps` steps, givens left out.
+fn marks_after(puzzle: &Puzzle, steps: &[Step]) -> Vec<Mark> {
+    let mut marks = vec![Mark::Unknown; puzzle.grid().n_sides()];
+    for step in steps {
+        for deduction in &step.marks {
+            marks[deduction.side] = deduction.mark;
+        }
+    }
+    marks
+}
+
+/// Every technique alone on sampled puzzles of size `n`, at marks where few
+/// enough loops are left to list them all: part of the solution, where a
+/// trace stops, and part of the way along a trace.
+fn large_soundness(seed: u64, n: usize, puzzles: usize) -> Vec<usize> {
+    let mut rng = Rng64::new(seed);
+    let mut fired = vec![0; Technique::COUNT];
+    let mut checked = 0;
+    for _ in 0..puzzles {
+        let (puzzle, lp) = sampled_puzzle(n, &mut rng);
+        for round in 0..6 {
+            let marks = match round {
+                0 | 1 => {
+                    let mut marks = reveal(&lp, &mut rng);
+                    // Add walls of the solution until the loops can be listed.
+                    for (mark, &line) in marks.iter_mut().zip(&lp.lines) {
+                        if !line && rng.chance(1, 2) {
+                            *mark = Mark::Cross;
+                        }
+                    }
+                    marks
+                }
+                2 | 3 => {
+                    let cap = if round == 2 {
+                        random_cap(&mut rng)
+                    } else {
+                        Cap::through(LADDER[rng.index(LADDER.len())].technique)
+                    };
+                    trace_from(&puzzle, &reveal(&lp, &mut rng), cap).marks
+                }
+                _ => {
+                    let steps = trace(&puzzle, Cap::FULL).steps;
+                    let keep = steps.len() * (2 + rng.index(3)) / 5;
+                    marks_after(&puzzle, &steps[..keep])
+                }
+            };
+            let Some(agreeing) = agreeing_solutions(&puzzle, &marks, 20_000) else {
+                continue;
+            };
+            assert!(!agreeing.is_empty(), "the marks are those of a solution");
+            let agreeing: Vec<&Loop> = agreeing.iter().collect();
+            check_techniques(&puzzle, &marks, &agreeing, &mut fired);
+            check_position(&puzzle, &marks, &agreeing, &mut rng);
+            checked += 1;
+        }
+    }
+    assert!(
+        checked >= puzzles,
+        "{checked} mark sets on {puzzles} puzzles"
+    );
+    fired
+}
+
+#[test]
+fn every_technique_is_sound_on_large_boards() {
+    let mut fired = [0; Technique::COUNT];
+    for (seed, n, puzzles) in [(701, 7, 40), (801, 8, 40), (1001, 10, 12)] {
+        for (total, count) in fired.iter_mut().zip(large_soundness(seed, n, puzzles)) {
+            *total += count;
+        }
+    }
+    for entry in &LADDER {
+        assert!(
+            fired[entry.technique.index()] > 0,
+            "{} never fired",
+            entry.id
+        );
+    }
+}
+
+#[test]
+#[ignore = "a larger sample of the same checks; several minutes"]
+fn every_technique_is_sound_on_many_large_boards() {
+    for seed in 0..3 {
+        large_soundness(70_000 + seed, 7, 400);
+        large_soundness(80_000 + seed, 8, 400);
+        large_soundness(90_000 + seed, 9, 200);
+        large_soundness(100_000 + seed, 10, 150);
+        large_soundness(120_000 + seed, 12, 40);
+    }
+}
+
+/// Up to three solutions of a puzzle, from the exact solver of the engine.
+fn some_solutions(puzzle: &Puzzle) -> Vec<Loop> {
+    lab_engine::solve(puzzle, 3).loops
+}
+
+/// Sampled puzzles of size `n`, thinned in several ways: traces against the
+/// bulk path, and the ladder against the tiers of the engine.
+fn large_consistency(seed: u64, n: usize, puzzles: usize) {
+    let mut rng = Rng64::new(seed);
+    for index in 0..puzzles {
+        let lp = sampled_loop(n, &mut rng);
+        let mut puzzle = Puzzle::new(n, lp.blocked.clone());
+        for _ in 0..8 * n {
+            puzzle.clues.push(random_clue(&lp, &mut rng));
+        }
+        match index % 6 {
+            0 => {}
+            1 => thin(&mut puzzle, &mut rng, |p| solvable(p, Cap::FULL)),
+            2 => {
+                let cap = PRESETS[rng.index(PRESETS.len())].cap;
+                thin(&mut puzzle, &mut rng, |p| solvable(p, cap));
+            }
+            3 => {
+                let cap = Cap::through(LADDER[rng.index(LADDER.len())].technique);
+                thin(&mut puzzle, &mut rng, |p| solvable(p, cap));
+            }
+            4 => {
+                let depth = [None, Some(1), Some(2), Some(4)][rng.index(4)];
+                thin(&mut puzzle, &mut rng, |p| {
+                    agnostic::solvable_within(p, Rules::ALL, depth)
+                });
+            }
+            _ => puzzle.clues.truncate(rng.index(4 * n)),
+        }
+        let solutions = some_solutions(&puzzle);
+        assert!(!solutions.is_empty(), "{}", json(&puzzle));
+        let solutions: Vec<&Loop> = solutions.iter().collect();
+        check_consistency(&puzzle, &solutions, &mut rng, 3);
+        check_from_marks(&puzzle, &lp, solutions.len() == 1, &mut rng);
+        if solutions.len() == 1 {
+            check_more_clues(&puzzle, &lp, &mut rng);
+        }
+        check_tiers(&puzzle);
+    }
+}
+
+/// What the engine solves within a what-if depth, the ladder solves under
+/// the cap of that depth.
+fn check_tiers(puzzle: &Puzzle) {
+    let pairs = [
+        (None, Technique::CornerAudit),
+        (Some(1), Technique::WhatIf1),
+        (Some(2), Technique::WhatIf2),
+        (Some(4), Technique::WhatIf4),
+        (Some(agnostic::UNBOUNDED), Technique::WhatIfDeep),
+    ];
+    for (depth, technique) in pairs {
+        if agnostic::solvable_within(puzzle, Rules::ALL, depth) {
+            assert!(
+                solvable(puzzle, technique),
+                "the engine solves it within {depth:?}, {technique} does not: {}",
+                json(puzzle)
+            );
+        }
+    }
+}
+
+#[test]
+fn solvable_and_trace_agree_on_large_boards() {
+    large_consistency(702, 7, 18);
+    large_consistency(802, 8, 12);
+    large_consistency(1002, 10, 6);
+}
+
+#[test]
+#[ignore = "a larger sample of the same checks; several minutes"]
+fn solvable_and_trace_agree_on_many_large_boards() {
+    for seed in 0..3 {
+        large_consistency(7_000 + seed, 7, 240);
+        large_consistency(8_000 + seed, 8, 180);
+        large_consistency(9_000 + seed, 9, 90);
+        large_consistency(10_000 + seed, 10, 60);
+        large_consistency(12_000 + seed, 12, 18);
+    }
+}
+
+#[test]
+fn the_ladder_solves_what_the_engine_tiers_solve() {
+    let mut rng = Rng64::new(909);
+    for n in [3, 4, 5, 6] {
+        for index in 0..60 {
+            let (blocked, loops) = random_board(n, &mut rng);
+            let lp = &loops[rng.index(loops.len())];
+            let mut puzzle = Puzzle::new(n, blocked);
+            for _ in 0..6 * n {
+                puzzle.clues.push(random_clue(lp, &mut rng));
+            }
+            let depth = [None, Some(1), Some(2), Some(4), Some(agnostic::UNBOUNDED)][index % 5];
+            thin(&mut puzzle, &mut rng, |p| {
+                agnostic::solvable_within(p, Rules::ALL, depth)
+            });
+            check_tiers(&puzzle);
+        }
+    }
+}
+
+// ----- the largest boards -----
+
+/// Clues that `lp` satisfies, enough of them for exactly one solution by the
+/// count of the exact solver of the engine.
+fn unique_puzzle(lp: &Loop, rng: &mut Rng64) -> Puzzle {
+    let mut puzzle = Puzzle::new(lp.n, lp.blocked.clone());
+    loop {
+        for _ in 0..4 * lp.n {
+            puzzle.clues.push(random_clue(lp, rng));
+        }
+        if lab_engine::solve(&puzzle, 2).loops.len() == 1 {
+            return puzzle;
+        }
+    }
+}
+
+/// Boards too large to list their loops, up to the largest size a grid can
+/// have: on puzzles with one solution every technique alone keeps to it, at
+/// random marks and where traces stop, and the traces agree with the bulk
+/// path. Sampling a board of this size takes long, the longer the fewer
+/// cells are blocked, so each of the `boards` has `n` blocked cells and
+/// carries several puzzles. Returns the steps per technique.
+fn largest_boards(seed: u64, n: usize, boards: usize, puzzles: usize) -> Vec<usize> {
+    let mut rng = Rng64::new(seed);
+    let mut fired = vec![0; Technique::COUNT];
+    for _ in 0..boards {
+        let lp = loop {
+            if let Some(lp) = sample_board(n, n, &mut rng) {
+                break lp;
+            }
+        };
+        for index in 0..puzzles {
+            let mut puzzle = unique_puzzle(&lp, &mut rng);
+            if index % 2 == 1 {
+                thin(&mut puzzle, &mut rng, |p| solvable(p, Cap::FULL));
+            }
+            let solutions = [&lp];
+            let none = vec![Mark::Unknown; puzzle.grid().n_sides()];
+            check_techniques(&puzzle, &none, &solutions, &mut fired);
+            for round in 0..4 {
+                let mut marks = reveal(&lp, &mut rng);
+                if round % 2 == 1 {
+                    marks = trace_from(&puzzle, &marks, random_cap(&mut rng)).marks;
+                }
+                check_techniques(&puzzle, &marks, &solutions, &mut fired);
+                check_position(&puzzle, &marks, &solutions, &mut rng);
+            }
+            check_consistency(&puzzle, &solutions, &mut rng, 2);
+        }
+    }
+    fired
+}
+
+#[test]
+fn every_technique_is_sound_on_the_largest_boards() {
+    let mut fired = largest_boards(1301, 13, 2, 4);
+    for (total, count) in fired.iter_mut().zip(largest_boards(1601, 16, 1, 6)) {
+        *total += count;
+    }
+    let silent = fired.iter().filter(|&&count| count == 0).count();
+    assert!(silent <= 2, "{fired:?}");
+}
+
+#[test]
+#[ignore = "a larger sample of the same checks; several minutes"]
+fn every_technique_is_sound_on_many_of_the_largest_boards() {
+    for (seed, n) in [(13_000, 13), (14_000, 14), (15_000, 15), (16_000, 16)] {
+        largest_boards(seed, n, 6, 10);
+    }
+}
+
+// ----- the bulk path keeps nothing between calls -----
+
+/// The answers of the bulk path do not depend on what the thread was asked
+/// before: a run over puzzles of mixed sizes gives what a fresh thread gives
+/// for each of them.
+#[test]
+fn the_bulk_path_does_not_remember_earlier_puzzles() {
+    let mut rng = Rng64::new(1717);
+    let mut jobs: Vec<(Puzzle, Vec<Mark>, Cap)> = Vec::new();
+    for index in 0..150 {
+        let n = [2, 3, 4, 5, 6, 8, 4, 7, 3, 10][index % 10];
+        let (puzzle, lp) = if n <= 5 {
+            let (puzzle, _, first) = random_puzzle(n, &mut rng);
+            (puzzle, first)
+        } else {
+            sampled_puzzle(n, &mut rng)
+        };
+        let marks = reveal(&lp, &mut rng);
+        let cap = match rng.index(3) {
+            0 => PRESETS[rng.index(PRESETS.len())].cap,
+            1 => Cap::through(LADDER[rng.index(LADDER.len())].technique),
+            _ => random_cap(&mut rng),
+        };
+        jobs.push((puzzle, marks, cap));
+    }
+    type Answer = (bool, bool, Option<Vec<Mark>>, Option<Technique>);
+    fn answer(puzzle: &Puzzle, marks: &[Mark], cap: Cap) -> Answer {
+        (
+            solvable(puzzle, cap),
+            solvable_from(puzzle, marks, cap),
+            closure(puzzle, cap),
+            // The whole ladder is slow on large boards with few clues.
+            (puzzle.n <= 7).then(|| rating(puzzle)).flatten(),
+        )
+    }
+    let reused: Vec<Answer> = jobs
+        .iter()
+        .map(|(puzzle, marks, cap)| answer(puzzle, marks, *cap))
+        .collect();
+    for ((puzzle, marks, cap), reused) in jobs.into_iter().zip(reused) {
+        let context = format!("{cap:?} on {}", json(&puzzle));
+        let fresh = std::thread::spawn(move || answer(&puzzle, &marks, cap))
+            .join()
+            .expect("the bulk path does not panic");
+        assert_eq!(fresh, reused, "{context}");
+    }
+}
