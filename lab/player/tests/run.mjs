@@ -25,6 +25,7 @@ import "./check-render.mjs";
 import "./check-input.mjs";
 import "./check-assists.mjs";
 import "./check-feedback.mjs";
+import "./check-robust.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PLAYER = dirname(HERE);
