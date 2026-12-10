@@ -367,7 +367,28 @@ check("selectors: variants, puzzles grouped by variant, and the fragment of the 
   const direct = await session.open("demo.html", { sample: "demo-mixed-10" });
   assert.equal(await direct.page.evaluate(() => window.loopPlayer.sample()), "demo-mixed-10");
   assert.equal(await direct.text("#meta"), "demo-mixed-10");
+
+  // A link to another sample of the open page changes the fragment only.
+  await direct.page.evaluate(() => {
+    location.hash = "#demo-posts-6";
+  });
+  await direct.page.waitForFunction(() => window.loopPlayer.sample() === "demo-posts-6");
+  assert.equal(await direct.page.inputValue("#puzzle"), "demo-posts-6");
+  assert.equal(await direct.page.inputValue("#variant"), "demo-posts");
+  assert.equal((await direct.sync()).n, 6);
+  // A fragment that names no sample leaves the board alone.
+  await direct.drag([0, 1]);
+  const drawn = await direct.sides(SEG);
+  assert.equal(drawn.length, 1);
+  await direct.page.evaluate(() => {
+    location.hash = "#no-such-sample";
+  });
+  await direct.page.waitForFunction(() => location.hash === "#no-such-sample");
+  await direct.page.evaluate(() => new Promise((done) => setTimeout(done, 50)));
+  assert.equal(await direct.page.evaluate(() => window.loopPlayer.sample()), "demo-posts-6");
+  assert.deepEqual(await direct.sides(SEG), drawn);
   await session.close();
+
   const unknown = await session.open("demo.html", { sample: "no-such-sample" });
   assert.equal(await unknown.page.evaluate(() => window.loopPlayer.sample()), doc.samples[0].id);
 });

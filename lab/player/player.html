@@ -2325,14 +2325,21 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     window.addEventListener("resize", onResize);
     if (typeof ResizeObserver === "function") new ResizeObserver(onResize).observe(el.wrap);
 
-    let first = DATA.samples[0];
-    try {
-      const wanted = decodeURIComponent(location.hash.slice(1));
-      first = DATA.samples.find((s) => s.id === wanted) || first;
-    } catch {
-      // A malformed fragment selects nothing.
-    }
-    selectSample(first);
+    /** The sample that the fragment of the address names, if there is one. */
+    const fromFragment = () => {
+      try {
+        const wanted = decodeURIComponent(location.hash.slice(1));
+        return DATA.samples.find((s) => s.id === wanted) || null;
+      } catch {
+        return null; // A malformed fragment selects nothing.
+      }
+    };
+    // A link to another sample of the page that is already open only changes the fragment.
+    window.addEventListener("hashchange", () => {
+      const sample = fromFragment();
+      if (sample && sample !== P.sample) selectSample(sample);
+    });
+    selectSample(fromFragment() || DATA.samples[0]);
 
     // A small read-only window for the automated checks.
     window.loopPlayer = {
