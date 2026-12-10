@@ -87,6 +87,10 @@ sides, `Line` first, so results and node counts are reproducible. `is_unique` as
 for two solutions. `solve_random` makes the same search with random choices and
 restarts; it is a source of varied solved boards, not a uniform sampler.
 
+A loop alternates between the two checkerboard colours, so a board whose open cells
+are not half of each colour has none. Propagation does not see that and a search
+would take exponential time to prove it; both searches reject such a board at once.
+
 ## Tiers
 
 `agnostic::trace(puzzle, base, max_depth)` solves a puzzle with the base rules plus

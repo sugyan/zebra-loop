@@ -27,6 +27,12 @@ pub struct Solutions {
 /// The search is complete and exact for every mix of clues: with a `limit`
 /// above the number of solutions it returns every solution once, and it never
 /// returns anything else. The order of the solutions is deterministic.
+///
+/// One kind of board is settled before the search. A loop alternates between
+/// the two checkerboard colours, so a board whose open cells are not half of
+/// each colour has no solution. Propagation does not see that, and the search
+/// would need time exponential in the size of the board to prove it. For such
+/// a board the result is empty and `nodes` is 0.
 pub fn solve(puzzle: &Puzzle, limit: usize) -> Solutions {
     let mut found = Solutions {
         loops: Vec::new(),
@@ -34,9 +40,24 @@ pub fn solve(puzzle: &Puzzle, limit: usize) -> Solutions {
     };
     if limit > 0 {
         let mut state = State::new(puzzle);
-        search(&mut state, limit, &mut found);
+        if colours_balance(&state) {
+            search(&mut state, limit, &mut found);
+        }
     }
     found
+}
+
+/// True if the open cells are half of each checkerboard colour, which every
+/// board with a loop is: orthogonal neighbours have different colours.
+fn colours_balance(state: &State) -> bool {
+    let n = state.grid().n();
+    let dark = |cell: usize| (cell / n + cell % n) % 2 == 1;
+    let open = |want: bool| {
+        (0..state.open.len())
+            .filter(|&cell| state.open[cell] && dark(cell) == want)
+            .count()
+    };
+    open(true) == open(false)
 }
 
 /// True if `puzzle` has exactly one solution.
@@ -102,10 +123,11 @@ fn unknown_sides_of(state: &State, cell: usize) -> impl Iterator<Item = SideId> 
 ///
 /// The result depends only on the puzzle and on the state of `rng`. It is a
 /// way to obtain varied solved boards from clue-free puzzles, not a uniform
-/// sampler.
+/// sampler. Like [`solve`] it gives up at once on a board without colour
+/// balance.
 pub fn solve_random(puzzle: &Puzzle, rng: &mut Rng64) -> Option<Loop> {
     let mut state = State::new(puzzle);
-    if propagate(&mut state, Rules::ALL).is_err() {
+    if !colours_balance(&state) || propagate(&mut state, Rules::ALL).is_err() {
         return None;
     }
     let root = state.checkpoint();
@@ -231,6 +253,34 @@ mod tests {
             assert!(!is_unique(&puzzle));
             assert_eq!(solve_random(&puzzle, &mut Rng64::new(1)), None);
         }
+    }
+
+    #[test]
+    fn boards_without_colour_balance_are_settled_without_a_search() {
+        // 225 open cells; and 62 open cells that are 32 of one colour and 30
+        // of the other. A search would not get to the end of either board.
+        let odd = Puzzle::new(15, vec![false; 225]);
+        let mut lopsided = Puzzle::new(8, vec![false; 64]);
+        for cell in [3 * 8 + 3, 5 * 8 + 5] {
+            lopsided.blocked[cell] = true;
+        }
+        for puzzle in [&odd, &lopsided] {
+            let found = solve(puzzle, usize::MAX);
+            assert!(found.loops.is_empty());
+            assert_eq!(found.nodes, 0);
+            assert!(!is_unique(puzzle));
+            assert_eq!(solve_random(puzzle, &mut Rng64::new(1)), None);
+        }
+        // One blocked cell of each colour keeps the balance, and loops.
+        let mut even = Puzzle::new(8, vec![false; 64]);
+        for cell in [3 * 8 + 3, 5 * 8 + 4] {
+            even.blocked[cell] = true;
+        }
+        let found = solve(&even, 1);
+        assert_eq!(found.loops.len(), 1);
+        assert!(found.nodes >= 1);
+        let lp = solve_random(&even, &mut Rng64::new(1)).expect("the board has loops");
+        assert!(lp.satisfies_all(&even));
     }
 
     #[test]
