@@ -1,8 +1,10 @@
-//! `lab`: sample export and verification for the rule lab.
+//! `lab`: sample export, verification and measurements for the rule lab.
 
 mod boards;
+mod report;
 mod samples;
 mod steps;
+mod study;
 mod verify;
 
 use std::process::ExitCode;
@@ -21,6 +23,15 @@ usage:
       Checks a sample file from scratch: solutions, uniqueness (by search,
       and by listing every loop of boards with at most N loops), steps
       and tiers. The exit status is 1 if a sample is wrong.
+
+  lab study [--seed N] [--sizes LIST] [--holes LIST] [--boards N]
+            [--variants LIST] [--attempts N] [--threads N] [--out FILE]
+      Makes one puzzle per tier for every variant from the same boards and
+      writes one JSON line per puzzle (to FILE, or to the standard output).
+      The defaults are sizes 6,8 with 0 and 2 blocked cells, 20 boards each.
+
+  lab report FILE... [--out FILE]
+      Turns the lines of one or more runs of lab study into Markdown tables.
 ";
 
 /// Command-line arguments after the command name: `--name value` or
@@ -176,11 +187,100 @@ fn cmd_verify(args: &[String]) -> Result<ExitCode, String> {
     })
 }
 
+fn numbers(args: &Args, name: &str, default: &[usize]) -> Result<Vec<usize>, String> {
+    let Some(list) = args.get(name) else {
+        return Ok(default.to_vec());
+    };
+    list.split(',')
+        .map(|part| {
+            part.trim()
+                .parse()
+                .map_err(|_| format!("--{name}: {part:?} is not a number"))
+        })
+        .collect()
+}
+
+fn cmd_study(args: &[String]) -> Result<ExitCode, String> {
+    let known = [
+        "seed", "sizes", "holes", "boards", "variants", "attempts", "threads", "out",
+    ];
+    let args = Args::parse(args, &known)?;
+    if let Some(extra) = args.rest.first() {
+        return Err(format!("unexpected argument {extra:?}"));
+    }
+    let sizes = numbers(&args, "sizes", &[6, 8])?;
+    let holes = numbers(&args, "holes", &[0, 2])?;
+    if let Some(bad) = sizes.iter().find(|&&n| !(2..=lab_core::MAX_N).contains(&n)) {
+        return Err(format!("--sizes: no boards of size {bad}"));
+    }
+    let cells: Vec<(usize, usize)> = sizes
+        .iter()
+        .flat_map(|&n| holes.iter().map(move |&k| (n, k)))
+        .collect();
+    if let Some((n, k)) = study::impossible_cells(&cells).first() {
+        return Err(format!(
+            "there is no {n}×{n} board with {k} blocked cells (the open cells must be even in number)"
+        ));
+    }
+    let cores = std::thread::available_parallelism().map_or(1, usize::from);
+    let plan = study::Plan {
+        seed: args.number("seed", 1)?,
+        cells,
+        boards: args.number("boards", 20)?,
+        attempts: args.number("attempts", 4)?,
+        threads: args.number("threads", cores)?,
+    };
+    if plan.boards == 0 || plan.attempts == 0 || plan.threads == 0 {
+        return Err("--boards, --attempts and --threads must be at least 1".into());
+    }
+    let configs = study::configs(&variants_of(args.get("variants"))?);
+    let rows = study::run(&plan, &configs, &|done, total| {
+        if done % 10 == 0 || done == total {
+            eprintln!("lab study: {done} of {total} boards");
+        }
+    });
+    let mut text = String::new();
+    for row in &rows {
+        text.push_str(&serde_json::to_string(row).map_err(|e| e.to_string())?);
+        text.push('\n');
+    }
+    match args.get("out") {
+        Some(path) => {
+            std::fs::write(path, text).map_err(|e| format!("cannot write {path}: {e}"))?;
+            eprintln!("lab study: wrote {} puzzles to {path}", rows.len());
+        }
+        None => print!("{text}"),
+    }
+    Ok(ExitCode::SUCCESS)
+}
+
+fn cmd_report(args: &[String]) -> Result<ExitCode, String> {
+    let args = Args::parse(args, &["out"])?;
+    if args.rest.is_empty() {
+        return Err("report takes at least one file".into());
+    }
+    let mut rows = Vec::new();
+    for path in &args.rest {
+        let text = std::fs::read_to_string(path).map_err(|e| format!("cannot read {path}: {e}"))?;
+        rows.extend(report::parse_rows(&text).map_err(|e| format!("{path}: {e}"))?);
+    }
+    let text = report::report(&rows);
+    match args.get("out") {
+        Some(path) => {
+            std::fs::write(path, text).map_err(|e| format!("cannot write {path}: {e}"))?;
+        }
+        None => print!("{text}"),
+    }
+    Ok(ExitCode::SUCCESS)
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let result = match args.first().map(String::as_str) {
         Some("samples") => cmd_samples(&args[1..]),
         Some("verify") => cmd_verify(&args[1..]),
+        Some("study") => cmd_study(&args[1..]),
+        Some("report") => cmd_report(&args[1..]),
         Some("help" | "--help" | "-h") => {
             print!("{USAGE}");
             return ExitCode::SUCCESS;

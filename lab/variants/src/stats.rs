@@ -1,10 +1,10 @@
 //! Clue statistics of a puzzle.
 
 use lab_core::{Clue, Loop, Puzzle};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 /// How many clues of each kind a puzzle shows.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct ClueStats {
     pub total: usize,
     pub walls: usize,

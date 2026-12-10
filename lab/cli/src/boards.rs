@@ -14,9 +14,11 @@ pub fn board_seed(master: u64, series: u64, n: usize, holes: usize, index: u64) 
     seed
 }
 
+/// The series of the study, in which every variant works on the same boards.
+pub const STUDY_SERIES: u64 = 0;
+
 /// The series of a variant's sample puzzles. Each variant has its own, so that
-/// solving one variant's samples does not give away another's. Series 0 is left
-/// to measurements that use the same boards for every variant.
+/// solving one variant's samples does not give away another's.
 pub fn sample_series(variant: VariantId) -> u64 {
     1 + VariantId::ALL
         .iter()
@@ -58,8 +60,8 @@ mod tests {
     }
 
     #[test]
-    fn sample_series_are_distinct_and_leave_series_zero_free() {
-        let mut seen = vec![0];
+    fn sample_series_are_distinct_and_not_the_study_series() {
+        let mut seen = vec![STUDY_SERIES];
         for v in VariantId::ALL {
             assert!(!seen.contains(&sample_series(v)));
             seen.push(sample_series(v));
