@@ -73,14 +73,6 @@ fn random_mark(rng: &mut Rng64) -> Mark {
     }
 }
 
-fn mark_in(lp: &Loop, side: SideId) -> Mark {
-    if lp.lines[side] {
-        Mark::Line
-    } else {
-        Mark::Cross
-    }
-}
-
 /// The presets, `BASIC` plus each single further rule, a few mixed sets, and
 /// some random subsets of all ten rules.
 fn rule_sets_and_random(rng: &mut Rng64, random: usize) -> Vec<Rules> {

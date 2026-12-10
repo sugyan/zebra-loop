@@ -188,6 +188,29 @@ pub fn stretch_lake(lp: &Loop, rng: &mut Rng64, max_len: usize) -> Clue {
     Clue::Lake { cells }
 }
 
+/// Lakes cut out of the loop one after the other, as windows and not as a
+/// partition: stretches of 2 to 6 consecutive cells of the cycle with gaps of
+/// 0 to 3 cells between them. No two of these lakes share a cell.
+pub fn lake_stretches(lp: &Loop, rng: &mut Rng64) -> Vec<Clue> {
+    let cycle = lp.cycle();
+    let start = rng.index(cycle.len());
+    let mut lakes = Vec::new();
+    let mut at = rng.index(4);
+    loop {
+        let len = 2 + rng.index(5);
+        // Stop before the round is complete: the lakes stay apart, and none
+        // can be the whole loop, which has no way in or out.
+        if at + len >= cycle.len() {
+            return lakes;
+        }
+        let cells = (at..at + len)
+            .map(|i| cycle[(start + i) % cycle.len()])
+            .collect();
+        lakes.push(Clue::Lake { cells });
+        at += len + rng.index(4);
+    }
+}
+
 /// A random connected group of up to `max_len` open cells, if it happens to
 /// be a lake of the loop.
 pub fn group_lake(lp: &Loop, rng: &mut Rng64, max_len: usize) -> Option<Clue> {
@@ -243,6 +266,41 @@ pub fn random_clue(lp: &Loop, rng: &mut Rng64) -> Clue {
 /// `count` random clues that `lp` satisfies.
 pub fn random_clues(lp: &Loop, rng: &mut Rng64, count: usize) -> Vec<Clue> {
     (0..count).map(|_| random_clue(lp, rng)).collect()
+}
+
+/// The kinds of clue in [`clue_pools`], in its order.
+pub const CLUE_KINDS: [&str; 6] = [
+    "walls",
+    "posts",
+    "one-way marks",
+    "arrows",
+    "line counts",
+    "lakes",
+];
+
+/// Every clue of each kind that can be read off a solved board: a wall on
+/// every unused side, a post on every interior point, a one-way mark on every
+/// side between open cells, an arrow on every used side, the count of every
+/// grid line, and lakes cut out of the loop ([`lake_stretches`]).
+pub fn clue_pools(lp: &Loop, rng: &mut Rng64) -> [Vec<Clue>; 6] {
+    let one_ways = open_sides(lp)
+        .into_iter()
+        .map(|side| one_way_clue(lp, side, rng))
+        .collect();
+    let pools = [
+        wall_clues(lp),
+        post_clues(lp),
+        one_ways,
+        arrow_clues(lp),
+        line_count_clues(lp),
+        lake_stretches(lp, rng),
+    ];
+    for (kind, pool) in CLUE_KINDS.iter().zip(&pools) {
+        for clue in pool {
+            assert!(lp.satisfies(clue), "derived {kind}: {clue:?} does not hold");
+        }
+    }
+    pools
 }
 
 /// A random rule set: any subset of the ten rules.
@@ -325,6 +383,26 @@ pub fn snapshot(state: &State) -> Snapshot {
             .flat_map(|p| (p + 1..points).map(move |q| (p, q)))
             .map(|(p, q)| state.relation(p, q))
             .collect(),
+    }
+}
+
+/// The mark a side has in a solved board.
+pub fn mark_in(lp: &Loop, side: SideId) -> Mark {
+    if lp.lines[side] {
+        Mark::Line
+    } else {
+        Mark::Cross
+    }
+}
+
+/// Asserts that every decided side of `state` has the mark it has in `lp`.
+pub fn assert_marks_agree(state: &State, lp: &Loop, context: &str) {
+    for side in 0..lp.lines.len() {
+        let mark = state.mark(side);
+        assert!(
+            mark == Mark::Unknown || mark == mark_in(lp, side),
+            "{context}: side {side} is {mark:?}"
+        );
     }
 }
 
