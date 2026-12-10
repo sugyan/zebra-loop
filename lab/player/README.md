@@ -1,7 +1,128 @@
 # Sample player
 
-A single-file page for trying lab puzzles by hand. It has no build step and no
-external resources; the samples are embedded as JSON.
+A single-file page for trying lab puzzles by hand, on a desktop or on a phone. It
+has no external resources: styles, script and samples all live in one HTML file.
+The only build step is a small Node script that embeds a samples file.
+
+| File | Purpose |
+|---|---|
+| `player.html` | The page template. The samples go into its `<script id="samples">` block. |
+| `build.mjs` | Embeds a samples file into the template. |
+| `demo-samples.json` | Hand-made samples for working on the page: every clue kind on a 6×6 and on a 10×10 board. Variant names and rule sentences are placeholders. |
+| `tests/` | Checks that drive the page in Chromium through Playwright. |
+
+## Building a page
+
+```sh
+node lab/player/build.mjs <samples.json> <out.html>
+```
+
+For the demo samples:
+
+```sh
+mkdir -p dist
+node lab/player/build.mjs lab/player/demo-samples.json dist/demo.html
+```
+
+The result is standalone: open it from the file system or put it on any static
+host. `player.html` itself only says that it has to be built. A fragment selects
+the sample to start with, as in `demo.html#demo-posts-6`.
+
+The page checks the samples when it loads. A sample it cannot use is left out and
+listed at the bottom of the page with the reason; if nothing is usable, the page
+says why instead of staying blank. `steps`, `meta`, `label` and `puzzle.clues` may
+be missing, a variant may have its name and rules in one language only, and a
+sample may name a variant that is not declared (it then has no rule text). A
+stored solution that does not satisfy its own puzzle is pointed out in the small
+print next to the sample's id.
+
+## Playing
+
+The page shows the rule sentences of the current variant (Japanese by default,
+`JA`/`EN` switches the language), the board, and below or beside it the controls.
+
+| Input | Effect |
+|---|---|
+| Drag from cell to cell | Draws segments along the way, in one stroke through as many cells as you like. A stroke whose first step runs along an existing segment erases instead. Walls and blocked cells take no segment; the stroke carries on behind them. Drawing over an × replaces it, erasing leaves it. |
+| Tap or click the middle of a side | Toggles an ×. On a side with a segment it removes the segment. |
+| Right-click a side | Toggles an ×, also on a side with a segment. |
+| Ctrl/Cmd+Z, Shift+Ctrl/Cmd+Z or Ctrl+Y | Undo, redo. Every action is one step, a whole stroke included. |
+
+**Reset** clears the board and the clock and can be undone. **Check** marks in red
+the segments and × marks that contradict the stored solution and says how many
+there are; it says nothing about sides without a mark. **Hint** highlights the
+sides of the next step of the sample's `steps` trace that is not on the board yet,
+with its technique and note; pressing it again puts the step on the board. Without
+a trace, or after its last step, a hint is one segment of the solution, and at the
+very end a segment that has to go. **Solution** asks first, then shows the loop,
+stops the clock and marks the run as revealed.
+
+The clock starts with the first mark and stops when the loop is complete. A loop
+that differs from the stored solution but satisfies every clue counts as solved
+too, and the page says so.
+
+On the board:
+
+- a **wall** is a thick dark bar, a **blocked cell** is dark;
+- a **post** is a disc with its number on a grid point;
+- a **one-way side** is a ledge: a lighter bar with teeth on the face the loop
+  arrives at, so it can only be crossed towards the teeth;
+- an **arrow** is a stub from the cell centre towards the side the loop leaves by;
+- a **line count** sits in the margin as `drawn/wanted`, centred on its grid
+  line; numbers above the board that would touch take turns on two rows;
+- a **count** is a dashed bar over its sides with the number beside it;
+- a **lake** is a tinted group of cells with an inset outline; lakes differ in
+  pattern as well as in colour;
+- small chevrons round the frame recall that the loop runs clockwise whenever
+  there is a one-way side or an arrow.
+
+While drawing, a post, count, line count or lake that can no longer be satisfied
+turns red (too many segments, or too few sides left), and a satisfied post, count
+or line count fades.
+
+Three assists can be switched on and off; they only do bookkeeping on what is on
+the board and never look at the solution:
+
+- **Auto ×** (on): the remaining sides of a cell with two segments get a light ×.
+  These are not marks of yours: they are not stored and not part of undo.
+- **Flow** (on; only for puzzles with a one-way side or an arrow): a chevron on
+  every segment whose direction of travel is known. Grid points are labelled
+  inside or outside, starting from the frame, which is outside: the two ends of a
+  side have the same label across a wall, an ×, the side of a blocked cell and
+  along the frame, and different labels across a segment. A segment on a one-way
+  side or on an arrow's side fixes both of its ends, because the inside is on the
+  right-hand side of travel. A segment that crosses a one-way side against its
+  direction, or leaves an arrow cell by another side, is drawn in red.
+- **Points** (off): shows those labels, a filled dot for inside and a ring for
+  outside. Points on the frame are always outside and stay unmarked.
+
+The language, the assists and whether the rules are folded away are remembered in
+`localStorage` (key `loop-player:prefs`) where the browser allows it.
+
+## Checks
+
+```sh
+node lab/player/tests/run.mjs
+```
+
+builds the demo page and a page of small test boards into a scratch directory,
+opens them from `file://` in headless Chromium, on a desktop viewport and on an
+emulated phone, and exits non-zero if a check fails. It needs Node 22 and a
+Playwright installation that `require("playwright")` can find; nothing is
+downloaded or installed.
+
+| Option | Effect |
+|---|---|
+| `--out <dir>` | Scratch directory for the built pages. Default: a fresh directory under the system's temporary directory (or `$LOOP_PLAYER_SCRATCH`), removed again when everything passes. |
+| `--shots <dir>` | Also save screenshots of what the checks look at. |
+| `--only <text>` | Run only the checks whose name contains the text. |
+| `--list` | Print the names of the checks. |
+
+`tests/model.mjs` is a second, independent implementation of the conventions of
+`lab/README.md` (ids, loops, inside points, clue semantics). The checks use it to
+verify the demo samples and to compare what the page shows with what should be
+there. `tests/fixtures.mjs` holds the small boards for targeted checks. The page
+exposes a read-only `window.loopPlayer` for the checks to read marks and geometry.
 
 ## Sample file
 
