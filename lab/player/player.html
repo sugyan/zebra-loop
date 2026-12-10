@@ -62,7 +62,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   background: var(--panel);
   text-overflow: ellipsis;
 }
-.bar select#variant { flex-grow: 1.25; }
+.bar select#variant { flex-grow: 1.1; }
 .lang {
   flex: none;
   display: flex;
@@ -1443,7 +1443,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     const labelH = P.lineV.length ? fontClue + 3 : 0;
     const left = gutter + labelW;
     const top = gutter + labelH;
-    let cs = Math.min(72, Math.floor((width - left - gutter) / n));
+    let cs = Math.min(80, Math.floor((width - left - gutter) / n));
     if (window.innerWidth >= 700) {
       // With room to spare, keep the whole page in view as long as the cells stay usable.
       const wrap = el.wrap.getBoundingClientRect();
