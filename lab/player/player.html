@@ -1436,23 +1436,31 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     const rough = (width - 2 * gutter) / n;
     const fontClue = clamp(Math.round(rough * 0.36), 11, 16);
     const fontTally = Math.max(9, Math.round(fontClue * 0.74));
-    const digits = (list) => list.reduce((k, c) => Math.max(k, String(c.n).length), 1);
-    // Line counts sit in the margin as "tally/target".
+    // Line counts sit in the margin as "tally/target"; this is the widest a label can get.
     const tallyW = (String(n).length * 0.6 + 0.42) * fontTally;
-    const labelW = P.lineH.length ? Math.ceil(digits(P.lineH) * fontClue * 0.62 + tallyW + 5) : 0;
-    const labelH = P.lineV.length ? fontClue + 3 : 0;
-    const left = gutter + labelW;
-    const top = gutter + labelH;
-    let cs = Math.min(80, Math.floor((width - left - gutter) / n));
-    if (window.innerWidth >= 700) {
-      // With room to spare, keep the whole page in view as long as the cells stay usable.
-      const wrap = el.wrap.getBoundingClientRect();
-      const beside = window.matchMedia("(min-width: 980px)").matches;
-      const below = beside ? 0 : el.app.getBoundingClientRect().bottom - wrap.bottom;
-      const fit = Math.floor((window.innerHeight - (wrap.top + window.scrollY) - below - top - gutter - 10) / n);
-      cs = Math.min(cs, Math.max(fit, Math.min(cs, 40)));
+    const labelW = (lc) => String(lc.n).length * fontClue * 0.62 + tallyW;
+    const left = gutter + (P.lineH.length ? Math.ceil(Math.max(...P.lineH.map(labelW)) + 5) : 0);
+    const cellSize = (top) => {
+      let cs = Math.min(80, Math.floor((width - left - gutter) / n));
+      if (window.innerWidth >= 700) {
+        // With room to spare, keep the whole page in view as long as the cells stay usable.
+        const wrap = el.wrap.getBoundingClientRect();
+        const beside = window.matchMedia("(min-width: 980px)").matches;
+        const below = beside ? 0 : el.app.getBoundingClientRect().bottom - wrap.bottom;
+        const fit = Math.floor((window.innerHeight - (wrap.top + window.scrollY) - below - top - gutter - 10) / n);
+        cs = Math.min(cs, Math.max(fit, Math.min(cs, 40)));
+      }
+      return Math.max(cs, 12);
+    };
+    let top = gutter + (P.lineV.length ? fontClue + 3 : 0);
+    let cs = cellSize(top);
+    // Labels above the board that would run into a neighbour alternate between two rows.
+    const above = [...P.lineV].sort((a, b) => a.index - b.index);
+    const stagger = above.some((lc, k) => k > 0 && (labelW(lc) + labelW(above[k - 1])) / 2 + 3 > (lc.index - above[k - 1].index) * cs);
+    if (stagger) {
+      top += fontClue + 1;
+      cs = cellSize(top);
     }
-    cs = Math.max(cs, 12);
     return {
       n,
       cs,
@@ -1463,6 +1471,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       height: top + n * cs + gutter,
       fontClue,
       fontTally,
+      stagger,
       loopW: clamp(cs * 0.19, 4, 11.5),
       wallW: clamp(cs * 0.12, 3, 8),
       frameW: clamp(cs * 0.07, 2, 3.5),
@@ -1731,7 +1740,8 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       `<tspan class="t" data-tally="${lc.clue}" font-size="${L.fontTally}">0</tspan>` +
       `<tspan class="s" font-size="${L.fontTally}">/</tspan><tspan class="n">${lc.n}</tspan></text>`;
     for (const lc of P.lineV) {
-      labels += lineLabel(lc, `text-anchor="middle" x="${q(ox + lc.index * cs)}" y="${q(oy - L.gutter - 1)}"`);
+      const lift = L.stagger && lc.index % 2 === 0 ? L.fontClue + 1 : 0;
+      labels += lineLabel(lc, `text-anchor="middle" x="${q(ox + lc.index * cs)}" y="${q(oy - L.gutter - 1 - lift)}"`);
     }
     for (const lc of P.lineH) {
       labels += lineLabel(lc, `text-anchor="end" x="${q(ox - L.gutter - 1)}" y="${q(oy + lc.index * cs)}" dy="0.36em"`);
