@@ -92,8 +92,10 @@ fn check(puzzle: &Puzzle, marks: &[Mark], solutions: &[&Loop], fired: &mut [usiz
 /// of the board, sometimes with a few from a second loop, which leaves the
 /// puzzle with any number of solutions.
 fn random_puzzle(n: usize, rng: &mut Rng64) -> Option<(Puzzle, Loop, Loop)> {
-    let k = 2 * rng.index(4);
-    let blocked = if rng.chance(1, 2) {
+    // A board with a loop has as many dark cells as light ones: an even
+    // number of blocked cells on an even board, an odd number on an odd one.
+    let k = 2 * rng.index(4) + n % 2;
+    let blocked = if k == 0 || (n % 2 == 0 && rng.chance(1, 2)) {
         vec![false; n * n]
     } else {
         sample_blocked(n, k, rng)?
@@ -181,9 +183,9 @@ fn techniques_are_sound_on_6x6_boards() {
 }
 
 #[test]
-#[ignore = "a larger sample of the same checks; about a minute"]
+#[ignore = "a larger sample of the same checks; a few minutes"]
 fn techniques_are_sound_on_many_small_boards() {
-    for seed in 0..6 {
+    for seed in 0..4 {
         small_boards(1000 + seed, 4, 1500);
         small_boards(2000 + seed, 6, 1000);
         small_boards(3000 + seed, 5, 1000);
