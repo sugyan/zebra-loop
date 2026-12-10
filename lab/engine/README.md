@@ -1,0 +1,140 @@
+# lab-engine
+
+A side-state engine for the loop puzzle of the lab: propagation with switchable
+rules, an exact solver for every mix of clue kinds, and difficulty tiers that do not
+depend on named solving techniques.
+
+```rust
+use lab_core::{Clue, Grid, Puzzle};
+use lab_engine::agnostic::{self, Tier, UNBOUNDED};
+use lab_engine::{Rules, State, propagate, solve};
+
+// A 4x4 board with two walls in the middle.
+let grid = Grid::new(4);
+let mut puzzle = Puzzle::new(4, vec![false; 16]);
+puzzle.clues.push(Clue::Wall { side: grid.v_side(1, 1) });
+puzzle.clues.push(Clue::Wall { side: grid.v_side(2, 1) });
+
+// The basic rules draw the corners and stop.
+let mut state = State::new(&puzzle);
+assert_eq!(propagate(&mut state, Rules::BASIC), Ok(true));
+assert_eq!(state.n_unknown(), 14);
+
+// The search finds the one solution.
+assert_eq!(solve(&puzzle, 2).loops.len(), 1);
+
+// How deep do what-ifs have to look? That depends on the rules they may use.
+let basic = agnostic::trace(&puzzle, Rules::BASIC, Some(UNBOUNDED));
+assert_eq!((basic.tier, basic.steps.len()), (Tier::D2, 3));
+assert_eq!((basic.first_pass, basic.undecided_before), (8, 22));
+assert_eq!(agnostic::trace(&puzzle, Rules::ALL, Some(UNBOUNDED)).tier, Tier::D1);
+assert!(agnostic::solvable_within(&puzzle, Rules::ALL, Some(1)));
+assert!(!agnostic::solvable_within(&puzzle, Rules::ALL, None));
+```
+
+## State
+
+`State` is built from a `Puzzle` and holds, with a trail for `checkpoint` and
+`rollback`:
+
+- a mark per side: `Unknown`, `Line` (the loop crosses the side) or `Cross`. The
+  *givens* are set from the start and never undone: sides of blocked cells and of
+  `Wall` clues are `Cross`, the exit side of an `Arrow` clue is `Line`;
+- per cell the number of `Line` and `Unknown` sides, and for the cell at each end of
+  a path the other end and the length, so that closing a loop is noticed at once;
+- one counter per entry of `Clue::exact`, with its tallies and the index of its clue;
+- point labels (inside or outside the loop) as a union-find with parity: the class
+  of the frame points is anchored (outside), every other class is floating, which
+  means that only the relations between its points are known;
+- the direction requirements of `Clue::directed`.
+
+## Rules
+
+Every rule is a flag of `Rules` and can be switched on its own.
+
+| Flag | Derives |
+|---|---|
+| `CELL` | a cell has exactly two `Line` sides |
+| `LOOP` | no side may close a loop that misses a cell |
+| `EXACT` | a counter with enough `Line` sides, or with no `Unknown` side to spare |
+| `LABEL_LINE` | labels: the end points of a `Line` side differ |
+| `LABEL_FULL` | labels: the end points of a `Cross` side of a cell with two `Line` sides agree |
+| `LABEL_CROSS` | labels: the end points of every `Cross` side agree |
+| `LABEL_DIAG` | labels: if two opposite corners of a cell agree, the other two differ |
+| `BANK` | a side whose end points agree is `Cross`, one whose end points differ is `Line` |
+| `ONEWAY` | labels from a crossed one-way side or arrow; `Cross` for a one-way side that could only be crossed the wrong way |
+| `JUNCTION` | extra, in no preset: a cell is completed by its only viable sides |
+
+Presets: `BASIC = CELL | LOOP | EXACT`, `FLOW = BASIC | LABEL_LINE | LABEL_FULL |
+BANK | ONEWAY`, `ALL = FLOW | LABEL_CROSS | LABEL_DIAG`. `EXTRA` is the set of rules
+outside the presets.
+
+`propagate` runs a rule set to its fixpoint. `propagate_rounds` does the same in
+synchronous **rounds** and reports how many were needed: in one round every enabled
+rule is evaluated against the state at the start of the round, the marks found are
+set together, and the label bookkeeping (the `LABEL_*` rules and the labelling half
+of `ONEWAY`) is then closed for free. The number of rounds therefore does not depend
+on the order in which the engine visits cells, counters and sides. The
+documentation of `propagate_rounds` has the full definition, contradictions
+included.
+
+## Solver
+
+`solve(puzzle, limit)` is a depth-first search over side marks with `propagate(ALL)`
+at every node; a leaf counts if `Loop::new` and `Loop::satisfies_all` accept it. It
+branches on the lowest `Unknown` side of the lowest cell with the fewest `Unknown`
+sides, `Line` first, so results and node counts are reproducible. `is_unique` asks
+for two solutions. `solve_random` makes the same search with random choices and
+restarts; it is a source of varied solved boards, not a uniform sampler.
+
+## Tiers
+
+`agnostic::trace(puzzle, base, max_depth)` solves a puzzle with the base rules plus
+*what-ifs*: assume a mark for one side, propagate the base rules, and if the state is
+contradictory after `d` rounds the opposite mark is proved by a what-if of depth
+`d`. Each step takes a what-if of the smallest depth (ties: lowest side, then the
+`Line` assumption). The tier is `P` without any step, `D1`, `D2`, `D4` by the deepest
+step, `DINF` beyond that and `XX` if the puzzle is not solved.
+
+`agnostic::solvable_within(puzzle, base, max_depth)` answers only whether the tier
+is within a bound (`None`: tier `P`). It keeps its working state between calls and is
+meant for clue-removal loops.
+
+## Cost
+
+Release build, one thread of an x86-64 machine. Solved boards come from
+`solve_random`; each is dressed with clues of one family (walls, one-way marks,
+arrows, posts and line counts, a random mix) and thinned out by a removal loop that
+keeps `solvable_within` true. The table gives the mean and the median time of one
+call of `solvable_within` inside that loop, in microseconds.
+
+| board | base | `None` | `Some(1)` | `Some(2)` | `Some(4)` |
+|---|---|---:|---:|---:|---:|
+| 8×8 | `BASIC` | 10 / 9 | 21 / 13 | 26 / 13 | 33 / 14 |
+| 8×8 | `FLOW` | 18 / 17 | 54 / 28 | 76 / 36 | 74 / 28 |
+| 8×8 | `ALL` | 19 / 17 | 87 / 34 | 76 / 32 | 81 / 31 |
+| 10×10 | `BASIC` | 14 / 12 | 33 / 17 | 48 / 18 | 79 / 18 |
+| 10×10 | `FLOW` | 24 / 21 | 86 / 38 | 111 / 39 | 125 / 39 |
+| 10×10 | `ALL` | 26 / 23 | 129 / 43 | 167 / 43 | 153 / 43 |
+
+The slowest calls take 0.5 to 4 ms. `solve(puzzle, 2)` on the thinned puzzles takes
+0.13 ms on average on 8×8 (median 0.06 ms) and 1.2 ms on 10×10 (median 0.08 ms, with
+rare searches of up to 0.1 s); `solve_random` needs about 0.05 ms for a clue-free 8×8
+board and 0.2 ms for 16×16.
+
+```bash
+cargo test -p lab-engine --release --test timing -- --ignored --nocapture
+```
+
+## Tests
+
+- `tests/rules.rs`: every rule on hand-built states, contradictions and round counts
+  included.
+- `tests/exact.rs`: the solver against a brute-force enumeration of all loops, on
+  open and blocked boards and on hundreds of random puzzles of every clue kind,
+  satisfiable or not; and on a 16×16 board against a known loop.
+- `tests/soundness.rs`: no rule set ever contradicts a solution or sets a mark a
+  solution disagrees with; incremental propagation equals a rescan; rollback restores
+  everything a state shows.
+- `tests/agnostic.rs`: traces replayed against the definition of a step, and
+  `solvable_within` against traces at every bound.

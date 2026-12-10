@@ -47,3 +47,8 @@ pub use propagate::{Outcome, Sweep, propagate, propagate_rounds};
 pub use rules::Rules;
 pub use solve::{Solutions, is_unique, solve, solve_random};
 pub use state::{Checkpoint, Contradiction, Counter, Mark, Requirement, State};
+
+/// Compiles the example of the README as a doctest.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct ReadmeExample;
