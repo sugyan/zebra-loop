@@ -1,0 +1,56 @@
+# lab-rate
+
+Solves a puzzle of the lab step by step with named techniques, the way a
+person would, and rates it by the techniques it needs.
+
+- `trace(puzzle, cap)` gives the steps: always the cheapest technique of
+  the cap that yields something, at the first place in a fixed order. Each
+  step carries its technique, the marks it proves and what to highlight; the
+  trace says whether the puzzle was solved, the highest technique used and
+  how often each one fired. `next_step` gives one step from given marks, for
+  a hint; `all_steps` lists what one technique sees.
+- `solvable(puzzle, cap)` gives the same answer as `trace(..).solved`
+  without the steps. It is meant for a generator that removes clues while a
+  puzzle stays solvable under a cap. `closure` returns the marks reached.
+- `rating(puzzle)` is the lowest position on the ladder that solves the
+  puzzle.
+
+The ladder `LADDER` is one table: seventeen techniques in five tiers (basic,
+flow, local, regions, what-if) with ids, names and one-sentence explanations
+in English and Japanese. A cap is a set of techniques; a technique stands
+for everything up to its position, and the presets `EASY`, `MEDIUM`, `HARD`
+and `EXPERT` are caps that skip rungs. The crate documentation describes
+every technique, the canonical order of the places and the model behind it:
+the solver knows the marks of the sides and nothing else, and every
+technique is sound and monotone, so the result does not depend on the order
+of the steps.
+
+All of it works for every kind of clue, so the same ladder compares the rule
+variants.
+
+## Tests
+
+```text
+cargo test -p lab-rate
+cargo test -p lab-rate -- --ignored    # larger samples, a few minutes
+```
+
+- `tests/soundness.rs`: every technique alone against all loops of small
+  boards, and along random walks towards the known loop of larger boards.
+- `tests/examples.rs`: one hand-built position per technique, drawn as a
+  picture, in which it is the cheapest technique with a step.
+- `tests/consistency.rs`: `solvable`, `closure`, `rating` and `trace` agree;
+  more clues, more marks or a higher cap never solve less; traces replay.
+- `tests/agnostic.rs`: the what-if caps contain the technique-agnostic tiers
+  of `lab-engine`.
+- `tests/export.rs`: the serialized form.
+
+## Measurements
+
+```text
+cargo run --release -p lab-rate --example measure [puzzles] [seed]
+```
+
+For each clue family and for 8x8 and 10x10 boards the example thins puzzles
+and prints the time of `solvable` under each preset, the time of a full
+trace, how often each technique fires and how many puzzles need no what-if.

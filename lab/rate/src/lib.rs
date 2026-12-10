@@ -82,6 +82,13 @@
 //! the marks are read off as for "flow". The two pattern techniques
 //! enumerate the labellings of the grid points of a window, see below.
 //!
+//! In a puzzle without directions "corner-audit" has no step once the
+//! techniques before it have none: the two corners it relates lie on
+//! different sides of a closed chain of decided sides, so the relation
+//! joins no two neighbouring points. With directions it can have one,
+//! because a line across a directed side labels its end points without a
+//! chain to the frame.
+//!
 //! **Regions** (11 to 13). "two-ways-in" and "colour-count" look at the
 //! graph of open cells joined by the sides that are not crosses. In
 //! "colour-count" a region `R` of open cells, neither empty nor everything,
