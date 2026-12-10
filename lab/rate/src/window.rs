@@ -634,6 +634,37 @@ pub(crate) fn window_steps(
     Ok(())
 }
 
+/// Evaluates every window of the given shapes once and sets what they prove.
+/// Returns whether a mark was set.
+pub(crate) fn apply_windows(
+    kinds: &[Kind],
+    fixed: &Fixed<'_>,
+    labels: &Labels,
+    state: &mut State,
+    cache: &mut Cache,
+) -> Result<bool, Contradiction> {
+    let n = fixed.n;
+    let mut progress = false;
+    for &kind in kinds {
+        let (h, w) = kind.dims();
+        if h > n || w > n {
+            continue;
+        }
+        for r in 0..=n - h {
+            for c in 0..=n - w {
+                let Some(found) = evaluate(kind, r, c, fixed, labels, state, cache)? else {
+                    continue;
+                };
+                for (side, mark) in found.marks() {
+                    state.set(side, mark);
+                    progress = true;
+                }
+            }
+        }
+    }
+    Ok(progress)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

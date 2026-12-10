@@ -2,9 +2,13 @@
 //!
 //! This crate solves a puzzle of the lab the way a person would: step by
 //! step, always with the cheapest technique that yields something, from a
-//! fixed [ladder](LADDER) of named techniques. [`trace`] and [`next_step`]
-//! give the steps, for a hint or for a count of the steps and the different
-//! techniques a puzzle needs.
+//! fixed [ladder](LADDER) of named techniques. It serves three purposes:
+//!
+//! - [`trace`] and [`next_step`] give the steps, for a hint or for a count of
+//!   the steps and the different techniques a puzzle needs;
+//! - [`solvable`] answers "do the techniques up to this one solve the
+//!   puzzle?" in bulk, for a generator that thins out clues under a cap;
+//! - [`rating`] gives the lowest ladder position that solves a puzzle.
 //!
 //! All of it works for every kind of [`lab_core::Clue`]; the ladder is the
 //! same for all the rule variants of the lab.
@@ -27,7 +31,8 @@
 //! every preset. Together the two properties make the marks that a set of
 //! techniques reaches from the givens independent of the order in which the
 //! techniques are applied, so that "the techniques up to X solve the
-//! puzzle" is well defined.
+//! puzzle" is well defined and [`solvable`] can take shortcuts that
+//! [`trace`] cannot.
 //!
 //! # The ladder
 //!
@@ -148,6 +153,7 @@
 
 mod basic;
 mod board;
+mod closure;
 mod labels;
 mod ladder;
 mod region;
@@ -158,6 +164,7 @@ mod window;
 
 pub use lab_engine::{Contradiction, Mark};
 
+pub use closure::{closure, rating, solvable, solvable_from};
 pub use ladder::{
     Cap, EASY, EXPERT, Entry, HARD, LADDER, MEDIUM, PRESETS, Preset, Technique, Text, Tier,
 };

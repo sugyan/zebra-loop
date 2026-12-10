@@ -19,8 +19,12 @@ pub(crate) const FLOW_RULES: Rules = Rules::LABEL_LINE
 /// "inside-outside": additionally `LABEL_CROSS`.
 pub(crate) const INSIDE_OUTSIDE_RULES: Rules = FLOW_RULES.union(Rules::LABEL_CROSS);
 
-/// The base rule set of the what-ifs. Its bookkeeping is all the bookkeeping
-/// there is: that of "inside-outside" and `LABEL_DIAG` for "corner-audit".
+/// "corner-audit": additionally `LABEL_DIAG`. This is all the bookkeeping
+/// there is; the window techniques use it too.
+pub(crate) const CORNER_AUDIT_RULES: Rules = INSIDE_OUTSIDE_RULES.union(Rules::LABEL_DIAG);
+
+/// The base rule set of the what-ifs. Its bookkeeping is that of
+/// [`CORNER_AUDIT_RULES`].
 pub(crate) const BASE: Rules = Rules::ALL.union(Rules::JUNCTION);
 
 /// Closes the labels of `state` under the bookkeeping rules of `rules`
@@ -200,7 +204,7 @@ mod tests {
                     state.set(side, if line { Mark::Line } else { Mark::Cross });
                 }
             }
-            let rules = [FLOW_RULES, INSIDE_OUTSIDE_RULES, BASE][round % 3];
+            let rules = [FLOW_RULES, INSIDE_OUTSIDE_RULES, CORNER_AUDIT_RULES, BASE][round % 4];
             // A contradictory state keeps the relations found so far.
             let _ = close_labels(&mut state, rules);
             labels.read(&state);

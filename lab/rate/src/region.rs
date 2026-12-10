@@ -485,6 +485,30 @@ impl Regions {
 
     // ----- two-ways-in -----
 
+    /// Sets every side of a 2-edge cut to `Line`. Returns whether a side was
+    /// set.
+    pub fn apply_two_ways_in(
+        &mut self,
+        state: &mut State,
+        topo: &Topo,
+    ) -> Result<bool, Contradiction> {
+        self.scan(state, topo)?;
+        let mut progress = false;
+        for &(start, end) in &self.groups {
+            if end - start < 2 {
+                continue;
+            }
+            for edge in &self.edges[start..end] {
+                let side = usize::from(edge[2]);
+                if state.mark(side) == Mark::Unknown {
+                    state.set(side, Mark::Line);
+                    progress = true;
+                }
+            }
+        }
+        Ok(progress)
+    }
+
     /// The 2-edge cuts with an `Unknown` side, as pairs of sides in ascending
     /// order.
     fn open_pairs(&self, state: &State) -> Vec<[u16; 2]> {
@@ -738,6 +762,72 @@ impl Regions {
             }
         }
         tally
+    }
+
+    /// Applies "colour-count" to every region once and sets what it proves.
+    /// Returns whether a side was set.
+    ///
+    /// The tallies of the rectangles and the cuts are those of the marks at
+    /// the start; what they prove still holds for the sides that are
+    /// `Unknown` when it is applied.
+    pub fn apply_colour_count(
+        &mut self,
+        state: &mut State,
+        topo: &Topo,
+    ) -> Result<bool, Contradiction> {
+        let mut progress = false;
+        let mut set = |state: &mut State, side: SideId, mark: Option<Mark>| {
+            if let (Some(mark), Mark::Unknown) = (mark, state.mark(side)) {
+                state.set(side, mark);
+                progress = true;
+            }
+        };
+
+        self.sum_up(state);
+        let mut hits = Vec::new();
+        self.rectangles(|rectangle, _, verdict| hits.push((rectangle, verdict)))?;
+        for ([r1, c1, r2, c2], verdict) in hits {
+            self.rectangle_boundary(r1, c1, r2, c2, |side, dark| {
+                set(state, side, verdict.of(dark));
+            });
+        }
+
+        for lake in &self.lakes {
+            if lake.cells.is_empty() || lake.cells.len() == self.n_open {
+                continue;
+            }
+            let verdict = infer(Self::lake_tally(state, lake), Some(2))?;
+            for &(side, dark) in &lake.outline {
+                set(state, side, verdict.of(dark));
+            }
+        }
+
+        self.scan(state, topo)?;
+        for at in 0..self.groups.len() {
+            let (start, end) = self.groups[at];
+            if end - start < 2 {
+                continue;
+            }
+            for edge in &self.edges[start..end] {
+                set(state, usize::from(edge[2]), Some(Mark::Line));
+            }
+        }
+        let mut cuts = Vec::new();
+        self.triangles(state, |cut| {
+            cuts.push(cut);
+            Ok(())
+        })?;
+        for cut in cuts {
+            let Some(stamp) = self.split(state, topo, &cut) else {
+                continue;
+            };
+            let verdict = infer(self.cut_tally(state, topo, &cut, stamp), None)?;
+            for side in cut {
+                let dark = self.cut_side_is_dark(topo, side, stamp);
+                set(state, usize::from(side), verdict.of(dark));
+            }
+        }
+        Ok(progress)
     }
 
     /// The steps of "colour-count".
