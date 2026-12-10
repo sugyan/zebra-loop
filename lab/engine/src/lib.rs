@@ -1,4 +1,4 @@
-//! Side-state engine: side marks, point labels and propagation with switchable rules.
+//! Side-state engine: propagation with switchable rules and generic solution search.
 //!
 //! The engine works on puzzles built from every [`lab_core::Clue`] kind. A
 //! solution is a [`lab_core::Loop`] that satisfies every clue;
@@ -29,14 +29,18 @@
 //!   nine of them in the presets [`Rules::BASIC`], [`Rules::FLOW`] and
 //!   [`Rules::ALL`]. [`propagate_rounds`] exposes the synchronous rounds that
 //!   depth measurements are based on.
+//! - [`solve`], [`is_unique`], [`solve_random`]: exact depth-first search.
 //!
-//! Everything is deterministic: no hash maps, no randomness, and no result
-//! that depends on the width of `usize`.
+//! Everything is deterministic: no hash maps, no randomness except through an
+//! explicit [`lab_core::Rng64`], and no result that depends on the width of
+//! `usize`.
 
 mod propagate;
 mod rules;
+mod solve;
 mod state;
 
 pub use propagate::{Outcome, Sweep, propagate, propagate_rounds};
 pub use rules::Rules;
+pub use solve::{Solutions, is_unique, solve, solve_random};
 pub use state::{Checkpoint, Contradiction, Counter, Mark, Requirement, State};
