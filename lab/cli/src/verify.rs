@@ -6,17 +6,19 @@
 //! the engine's search and, where the board has few enough loops, by listing
 //! every loop of the board with the frontier table and testing each against
 //! the clues), its tier is measured again, and its steps and small print are
-//! compared with what the lab derives for the puzzle and its tier.
+//! compared with what the lab derives for the puzzle: the trace in named
+//! techniques.
 
 use lab_core::{Clue, Loop, Puzzle, SideId};
 use lab_engine::{Mark, State, solve};
 use lab_frontier::{Board, LoopTable, count_loops};
-use lab_variants::{Tier, VariantId, clue_stats, rule_text};
+use lab_variants::{VariantId, clue_stats, rule_text};
 use serde::Deserialize;
 use serde_json::Value;
 
 use crate::samples::describe;
-use crate::steps::steps;
+use crate::steps::{steps, techniques_used};
+use crate::study::RUNGS;
 
 /// The largest number of loops `lab verify` lists by default: the open 8×8
 /// board has 4,638,576.
@@ -57,8 +59,7 @@ struct SampleIn {
 struct MetaIn {
     tier: Option<String>,
     clues: Option<String>,
-    #[serde(rename = "what-ifs")]
-    what_ifs: Option<usize>,
+    techniques: Option<String>,
 }
 
 /// What `lab verify` found out about one sample.
@@ -190,53 +191,41 @@ fn check_marks(sample: &SampleIn, solution: &Loop, problems: &mut Vec<String>) {
     }
 }
 
-/// Measures the tier again. Returns the tier if the claim holds.
+/// Measures the tier again: the rung of the ladder of named techniques that
+/// the sample names solves the puzzle, and no rung below it does. Returns
+/// whether the claim holds.
 fn check_tier(
-    variant: VariantId,
     tier_name: &str,
     puzzle: &Puzzle,
     problems: &mut Vec<String>,
     notes: &mut Vec<String>,
-) -> Option<Tier> {
-    let Some(target) = Tier::ALL.iter().position(|t| t.id() == tier_name) else {
+) -> bool {
+    let Some(target) = RUNGS.iter().position(|rung| rung.id == tier_name) else {
         problems.push(format!("unknown tier {tier_name:?}"));
-        return None;
+        return false;
     };
-    if !(Tier::ALL[target].cap(variant))(puzzle) {
+    if !lab_rate::solvable(puzzle, RUNGS[target].cap) {
         problems.push(format!("not solvable within its tier {tier_name}"));
-        return None;
+        return false;
     }
-    for easier in &Tier::ALL[..target] {
-        if (easier.cap(variant))(puzzle) {
+    for easier in &RUNGS[..target] {
+        if lab_rate::solvable(puzzle, easier.cap) {
             problems.push(format!(
                 "claims tier {tier_name} but is solvable within {}",
-                easier.id()
+                easier.id
             ));
-            return None;
+            return false;
         }
     }
     notes.push(format!("tier {tier_name}"));
-    Some(Tier::ALL[target])
+    true
 }
 
 /// Compares the stored steps and small print with what the lab derives for
-/// the puzzle at its tier: the same marks in the same order, each with the
-/// same technique and note.
-fn check_derived(
-    sample: &SampleIn,
-    variant: VariantId,
-    tier: Tier,
-    solution: &Loop,
-    problems: &mut Vec<String>,
-) {
-    let Some((base, depth)) = tier.agnostic(variant) else {
-        problems.push(format!(
-            "the tier {} has no steps to compare with",
-            tier.id()
-        ));
-        return;
-    };
-    let (expected, trace) = steps(&sample.puzzle, base, depth);
+/// the puzzle: the same marks in the same order, each with the same
+/// technique, note and highlights.
+fn check_derived(sample: &SampleIn, solution: &Loop, problems: &mut Vec<String>) {
+    let (expected, trace) = steps(&sample.puzzle);
     let expected: Vec<Value> = expected
         .iter()
         .map(|step| serde_json::to_value(step).expect("a step is plain data"))
@@ -250,6 +239,8 @@ fn check_derived(
     } else if let Some(number) = (0..expected.len()).find(|&i| sample.steps[i] != expected[i]) {
         let what = if sample.steps[number].get("marks") != expected[number].get("marks") {
             "marks"
+        } else if sample.steps[number].get("focus") != expected[number].get("focus") {
+            "highlights"
         } else {
             "technique or note"
         };
@@ -257,13 +248,13 @@ fn check_derived(
             "step {number} is not the step the puzzle takes there: its {what} differ"
         ));
     }
-    match sample.meta.what_ifs {
-        Some(count) if count == trace.steps.len() => {}
-        Some(count) => problems.push(format!(
-            "meta says {count} what-ifs, the puzzle takes {}",
-            trace.steps.len()
+    let used = techniques_used(&trace);
+    match &sample.meta.techniques {
+        Some(text) if *text == used => {}
+        Some(text) => problems.push(format!(
+            "meta says the techniques {text:?}, the puzzle takes {used:?}"
         )),
-        None => problems.push("no number of what-ifs in meta".into()),
+        None => problems.push("no techniques in meta".into()),
     }
     let clues = describe(&clue_stats(&sample.puzzle, solution));
     match &sample.meta.clues {
@@ -361,17 +352,16 @@ fn check_sample(sample: &SampleIn, declared: &[String], limit: u128) -> Report {
     check_marks(sample, &solution, problems);
     notes.push(format!("{} steps", sample.steps.len()));
 
-    let tier = match (&sample.meta.tier, variant) {
-        (Some(tier), Some(variant)) => check_tier(variant, tier, puzzle, problems, notes),
-        (None, _) => {
+    let tier_holds = match &sample.meta.tier {
+        Some(tier) => check_tier(tier, puzzle, problems, notes),
+        None => {
             problems.push("no tier in meta".into());
-            None
+            false
         }
-        (Some(_), None) => None,
     };
     // The steps of a wrong puzzle are not worth a second complaint.
-    if let (Some(tier), Some(variant), true) = (tier, variant, problems.is_empty()) {
-        check_derived(sample, variant, tier, &solution, problems);
+    if tier_holds && problems.is_empty() {
+        check_derived(sample, &solution, problems);
     }
     report
 }
@@ -514,32 +504,50 @@ mod tests {
     use super::*;
     use crate::samples::{Entry, Search, sample_file};
 
-    fn small_file() -> Value {
-        let plan = [
-            Entry {
-                n: 6,
-                holes: 0,
-                tier: Tier::Easy,
-                tag: "6-easy",
-                label: "6×6 Easy",
-            },
-            Entry {
-                n: 6,
-                holes: 2,
-                tier: Tier::Medium,
-                tag: "6-medium",
-                label: "6×6 Medium",
-            },
-        ];
+    fn file_of(variants: &[VariantId], plan: &[Entry]) -> Value {
         let search = Search {
             seed: 5,
             boards: 40,
             attempts: 3,
             candidates: 3,
         };
-        let (file, missing) = sample_file(&VariantId::ALL, &plan, &search);
+        let (file, missing) = sample_file(variants, plan, &search);
         assert!(missing.is_empty(), "{missing:?}");
         serde_json::to_value(&file).expect("a document")
+    }
+
+    /// An easy and a medium puzzle of every variant.
+    fn small_file() -> Value {
+        let plan = [
+            Entry {
+                n: 6,
+                holes: 0,
+                rung: 0,
+                tag: "6-easy",
+                label: "6×6 Easy",
+            },
+            Entry {
+                n: 6,
+                holes: 2,
+                rung: 1,
+                tag: "6-medium",
+                label: "6×6 Medium",
+            },
+        ];
+        file_of(&VariantId::ALL, &plan)
+    }
+
+    /// Puzzles that need a what-if, of the variants that have them on a
+    /// small board.
+    fn expert_file() -> Value {
+        let plan = [Entry {
+            n: 6,
+            holes: 0,
+            rung: 3,
+            tag: "6-expert",
+            label: "6×6 Expert",
+        }];
+        file_of(&[VariantId::Posts, VariantId::Fords], &plan)
     }
 
     /// Every complaint about the document, about its samples first.
@@ -621,13 +629,16 @@ mod tests {
             .pop();
         assert_complains(&doc, "undecided");
 
-        // A wrong tier, in both directions.
+        // A wrong tier, in both directions, and a tier of another scale.
         let mut doc = good.clone();
-        doc["samples"][1]["meta"]["tier"] = "easy".into();
+        doc["samples"][1]["meta"]["tier"] = "basic".into();
         assert_complains(&doc, "not solvable within");
         let mut doc = good.clone();
-        doc["samples"][0]["meta"]["tier"] = "hard".into();
-        assert_complains(&doc, "but is solvable within");
+        doc["samples"][0]["meta"]["tier"] = "regions".into();
+        assert_complains(&doc, "but is solvable within basic");
+        let mut doc = good.clone();
+        doc["samples"][0]["meta"]["tier"] = "easy".into();
+        assert_complains(&doc, "unknown tier \"easy\"");
 
         // A clue of another variant, and an id used twice.
         let mut doc = good.clone();
@@ -693,16 +704,15 @@ mod tests {
 
     #[test]
     fn steps_are_the_ones_the_puzzle_takes_in_their_order() {
-        let good = small_file();
-        // A medium puzzle with a what-if among its steps. (A medium puzzle may
-        // also do without: the rules beyond the basic ones can be enough.)
-        let direct = good["samples"][0]["steps"][0]["technique"].clone();
-        let index = (0..10)
-            .find(|&i| {
-                let steps = good["samples"][i]["steps"].as_array().expect("steps");
-                steps.len() > 10 && steps.iter().any(|step| step["technique"] != direct)
-            })
-            .expect("a sample with a what-if");
+        let good = expert_file();
+        assert!(problems_of(&good).is_empty());
+        // An expert puzzle has a what-if among its steps.
+        let is_what_if = |step: &Value| {
+            step["id"]
+                .as_str()
+                .is_some_and(|id| id.starts_with("what-if"))
+        };
+        let index = 1;
         let steps = good["samples"][index]["steps"]
             .as_array()
             .expect("steps")
@@ -730,14 +740,21 @@ mod tests {
         merged["marks"] = all.into();
         assert_complains(&with_steps(vec![merged]), "1 steps where the puzzle takes");
 
-        // A what-if passed off as a direct step.
+        // A what-if passed off as a step of the first technique, with its
+        // name or with its id; a step that highlights something else.
         let what_if = steps
             .iter()
-            .position(|step| step["technique"] != direct)
+            .position(is_what_if)
             .expect("the sample has a what-if");
-        let mut relabelled = steps.clone();
-        relabelled[what_if]["technique"] = direct.clone();
-        assert_complains(&with_steps(relabelled), "technique or note differ");
+        assert!(!is_what_if(&steps[0]));
+        for key in ["technique", "id", "note"] {
+            let mut relabelled = steps.clone();
+            relabelled[what_if][key] = steps[0][key].clone();
+            assert_complains(&with_steps(relabelled), "technique or note differ");
+        }
+        let mut moved = steps.clone();
+        moved[what_if]["focus"]["sides"] = serde_json::json!([]);
+        assert_complains(&with_steps(moved), "its highlights differ");
 
         // A step that marks nothing.
         let mut padded = steps.clone();
@@ -749,8 +766,14 @@ mod tests {
 
         // The small print is derived from the puzzle, too.
         let mut doc = good.clone();
-        doc["samples"][index]["meta"]["what-ifs"] = 0.into();
-        assert_complains(&doc, "meta says 0 what-ifs");
+        doc["samples"][index]["meta"]["techniques"] = "basic".into();
+        assert_complains(&doc, "meta says the techniques \"basic\"");
+        let mut doc = good.clone();
+        doc["samples"][index]["meta"]
+            .as_object_mut()
+            .expect("meta")
+            .remove("techniques");
+        assert_complains(&doc, "no techniques in meta");
         let mut doc = good.clone();
         doc["samples"][index]["meta"]["clues"] = "no clues".into();
         assert_complains(&doc, "meta says \"no clues\"");

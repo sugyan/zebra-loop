@@ -1,12 +1,12 @@
 //! Solver steps for the Hint button of the sample page.
 //!
-//! The steps replay the engine's technique-agnostic trace: propagation marks
-//! one at a time in the order of the synchronous rounds, and every what-if as a
-//! step of its own.
+//! The steps are the trace of `lab_rate` with its whole ladder: always the
+//! cheapest named technique that has a step. Each step carries the name of
+//! its technique, a sentence that explains it, and what to highlight.
 
-use lab_core::{Puzzle, SideId};
-use lab_engine::agnostic::{self, Trace};
-use lab_engine::{Mark, Outcome, Rules, State, propagate_rounds};
+use lab_core::{CellId, PointId, Puzzle, SideId};
+use lab_engine::Mark;
+use lab_rate::{SubKind, Technique, Trace};
 use serde::Serialize;
 
 /// A text in the two languages of the sample page.
@@ -16,140 +16,166 @@ pub struct Text {
     pub ja: String,
 }
 
+impl From<lab_rate::Text> for Text {
+    fn from(text: lab_rate::Text) -> Text {
+        Text {
+            en: text.en.into(),
+            ja: text.ja.into(),
+        }
+    }
+}
+
+/// What the page highlights while a step is shown.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+pub struct Focus {
+    pub cells: Vec<CellId>,
+    pub points: Vec<PointId>,
+    pub sides: Vec<SideId>,
+}
+
 /// One step of a sample's trace, in the shape the sample page reads.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Step {
+    /// The id of the technique on the ladder of `lab_rate`.
+    pub id: &'static str,
     pub technique: Text,
     /// `[side, "line" | "cross"]` pairs.
     pub marks: Vec<(SideId, &'static str)>,
     pub note: Text,
+    pub focus: Focus,
 }
 
 fn mark_name(mark: Mark) -> &'static str {
     match mark {
         Mark::Line => "line",
         Mark::Cross => "cross",
-        Mark::Unknown => unreachable!("only decided sides are recorded"),
+        Mark::Unknown => unreachable!("a step proves decided marks"),
     }
 }
 
-fn marks_of(state: &State) -> Vec<Mark> {
-    (0..state.grid().n_sides()).map(|s| state.mark(s)).collect()
-}
-
-fn basic_step(side: SideId, mark: Mark) -> Step {
-    // A mark of the propagation may come from the cells next to the side or,
-    // with the rules beyond the basic ones, from marks further away.
-    let (en, ja) = match mark {
-        Mark::Line => (
-            "The clues and the marks so far leave no other choice: the loop passes here.",
-            "ヒントとここまでの印から、ここは線が通るしかありません。",
+/// A what-if in words: what was assumed, how soon it failed, what follows.
+fn what_if_note(proved: Mark, depth: u32) -> Text {
+    let (assumed_en, assumed_ja, then_en, then_ja) = match proved {
+        Mark::Cross => ("were a line", "線", "it gets a cross", "×"),
+        _ => ("had a cross", "×", "it is a line", "線"),
+    };
+    let (fails_en, fails_ja) = match depth {
+        0 => (
+            "that breaks a rule at once".to_string(),
+            "すぐにルールに反します".to_string(),
         ),
-        _ => (
-            "The clues and the marks so far rule it out: the loop does not pass here.",
-            "ヒントとここまでの印から、ここは線が通れません。",
+        1 => (
+            "the moves this forces break a rule after one round".to_string(),
+            "決まるところを1回進めると矛盾します".to_string(),
+        ),
+        rounds => (
+            format!("the moves this forces break a rule after {rounds} rounds"),
+            format!("決まるところを{rounds}回進めると矛盾します"),
         ),
     };
-    Step {
-        technique: Text {
-            en: "Direct".into(),
-            ja: "直接わかる".into(),
+    Text {
+        en: format!("Suppose the highlighted side {assumed_en}: {fails_en}. So {then_en}."),
+        ja: format!(
+            "印のついた辺を{assumed_ja}だと仮定すると、{fails_ja}。だからこの辺は{then_ja}です。"
+        ),
+    }
+}
+
+/// The sentence shown with a step: the explanation of its technique, or a
+/// more specific one where the kind of place says more.
+fn note_of(step: &lab_rate::Step) -> Text {
+    if let Some(depth) = step.depth {
+        return what_if_note(step.marks[0].mark, depth);
+    }
+    match (step.technique, step.kind) {
+        (Technique::Count, Some(SubKind::LakeOutline)) => Text {
+            en: "The loop crosses the outline of a lake exactly twice, once on the way in and \
+                 once on the way out: with both crossings known the rest of the outline gets a \
+                 cross, and when only two of its sides are left, both are lines."
+                .into(),
+            ja: "輪が湖の輪郭を横切るのは、入るときと出るときのちょうど2回です。2か所とも\
+                 決まれば輪郭の残りの辺は×、通れる辺が2本しか残っていなければその2本が線に\
+                 なります。"
+                .into(),
         },
-        marks: vec![(side, mark_name(mark))],
-        note: Text {
-            en: en.into(),
-            ja: ja.into(),
+        (Technique::Count, Some(SubKind::LakeInterior)) => Text {
+            en: "A lake is passed in one go, so the sides between its cells carry one line \
+                 fewer than it has cells: once they are all there the other inner sides get a \
+                 cross, and when it needs every inner side it has left, they are all lines."
+                .into(),
+            ja: "湖は一続きに通るので、湖の中のマスどうしの間の辺には「マス数より1本少ない」\
+                 線が入ります。その本数がそろえば残りの内側の辺は×、残りを全部使わないと\
+                 足りなければ全部が線になります。"
+                .into(),
+        },
+        (technique, _) => technique.explanation().into(),
+    }
+}
+
+fn step_of(step: &lab_rate::Step) -> Step {
+    Step {
+        id: step.technique.id(),
+        technique: step.technique.name().into(),
+        marks: step
+            .marks
+            .iter()
+            .map(|deduction| (deduction.side, mark_name(deduction.mark)))
+            .collect(),
+        note: note_of(step),
+        focus: Focus {
+            cells: step.focus.cells.clone(),
+            points: step.focus.points.clone(),
+            sides: step.focus.sides.clone(),
         },
     }
 }
 
-fn what_if_step(side: SideId, proved: Mark, depth: u32) -> Step {
-    let (assumed_en, assumed_ja) = match proved {
-        Mark::Cross => ("a line", "線"),
-        _ => ("a cross", "×"),
-    };
-    // Depth 0: the assumption contradicts what is already known, before any
-    // consequence is drawn from it.
-    let note = match depth {
-        0 => Text {
-            en: format!(
-                "Suppose this side were {assumed_en}: that contradicts the marks so far at once."
-            ),
-            ja: format!("ここを{assumed_ja}と仮定すると、ここまでの印とすぐに矛盾します。"),
-        },
-        1 => Text {
-            en: format!(
-                "Suppose this side were {assumed_en}: the first round of consequences leads to a contradiction."
-            ),
-            ja: format!("ここを{assumed_ja}と仮定すると、1段先で矛盾します。"),
-        },
-        rounds => Text {
-            en: format!(
-                "Suppose this side were {assumed_en}: following the consequences for {rounds} rounds leads to a contradiction."
-            ),
-            ja: format!("ここを{assumed_ja}と仮定すると、{rounds}段先で矛盾します。"),
-        },
-    };
-    Step {
-        technique: Text {
-            en: format!("What-if ({depth})"),
-            ja: format!("仮定（{depth}段）"),
-        },
-        marks: vec![(side, mark_name(proved))],
-        note,
-    }
+/// The steps that solve `puzzle` with named techniques, always the cheapest
+/// one that has a step, and the trace they come from. The steps decide every
+/// side exactly when the trace is solved, which it is for every puzzle that a
+/// rung of the ladder solves.
+pub fn steps(puzzle: &Puzzle) -> (Vec<Step>, Trace) {
+    let trace = lab_rate::trace(puzzle, lab_rate::Cap::FULL);
+    (trace.steps.iter().map(step_of).collect(), trace)
 }
 
-/// The steps that solve `puzzle` with the base rules and what-ifs up to
-/// `max_depth`, and the engine's trace they follow. The steps decide every side
-/// exactly when the trace's tier is not `XX`.
-pub fn steps(puzzle: &Puzzle, base: Rules, max_depth: Option<u8>) -> (Vec<Step>, Trace) {
-    let trace = agnostic::trace(puzzle, base, max_depth);
-    let mut state = State::new(puzzle);
-    let mut out = Vec::new();
-    let mut what_ifs = trace.steps.iter();
-    loop {
-        // Propagation, one round at a time.
-        loop {
-            let before = marks_of(&state);
-            let sweep = propagate_rounds(&mut state, base, 1);
-            if sweep.outcome == Outcome::Contradiction {
-                return (out, trace);
-            }
-            let after = marks_of(&state);
-            for (side, (&a, &b)) in before.iter().zip(&after).enumerate() {
-                if a != b {
-                    out.push(basic_step(side, b));
-                }
-            }
-            if sweep.outcome == Outcome::Fixpoint {
-                break;
-            }
-        }
-        let Some(step) = what_ifs.next() else {
-            return (out, trace);
-        };
-        if state.mark(step.side) == Mark::Unknown {
-            state.set(step.side, step.mark);
-            out.push(what_if_step(step.side, step.mark, step.depth));
-        }
+/// The techniques above the basic rung that a trace uses, as in
+/// "junction 3, colour-count 1"; "basic" if there is none.
+pub fn techniques_used(trace: &Trace) -> String {
+    let basic = lab_rate::EASY.cap;
+    let parts: Vec<String> = trace
+        .counts
+        .iter()
+        .filter(|count| count.steps > 0 && !basic.contains(count.technique))
+        .map(|count| format!("{} {}", count.technique.id(), count.steps))
+        .collect();
+    if parts.is_empty() {
+        "basic".into()
+    } else {
+        parts.join(", ")
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::study::Scale;
     use lab_core::{Rng64, sub_seed};
+    use lab_engine::State;
     use lab_frontier::sample_board;
-    use lab_variants::{Options, Tier, VariantId, thin_to};
+    use lab_variants::{Options, VariantId, thin_to};
 
     #[test]
     fn steps_decide_every_side_as_in_the_solution() {
+        let mut what_ifs = 0;
+        let mut focused = 0;
         for (i, variant) in VariantId::ALL.into_iter().enumerate() {
-            for target in [0usize, 1, 2] {
+            for target in 0..5usize {
+                // The what-if rungs are rare on the smallest boards.
+                let n = if target < 3 { 6 } else { 8 };
                 let seed = sub_seed(42, (i * 10 + target) as u64);
-                let lp = sample_board(6, 0, &mut Rng64::new(seed)).expect("a board");
-                let mut caps: Vec<_> = Tier::ALL.into_iter().map(|t| t.cap(variant)).collect();
+                let lp = sample_board(n, 0, &mut Rng64::new(seed)).expect("a board");
+                let mut caps = Scale::Named.caps(variant);
                 let made = thin_to(
                     variant,
                     &lp,
@@ -157,19 +183,34 @@ mod tests {
                     &mut caps,
                     target,
                     seed,
-                    2,
+                    4,
                 );
-                let (base, depth) = Tier::ALL[target].agnostic(variant).expect("a bounded tier");
-                let (steps, trace) = steps(&made.puzzle, base, depth);
-                assert_ne!(trace.tier, agnostic::Tier::XX, "{variant} {target}");
+                let (steps, trace) = steps(&made.puzzle);
+                assert!(trace.solved, "{variant} {target}");
+                assert_eq!(steps.len(), trace.steps.len());
                 let givens = State::new(&made.puzzle);
+                let grid = lp.grid();
                 let mut seen = vec![false; lp.lines.len()];
                 for step in &steps {
+                    assert!(!step.marks.is_empty());
                     for &(side, mark) in &step.marks {
                         assert_eq!(mark == "line", lp.lines[side], "{variant}: side {side}");
                         assert_eq!(givens.mark(side), Mark::Unknown, "{variant}: a given");
                         assert!(!seen[side], "{variant}: side {side} twice");
                         seen[side] = true;
+                    }
+                    let technique = Technique::from_id(step.id).expect("a technique of the ladder");
+                    assert_eq!(step.technique, technique.name().into());
+                    assert!(!step.note.en.is_empty() && !step.note.ja.is_empty());
+                    assert!(step.focus.cells.iter().all(|&c| c < grid.n_cells()));
+                    assert!(step.focus.points.iter().all(|&p| p < grid.n_points()));
+                    assert!(step.focus.sides.iter().all(|&s| s < grid.n_sides()));
+                    let empty = step.focus == Focus::default();
+                    focused += usize::from(!empty);
+                    if technique.what_if_depth().is_some() {
+                        what_ifs += 1;
+                        assert!(step.note.en.starts_with("Suppose the highlighted side"));
+                        assert_eq!(step.focus.sides, [step.marks[0].0]);
                     }
                 }
                 for (side, &decided) in seen.iter().enumerate() {
@@ -179,12 +220,33 @@ mod tests {
                         "{variant}: side {side} is left open"
                     );
                 }
-                let what_ifs = steps
-                    .iter()
-                    .filter(|s| s.technique.en.starts_with("What-if"))
-                    .count();
-                assert_eq!(what_ifs, trace.steps.len(), "{variant}");
+                // The small print names what is above the basic rung.
+                let used = techniques_used(&trace);
+                assert_eq!(
+                    used == "basic",
+                    made.tier == 0,
+                    "{variant} {target}: {used}"
+                );
             }
         }
+        assert!(what_ifs > 0, "no what-if among the steps");
+        assert!(focused > 0, "no step has anything to highlight");
+    }
+
+    #[test]
+    fn what_ifs_say_what_was_assumed() {
+        let cross = what_if_note(Mark::Cross, 0);
+        assert_eq!(
+            cross.en,
+            "Suppose the highlighted side were a line: that breaks a rule at once. So it gets a cross."
+        );
+        assert!(cross.ja.contains("線だと仮定") && cross.ja.ends_with("×です。"));
+        let line = what_if_note(Mark::Line, 3);
+        assert_eq!(
+            line.en,
+            "Suppose the highlighted side had a cross: the moves this forces break a rule after 3 rounds. So it is a line."
+        );
+        assert!(line.ja.contains("×だと仮定") && line.ja.contains("3回"));
+        assert!(what_if_note(Mark::Line, 1).en.contains("after one round"));
     }
 }

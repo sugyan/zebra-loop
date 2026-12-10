@@ -1,14 +1,17 @@
 //! `lab samples`: puzzles for the sample page.
+//!
+//! The tiers of the samples are the rungs of the ladder of named techniques:
+//! an easy puzzle takes the basic techniques only, a medium one the local
+//! ones as well, a hard one those that look at regions, and an expert one a
+//! what-if that fails within one round.
 
 use lab_core::{Clue, Loop, Puzzle};
-use lab_engine::agnostic;
-use lab_variants::{
-    Cap, ClueStats, OneWayProfile, Options, Tier, VariantId, clue_stats, rule_text, thin_to,
-};
+use lab_variants::{ClueStats, OneWayProfile, Options, VariantId, clue_stats, rule_text, thin_to};
 use serde::Serialize;
 
 use crate::boards::{board, sample_board_seed, thin_seed};
-use crate::steps::{Step, Text, steps};
+use crate::steps::{Step, Text, steps, techniques_used};
+use crate::study::{RUNGS, Scale};
 
 /// One line of the sample plan: a board size, a number of blocked cells and a
 /// tier, for every variant.
@@ -16,55 +19,63 @@ use crate::steps::{Step, Text, steps};
 pub struct Entry {
     pub n: usize,
     pub holes: usize,
-    pub tier: Tier,
+    /// The tier of the puzzle, as an index into [`RUNGS`].
+    pub rung: usize,
     /// The last part of the sample id.
     pub tag: &'static str,
     pub label: &'static str,
 }
 
 /// The samples of every variant.
-pub const PLAN: [Entry; 6] = [
+pub const PLAN: [Entry; 7] = [
     Entry {
         n: 6,
         holes: 0,
-        tier: Tier::Easy,
+        rung: 0,
         tag: "6-tutorial",
         label: "6×6 Tutorial",
     },
     Entry {
         n: 8,
         holes: 0,
-        tier: Tier::Easy,
+        rung: 0,
         tag: "8-easy",
         label: "8×8 Easy",
     },
     Entry {
         n: 8,
         holes: 0,
-        tier: Tier::Medium,
+        rung: 1,
         tag: "8-medium",
         label: "8×8 Medium",
     },
     Entry {
         n: 8,
         holes: 0,
-        tier: Tier::Hard,
+        rung: 2,
         tag: "8-hard",
         label: "8×8 Hard",
     },
     Entry {
         n: 10,
         holes: 0,
-        tier: Tier::Hard,
+        rung: 2,
         tag: "10-hard",
         label: "10×10 Hard",
     },
     Entry {
         n: 8,
         holes: 2,
-        tier: Tier::Medium,
+        rung: 1,
         tag: "8-medium-blocks",
         label: "8×8 Medium, 2 blocks",
+    },
+    Entry {
+        n: 8,
+        holes: 0,
+        rung: 3,
+        tag: "8-expert",
+        label: "8×8 Expert",
     },
 ];
 
@@ -107,10 +118,12 @@ pub struct Rules {
 /// Small print under a sample.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Meta {
+    /// The id of the puzzle's rung.
     pub tier: &'static str,
     pub clues: String,
-    #[serde(rename = "what-ifs")]
-    pub what_ifs: usize,
+    /// The techniques above the basic rung that the steps use, with the
+    /// number of steps of each.
+    pub techniques: String,
     pub board: u64,
 }
 
@@ -155,11 +168,12 @@ pub fn describe(stats: &ClueStats) -> String {
     }
 }
 
-/// The one-way variant's easy puzzles use its tutorial profile: without
-/// what-ifs the standard profile gives puzzles that are mostly walls.
+/// The one-way variant's puzzles of the basic rung use its tutorial profile:
+/// with the basic techniques alone the standard profile gives puzzles that are
+/// mostly walls.
 fn options_for(variant: VariantId, entry: &Entry) -> Options {
     let mut opts = Options::default();
-    if variant == VariantId::OneWay && entry.tier == Tier::Easy {
+    if variant == VariantId::OneWay && entry.rung == 0 {
         opts.oneway_profile = OneWayProfile::Tutorial;
     }
     opts
@@ -169,12 +183,13 @@ struct Candidate {
     board: u64,
     lp: Loop,
     puzzle: Puzzle,
-    what_ifs: usize,
+    /// Steps above the basic rung.
+    effort: usize,
 }
 
 /// The typical puzzle of a variant for one plan entry: among the first
-/// puzzles of exactly the wanted tier, the median by the number of what-ifs
-/// and then of clues. `None` if no board yields the tier.
+/// puzzles of exactly the wanted tier, the median by the number of steps above
+/// the basic rung and then of clues. `None` if no board yields the tier.
 ///
 /// `position` is the entry's place in the plan; it tells the boards of the
 /// entries apart. `taken` lists the solutions of the variant's samples so far:
@@ -188,15 +203,9 @@ pub fn find(
     taken: &[Vec<bool>],
 ) -> Option<Sample> {
     let opts = options_for(variant, entry);
-    let target = Tier::ALL
-        .iter()
-        .position(|&t| t == entry.tier)
-        .expect("a tier");
-    let (base, depth) = entry
-        .tier
-        .agnostic(variant)
-        .expect("samples have a bounded tier");
-    let mut caps: Vec<Cap<'_>> = Tier::ALL.into_iter().map(|t| t.cap(variant)).collect();
+    let target = entry.rung;
+    let basic = RUNGS[0].cap;
+    let mut caps = Scale::Named.caps(variant);
     let mut found: Vec<Candidate> = Vec::new();
     for index in 0..search.boards {
         let seed = sample_board_seed(search.seed, variant, position, entry.n, entry.holes, index);
@@ -216,29 +225,35 @@ pub fn find(
         if !made.exact {
             continue;
         }
-        let what_ifs = agnostic::trace(&made.puzzle, base, depth).steps.len();
+        let trace = lab_rate::trace(&made.puzzle, lab_rate::Cap::FULL);
+        let effort = trace
+            .counts
+            .iter()
+            .filter(|count| !basic.contains(count.technique))
+            .map(|count| count.steps)
+            .sum();
         found.push(Candidate {
             board: index,
             lp,
             puzzle: made.puzzle,
-            what_ifs,
+            effort,
         });
         if found.len() >= search.candidates {
             break;
         }
     }
-    found.sort_by_key(|c| (c.what_ifs, c.puzzle.clues.len(), c.board));
+    found.sort_by_key(|c| (c.effort, c.puzzle.clues.len(), c.board));
     let middle = found.len().checked_sub(1)? / 2;
     let chosen = found.swap_remove(middle);
-    let (steps, _) = steps(&chosen.puzzle, base, depth);
+    let (steps, trace) = steps(&chosen.puzzle);
     Some(Sample {
         id: format!("{}-{}", variant.id(), entry.tag),
         variant: variant.id(),
         label: entry.label,
         meta: Meta {
-            tier: entry.tier.id(),
+            tier: RUNGS[entry.rung].id,
             clues: describe(&clue_stats(&chosen.puzzle, &chosen.lp)),
-            what_ifs: chosen.what_ifs,
+            techniques: techniques_used(&trace),
             board: chosen.board,
         },
         solution: chosen.lp.lines.clone(),
@@ -268,7 +283,7 @@ pub fn sample_file(
                     "{}-{}: no {} puzzle on {} boards",
                     variant.id(),
                     entry.tag,
-                    entry.tier.id(),
+                    RUNGS[entry.rung].id,
                     search.boards
                 )),
             }
@@ -313,7 +328,7 @@ mod tests {
     const EASY: Entry = Entry {
         n: 6,
         holes: 0,
-        tier: Tier::Easy,
+        rung: 0,
         tag: "6-easy",
         label: "6×6 Easy",
     };
