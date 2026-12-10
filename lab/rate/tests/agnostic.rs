@@ -63,20 +63,22 @@ fn check(puzzles: &[Puzzle]) -> [usize; 5] {
 
 #[test]
 fn agnostic_tiers_are_within_the_what_if_caps() {
-    let within = check(&puzzles(11, 6, 100));
+    let within = check(&puzzles(11, 6, 300));
     // Every bound is met by some puzzles, and not by all.
     assert!(within.iter().all(|&count| count > 0), "{within:?}");
     assert!(within[0] < within[4], "{within:?}");
-    let within = check(&puzzles(12, 8, 25));
+    let within = check(&puzzles(12, 8, 80));
     assert!(within.iter().all(|&count| count > 0), "{within:?}");
+    check(&puzzles(15, 10, 15));
 }
 
 #[test]
 #[ignore = "a larger sample of the same check"]
 fn agnostic_tiers_are_within_the_what_if_caps_on_many_puzzles() {
-    check(&puzzles(110, 6, 1500));
-    check(&puzzles(120, 8, 400));
-    check(&puzzles(130, 10, 100));
+    check(&puzzles(110, 6, 5000));
+    check(&puzzles(120, 8, 1200));
+    check(&puzzles(130, 10, 300));
+    check(&puzzles(140, 12, 60));
 }
 
 /// On the ladder a what-if step belongs to the shallowest technique that
@@ -84,7 +86,7 @@ fn agnostic_tiers_are_within_the_what_if_caps_on_many_puzzles() {
 #[test]
 fn what_if_steps_fall_into_their_bands() {
     let mut seen = [0; 4];
-    for puzzle in puzzles(13, 6, 60).iter().chain(&puzzles(14, 8, 15)) {
+    for puzzle in puzzles(13, 6, 150).iter().chain(&puzzles(14, 8, 40)) {
         let result = trace(puzzle, Cap::FULL);
         for step in &result.steps {
             let Some(depth) = step.depth else {

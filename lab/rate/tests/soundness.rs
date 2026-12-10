@@ -159,7 +159,7 @@ fn rng_share(round: usize) -> u64 {
 
 #[test]
 fn techniques_are_sound_on_4x4_boards() {
-    let fired = small_boards(41, 4, 400);
+    let fired = small_boards(41, 4, 1000);
     // Every technique that can act on such boards did.
     for entry in &LADDER {
         assert!(
@@ -170,9 +170,15 @@ fn techniques_are_sound_on_4x4_boards() {
     }
 }
 
+/// Odd boards have a blocked cell at least.
+#[test]
+fn techniques_are_sound_on_5x5_boards() {
+    small_boards(51, 5, 500);
+}
+
 #[test]
 fn techniques_are_sound_on_6x6_boards() {
-    let fired = small_boards(61, 6, 250);
+    let fired = small_boards(61, 6, 600);
     for entry in &LADDER {
         assert!(
             fired[entry.technique.index()] > 0,
@@ -229,7 +235,7 @@ fn large_boards(seed: u64, n: usize, boards: usize) -> Vec<usize> {
 
 #[test]
 fn techniques_follow_the_known_loop_on_8x8_boards() {
-    let fired = large_boards(88, 8, 6);
+    let fired = large_boards(88, 8, 12);
     for entry in &LADDER {
         assert!(
             fired[entry.technique.index()] > 0,
@@ -241,7 +247,7 @@ fn techniques_follow_the_known_loop_on_8x8_boards() {
 
 #[test]
 fn techniques_follow_the_known_loop_on_10x10_boards() {
-    let fired = large_boards(1010, 10, 3);
+    let fired = large_boards(1010, 10, 6);
     for entry in &LADDER {
         assert!(
             fired[entry.technique.index()] > 0,
@@ -252,7 +258,7 @@ fn techniques_follow_the_known_loop_on_10x10_boards() {
 }
 
 #[test]
-#[ignore = "a larger sample of the same checks; several minutes"]
+#[ignore = "a larger sample of the same checks; a few minutes"]
 fn techniques_follow_the_known_loop_on_many_large_boards() {
     large_boards(8800, 8, 60);
     large_boards(101000, 10, 30);

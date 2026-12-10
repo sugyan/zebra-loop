@@ -148,10 +148,13 @@ fn check_caps(case: &Case) {
 
 #[test]
 fn solvable_agrees_with_trace_for_every_cap() {
-    for case in cases(5, 6, 40) {
+    for case in cases(5, 6, 150) {
         check_caps(&case);
     }
-    for case in cases(8, 8, 8) {
+    for case in cases(8, 8, 30) {
+        check_caps(&case);
+    }
+    for case in cases(10, 10, 6) {
         check_caps(&case);
     }
 }
@@ -159,13 +162,16 @@ fn solvable_agrees_with_trace_for_every_cap() {
 #[test]
 #[ignore = "a larger sample of the same checks"]
 fn solvable_agrees_with_trace_on_many_puzzles() {
-    for case in cases(50, 6, 600) {
+    for case in cases(50, 6, 2000) {
         check_caps(&case);
     }
-    for case in cases(80, 8, 120) {
+    for case in cases(80, 8, 400) {
         check_caps(&case);
     }
-    for case in cases(100, 10, 40) {
+    for case in cases(100, 10, 120) {
+        check_caps(&case);
+    }
+    for case in cases(120, 12, 30) {
         check_caps(&case);
     }
 }
@@ -173,7 +179,7 @@ fn solvable_agrees_with_trace_on_many_puzzles() {
 #[test]
 fn rating_is_the_lowest_solving_position() {
     let mut seen = vec![0; Technique::COUNT + 1];
-    for case in cases(17, 6, 60).iter().chain(&cases(18, 8, 10)) {
+    for case in cases(17, 6, 150).iter().chain(&cases(18, 8, 25)) {
         let puzzle = &case.puzzle;
         let lowest = LADDER
             .iter()
@@ -199,7 +205,7 @@ fn rating_is_the_lowest_solving_position() {
 #[test]
 fn more_marks_and_more_clues_never_hurt() {
     let mut rng = Rng64::new(23);
-    for case in cases(29, 6, 40).iter().chain(&cases(30, 8, 6)) {
+    for case in cases(29, 6, 100).iter().chain(&cases(30, 8, 15)) {
         let puzzle = &case.puzzle;
         let start = givens(puzzle);
         for cap in caps() {
@@ -309,7 +315,7 @@ fn check_steps(puzzle: &Puzzle, cap: Cap) {
 
 #[test]
 fn traces_are_deterministic_and_replay() {
-    for case in cases(31, 6, 25).iter().chain(&cases(32, 8, 4)) {
+    for case in cases(31, 6, 60).iter().chain(&cases(32, 8, 10)) {
         for cap in [
             Cap::through(Technique::Count),
             Cap::through(Technique::CornerAudit),
@@ -335,7 +341,7 @@ fn odd_caps_agree_too() {
         Cap::only(Technique::ColourCount),
         Cap::FULL,
     ];
-    for case in cases(37, 6, 20) {
+    for case in cases(37, 6, 60) {
         for cap in odd {
             let result = trace(&case.puzzle, cap);
             assert_eq!(solvable(&case.puzzle, cap), result.solved, "{cap:?}");
