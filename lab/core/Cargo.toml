@@ -1,0 +1,17 @@
+[package]
+name = "lab-core"
+version = "0.0.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Rule lab: grid ids, clue kinds, puzzles, solved loops, seedable RNG."
+
+[lints]
+workspace = true
+
+[dependencies]
+serde.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

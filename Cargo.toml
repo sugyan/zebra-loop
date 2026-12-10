@@ -1,0 +1,41 @@
+[workspace]
+resolver = "3"
+members = [
+    "lab/core",
+    "lab/frontier",
+    "lab/engine",
+    "lab/variants",
+    "lab/rate",
+    "lab/cli",
+]
+
+[workspace.package]
+edition = "2024"
+rust-version = "1.85"
+license = "MIT"
+publish = false
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[workspace.dependencies]
+lab-core = { path = "lab/core" }
+lab-frontier = { path = "lab/frontier" }
+lab-engine = { path = "lab/engine" }
+lab-variants = { path = "lab/variants" }
+lab-rate = { path = "lab/rate" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.release]
+debug = 1
+
+# The lab does heavy enumeration in tests; keep them fast.
+[profile.dev]
+opt-level = 1
+
+[profile.test]
+opt-level = 2
