@@ -168,6 +168,53 @@ fn loops_of_a_board_with_more_than_2_pow_64_loops() {
     }
 }
 
+/// Ten open columns of a 16×16 board have more than 2^64 loops in a small table,
+/// so indices and draws that need both halves of a `u128` are checked on every run.
+#[test]
+fn loops_of_a_narrow_board_with_more_than_2_pow_64_loops() {
+    let grid = Grid::new(16);
+    let blocked = (0..grid.n_cells())
+        .map(|cell| grid.cell_rc(cell).1 >= 10)
+        .collect();
+    let board = Board::with_blocked(16, blocked);
+    // The number of Hamiltonian cycles of the 16×10 grid graph.
+    let count = 168_435_972_906_750_526_954;
+    let wide = u128::from(u64::MAX);
+    assert!(count > 9 * wide);
+    assert_eq!(count_loops(&board), count);
+    let table = LoopTable::new(&board);
+    assert_eq!(table.count(), count);
+
+    // The draws spread evenly over the whole range of indices, most of which
+    // lies above 2^64.
+    let mut rng = Rng64::new(16);
+    let mut tenths = [0u32; 10];
+    for _ in 0..400 {
+        let lp = table.sample(&mut rng).unwrap();
+        assert_eq!(lp.validate(), Ok(()));
+        let rank = table.rank(&lp).unwrap();
+        assert!(rank < count);
+        assert_eq!(table.nth(rank), lp);
+        tenths[(rank / count.div_ceil(10)) as usize] += 1;
+    }
+    // Every tenth is expected 40 times, with a standard deviation of 6.
+    assert!(
+        tenths.iter().all(|hits| (16..=64).contains(hits)),
+        "{tenths:?}"
+    );
+
+    // Both ends of the order and the indices around 2^64.
+    let indices = [0, 1, wide - 1, wide, wide + 1, wide + 2, count - 1];
+    let loops: Vec<Loop> = indices.iter().map(|&index| table.nth(index)).collect();
+    for (lp, &index) in loops.iter().zip(&indices) {
+        assert_eq!(lp.validate(), Ok(()));
+        assert_eq!(table.rank(lp), Some(index));
+    }
+    for pair in loops.windows(2) {
+        assert!(pair[0].lines < pair[1].lines);
+    }
+}
+
 #[test]
 fn blocked_cells_are_plausible() {
     for n in 2..=10 {
