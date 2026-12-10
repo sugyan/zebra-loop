@@ -106,17 +106,130 @@ fn table(out: &mut String, head: &[&str], body: &[Vec<String>]) {
     out.push('\n');
 }
 
-/// The tables for one board size and number of blocked cells.
-fn section(out: &mut String, n: usize, holes: usize, rows: &[&Row]) {
+/// "8×8" or "8×8, 2 blocked cells".
+fn cell_name(n: usize, holes: usize) -> String {
+    match holes {
+        0 => format!("{n}×{n}"),
+        k => format!("{n}×{n}, {k} blocked cells"),
+    }
+}
+
+/// The configurations of the rows in order of first appearance.
+fn configs_of<'a>(rows: &[&'a Row]) -> Vec<&'a str> {
     let mut configs: Vec<&str> = Vec::new();
     for row in rows {
         if !configs.contains(&row.config.as_str()) {
             configs.push(&row.config);
         }
     }
+    configs
+}
+
+/// The boards of the rows, ascending.
+fn boards_of(rows: &[&Row]) -> Vec<u64> {
     let mut boards: Vec<u64> = rows.iter().map(|r| r.board).collect();
     boards.sort_unstable();
     boards.dedup();
+    boards
+}
+
+/// How many of the boards give a puzzle of exactly each of the tiers easy,
+/// medium and hard with one configuration; `None` if the configuration does
+/// not aim at all three.
+fn three_tiers(rows: &[&Row], config: &str) -> Option<usize> {
+    let three: Vec<&str> = Tier::ALL[..3].iter().map(|t| t.id()).collect();
+    let reached = |board: u64, target: &str| {
+        rows.iter()
+            .any(|r| r.board == board && r.config == config && r.target == target && r.exact)
+    };
+    let aims = |target: &str| {
+        rows.iter()
+            .any(|r| r.config == config && r.target == target)
+    };
+    three.iter().all(|&target| aims(target)).then(|| {
+        boards_of(rows)
+            .into_iter()
+            .filter(|&board| three.iter().all(|&target| reached(board, target)))
+            .count()
+    })
+}
+
+/// The tables over all board sizes.
+fn summary(out: &mut String, cells: &[(usize, usize)], rows: &[Row]) {
+    let all: Vec<&Row> = rows.iter().collect();
+    let groups: Vec<Vec<&Row>> = cells
+        .iter()
+        .map(|&(n, holes)| {
+            rows.iter()
+                .filter(|r| r.n == n && r.holes == holes)
+                .collect()
+        })
+        .collect();
+    let names: Vec<String> = cells
+        .iter()
+        .map(|&(n, holes)| cell_name(n, holes))
+        .collect();
+    let mut head = vec!["variant"];
+    head.extend(names.iter().map(String::as_str));
+
+    let _ = writeln!(out, "## Summary\n");
+    let _ = writeln!(
+        out,
+        "Share of the boards that give a puzzle of exactly each of the tiers easy, medium and hard:\n"
+    );
+    let mut body = vec![
+        std::iter::once("boards".to_string())
+            .chain(groups.iter().map(|g| boards_of(g).len().to_string()))
+            .collect::<Vec<_>>(),
+    ];
+    for config in configs_of(&all) {
+        let shares: Vec<Option<String>> = groups
+            .iter()
+            .map(|g| three_tiers(g, config).map(|three| percent(three, boards_of(g).len())))
+            .collect();
+        if shares.iter().all(Option::is_none) {
+            continue;
+        }
+        let mut line = vec![config.to_string()];
+        line.extend(shares.into_iter().map(|s| s.unwrap_or_else(|| "–".into())));
+        body.push(line);
+    }
+    table(out, &head, &body);
+
+    let _ = writeln!(
+        out,
+        "Time to make one hard puzzle in milliseconds, all attempts together: median and slowest.\n"
+    );
+    let hard = Tier::Hard.id();
+    let mut body = Vec::new();
+    for config in configs_of(&all) {
+        let times: Vec<Option<String>> = groups
+            .iter()
+            .map(|g| {
+                let mut times: Vec<f64> = g
+                    .iter()
+                    .filter(|r| r.config == config && r.target == hard)
+                    .map(|r| r.millis)
+                    .collect();
+                let middle = median(&mut times)?;
+                let slowest = times.last().copied()?;
+                Some(format!("{middle:.1} / {slowest:.1}"))
+            })
+            .collect();
+        if times.iter().all(Option::is_none) {
+            continue;
+        }
+        let mut line = vec![config.to_string()];
+        line.extend(times.into_iter().map(|t| t.unwrap_or_else(|| "–".into())));
+        body.push(line);
+    }
+    table(out, &head, &body);
+}
+
+/// The tables for one board size and number of blocked cells.
+fn section(out: &mut String, n: usize, holes: usize, rows: &[&Row]) {
+    let configs = configs_of(rows);
+    let boards = boards_of(rows);
     let tiers: Vec<&str> = Tier::ALL.iter().map(|t| t.id()).collect();
     let of = |config: &str, target: &str| -> Vec<&Row> {
         rows.iter()
@@ -128,11 +241,7 @@ fn section(out: &mut String, n: usize, holes: usize, rows: &[&Row]) {
         of(config, target).into_iter().filter(|r| r.exact).collect()
     };
 
-    let blocked = match holes {
-        0 => String::new(),
-        k => format!(", {k} blocked cells"),
-    };
-    let _ = writeln!(out, "## {n}×{n}{blocked}\n");
+    let _ = writeln!(out, "## {}\n", cell_name(n, holes));
     let not_unique = rows.iter().filter(|r| !r.unique).count();
     let _ = writeln!(
         out,
@@ -154,24 +263,10 @@ fn section(out: &mut String, n: usize, holes: usize, rows: &[&Row]) {
             let all = of(config, target);
             line.push(percent(all.iter().filter(|r| r.exact).count(), all.len()));
         }
-        let three = boards
-            .iter()
-            .filter(|&&board| {
-                tiers[..3].iter().all(|&target| {
-                    rows.iter().any(|r| {
-                        r.board == board && r.config == config && r.target == target && r.exact
-                    })
-                })
-            })
-            .count();
-        let aims_at_three = tiers[..3]
-            .iter()
-            .all(|&target| !of(config, target).is_empty());
-        line.push(if aims_at_three {
-            percent(three, boards.len())
-        } else {
-            "–".into()
-        });
+        line.push(
+            three_tiers(rows, config)
+                .map_or_else(|| "–".into(), |three| percent(three, boards.len())),
+        );
         body.push(line);
     }
     let mut head = vec!["variant"];
@@ -311,13 +406,17 @@ fn section(out: &mut String, n: usize, holes: usize, rows: &[&Row]) {
     );
 }
 
-/// The report for the rows of one or more runs of `lab study`: one section per
-/// board size and number of blocked cells, in ascending order.
+/// The report for the rows of one or more runs of `lab study`: a summary over
+/// all board sizes, then one section per board size and number of blocked
+/// cells, in ascending order.
 pub fn report(rows: &[Row]) -> String {
     let mut cells: Vec<(usize, usize)> = rows.iter().map(|r| (r.n, r.holes)).collect();
     cells.sort_unstable();
     cells.dedup();
     let mut out = String::new();
+    if !cells.is_empty() {
+        summary(&mut out, &cells, rows);
+    }
     for (n, holes) in cells {
         let group: Vec<&Row> = rows
             .iter()
@@ -399,6 +498,17 @@ mod tests {
             .find(|l| l.starts_with("| oneway-tutorial | 100% |"))
             .expect("the tutorial line");
         assert_eq!(tutorial, "| oneway-tutorial | 100% | – | – | – | – | – |");
+        // The summary comes first, with one column per section and without the
+        // configuration that aims at one tier only.
+        assert!(text.starts_with("## Summary\n"), "{text}");
+        assert!(
+            text.contains("| variant | 6×6 | 6×6, 2 blocked cells |\n"),
+            "{text}"
+        );
+        assert!(text.contains("| boards | 4 | 4 |\n"), "{text}");
+        let top = &text[..open];
+        assert!(top.contains("\n| walls | "), "{top}");
+        assert!(!top.contains("oneway-tutorial"), "{top}");
         assert!(parse_rows("{}\n").is_err());
         assert_eq!(parse_rows("\n\n").expect("no rows"), []);
         assert_eq!(report(&[]), "");
