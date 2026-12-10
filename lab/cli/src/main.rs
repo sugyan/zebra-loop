@@ -9,7 +9,7 @@ mod verify;
 
 use std::process::ExitCode;
 
-use lab_variants::VariantId;
+use lab_variants::{Tier, VariantId};
 
 const USAGE: &str = "\
 usage:
@@ -25,10 +25,12 @@ usage:
       and tiers. The exit status is 1 if a sample is wrong.
 
   lab study [--seed N] [--sizes LIST] [--holes LIST] [--boards N]
-            [--variants LIST] [--attempts N] [--threads N] [--out FILE]
+            [--variants LIST] [--tiers LIST] [--attempts N] [--threads N]
+            [--out FILE]
       Makes one puzzle per tier for every variant from the same boards and
       writes one JSON line per puzzle (to FILE, or to the standard output).
-      The defaults are sizes 6,8 with 0 and 2 blocked cells, 20 boards each.
+      The defaults are sizes 6,8 with 0 and 2 blocked cells, 20 boards each,
+      and the tiers easy, medium, hard, expert, minimal.
 
   lab report FILE... [--out FILE]
       Turns the lines of one or more runs of lab study into Markdown tables.
@@ -103,6 +105,25 @@ fn variants_of(list: Option<&str>) -> Result<Vec<VariantId>, String> {
         variants.push(variant);
     }
     Ok(variants)
+}
+
+fn tiers_of(list: Option<&str>) -> Result<Vec<Tier>, String> {
+    let Some(list) = list else {
+        return Ok(Tier::ALL.to_vec());
+    };
+    let mut tiers = Vec::new();
+    for name in list.split(',') {
+        let name = name.trim();
+        let tier = Tier::ALL
+            .into_iter()
+            .find(|t| t.id() == name)
+            .ok_or_else(|| format!("unknown tier '{name}'"))?;
+        if tiers.contains(&tier) {
+            return Err(format!("the tier {name} is listed twice"));
+        }
+        tiers.push(tier);
+    }
+    Ok(tiers)
 }
 
 fn cmd_samples(args: &[String]) -> Result<ExitCode, String> {
@@ -202,7 +223,7 @@ fn numbers(args: &Args, name: &str, default: &[usize]) -> Result<Vec<usize>, Str
 
 fn cmd_study(args: &[String]) -> Result<ExitCode, String> {
     let known = [
-        "seed", "sizes", "holes", "boards", "variants", "attempts", "threads", "out",
+        "seed", "sizes", "holes", "boards", "variants", "tiers", "attempts", "threads", "out",
     ];
     let args = Args::parse(args, &known)?;
     if let Some(extra) = args.rest.first() {
@@ -233,7 +254,10 @@ fn cmd_study(args: &[String]) -> Result<ExitCode, String> {
     if plan.boards == 0 || plan.attempts == 0 || plan.threads == 0 {
         return Err("--boards, --attempts and --threads must be at least 1".into());
     }
-    let configs = study::configs(&variants_of(args.get("variants"))?);
+    let configs = study::configs(
+        &variants_of(args.get("variants"))?,
+        &tiers_of(args.get("tiers"))?,
+    );
     let rows = study::run(&plan, &configs, &|done, total| {
         if done % 10 == 0 || done == total {
             eprintln!("lab study: {done} of {total} boards");

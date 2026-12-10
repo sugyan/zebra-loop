@@ -34,10 +34,17 @@ pub struct Config {
 }
 
 /// The configurations of the given variants: each variant with its default
-/// knobs at every tier, and the one-way variant's tutorial profile at the easy
-/// tier, which is what it is for.
-pub fn configs(variants: &[VariantId]) -> Vec<Config> {
+/// knobs at each of the given tiers, and the one-way variant's tutorial
+/// profile at the easy tier, which is what it is for. Leaving out a variant or
+/// a tier does not change the rows of the others.
+pub fn configs(variants: &[VariantId], tiers: &[Tier]) -> Vec<Config> {
+    let targets: Vec<usize> = (0..Tier::ALL.len())
+        .filter(|&t| tiers.contains(&Tier::ALL[t]))
+        .collect();
     let mut out = Vec::new();
+    if targets.is_empty() {
+        return out;
+    }
     for &variant in variants {
         let index = VariantId::ALL
             .iter()
@@ -47,10 +54,10 @@ pub fn configs(variants: &[VariantId]) -> Vec<Config> {
             name: variant.id(),
             variant,
             options: Options::default(),
-            targets: (0..Tier::ALL.len()).collect(),
+            targets: targets.clone(),
             stream: 2 * index,
         });
-        if variant == VariantId::OneWay {
+        if variant == VariantId::OneWay && tiers.contains(&Tier::Easy) {
             out.push(Config {
                 name: "oneway-tutorial",
                 variant,
@@ -282,7 +289,7 @@ mod tests {
 
     #[test]
     fn rows_do_not_depend_on_threads_or_on_the_other_variants() {
-        let all = configs(&VariantId::ALL);
+        let all = configs(&VariantId::ALL, &Tier::ALL);
         let one = without_times(run(&plan(1), &all, &|_, _| {}));
         let three = without_times(run(&plan(3), &all, &|_, _| {}));
         assert_eq!(one, three);
@@ -290,7 +297,7 @@ mod tests {
         assert_eq!(one.len(), 6 * (5 * 5 + 1));
 
         let some = [VariantId::OneWay, VariantId::Posts];
-        let fewer = without_times(run(&plan(2), &configs(&some), &|_, _| {}));
+        let fewer = without_times(run(&plan(2), &configs(&some, &Tier::ALL), &|_, _| {}));
         let mut expected = Vec::new();
         for index in 0..6 {
             let board = &one[index * 26..(index + 1) * 26];
@@ -299,15 +306,31 @@ mod tests {
             }
         }
         assert_eq!(fewer, expected);
+
+        // Nor on the other tiers. Without the easy tier there is no tutorial.
+        let tiers = [Tier::Hard, Tier::Medium];
+        let harder = without_times(run(&plan(2), &configs(&VariantId::ALL, &tiers), &|_, _| {}));
+        let expected: Vec<Row> = one
+            .iter()
+            .filter(|r| r.target == "medium" || r.target == "hard")
+            .cloned()
+            .collect();
+        assert_eq!(harder, expected);
+        assert_eq!(harder.len(), 6 * 5 * 2);
+        assert!(configs(&VariantId::ALL, &[]).is_empty());
     }
 
     #[test]
     fn rows_are_consistent() {
         let done = AtomicUsize::new(0);
-        let rows = run(&plan(2), &configs(&VariantId::ALL), &|finished, total| {
-            assert!(finished <= total && total == 6);
-            done.fetch_add(1, Ordering::Relaxed);
-        });
+        let rows = run(
+            &plan(2),
+            &configs(&VariantId::ALL, &Tier::ALL),
+            &|finished, total| {
+                assert!(finished <= total && total == 6);
+                done.fetch_add(1, Ordering::Relaxed);
+            },
+        );
         assert_eq!(done.load(Ordering::Relaxed), 6);
         let tier_index = |id: &str| Tier::ALL.iter().position(|t| t.id() == id).expect("a tier");
         let mut exact_medium = 0;
@@ -404,6 +427,6 @@ mod tests {
             cells: vec![(6, 1)],
             ..plan(1)
         };
-        assert!(run(&lonely, &configs(&VariantId::ALL), &|_, _| {}).is_empty());
+        assert!(run(&lonely, &configs(&VariantId::ALL, &Tier::ALL), &|_, _| {}).is_empty());
     }
 }

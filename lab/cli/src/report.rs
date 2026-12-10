@@ -471,7 +471,7 @@ mod tests {
             attempts: 2,
             threads: 2,
         };
-        let rows = run(&plan, &configs(&VariantId::ALL), &|_, _| {});
+        let rows = run(&plan, &configs(&VariantId::ALL, &Tier::ALL), &|_, _| {});
         let lines: String = rows
             .iter()
             .map(|row| serde_json::to_string(row).expect("a row") + "\n")
