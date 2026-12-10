@@ -1,0 +1,424 @@
+// Check, Hint and Solution; the language toggle, the selectors and the
+// remembered preferences.
+
+import assert from "node:assert/strict";
+import { CROSS, NONE, SEG, check } from "./harness.mjs";
+import * as M from "./model.mjs";
+
+const demo = (session, id) => session.env.demo.samples.find((sample) => sample.id === id);
+const fixture = (session, id) => session.env.fixtures.samples.find((sample) => sample.id === id);
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const sorted = (list) => [...list].sort((a, b) => a - b);
+const pressed = async (board, selector) => (await board.page.locator(selector).getAttribute("aria-pressed")) === "true";
+const hinted = (board) => board.numbers("#l-hint rect.hint");
+
+/** Sides that can carry a mark, split by whether the solution crosses them. */
+function playable(sample) {
+  const { n, blocked, clues } = sample.puzzle;
+  const g = new M.Grid(n);
+  const walls = new Set(clues.filter((clue) => clue.kind === "wall").map((clue) => clue.side));
+  const open = [...Array(g.nSides).keys()].filter((s) => !walls.has(s) && g.sideCells(s).every((cell) => !blocked[cell]));
+  return { g, on: open.filter((s) => sample.solution[s]), off: open.filter((s) => !sample.solution[s]) };
+}
+
+check("feedback: Check marks what contradicts the solution, counts it and reveals nothing else", async (session) => {
+  const board = await session.open("demo.html", { sample: "demo-walls-6" });
+  const sample = demo(session, "demo-walls-6");
+  const { g, on, off } = playable(sample);
+  // Marks that share no cell, so that no automatic x gets in the way.
+  const apart = (side, others) => others.every((o) => g.sideCells(o).every((cell) => !g.sideCells(side).includes(cell)));
+  const rightSegment = on[0];
+  const wrongSegment = off.find((s) => apart(s, [rightSegment]));
+  const wrongX = on.find((s) => apart(s, [rightSegment, wrongSegment]));
+  const rightX = off.find((s) => apart(s, [rightSegment, wrongSegment, wrongX]));
+
+  await board.press("#check");
+  assert.equal(await board.text("#message"), "いまある線と×に、解答と食い違うものはありません。");
+
+  await board.drag(g.sideCells(rightSegment));
+  await board.drag(g.sideCells(wrongSegment));
+  await board.tap(wrongX);
+  await board.tap(rightX);
+  assert.equal(await board.count("#board .bad"), 0, "something is marked before Check was pressed");
+  const before = await board.marks();
+
+  await board.press("#check");
+  assert.equal(await board.text("#message"), "解答と食い違う線・×が 2 か所あります（赤で表示）。");
+  assert.ok((await board.classes("#message")).includes("bad"));
+  assert.deepEqual(await board.numbers("#l-loop line.seg.bad"), [wrongSegment]);
+  assert.deepEqual(await board.numbers("#l-x path.x.bad"), [wrongX]);
+  assert.equal(await board.count("#l-x circle.x-ring"), 1);
+  // Nothing was added, removed or hinted at.
+  assert.deepEqual(await board.marks(), before);
+  assert.deepEqual(await board.numbers("#l-loop line.seg"), sorted([rightSegment, wrongSegment]));
+  assert.deepEqual(await board.numbers("#l-x path.x:not(.auto)"), sorted([wrongX, rightX]));
+  assert.equal(await board.count("#l-hint rect"), 0);
+  await board.shot("feedback-check");
+
+  // A mark that is put right loses its red; the other keeps it.
+  await board.tap(wrongSegment);
+  assert.equal(await board.count("#l-loop line.seg.bad"), 0);
+  assert.deepEqual(await board.numbers("#l-x path.x.bad"), [wrongX]);
+  await board.press("#check");
+  assert.equal(await board.text("#message"), "解答と食い違う線・×が 1 か所あります（赤で表示）。");
+  await board.tap(wrongX);
+  await board.press("#check");
+  assert.equal(await board.text("#message"), "いまある線と×に、解答と食い違うものはありません。");
+  assert.equal(await board.count("#board .bad"), 0);
+});
+
+check("feedback: Hint highlights the next step of the trace, a second press applies it", async (session) => {
+  const board = await session.open("fixtures.html", { sample: "fx-traced", lang: "en" });
+  const sample = fixture(session, "fx-traced");
+  await board.sync();
+  const g = board.grid;
+  const [v, h] = [(r, c) => g.vSide(r, c), (r, c) => g.hSide(r, c)];
+  const armed = async () => (await board.classes("#hint")).includes("armed");
+  const empty = await board.marks();
+
+  // First press: the two marks of the first step, its technique and its note.
+  await board.press("#hint");
+  assert.deepEqual(await hinted(board), sorted([v(0, 0), h(0, 0)]));
+  assert.equal(await board.text("#message"), "Hint [corner] A corner cell has only two sides.Press Hint again to put it on the board.");
+  assert.deepEqual(await board.marks(), empty, "the highlight already changed the board");
+  assert.ok(await armed());
+  let run = await board.run();
+  assert.deepEqual([run.hints, run.running], [1, false]);
+  await board.shot("feedback-hint-highlight");
+
+  // Second press: the marks are on the board, as one undo step.
+  await board.press("#hint");
+  assert.deepEqual(await board.sides(SEG), sorted([v(0, 0), h(0, 0)]));
+  assert.deepEqual(await hinted(board), []);
+  assert.equal(await board.text("#message"), "The hint is on the board.");
+  assert.equal(await armed(), false);
+  assert.equal((await board.run()).running, true, "applying a hint did not start the timer");
+  await board.press("#undo");
+  assert.deepEqual(await board.marks(), empty);
+  await board.press("#redo");
+
+  // A step that is partly on the board shows only what is missing; a cross is applied as an x.
+  await board.drag([g.cell(3, 0), g.cell(3, 1)]);
+  await board.press("#hint");
+  assert.deepEqual(await hinted(board), sorted([h(2, 0), h(2, 1)]));
+  assert.equal(await board.text("#message"), "Hint [corner]Press Hint again to put it on the board.");
+  await board.press("#hint");
+  assert.deepEqual(await board.sides(SEG), sorted([v(0, 0), v(3, 0), h(0, 0), h(2, 0)]));
+  assert.deepEqual(await board.sides(CROSS), [h(2, 1)]);
+
+  // A step without a technique. Doing what it shows makes the highlight go away:
+  // the segment is drawn by hand, and the x it asks for comes as an automatic one.
+  await board.press("#hint");
+  assert.deepEqual(await hinted(board), sorted([v(0, 1), h(0, 1)]));
+  assert.ok((await board.text("#message")).startsWith("HintPress"), await board.text("#message"));
+  await board.drag([g.cell(0, 1), g.cell(1, 1)]);
+  assert.deepEqual(await board.numbers("#l-x path.x.auto"), [v(0, 1)]);
+  assert.deepEqual(await hinted(board), []);
+  assert.equal(await armed(), false);
+
+  // The trace is used up: single segments of the solution from here on.
+  await board.press("#hint");
+  const [next] = await hinted(board);
+  assert.equal((await hinted(board)).length, 1);
+  assert.ok(sample.solution[next], `side ${next} is not part of the solution`);
+  assert.equal(await board.text("#message"), "Hint The loop crosses the highlighted side.Press Hint again to put it on the board.");
+  await board.press("#hint");
+  assert.equal((await board.marks())[next], SEG);
+  run = await board.run();
+  assert.equal(run.hints, 4);
+
+  // Undo and Check put a highlight away.
+  await board.press("#hint");
+  assert.equal((await hinted(board)).length, 1);
+  await board.press("#check");
+  assert.deepEqual(await hinted(board), []);
+  await board.press("#hint");
+  await board.press("#undo");
+  assert.deepEqual(await hinted(board), []);
+});
+
+check("feedback: hints alone lead to the solution, with and without a trace", async (session) => {
+  const board = await session.open("demo.html", { sample: "demo-walls-6" });
+  const finish = async (sample, limit) => {
+    const shownBefore = (await board.run()).hints;
+    let presses = 0;
+    while ((await board.run()).complete === "") {
+      assert.ok(presses < limit, `${sample.id}: not solved after ${presses} presses of Hint`);
+      await board.press("#hint");
+      presses++;
+    }
+    const run = await board.run();
+    assert.deepEqual([run.complete, run.finished], ["solution", "solved"], sample.id);
+    assert.deepEqual(await board.sides(SEG), sample.solution.flatMap((on, s) => (on ? [s] : [])), sample.id);
+    assert.equal((run.hints - shownBefore) * 2, presses, `${sample.id}: every hint was shown, then applied`);
+    assert.match(await board.text("#message"), /^クリア！ \d+:\d\d.*ヒント \d+ 回/, sample.id);
+  };
+
+  // With a trace: one press shows a step, the next applies it.
+  const traced = demo(session, "demo-walls-6");
+  assert.ok(traced.steps.length > 0);
+  await finish(traced, 2 * traced.steps.length);
+
+  // Without one: segment by segment.
+  const plain = demo(session, "demo-mixed-6");
+  assert.equal(plain.steps, undefined);
+  await board.choose(plain.id);
+  await board.press("#hint");
+  const [first] = await hinted(board);
+  assert.ok(plain.solution[first]);
+  assert.equal(await board.text("#message"), "ヒント 印のついた辺を線が通ります。もう一度「ヒント」を押すと盤面に反映します。");
+  await board.press("#hint");
+  // The next one continues the path that was begun.
+  await board.press("#hint");
+  const [second] = await hinted(board);
+  const g = new M.Grid(plain.puzzle.n);
+  assert.ok(g.sideCells(second).some((cell) => g.sideCells(first).includes(cell)), "the second hint starts somewhere else");
+  await board.press("#hint");
+  await finish(plain, 2 * plain.solution.filter(Boolean).length);
+});
+
+check("feedback: a hint takes a wrong segment away when nothing else is left to show", async (session) => {
+  const board = await session.open("fixtures.html", { sample: "fx-plain", lang: "en" });
+  const sample = fixture(session, "fx-plain");
+  await board.sync();
+  const g = board.grid;
+  const stray = g.vSide(1, 1);
+  assert.equal(sample.solution[stray], false);
+  await board.drag(g.sideCells(stray));
+
+  let removal = 0;
+  for (let presses = 0; (await board.run()).complete === ""; presses++) {
+    assert.ok(presses < 40, "the hints do not come to an end");
+    await board.press("#hint");
+    if ((await board.text("#message")).includes("is not in the solution")) {
+      removal++;
+      assert.deepEqual(await hinted(board), [stray]);
+      assert.equal((await board.sides(SEG)).length, sample.solution.filter(Boolean).length + 1, "the removal came before the loop was drawn");
+    }
+    await board.press("#hint");
+  }
+  assert.equal(removal, 1);
+  assert.equal((await board.marks())[stray], NONE);
+  assert.equal((await board.run()).complete, "solution");
+});
+
+check("feedback: Solution asks first, then shows the loop, stops the timer and flags the run", async (session) => {
+  const board = await session.open("demo.html", { sample: "demo-arrows-6" });
+  const sample = demo(session, "demo-arrows-6");
+  const { g, on, off } = playable(sample);
+  const lines = sample.solution.flatMap((crossed, s) => (crossed ? [s] : []));
+
+  // A right segment, a wrong one, an x on a side of the loop and one beside it.
+  const wrongX = on[on.length - 1];
+  const rightX = off[off.length - 1];
+  await board.drag(g.sideCells(on[0]));
+  await board.drag(g.sideCells(off[0]));
+  await board.tap(wrongX);
+  await board.tap(rightX);
+  const before = await board.marks();
+
+  await board.press("#solution");
+  assert.match(await board.text("#message"), /^解答を表示しますか？/);
+  assert.equal(await board.page.evaluate(() => document.activeElement.id), "confirm-yes");
+  assert.deepEqual(await board.marks(), before, "the question already changed the board");
+  await board.shot("feedback-solution-question");
+  await board.press("#confirm-no");
+  assert.equal(await board.count("#confirm-yes"), 0);
+  assert.deepEqual(await board.marks(), before);
+  assert.equal((await board.run()).finished, "");
+
+  // Any move on the board withdraws the question.
+  await board.press("#solution");
+  await board.tap(rightX);
+  assert.equal(await board.count("#confirm-yes"), 0);
+  await board.tap(rightX);
+
+  await board.press("#solution");
+  await board.press("#confirm-yes");
+  assert.deepEqual(await board.sides(SEG), lines);
+  assert.deepEqual(await board.sides(CROSS), [rightX], "an x beside the loop should stay, one on the loop should go");
+  let run = await board.run();
+  assert.deepEqual([run.finished, run.running, run.complete], ["revealed", false, "solution"]);
+  assert.equal(await board.text("#message"), "解答を表示しました。");
+  assert.ok(!(await board.classes("#board")).includes("solved"), "a revealed loop is shown as solved");
+  assert.ok(!(await board.classes("#timer")).includes("done"));
+  await sleep(600);
+  assert.equal((await board.run()).elapsed, run.elapsed, "the timer went on after the solution was shown");
+  await board.shot("feedback-solution-shown");
+
+  // Undo brings the marks back, but the run stays flagged and the timer stays stopped.
+  await board.press("#undo");
+  assert.deepEqual(await board.marks(), before);
+  await board.tap(wrongX);
+  run = await board.run();
+  assert.deepEqual([run.finished, run.running], ["revealed", false]);
+  // Finished by hand afterwards, the run still counts as revealed. (The stroke
+  // starts where nothing is drawn yet, or it would erase.)
+  const cycle = M.cycle(sample.puzzle.n, sample.puzzle.blocked, sample.solution);
+  const from = cycle.findIndex((cell, i) => g.sideBetween(cell, cycle[(i + 1) % cycle.length]) !== on[0]);
+  await board.tap(off[0]);
+  await board.drag([...cycle.slice(from), ...cycle.slice(0, from + 1)], 1);
+  assert.equal((await board.run()).complete, "solution");
+  assert.equal(await board.text("#message"), "完成（解答を表示したあと）");
+  assert.ok(!(await board.classes("#board")).includes("solved"));
+
+  // Reset starts a clean run.
+  await board.press("#reset");
+  run = await board.run();
+  assert.deepEqual([run.finished, run.running, run.elapsed], ["", false, 0]);
+});
+
+check("language: Japanese by default, English on request, remembered", async (session) => {
+  const board = await session.open("demo.html", { sample: "demo-one-way-6" });
+  const variant = session.env.demo.variants.find((v) => v.id === "demo-one-way");
+  const page = board.page;
+  const rules = () => page.$$eval("#rule-list li", (nodes) => nodes.map((node) => node.textContent));
+  const labels = () =>
+    page.$$eval("#actions button, #toggles button", (nodes) => nodes.map((node) => node.textContent));
+  const sample = demo(session, "demo-one-way-6");
+  const g = new M.Grid(6);
+
+  assert.equal(await page.getAttribute("html", "lang"), "ja");
+  assert.ok(await pressed(board, '#lang button[data-lang="ja"]'));
+  assert.deepEqual(await rules(), variant.rules.ja);
+  assert.deepEqual(await labels(), ["戻す", "進む", "リセット", "チェック", "ヒント", "解答", "自動×", "向き", "内外"]);
+  assert.equal(await board.text("#rules-title"), "ルール");
+  assert.equal(await board.text("#message"), "ドラッグで線を引き、辺をタップ（クリック）で×をつけます。");
+  assert.equal(await page.title(), "ループパズル 試遊ページ");
+  assert.equal(await board.text("#variant option:checked"), variant.name.ja);
+  assert.equal(await page.getAttribute("#puzzle optgroup:nth-of-type(3)", "label"), variant.name.ja);
+
+  // Marks survive the switch.
+  const cycle = M.cycle(6, sample.puzzle.blocked, sample.solution);
+  await board.drag(cycle.slice(0, 4));
+  const marks = await board.marks();
+
+  await board.press('#lang button[data-lang="en"]');
+  assert.equal(await page.getAttribute("html", "lang"), "en");
+  assert.ok(await pressed(board, '#lang button[data-lang="en"]'));
+  assert.equal(await pressed(board, '#lang button[data-lang="ja"]'), false);
+  assert.deepEqual(await rules(), variant.rules.en);
+  assert.deepEqual(await labels(), ["Undo", "Redo", "Reset", "Check", "Hint", "Solution", "Auto ×", "Flow", "Points"]);
+  assert.equal(await board.text("#rules-title"), "Rules");
+  assert.equal(await page.title(), "Loop puzzle sample player");
+  assert.equal(await board.text("#variant option:checked"), variant.name.en);
+  assert.equal(await board.text("#puzzle option:checked"), sample.label);
+  assert.deepEqual(await board.marks(), marks);
+  await board.press("#check");
+  assert.equal(await board.text("#message"), "No segment or × on the board contradicts the solution.");
+  await board.drag(g.sideCells(playable(sample).off[0]));
+  await board.press("#check");
+  assert.equal(await board.text("#message"), "1 mark on the board contradicts the solution (shown in red).");
+  await board.shot("language-en");
+
+  await page.reload();
+  assert.equal(await page.getAttribute("html", "lang"), "en");
+  assert.deepEqual(await rules(), variant.rules.en);
+  assert.equal(await board.text("#message"), "Drag across cells to draw; tap or click a side for ×.");
+  await board.press('#lang button[data-lang="ja"]');
+  assert.deepEqual(await rules(), variant.rules.ja);
+});
+
+check("selectors: variants, puzzles grouped by variant, and the fragment of the address", async (session) => {
+  const { demo: doc } = session.env;
+  const board = await session.open("demo.html");
+  const page = board.page;
+  const current = () => page.evaluate(() => window.loopPlayer.sample());
+
+  assert.equal(await current(), doc.samples[0].id);
+  assert.deepEqual(
+    await page.$$eval("#variant option", (nodes) => nodes.map((node) => [node.value, node.textContent])),
+    doc.variants.map((variant) => [variant.id, variant.name.ja]),
+  );
+  const groups = await page.$$eval("#puzzle optgroup", (nodes) =>
+    nodes.map((node) => ({ label: node.label, options: [...node.children].map((option) => [option.value, option.textContent]) })),
+  );
+  assert.deepEqual(
+    groups,
+    doc.variants.map((variant) => ({
+      label: variant.name.ja,
+      options: doc.samples.filter((sample) => sample.variant === variant.id).map((sample) => [sample.id, sample.label]),
+    })),
+  );
+  assert.equal(await board.text("#meta"), "demo-walls-6 · tier: demo · seed: 11");
+
+  // A variant brings its first puzzle and its rules.
+  await page.selectOption("#variant", "demo-lakes");
+  assert.equal(await current(), "demo-lakes-6");
+  assert.equal(await page.inputValue("#puzzle"), "demo-lakes-6");
+  assert.equal(new URL(page.url()).hash, "#demo-lakes-6");
+  assert.deepEqual(
+    await page.$$eval("#rule-list li", (nodes) => nodes.map((node) => node.textContent)),
+    doc.variants.find((variant) => variant.id === "demo-lakes").rules.ja,
+  );
+
+  // A puzzle brings its variant; the board starts empty with the clock at zero.
+  await board.drag([0, 1]);
+  await page.selectOption("#puzzle", "demo-arrows-10");
+  assert.equal(await current(), "demo-arrows-10");
+  assert.equal(await page.inputValue("#variant"), "demo-arrows");
+  assert.equal((await board.sync()).n, 10);
+  assert.deepEqual(await board.sides(SEG), []);
+  assert.equal(await board.text("#timer"), "0:00");
+  assert.equal((await board.run()).running, false);
+  await session.close();
+
+  // The fragment selects the puzzle to start with; an unknown one is ignored.
+  const direct = await session.open("demo.html", { sample: "demo-mixed-10" });
+  assert.equal(await direct.page.evaluate(() => window.loopPlayer.sample()), "demo-mixed-10");
+  assert.equal(await direct.text("#meta"), "demo-mixed-10");
+  await session.close();
+  const unknown = await session.open("demo.html", { sample: "no-such-sample" });
+  assert.equal(await unknown.page.evaluate(() => window.loopPlayer.sample()), doc.samples[0].id);
+});
+
+check("preferences: toggles, language and the folded rules are remembered", async (session) => {
+  const board = await session.open("demo.html", { device: "phone", sample: "demo-one-way-6" });
+  const page = board.page;
+  const read = async () => ({
+    autoX: await pressed(board, "#t-autox"),
+    flow: await pressed(board, "#t-flow"),
+    points: await pressed(board, "#t-points"),
+    rules: await page.$eval("#rules", (node) => node.open),
+    lang: await page.getAttribute("html", "lang"),
+  });
+  assert.deepEqual(await read(), { autoX: true, flow: true, points: false, rules: true, lang: "ja" });
+
+  const top = (await page.locator("#board").boundingBox()).y;
+  for (const selector of ["#t-autox", "#t-flow", "#t-points", "#rules-title", '#lang button[data-lang="en"]']) await board.press(selector);
+  const changed = { autoX: false, flow: false, points: true, rules: false, lang: "en" };
+  assert.deepEqual(await read(), changed);
+  assert.ok((await page.locator("#board").boundingBox()).y < top, "folding the rules did not move the board up");
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem("loop-player:prefs")).rules === false);
+  assert.deepEqual(JSON.parse(await page.evaluate(() => localStorage.getItem("loop-player:prefs"))), changed);
+
+  await page.reload();
+  assert.deepEqual(await read(), changed);
+  // Another puzzle in the same browser starts with the same choices.
+  await board.choose("demo-arrows-10");
+  assert.deepEqual(await read(), changed);
+});
+
+check("preferences: without localStorage the page works and forgets silently", async (session) => {
+  for (const init of [
+    // Reading the property throws, as in a sandboxed frame or with storage blocked.
+    () => Object.defineProperty(window, "localStorage", { get: () => { throw new DOMException("denied", "SecurityError"); } }),
+    // Writing throws, as with a full or disabled store.
+    () => { Storage.prototype.setItem = () => { throw new DOMException("full", "QuotaExceededError"); }; },
+  ]) {
+    const board = await session.open("demo.html", { sample: "demo-one-way-6", init });
+    const sample = demo(session, "demo-one-way-6");
+    assert.ok(await pressed(board, "#t-autox"));
+    await board.press("#t-points");
+    await board.press("#t-autox");
+    await board.press('#lang button[data-lang="en"]');
+    assert.deepEqual([await pressed(board, "#t-points"), await pressed(board, "#t-autox")], [true, false]);
+    assert.equal(await board.text("#undo"), "Undo");
+    await board.drag(M.cycle(6, sample.puzzle.blocked, sample.solution).slice(0, 3));
+    assert.equal((await board.sides(SEG)).length, 2);
+    await board.page.reload();
+    assert.deepEqual([await pressed(board, "#t-points"), await pressed(board, "#t-autox")], [false, true]);
+    assert.equal(await board.text("#undo"), "戻す");
+    await session.close();
+  }
+});
