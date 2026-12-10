@@ -158,6 +158,9 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 #board .x.bad { stroke: var(--bad); }
 #board .x-ring { fill: none; stroke: var(--bad); }
 #board .hint { fill: var(--hint); fill-opacity: 0.4; stroke: var(--hint); animation: hint-pulse 1.3s ease-in-out infinite; }
+#board .focus-cell { fill: var(--hint); fill-opacity: 0.13; }
+#board .focus-side { stroke: var(--hint); stroke-opacity: 0.75; stroke-linecap: round; fill: none; }
+#board .focus-point { fill: #fff; stroke: var(--hint); }
 #board .pt-in { fill: var(--inside); stroke: #fff; }
 #board .pt-out { fill: #fff; stroke: var(--outside); }
 #board .pt-ring-in { fill: none; stroke: var(--inside); }
@@ -771,10 +774,15 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
             need(ok, `steps[${i}]: bad mark ${JSON.stringify(mark)}`);
             return [mark[0], mark[1]];
           });
+          // What to look at while the step is shown. Ids that are off the
+          // board are dropped; the step itself stays.
+          const focus = isObject(step.focus) ? step.focus : {};
+          const ids = (list, limit) => (Array.isArray(list) ? list.filter((id) => isId(id, limit)) : []);
           return {
             technique: typeof step.technique === "string" || isObject(step.technique) ? step.technique : "",
             note: typeof step.note === "string" || isObject(step.note) ? step.note : "",
             marks,
+            focus: { cells: ids(focus.cells, g.nCells), points: ids(focus.points, g.nPoints), sides: ids(focus.sides, g.nSides) },
           };
         });
       } catch (err) {
@@ -1345,7 +1353,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   function nextHint() {
     for (const step of P.steps) {
       const marks = step.marks.filter((mark) => !P.dead[mark[0]] && !onBoard(mark));
-      if (marks.length) return { kind: "step", technique: step.technique, note: step.note, marks };
+      if (marks.length) return { kind: "step", technique: step.technique, note: step.note, marks, focus: step.focus };
     }
     // No trace, or the trace is used up: one correct segment, preferably one
     // that continues a drawn path; failing that, a drawn segment to take away.
@@ -1763,11 +1771,24 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     const cs = L.cs;
     const showFlow = prefs.flow && P.hasFlow;
 
-    // Hint: a neutral band along each side the hint is about.
+    // Hint: what the step looks at (cells tinted, sides traced, grid points
+    // ringed), then a neutral band along each side the hint is about.
     let hints = "";
     if (S.hint) {
       const long = cs * 0.84;
       const thick = cs * 0.34;
+      const focus = S.hint.focus || { cells: [], points: [], sides: [] };
+      const marked = new Set(S.hint.marks.map((mark) => mark[0]));
+      for (const c of focus.cells) {
+        hints += `<rect class="focus-cell" data-cell="${c}" x="${q(cellX(c) - cs / 2)}" y="${q(cellY(c) - cs / 2)}" width="${q(cs)}" height="${q(cs)}"/>`;
+      }
+      for (const s of focus.sides) {
+        if (marked.has(s)) continue;
+        hints += `<line class="focus-side" data-side="${s}" x1="${q(pointX(g.sideP[s]))}" y1="${q(pointY(g.sideP[s]))}" x2="${q(pointX(g.sideQ[s]))}" y2="${q(pointY(g.sideQ[s]))}" stroke-width="${q(clamp(cs * 0.09, 2.5, 5))}"/>`;
+      }
+      for (const p of focus.points) {
+        hints += `<circle class="focus-point" data-point="${p}" cx="${q(pointX(p))}" cy="${q(pointY(p))}" r="${q(clamp(cs * 0.13, 4, 8))}" stroke-width="${q(clamp(cs * 0.05, 1.5, 3))}"/>`;
+      }
       for (const [s] of S.hint.marks) {
         const v = g.isV(s);
         const w = v ? thick : long;

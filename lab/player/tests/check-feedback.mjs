@@ -154,6 +154,35 @@ check("feedback: Hint highlights the next step of the trace, a second press appl
   assert.deepEqual(await hinted(board), []);
 });
 
+check("feedback: a step's focus is drawn with the hint and goes with it", async (session) => {
+  const board = await session.open("fixtures.html", { sample: "fx-focus", lang: "en" });
+  await board.sync();
+  const g = board.grid;
+  const [v, h] = [(r, c) => g.vSide(r, c), (r, c) => g.hSide(r, c)];
+  const focus = "#l-hint .focus-cell, #l-hint .focus-side, #l-hint .focus-point";
+  assert.equal(await board.count(focus), 0);
+
+  // Ids that are off the board are dropped, and a side that carries the
+  // hint's band is not traced a second time.
+  await board.press("#hint");
+  assert.deepEqual(await hinted(board), sorted([v(0, 0), h(0, 0)]));
+  assert.deepEqual(await board.numbers("#l-hint .focus-cell", "data-cell"), [0]);
+  assert.deepEqual(await board.numbers("#l-hint .focus-point", "data-point"), [0, 6]);
+  assert.deepEqual(await board.numbers("#l-hint .focus-side"), [v(0, 1)]);
+  // The focus lies under the bands, which lie under the marks.
+  const order = await board.page.$$eval("#l-hint > *", (nodes) => nodes.map((node) => node.getAttribute("class")));
+  assert.ok(order.lastIndexOf("focus-point") < order.indexOf("hint"), order.join(" "));
+  await board.shot("feedback-hint-focus");
+
+  // Applying the hint clears the focus; a step whose focus is not an object
+  // is shown without one.
+  await board.press("#hint");
+  assert.equal(await board.count(focus), 0);
+  await board.press("#hint");
+  assert.deepEqual(await hinted(board), [v(3, 0)]);
+  assert.equal(await board.count(focus), 0);
+});
+
 check("feedback: hints alone lead to the solution, with and without a trace", async (session) => {
   const board = await session.open("demo.html", { sample: "demo-walls-6" });
   const finish = async (sample, limit) => {

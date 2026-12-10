@@ -64,6 +64,18 @@ export function fixtures() {
       ],
     }),
 
+    // A trace that says what to look at; one of its ids is off the board.
+    sample("fx-focus", "fx-plain", COMB, [], {
+      steps: [
+        {
+          technique: "corner",
+          marks: [[v(0, 0), "line"], [h(0, 0), "line"]],
+          focus: { cells: [0, 16], points: [0, 6], sides: [v(0, 0), v(0, 1), 999] },
+        },
+        { technique: "corner", marks: [[v(3, 0), "line"]], focus: "nothing" },
+      ],
+    }),
+
     // A trace whose texts come in both languages, or in one of them only.
     sample("fx-bilingual", "fx-plain", COMB, [], {
       steps: [

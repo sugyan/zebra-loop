@@ -58,9 +58,10 @@ also shrinks, down to 40 px per cell, to keep the whole page in view.
 the segments and × marks that contradict the stored solution and says how many
 there are; it says nothing about sides without a mark. **Hint** highlights the
 sides of the next step of the sample's `steps` trace that is not on the board yet,
-with its technique and note; pressing it again puts the step on the board. Without
-a trace, or after its last step, a hint is one segment of the solution, and at the
-very end a segment that has to go. **Solution** asks first, then shows the loop,
+with its technique and note, and what the step looks at (its `focus`): cells are
+tinted, further sides traced, grid points ringed. Pressing it again puts the step
+on the board. Without a trace, or after its last step, a hint is one segment of
+the solution, and at the very end a segment that has to go. **Solution** asks first, then shows the loop,
 stops the clock and marks the run as revealed.
 
 The clock starts with the first mark and stops when the loop is complete. A loop
@@ -167,12 +168,14 @@ shape. Ids follow `lab/README.md`: cells `r * n + c`, vertical sides first, poin
       "solution": [true, false, "..."],    // per side: the loop crosses it
       "steps": [                           // optional solver trace, in order
         {
-          "technique": "basic",              // text, or { "en": "...", "ja": "..." }
+          "id": "two-exits",                 // optional, not shown
+          "technique": "Two exits",          // text, or { "en": "...", "ja": "..." }
           "marks": [[12, "line"], [13, "cross"]],
-          "note": "optional explanation"     // text, or { "en": "...", "ja": "..." }
+          "note": "optional explanation",    // text, or { "en": "...", "ja": "..." }
+          "focus": { "cells": [9], "points": [], "sides": [] }   // optional: what the step looks at
         }
       ],
-      "meta": { "tier": "medium", "seed": 1 }   // free-form, shown as small print
+      "meta": { "tier": "local", "board": 1 }   // free-form, shown as small print
     }
   ]
 }
