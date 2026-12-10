@@ -8,6 +8,7 @@ use lab_frontier::{Board, LoopTable, sample_board};
 use lab_variants::{
     Cap, Draft, LakeOptions, OneWayOrder, OneWayProfile, Options, PostBias, Tier, VariantId,
     anchored_points, cap_unique, chain, clue_stats, cut_lakes, draft, reduce, stroke_count,
+    thin_to,
 };
 
 /// Every variant with every setting of its knobs.
@@ -432,4 +433,33 @@ fn stroke_count_matches_brute_force() {
     }
     // 713 groups of at most six cells in the two boxes, 49 of them with a choice.
     assert_eq!((checked, with_several), (713, 49));
+}
+
+#[test]
+fn thin_to_reports_the_real_tier() {
+    let mut exact_hard = 0;
+    for (b, lp) in boards(&[(6, 0), (8, 0), (8, 2)], 3).iter().enumerate() {
+        for (variant, opts, name) in configs() {
+            for target in 0..Tier::ALL.len() {
+                let mut caps = tier_caps(variant);
+                let seed = 100 + b as u64;
+                let made = thin_to(variant, lp, &opts, &mut caps, target, seed, 3);
+                assert!(lp.satisfies_all(&made.puzzle), "{name}");
+                assert!(is_unique(&made.puzzle), "{name}");
+                assert!((1..=3).contains(&made.attempts), "{name}");
+                assert!(made.tier <= target, "{name}");
+                assert_eq!(made.exact, made.tier == target, "{name}");
+                // The real tier is the strictest cap that accepts the puzzle.
+                let mut check = tier_caps(variant);
+                for (t, cap) in check.iter_mut().enumerate().take(target + 1) {
+                    assert_eq!(cap(&made.puzzle), t >= made.tier, "{name}: cap {t}");
+                }
+                assert!(made.exact || made.attempts == 3, "{name}: gave up early");
+                let again = thin_to(variant, lp, &opts, &mut tier_caps(variant), target, seed, 3);
+                assert_eq!(made.puzzle, again.puzzle, "{name}: not deterministic");
+                exact_hard += usize::from(made.exact && target == 2);
+            }
+        }
+    }
+    assert!(exact_hard > 0, "no hard puzzle at all");
 }

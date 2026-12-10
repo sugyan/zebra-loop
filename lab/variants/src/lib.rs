@@ -7,8 +7,9 @@
 //!    [`Slot`]s, each with alternatives from strong to weak, and gives the order
 //!    in which they are tried for removal.
 //! 2. [`reduce`] weakens the slots for as long as a cap (a solvability
-//!    predicate) accepts the puzzle; [`chain`] does so for a list of caps, from
-//!    the easiest tier to the bare unique solution.
+//!    predicate) accepts the puzzle. [`thin_to`] makes a puzzle of one tier
+//!    this way, retrying with other removal orders until the stricter caps
+//!    reject the result; [`chain`] thins one draft down a list of caps.
 //!
 //! [`clue_stats`] counts what is left and [`rule_text`] has the sentences a
 //! player reads.
@@ -20,7 +21,7 @@ mod stats;
 mod text;
 mod variant;
 
-pub use chain::{Cap, Stage, Tier, cap_agnostic, cap_unique, chain};
+pub use chain::{Cap, Stage, Thinned, Tier, cap_agnostic, cap_unique, chain, thin_to};
 pub use lakes::{LakeOptions, cut_lakes, stroke_count};
 pub use slots::{Draft, Slot, SlotOption, reduce};
 pub use stats::{ClueStats, clue_stats};

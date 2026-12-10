@@ -127,3 +127,74 @@ pub fn chain(draft: &mut Draft, order: &[usize], caps: &mut [Cap<'_>]) -> Vec<St
     }
     stages
 }
+
+/// The result of [`thin_to`].
+#[derive(Clone, Debug, PartialEq)]
+pub struct Thinned {
+    pub puzzle: Puzzle,
+    /// Index of the strictest cap that accepts the puzzle: its real tier.
+    pub tier: usize,
+    /// True if the real tier is the target.
+    pub exact: bool,
+    /// Attempts made in all.
+    pub attempts: u32,
+    /// Wall-clock time of all attempts in milliseconds.
+    pub millis: f64,
+}
+
+/// Makes a puzzle of one tier from a solved board: thins the full draft
+/// directly under the target's cap and keeps the result if the stricter caps
+/// reject it. Otherwise it tries again with another removal order, up to
+/// `max_attempts` times, and returns the attempt with the highest real tier.
+///
+/// `caps` lists the tiers from the strictest to the most lenient and `target`
+/// indexes it. Attempt `i` draws its draft from `Rng64::new(sub_seed(seed, i))`,
+/// so the result depends only on the arguments.
+///
+/// Thinning one draft down the list of caps, as [`chain`] does, rarely gets
+/// beyond the second tier: a puzzle that is minimal for one cap is usually
+/// minimal for all of them. Starting each tier from the full draft does.
+///
+/// # Panics
+/// If `max_attempts` is zero or `target` is out of range.
+pub fn thin_to(
+    variant: VariantId,
+    lp: &lab_core::Loop,
+    opts: &crate::variant::Options,
+    caps: &mut [Cap<'_>],
+    target: usize,
+    seed: u64,
+    max_attempts: u32,
+) -> Thinned {
+    assert!(max_attempts > 0, "at least one attempt");
+    let started = Instant::now();
+    let mut best: Option<Thinned> = None;
+    let mut attempts = 0;
+    for attempt in 0..max_attempts {
+        attempts = attempt + 1;
+        let mut rng = lab_core::Rng64::new(lab_core::sub_seed(seed, u64::from(attempt)));
+        let (mut draft, order) = crate::variant::draft(variant, lp, opts, &mut rng);
+        reduce(&mut draft, &order, caps[target].as_mut());
+        let puzzle = draft.puzzle();
+        let tier = (0..target)
+            .find(|&lower| caps[lower](&puzzle))
+            .unwrap_or(target);
+        let found = Thinned {
+            puzzle,
+            tier,
+            exact: tier == target,
+            attempts,
+            millis: 0.0,
+        };
+        if best.as_ref().is_none_or(|b| found.tier > b.tier) {
+            best = Some(found);
+        }
+        if tier == target {
+            break;
+        }
+    }
+    let mut best = best.expect("at least one attempt");
+    best.attempts = attempts;
+    best.millis = started.elapsed().as_secs_f64() * 1e3;
+    best
+}
