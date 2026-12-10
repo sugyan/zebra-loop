@@ -7,7 +7,7 @@ use lab_variants::{
 };
 use serde::Serialize;
 
-use crate::boards::{board, board_seed, sample_series, thin_seed};
+use crate::boards::{board, sample_board_seed, thin_seed};
 use crate::steps::{Step, Text, steps};
 
 /// One line of the sample plan: a board size, a number of blocked cells and a
@@ -175,7 +175,18 @@ struct Candidate {
 /// The typical puzzle of a variant for one plan entry: among the first
 /// puzzles of exactly the wanted tier, the median by the number of what-ifs
 /// and then of clues. `None` if no board yields the tier.
-pub fn find(variant: VariantId, entry: &Entry, search: &Search) -> Option<Sample> {
+///
+/// `position` is the entry's place in the plan; it tells the boards of the
+/// entries apart. `taken` lists the solutions of the variant's samples so far:
+/// a board with one of them is passed over, because a solved sample would give
+/// the new one away.
+pub fn find(
+    variant: VariantId,
+    position: usize,
+    entry: &Entry,
+    search: &Search,
+    taken: &[Vec<bool>],
+) -> Option<Sample> {
     let opts = options_for(variant, entry);
     let target = Tier::ALL
         .iter()
@@ -188,14 +199,11 @@ pub fn find(variant: VariantId, entry: &Entry, search: &Search) -> Option<Sample
     let mut caps: Vec<Cap<'_>> = Tier::ALL.into_iter().map(|t| t.cap(variant)).collect();
     let mut found: Vec<Candidate> = Vec::new();
     for index in 0..search.boards {
-        let seed = board_seed(
-            search.seed,
-            sample_series(variant),
-            entry.n,
-            entry.holes,
-            index,
-        );
+        let seed = sample_board_seed(search.seed, variant, position, entry.n, entry.holes, index);
         let lp = board(seed, entry.n, entry.holes)?;
+        if taken.contains(&lp.lines) {
+            continue;
+        }
         let made = thin_to(
             variant,
             &lp,
@@ -249,9 +257,13 @@ pub fn sample_file(
     let mut samples = Vec::new();
     let mut missing = Vec::new();
     for &variant in variants {
-        for entry in plan {
-            match find(variant, entry, search) {
-                Some(sample) => samples.push(sample),
+        let mut taken: Vec<Vec<bool>> = Vec::new();
+        for (position, entry) in plan.iter().enumerate() {
+            match find(variant, position, entry, search, &taken) {
+                Some(sample) => {
+                    taken.push(sample.solution.clone());
+                    samples.push(sample);
+                }
                 None => missing.push(format!(
                     "{}-{}: no {} puzzle on {} boards",
                     variant.id(),
@@ -292,4 +304,57 @@ pub fn sample_file(
         samples,
     };
     (file, missing)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const EASY: Entry = Entry {
+        n: 6,
+        holes: 0,
+        tier: Tier::Easy,
+        tag: "6-easy",
+        label: "6×6 Easy",
+    };
+
+    #[test]
+    fn the_samples_of_a_variant_have_different_solutions() {
+        // One board per sample: without separate boards every sample of a size
+        // would be cut from the same one.
+        let search = Search {
+            seed: 3,
+            boards: 1,
+            attempts: 1,
+            candidates: 1,
+        };
+        let plan = [EASY, EASY, EASY, EASY];
+        let (file, missing) = sample_file(&VariantId::ALL, &plan, &search);
+        assert!(missing.is_empty(), "{missing:?}");
+        assert_eq!(file.samples.len(), 20);
+        for (i, a) in file.samples.iter().enumerate() {
+            for b in &file.samples[..i] {
+                assert_ne!(a.solution, b.solution, "{} and {}", a.id, b.id);
+            }
+        }
+    }
+
+    #[test]
+    fn a_board_that_is_taken_is_passed_over() {
+        let search = Search {
+            seed: 3,
+            boards: 2,
+            attempts: 1,
+            candidates: 1,
+        };
+        let first = find(VariantId::Walls, 0, &EASY, &search, &[]).expect("a sample");
+        assert_eq!(first.meta.board, 0);
+        let taken = [first.solution.clone()];
+        let second = find(VariantId::Walls, 0, &EASY, &search, &taken).expect("a sample");
+        assert_eq!(second.meta.board, 1);
+        assert_ne!(second.solution, first.solution);
+        // With both boards taken there is nothing left.
+        let taken = [first.solution, second.solution];
+        assert!(find(VariantId::Walls, 0, &EASY, &search, &taken).is_none());
+    }
 }

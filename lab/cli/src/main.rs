@@ -18,11 +18,15 @@ usage:
       Writes the puzzles of the sample page as JSON (to FILE, or to the
       standard output). LIST is a comma-separated choice of
       walls, posts, oneway, fords, lakes; the default is all of them.
+      The exit status is 1 if a planned sample could not be made.
 
   lab verify FILE [--limit N]
-      Checks a sample file from scratch: solutions, uniqueness (by search,
-      and by listing every loop of boards with at most N loops), steps
-      and tiers. The exit status is 1 if a sample is wrong.
+      Checks a sample file from scratch: ids, solutions, uniqueness (by
+      search, and by listing every loop of boards with at most N loops),
+      tiers, steps and texts. The exit status is 1 if anything is wrong.
+
+  A value may follow its option after a space or an equals sign. Everything
+  after a lone -- is taken as a file name.
 
   lab study [--seed N] [--sizes LIST] [--holes LIST] [--boards N]
             [--variants LIST] [--tiers LIST] [--attempts N] [--threads N]
@@ -36,8 +40,30 @@ usage:
       Turns the lines of one or more runs of lab study into Markdown tables.
 ";
 
+/// Why a command did not run to its end. Both end with status 2.
+#[derive(Debug, PartialEq, Eq)]
+enum Failure {
+    /// The command line is wrong: the usage text follows the message.
+    Usage(String),
+    /// A file cannot be read or written, or is not what it should be.
+    Trouble(String),
+}
+
+impl From<String> for Failure {
+    fn from(why: String) -> Failure {
+        Failure::Usage(why)
+    }
+}
+
+impl From<&str> for Failure {
+    fn from(why: &str) -> Failure {
+        Failure::Usage(why.into())
+    }
+}
+
 /// Command-line arguments after the command name: `--name value` or
 /// `--name=value` options and everything else.
+#[derive(Debug, PartialEq, Eq)]
 struct Args {
     options: Vec<(String, String)>,
     rest: Vec<String>,
@@ -49,7 +75,15 @@ impl Args {
         let mut rest = Vec::new();
         let mut args = args.iter();
         while let Some(arg) = args.next() {
+            if arg == "--" {
+                // Everything after it is a plain argument, dashes or not.
+                rest.extend(args.cloned());
+                break;
+            }
             let Some(body) = arg.strip_prefix("--") else {
+                if arg.len() > 1 && arg.starts_with('-') {
+                    return Err(format!("unknown option {arg}"));
+                }
                 rest.push(arg.clone());
                 continue;
             };
@@ -65,8 +99,11 @@ impl Args {
             }
             let value = match value {
                 Some(value) => value,
+                // The next word, unless it is an option itself: a value that
+                // starts with two dashes has to come after an equals sign.
                 None => args
                     .next()
+                    .filter(|next| !next.starts_with("--"))
                     .cloned()
                     .ok_or_else(|| format!("--{name} needs a value"))?,
             };
@@ -90,6 +127,33 @@ impl Args {
             None => Ok(default),
         }
     }
+}
+
+/// Writes to the standard output. A reader that has gone away is not an
+/// error of ours: the rest of the output is dropped and the status stands.
+fn emit(text: &str) -> Result<(), Failure> {
+    use std::io::Write as _;
+    let mut out = std::io::stdout().lock();
+    match out.write_all(text.as_bytes()).and_then(|()| out.flush()) {
+        Ok(()) => Ok(()),
+        Err(e) if e.kind() == std::io::ErrorKind::BrokenPipe => Ok(()),
+        Err(e) => Err(Failure::Trouble(format!(
+            "cannot write to the standard output: {e}"
+        ))),
+    }
+}
+
+/// Writes `text` to the file named by `--out`, or to the standard output.
+fn deliver(args: &Args, text: &str) -> Result<(), Failure> {
+    match args.get("out") {
+        Some(path) => std::fs::write(path, text)
+            .map_err(|e| Failure::Trouble(format!("cannot write {path}: {e}"))),
+        None => emit(text),
+    }
+}
+
+fn read(path: &str) -> Result<String, Failure> {
+    std::fs::read_to_string(path).map_err(|e| Failure::Trouble(format!("cannot read {path}: {e}")))
 }
 
 fn variants_of(list: Option<&str>) -> Result<Vec<VariantId>, String> {
@@ -126,7 +190,7 @@ fn tiers_of(list: Option<&str>) -> Result<Vec<Tier>, String> {
     Ok(tiers)
 }
 
-fn cmd_samples(args: &[String]) -> Result<ExitCode, String> {
+fn cmd_samples(args: &[String]) -> Result<ExitCode, Failure> {
     let args = Args::parse(
         args,
         &[
@@ -139,7 +203,7 @@ fn cmd_samples(args: &[String]) -> Result<ExitCode, String> {
         ],
     )?;
     if let Some(extra) = args.rest.first() {
-        return Err(format!("unexpected argument {extra:?}"));
+        return Err(format!("unexpected argument {extra:?}").into());
     }
     let defaults = samples::Search::default();
     let search = samples::Search {
@@ -156,52 +220,60 @@ fn cmd_samples(args: &[String]) -> Result<ExitCode, String> {
     for line in &missing {
         eprintln!("lab samples: left out {line}");
     }
-    let mut json = serde_json::to_string(&file).map_err(|e| e.to_string())?;
+    let mut json = serde_json::to_string(&file).expect("a sample file is plain data");
     json.push('\n');
-    match args.get("out") {
-        Some(path) => {
-            std::fs::write(path, json).map_err(|e| format!("cannot write {path}: {e}"))?;
-            eprintln!(
-                "lab samples: wrote {} samples to {path}",
-                file.samples.len()
-            );
-        }
-        None => print!("{json}"),
+    deliver(&args, &json)?;
+    if let Some(path) = args.get("out") {
+        eprintln!(
+            "lab samples: wrote {} samples to {path}",
+            file.samples.len()
+        );
     }
-    Ok(ExitCode::SUCCESS)
+    Ok(if missing.is_empty() {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::from(1)
+    })
 }
 
-fn cmd_verify(args: &[String]) -> Result<ExitCode, String> {
+fn cmd_verify(args: &[String]) -> Result<ExitCode, Failure> {
     let args = Args::parse(args, &["limit"])?;
     let [path] = args.rest.as_slice() else {
         return Err("verify takes exactly one file".into());
     };
     let limit = args.number("limit", verify::DEFAULT_ENUMERATION_LIMIT)?;
-    let json = std::fs::read_to_string(path).map_err(|e| format!("cannot read {path}: {e}"))?;
-    let reports = verify::verify(&json, limit)?;
+    let verdict = verify::verify(&read(path)?, limit)
+        .map_err(|why| Failure::Trouble(format!("{path}: {why}")))?;
+    let mut text = String::new();
     let mut bad = 0;
-    let mut skipped = 0;
-    for report in &reports {
+    let mut unlisted = 0;
+    for report in &verdict.samples {
         if report.ok() {
-            println!("ok    {}: {}", report.id, report.notes.join(", "));
+            text.push_str(&format!(
+                "ok    {}: {}\n",
+                report.id,
+                report.notes.join(", ")
+            ));
+            unlisted += usize::from(report.enumeration_skipped);
         } else {
             bad += 1;
-            println!("WRONG {}:", report.id);
+            text.push_str(&format!("WRONG {}:\n", report.id));
             for problem in &report.problems {
-                println!("        {problem}");
+                text.push_str(&format!("        {problem}\n"));
             }
         }
-        if report.enumeration_skipped {
-            skipped += 1;
-        }
     }
-    println!(
-        "{} samples, {} wrong; uniqueness proved by search for all good ones, and by listing every loop for all but {}",
-        reports.len(),
+    for problem in &verdict.problems {
+        text.push_str(&format!("WRONG file: {problem}\n"));
+    }
+    text.push_str(&format!(
+        "{} samples, {} wrong; uniqueness proved by search for all good ones, and by listing every loop for all but {} of them\n",
+        verdict.samples.len(),
         bad,
-        skipped
-    );
-    Ok(if bad == 0 {
+        unlisted
+    ));
+    emit(&text)?;
+    Ok(if verdict.ok() {
         ExitCode::SUCCESS
     } else {
         ExitCode::from(1)
@@ -221,18 +293,18 @@ fn numbers(args: &Args, name: &str, default: &[usize]) -> Result<Vec<usize>, Str
         .collect()
 }
 
-fn cmd_study(args: &[String]) -> Result<ExitCode, String> {
+fn cmd_study(args: &[String]) -> Result<ExitCode, Failure> {
     let known = [
         "seed", "sizes", "holes", "boards", "variants", "tiers", "attempts", "threads", "out",
     ];
     let args = Args::parse(args, &known)?;
     if let Some(extra) = args.rest.first() {
-        return Err(format!("unexpected argument {extra:?}"));
+        return Err(format!("unexpected argument {extra:?}").into());
     }
     let sizes = numbers(&args, "sizes", &[6, 8])?;
     let holes = numbers(&args, "holes", &[0, 2])?;
     if let Some(bad) = sizes.iter().find(|&&n| !(2..=lab_core::MAX_N).contains(&n)) {
-        return Err(format!("--sizes: no boards of size {bad}"));
+        return Err(format!("--sizes: no boards of size {bad}").into());
     }
     let cells: Vec<(usize, usize)> = sizes
         .iter()
@@ -241,7 +313,8 @@ fn cmd_study(args: &[String]) -> Result<ExitCode, String> {
     if let Some((n, k)) = study::impossible_cells(&cells).first() {
         return Err(format!(
             "there is no {n}×{n} board with {k} blocked cells (the open cells must be even in number)"
-        ));
+        )
+        .into());
     }
     let cores = std::thread::available_parallelism().map_or(1, usize::from);
     let plan = study::Plan {
@@ -265,58 +338,127 @@ fn cmd_study(args: &[String]) -> Result<ExitCode, String> {
     });
     let mut text = String::new();
     for row in &rows {
-        text.push_str(&serde_json::to_string(row).map_err(|e| e.to_string())?);
+        text.push_str(&serde_json::to_string(row).expect("a row is plain data"));
         text.push('\n');
     }
-    match args.get("out") {
-        Some(path) => {
-            std::fs::write(path, text).map_err(|e| format!("cannot write {path}: {e}"))?;
-            eprintln!("lab study: wrote {} puzzles to {path}", rows.len());
-        }
-        None => print!("{text}"),
+    deliver(&args, &text)?;
+    if let Some(path) = args.get("out") {
+        eprintln!("lab study: wrote {} puzzles to {path}", rows.len());
     }
     Ok(ExitCode::SUCCESS)
 }
 
-fn cmd_report(args: &[String]) -> Result<ExitCode, String> {
+fn cmd_report(args: &[String]) -> Result<ExitCode, Failure> {
     let args = Args::parse(args, &["out"])?;
     if args.rest.is_empty() {
         return Err("report takes at least one file".into());
     }
     let mut rows = Vec::new();
     for path in &args.rest {
-        let text = std::fs::read_to_string(path).map_err(|e| format!("cannot read {path}: {e}"))?;
-        rows.extend(report::parse_rows(&text).map_err(|e| format!("{path}: {e}"))?);
+        let parsed = report::parse_rows(&read(path)?)
+            .map_err(|why| Failure::Trouble(format!("{path}: {why}")))?;
+        rows.extend(parsed);
     }
-    let text = report::report(&rows);
-    match args.get("out") {
-        Some(path) => {
-            std::fs::write(path, text).map_err(|e| format!("cannot write {path}: {e}"))?;
-        }
-        None => print!("{text}"),
-    }
+    deliver(&args, &report::report(&rows))?;
     Ok(ExitCode::SUCCESS)
 }
 
-fn main() -> ExitCode {
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    let result = match args.first().map(String::as_str) {
+fn run() -> Result<ExitCode, Failure> {
+    let args: Vec<String> = std::env::args_os()
+        .skip(1)
+        .map(|arg| {
+            arg.into_string()
+                .map_err(|arg| format!("the argument {arg:?} is not valid Unicode"))
+        })
+        .collect::<Result<_, _>>()?;
+    match args.first().map(String::as_str) {
         Some("samples") => cmd_samples(&args[1..]),
         Some("verify") => cmd_verify(&args[1..]),
         Some("study") => cmd_study(&args[1..]),
         Some("report") => cmd_report(&args[1..]),
-        Some("help" | "--help" | "-h") => {
-            print!("{USAGE}");
-            return ExitCode::SUCCESS;
-        }
-        Some(other) => Err(format!("unknown command {other:?}")),
+        Some("help" | "--help" | "-h") => emit(USAGE).map(|()| ExitCode::SUCCESS),
+        Some(other) => Err(format!("unknown command {other:?}").into()),
         None => Err("no command".into()),
-    };
-    match result {
+    }
+}
+
+fn main() -> ExitCode {
+    match run() {
         Ok(code) => code,
-        Err(why) => {
+        Err(Failure::Usage(why)) => {
             eprintln!("lab: {why}\n\n{USAGE}");
             ExitCode::from(2)
         }
+        Err(Failure::Trouble(why)) => {
+            eprintln!("lab: {why}");
+            ExitCode::from(2)
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn parse(words: &[&str]) -> Result<Args, String> {
+        let words: Vec<String> = words.iter().map(|w| w.to_string()).collect();
+        Args::parse(&words, &["out", "limit"])
+    }
+
+    #[test]
+    fn options_take_a_value_after_a_space_or_an_equals_sign() {
+        let args = parse(&["a.json", "--limit", "5", "--out=b.json", "c.json"]).expect("fine");
+        assert_eq!(args.get("limit"), Some("5"));
+        assert_eq!(args.get("out"), Some("b.json"));
+        assert_eq!(args.get("seed"), None);
+        assert_eq!(args.rest, ["a.json", "c.json"]);
+        assert_eq!(args.number("limit", 0u128), Ok(5));
+        assert_eq!(args.number("seed", 7u64), Ok(7));
+        assert!(args.number::<u8>("out", 0).is_err());
+        // A value with dashes goes after the equals sign, a lone dash is a word.
+        let args = parse(&["--out=--odd", "-"]).expect("fine");
+        assert_eq!(args.get("out"), Some("--odd"));
+        assert_eq!(args.rest, ["-"]);
+    }
+
+    #[test]
+    fn an_option_does_not_swallow_the_next_option() {
+        assert_eq!(
+            parse(&["--out", "--limit", "3"]),
+            Err("--out needs a value".into())
+        );
+        assert_eq!(parse(&["--limit"]), Err("--limit needs a value".into()));
+        assert_eq!(
+            parse(&["--limit", "1", "--limit=2"]),
+            Err("--limit is given twice".into())
+        );
+        assert_eq!(parse(&["--seed", "1"]), Err("unknown option --seed".into()));
+        assert_eq!(parse(&["-x", "a.json"]), Err("unknown option -x".into()));
+    }
+
+    #[test]
+    fn two_dashes_end_the_options() {
+        let args = parse(&["--limit", "2", "--", "--out", "-x"]).expect("fine");
+        assert_eq!(args.get("limit"), Some("2"));
+        assert_eq!(args.get("out"), None);
+        assert_eq!(args.rest, ["--out", "-x"]);
+    }
+
+    #[test]
+    fn lists_of_variants_and_tiers() {
+        assert_eq!(variants_of(None), Ok(VariantId::ALL.to_vec()));
+        assert_eq!(
+            variants_of(Some("lakes, walls")),
+            Ok(vec![VariantId::Lakes, VariantId::Walls])
+        );
+        assert!(variants_of(Some("walls,walls")).is_err());
+        assert!(variants_of(Some("")).is_err());
+        assert_eq!(tiers_of(None), Ok(Tier::ALL.to_vec()));
+        assert_eq!(
+            tiers_of(Some("hard,easy")),
+            Ok(vec![Tier::Hard, Tier::Easy])
+        );
+        assert!(tiers_of(Some("hard,hard")).is_err());
+        assert!(tiers_of(Some("harder")).is_err());
     }
 }

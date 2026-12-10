@@ -38,14 +38,16 @@ fn marks_of(state: &State) -> Vec<Mark> {
 }
 
 fn basic_step(side: SideId, mark: Mark) -> Step {
+    // A mark of the propagation may come from the cells next to the side or,
+    // with the rules beyond the basic ones, from marks further away.
     let (en, ja) = match mark {
         Mark::Line => (
-            "The clues and the marks around this side leave no other choice: the loop passes here.",
-            "まわりのヒントと印から、ここは線が通るしかありません。",
+            "The clues and the marks so far leave no other choice: the loop passes here.",
+            "ヒントとここまでの印から、ここは線が通るしかありません。",
         ),
         _ => (
-            "The clues and the marks around this side rule it out: the loop does not pass here.",
-            "まわりのヒントと印から、ここは線が通れません。",
+            "The clues and the marks so far rule it out: the loop does not pass here.",
+            "ヒントとここまでの印から、ここは線が通れません。",
         ),
     };
     Step {
@@ -66,19 +68,35 @@ fn what_if_step(side: SideId, proved: Mark, depth: u32) -> Step {
         Mark::Cross => ("a line", "線"),
         _ => ("a cross", "×"),
     };
-    let rounds = depth.max(1);
-    Step {
-        technique: Text {
-            en: format!("What-if ({rounds})"),
-            ja: format!("仮定（{rounds}段）"),
-        },
-        marks: vec![(side, mark_name(proved))],
-        note: Text {
+    // Depth 0: the assumption contradicts what is already known, before any
+    // consequence is drawn from it.
+    let note = match depth {
+        0 => Text {
             en: format!(
-                "Suppose this side were {assumed_en}: following the consequences for {rounds} round(s) leads to a contradiction."
+                "Suppose this side were {assumed_en}: that contradicts the marks so far at once."
+            ),
+            ja: format!("ここを{assumed_ja}と仮定すると、ここまでの印とすぐに矛盾します。"),
+        },
+        1 => Text {
+            en: format!(
+                "Suppose this side were {assumed_en}: the first round of consequences leads to a contradiction."
+            ),
+            ja: format!("ここを{assumed_ja}と仮定すると、1段先で矛盾します。"),
+        },
+        rounds => Text {
+            en: format!(
+                "Suppose this side were {assumed_en}: following the consequences for {rounds} rounds leads to a contradiction."
             ),
             ja: format!("ここを{assumed_ja}と仮定すると、{rounds}段先で矛盾します。"),
         },
+    };
+    Step {
+        technique: Text {
+            en: format!("What-if ({depth})"),
+            ja: format!("仮定（{depth}段）"),
+        },
+        marks: vec![(side, mark_name(proved))],
+        note,
     }
 }
 
