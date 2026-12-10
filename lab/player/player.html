@@ -1,0 +1,2368 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<title>Loop puzzle sample player</title>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f3f2ee;
+  --panel: #ffffff;
+  --text: #20242c;
+  --soft: #596270;
+  --faint: #8b93a1;
+  --rule: #d6d9e0;
+  --frame: #252a34;
+  --ledge: #66717f;
+  --ink: #2160d4;
+  --ink-solved: #16864a;
+  --bad: #d7301f;
+  --done: #a9b0bc;
+  --hint: #f2a007;
+  --x: #4a5361;
+  --x-auto: #b3bac5;
+  --count: #7440a8;
+  --inside: #0e8f83;
+  --outside: #9aa3b0;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Hiragino Sans", "Hiragino Kaku Gothic ProN",
+    "Noto Sans JP", "Noto Sans CJK JP", "Yu Gothic UI", Meiryo, "IPAPGothic", sans-serif;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--text);
+  font: 14px/1.5 var(--font);
+}
+[hidden] { display: none !important; }
+button, select { font: inherit; color: inherit; }
+button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+
+#app {
+  max-width: 672px;
+  margin: 0 auto;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) calc(12px + env(safe-area-inset-bottom))
+    env(safe-area-inset-left);
+}
+
+/* Header: variant, puzzle, language. */
+.bar { display: flex; gap: 6px; align-items: center; padding: 7px 8px 5px; }
+.bar select {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 36px;
+  padding: 0 6px;
+  font-size: 16px; /* below 16px iOS zooms the page when a select gets focus */
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--panel);
+  text-overflow: ellipsis;
+}
+.bar select#variant { flex-grow: 1.25; }
+.lang {
+  flex: none;
+  display: flex;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--panel);
+}
+.lang button {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--soft);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.lang button[aria-pressed="true"] { background: var(--frame); color: #fff; }
+
+/* Rules of the current variant. */
+#rules { margin: 0 10px 5px; font-size: 13px; line-height: 1.42; }
+#rules summary {
+  display: inline-block;
+  cursor: pointer;
+  color: var(--soft);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  letter-spacing: 0.04em;
+  list-style: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+#rules summary::-webkit-details-marker { display: none; }
+#rules summary::after { content: " +"; color: var(--faint); }
+#rules[open] summary::after { content: " \2212"; }
+#rule-list { margin: 0; padding: 0 0 0 1.5em; }
+#rule-list li { padding-left: 0.1em; }
+#rule-list li::marker { color: var(--faint); font-size: 11px; }
+
+/* Board. */
+#board-wrap { display: flex; justify-content: center; width: 100%; }
+#board {
+  display: block;
+  flex: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  cursor: default;
+}
+#board text { font-family: var(--font); font-variant-numeric: tabular-nums; pointer-events: none; }
+#board .bg { fill: #fff; }
+#board .grid { stroke: var(--rule); stroke-width: 1; shape-rendering: crispEdges; }
+#board .blocked { fill: var(--frame); }
+#board .frame { fill: none; stroke: var(--frame); stroke-linejoin: miter; }
+#board .wall { stroke: var(--frame); stroke-linecap: square; }
+#board .ledge line { stroke: var(--ledge); stroke-linecap: round; }
+#board .ledge path { fill: var(--ledge); stroke: var(--ledge); stroke-width: 0.6; stroke-linejoin: round; }
+#board .cw { fill: none; stroke: var(--faint); stroke-linecap: round; stroke-linejoin: round; }
+#board .tick { stroke: var(--frame); }
+#board .lake-line { fill: none; stroke-linecap: round; }
+#board .lake.bad .lake-line { stroke: var(--bad); }
+#board .count line { stroke: var(--count); }
+#board .count-n { fill: var(--count); font-weight: 700; text-anchor: middle; paint-order: stroke; stroke: #fff; stroke-linejoin: round; }
+#board .count.ok line { stroke: var(--done); }
+#board .count-n.ok { fill: var(--done); }
+#board .count.bad line { stroke: var(--bad); }
+#board .count-n.bad { fill: var(--bad); }
+#board .post circle { fill: var(--frame); stroke: #fff; }
+#board .post text { fill: #fff; font-weight: 700; text-anchor: middle; }
+#board .post.ok circle { fill: var(--done); }
+#board .post.bad circle { fill: var(--bad); }
+#board .lc .n { fill: var(--text); font-weight: 700; }
+#board .lc .t, #board .lc .s { fill: var(--faint); }
+#board .lc.live .t { fill: var(--text); }
+#board .lc.ok tspan { fill: var(--done); }
+#board .lc.bad tspan { fill: var(--bad); }
+#board .lc.bad .t { font-weight: 700; }
+#board .arrow { fill: var(--frame); stroke: #fff; paint-order: stroke; stroke-linejoin: round; }
+#board .arrow.bad { fill: var(--bad); }
+#board .seg-case { stroke: #fff; stroke-opacity: 0.85; stroke-linecap: round; fill: none; }
+#board .seg { stroke: var(--ink); stroke-linecap: round; fill: none; }
+#board .seg.bad, #board .seg.wrong { stroke: var(--bad); }
+#board.solved .seg { stroke: var(--ink-solved); }
+#board .flow { fill: none; stroke: #fff; stroke-linecap: round; stroke-linejoin: round; }
+#board .x-case { stroke: #fff; stroke-opacity: 0.9; stroke-linecap: round; fill: none; }
+#board .x { stroke: var(--x); stroke-linecap: round; fill: none; }
+#board .x.auto { stroke: var(--x-auto); }
+#board .x.bad { stroke: var(--bad); }
+#board .x-ring { fill: none; stroke: var(--bad); }
+#board .hint { fill: var(--hint); fill-opacity: 0.4; stroke: var(--hint); animation: hint-pulse 1.3s ease-in-out infinite; }
+#board .pt-in { fill: var(--inside); stroke: #fff; }
+#board .pt-out { fill: #fff; stroke: var(--outside); }
+#board .pt-ring-in { fill: none; stroke: var(--inside); }
+#board .pt-ring-out { fill: none; stroke: var(--outside); }
+@keyframes hint-pulse { 50% { fill-opacity: 0.16; } }
+@media (prefers-reduced-motion: reduce) { #board .hint { animation: none; } }
+
+/* Controls. */
+.controls { display: flex; gap: 6px; padding: 6px 8px 0; }
+.controls button {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 40px;
+  padding: 0 4px;
+  font-size: 13px;
+  white-space: nowrap;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--panel);
+}
+.controls button:disabled { color: #b7bdc7; background: #fafafa; }
+.controls button:active:not(:disabled) { background: #eceef2; }
+.controls .gap { flex: 0 0 4px; }
+.controls .spring { flex: 1 1 0; }
+#hint.armed { border-color: var(--hint); box-shadow: inset 0 0 0 1px var(--hint); }
+.toggles button {
+  flex: 0 1 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px 0 9px;
+  border-radius: 17px;
+  color: var(--soft);
+}
+.toggles button::before {
+  content: "";
+  flex: none;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 1.5px solid var(--faint);
+}
+.toggles button[aria-pressed="true"] { color: var(--text); border-color: #a9c0ec; background: #eef4ff; }
+.toggles button[aria-pressed="true"]::before {
+  border-color: var(--ink);
+  background: var(--ink);
+  box-shadow: inset 0 0 0 2px #eef4ff;
+}
+
+/* Status line and small print. */
+#message { min-height: 40px; padding: 7px 10px 0; font-size: 13px; color: var(--soft); overflow-wrap: anywhere; }
+#message strong { color: var(--text); }
+#message .sub { display: block; color: var(--faint); font-size: 12px; }
+#message.solved strong {
+  display: inline-block;
+  padding: 1px 10px;
+  border-radius: 12px;
+  background: var(--ink-solved);
+  color: #fff;
+  font-size: 14px;
+}
+#message.bad strong { color: var(--bad); }
+#message .ask { display: flex; gap: 6px; margin-top: 6px; }
+#message .ask button {
+  height: 34px;
+  padding: 0 14px;
+  font-size: 13px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--panel);
+}
+#message .ask button.primary { border-color: var(--frame); background: var(--frame); color: #fff; }
+#timer {
+  flex: none;
+  align-self: center;
+  padding: 0 2px;
+  font-size: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+#timer.idle { color: var(--faint); }
+#timer.done { padding: 2px 11px 2px 9px; border-radius: 14px; background: var(--ink-solved); color: #fff; }
+#timer.done::before {
+  content: "";
+  display: inline-block;
+  width: 5px;
+  height: 10px;
+  margin: 0 8px 1px 3px;
+  border: solid #fff;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+#meta { padding: 2px 10px 0; font-size: 11px; color: var(--faint); overflow-wrap: anywhere; }
+#meta .warn { color: var(--bad); }
+#skipped { margin: 8px 10px 0; font-size: 12px; color: var(--soft); }
+#skipped pre { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 11px; }
+
+/* Shown instead of the player when the samples cannot be used. */
+#fatal { max-width: 560px; margin: 12vh auto 0; padding: 0 20px; }
+#fatal h1 { margin: 0 0 8px; font-size: 18px; }
+#fatal p { margin: 0 0 6px; }
+#fatal pre {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--panel);
+}
+
+@media (min-width: 700px) {
+  .bar { padding-top: 12px; }
+  #rules { font-size: 14px; line-height: 1.5; }
+  .controls button { font-size: 14px; }
+}
+
+/* Wide screens: the board on the left, everything else beside it. */
+@media (min-width: 980px) {
+  #app {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 330px;
+    grid-template-rows: repeat(7, auto) 1fr;
+    column-gap: 22px;
+    max-width: 1040px;
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+  .bar { grid-column: 1 / -1; grid-row: 1; padding-left: 0; padding-right: 0; }
+  .bar select { max-width: 300px; }
+  .bar .lang { margin-left: auto; }
+  #board-wrap { grid-column: 1; grid-row: 2 / 9; }
+  #rules { grid-column: 2; grid-row: 2; margin: 4px 0 10px; }
+  #actions { grid-column: 2; grid-row: 3; display: grid; grid-template-columns: repeat(3, 1fr); padding: 0; }
+  #actions .gap { display: none; }
+  #toggles { grid-column: 2; grid-row: 4; padding: 8px 0 0; }
+  #message { grid-column: 2; grid-row: 5; padding: 10px 2px 0; min-height: 60px; }
+  #meta { grid-column: 2; grid-row: 6; padding: 4px 2px 0; }
+  #skipped { grid-column: 2; grid-row: 7; margin: 8px 2px 0; }
+}
+</style>
+</head>
+<body>
+<div id="app" hidden>
+  <header class="bar">
+    <select id="variant"></select>
+    <select id="puzzle"></select>
+    <div class="lang" role="group" id="lang">
+      <button type="button" data-lang="ja" aria-pressed="true">JA</button>
+      <button type="button" data-lang="en" aria-pressed="false">EN</button>
+    </div>
+  </header>
+  <details id="rules" open>
+    <summary id="rules-title"></summary>
+    <ol id="rule-list"></ol>
+  </details>
+  <div id="board-wrap">
+    <svg id="board" role="application" width="0" height="0">
+      <defs>
+        <clipPath id="board-clip"><rect id="board-clip-rect" x="0" y="0" width="0" height="0"/></clipPath>
+        <pattern id="lake-0" width="8" height="8" patternUnits="userSpaceOnUse">
+          <rect width="8" height="8" fill="#dbeaf7"/>
+        </pattern>
+        <pattern id="lake-1" width="8" height="8" patternUnits="userSpaceOnUse">
+          <rect width="8" height="8" fill="#f6edcf"/>
+          <path d="M-2 2L2 -2M0 8L8 0M6 10L10 6" stroke="#e0cf96" stroke-width="1.3"/>
+        </pattern>
+        <pattern id="lake-2" width="8" height="8" patternUnits="userSpaceOnUse">
+          <rect width="8" height="8" fill="#dcefe2"/>
+          <circle cx="2" cy="2" r="1.05" fill="#a9d0b5"/>
+          <circle cx="6" cy="6" r="1.05" fill="#a9d0b5"/>
+        </pattern>
+        <pattern id="lake-3" width="8" height="6" patternUnits="userSpaceOnUse">
+          <rect width="8" height="6" fill="#ece2f4"/>
+          <path d="M0 3H8" stroke="#d3c0e5" stroke-width="1.3"/>
+        </pattern>
+        <pattern id="lake-4" width="6" height="8" patternUnits="userSpaceOnUse">
+          <rect width="6" height="8" fill="#e7e9ed"/>
+          <path d="M3 0V8" stroke="#ccd1da" stroke-width="1.3"/>
+        </pattern>
+        <pattern id="lake-5" width="8" height="8" patternUnits="userSpaceOnUse">
+          <rect width="8" height="8" fill="#fbe6d6"/>
+          <path d="M-2 6L2 10M0 0L8 8M6 -2L10 2" stroke="#edc7aa" stroke-width="1.3"/>
+        </pattern>
+      </defs>
+      <g id="l-bg"></g>
+      <g id="l-grid"></g>
+      <g id="l-blocked"></g>
+      <g id="l-lakes"></g>
+      <g id="l-hint"></g>
+      <g id="l-bars" clip-path="url(#board-clip)"></g>
+      <g id="l-frame"></g>
+      <g id="l-x"></g>
+      <g id="l-loop"></g>
+      <g id="l-arrows"></g>
+      <g id="l-points"></g>
+      <g id="l-labels"></g>
+    </svg>
+  </div>
+  <div class="controls" id="actions">
+    <button type="button" id="undo"></button>
+    <button type="button" id="redo"></button>
+    <button type="button" id="reset"></button>
+    <span class="gap"></span>
+    <button type="button" id="check"></button>
+    <button type="button" id="hint"></button>
+    <button type="button" id="solution"></button>
+  </div>
+  <div class="controls toggles" id="toggles">
+    <button type="button" id="t-autox" aria-pressed="false"></button>
+    <button type="button" id="t-flow" aria-pressed="false"></button>
+    <button type="button" id="t-points" aria-pressed="false"></button>
+    <span class="spring"></span>
+    <div id="timer" class="idle">0:00</div>
+  </div>
+  <div id="message" role="status" aria-live="polite"></div>
+  <div id="meta"></div>
+  <details id="skipped" hidden>
+    <summary></summary>
+    <pre></pre>
+  </details>
+</div>
+<div id="fatal" hidden>
+  <h1></h1>
+  <div id="fatal-text"></div>
+  <pre hidden></pre>
+</div>
+<noscript><p style="padding: 20px">This page needs JavaScript. / このページには JavaScript が必要です。</p></noscript>
+<script id="samples" type="application/json">__SAMPLES__</script>
+<script>
+(() => {
+  "use strict";
+
+  // ------------------------------------------------------------------------
+  // Interface text. Rule sentences and variant names come from the samples.
+  // ------------------------------------------------------------------------
+
+  const TEXT = {
+    ja: {
+      title: "ループパズル 試遊ページ",
+      variant: "ルールの種類",
+      puzzle: "問題",
+      language: "表示言語",
+      rules: "ルール",
+      board: "盤面",
+      undo: "戻す",
+      redo: "進む",
+      reset: "リセット",
+      check: "チェック",
+      hint: "ヒント",
+      solution: "解答",
+      autoX: "自動×",
+      flow: "向き",
+      points: "内外",
+      autoXTitle: "線が2本通ったマスの残りの辺に、薄い×を自動で表示します",
+      flowTitle: "進む向きが決まった線に矢羽を表示します",
+      pointsTitle: "輪の内側・外側とわかった格子点に印をつけます",
+      idle: "ドラッグで線を引き、辺をタップ（クリック）で×をつけます。",
+      checkNone: "いまある線と×に、解答と食い違うものはありません。",
+      checkSome: (k) => `解答と食い違う線・×が ${k} か所あります（赤で表示）。`,
+      hintStep: (tech) => (tech ? `ヒント［${tech}］` : "ヒント"),
+      hintAgain: "もう一度「ヒント」を押すと盤面に反映します。",
+      hintSegment: "印のついた辺を線が通ります。",
+      hintRemove: "印のついた辺の線は解答にありません。",
+      hintApplied: "ヒントを盤面に反映しました。",
+      hintNone: "これ以上のヒントはありません。",
+      confirmSolution: "解答を表示しますか？ タイマーは止まり、この回は「解答表示」として扱われます。",
+      show: "表示する",
+      cancel: "やめる",
+      revealed: "解答を表示しました。",
+      solved: (time) => `クリア！ ${time}`,
+      solvedOther: "用意された解答とは別の輪ですが、すべてのルールを満たしています。",
+      solvedAfterReveal: "完成（解答を表示したあと）",
+      hintsUsed: (k) => `ヒント ${k} 回`,
+      resetDone: "盤面をリセットしました。「戻す」で取り消せます。",
+      timer: "経過時間",
+      skipped: (k) => `読み込めなかったサンプル：${k} 件`,
+      badSolution: "注意：このサンプルの解答データはルールを満たしていません",
+      fatalTitle: "サンプルを読み込めません",
+      fatalTemplate: "これはページのひな形です。build.mjs でサンプルを埋め込んだページを作ってから開いてください。",
+      fatalJson: "埋め込まれたサンプルを JSON として読み取れませんでした。",
+      fatalShape: "サンプルファイルの形式が正しくありません。",
+      fatalEmpty: "読み込めるサンプルがひとつもありません。",
+    },
+    en: {
+      title: "Loop puzzle sample player",
+      variant: "Variant",
+      puzzle: "Puzzle",
+      language: "Language",
+      rules: "Rules",
+      board: "Board",
+      undo: "Undo",
+      redo: "Redo",
+      reset: "Reset",
+      check: "Check",
+      hint: "Hint",
+      solution: "Solution",
+      autoX: "Auto ×",
+      flow: "Flow",
+      points: "Points",
+      autoXTitle: "Show light × marks on the remaining sides of a cell that already has two segments",
+      flowTitle: "Show chevrons on segments whose direction of travel is known",
+      pointsTitle: "Mark the grid points known to be inside or outside the loop",
+      idle: "Drag across cells to draw; tap or click a side for ×.",
+      checkNone: "No segment or × on the board contradicts the solution.",
+      checkSome: (k) =>
+        k === 1
+          ? "1 mark on the board contradicts the solution (shown in red)."
+          : `${k} marks on the board contradict the solution (shown in red).`,
+      hintStep: (tech) => (tech ? `Hint [${tech}]` : "Hint"),
+      hintAgain: "Press Hint again to put it on the board.",
+      hintSegment: "The loop crosses the highlighted side.",
+      hintRemove: "The segment on the highlighted side is not in the solution.",
+      hintApplied: "The hint is on the board.",
+      hintNone: "No further hints.",
+      confirmSolution: "Show the solution? The timer stops and this run counts as revealed.",
+      show: "Show",
+      cancel: "Cancel",
+      revealed: "Solution shown.",
+      solved: (time) => `Solved! ${time}`,
+      solvedOther: "This loop differs from the stored solution, but it satisfies every clue.",
+      solvedAfterReveal: "Complete (after the solution was shown)",
+      hintsUsed: (k) => (k === 1 ? "1 hint" : `${k} hints`),
+      resetDone: "Board reset. Undo brings it back.",
+      timer: "Elapsed time",
+      skipped: (k) => (k === 1 ? "1 sample could not be loaded" : `${k} samples could not be loaded`),
+      badSolution: "Warning: the stored solution of this sample does not satisfy the rules",
+      fatalTitle: "The samples cannot be loaded",
+      fatalTemplate: "This is the page template. Build a page with embedded samples using build.mjs and open that instead.",
+      fatalJson: "The embedded samples are not valid JSON.",
+      fatalShape: "The samples file does not have the expected shape.",
+      fatalEmpty: "The samples file contains no usable sample.",
+    },
+  };
+
+  const t = (key, ...args) => {
+    const entry = TEXT[prefs.lang][key];
+    return typeof entry === "function" ? entry(...args) : entry;
+  };
+
+  // ------------------------------------------------------------------------
+  // Preferences (remembered when localStorage is usable; otherwise per visit).
+  // ------------------------------------------------------------------------
+
+  const PREF_KEY = "loop-player:prefs";
+  const prefs = { lang: "ja", autoX: true, flow: true, points: false, rules: true };
+  let storage = null;
+  try {
+    const probe = window.localStorage;
+    probe.setItem(`${PREF_KEY}:probe`, "1");
+    probe.removeItem(`${PREF_KEY}:probe`);
+    storage = probe;
+  } catch {
+    storage = null;
+  }
+
+  function loadPrefs() {
+    if (!storage) return;
+    try {
+      const saved = JSON.parse(storage.getItem(PREF_KEY) || "{}");
+      for (const key of Object.keys(prefs)) {
+        if (typeof saved[key] === typeof prefs[key]) prefs[key] = saved[key];
+      }
+    } catch {
+      // A damaged entry is ignored and overwritten by the next change.
+    }
+    if (!(prefs.lang in TEXT)) prefs.lang = "ja";
+  }
+
+  function savePrefs() {
+    if (!storage) return;
+    try {
+      storage.setItem(PREF_KEY, JSON.stringify(prefs));
+    } catch {
+      // Storage full or revoked: the choice still holds for this visit.
+    }
+  }
+
+  // ------------------------------------------------------------------------
+  // Id arithmetic of an n-by-n board; mirrors lab/core/src/grid.rs.
+  //   cells   r * n + c
+  //   sides   vertical r * (n - 1) + c, then horizontal n * (n - 1) + r * n + c
+  //   points  pr * (n + 1) + pc
+  // Directions are indexed N, E, S, W.
+  // ------------------------------------------------------------------------
+
+  const DIRS = ["N", "E", "S", "W"];
+  const DR = [-1, 0, 1, 0];
+  const DC = [0, 1, 0, -1];
+  const grids = new Map();
+
+  function makeGrid(n) {
+    if (grids.has(n)) return grids.get(n);
+    const nV = n * (n - 1);
+    const nSides = 2 * nV;
+    const nCells = n * n;
+    const nPoints = (n + 1) * (n + 1);
+    const cell = (r, c) => r * n + c;
+    const vSide = (r, c) => r * (n - 1) + c;
+    const hSide = (r, c) => nV + r * n + c;
+    const point = (pr, pc) => pr * (n + 1) + pc;
+
+    // Per side: its two cells (first, second), its two end points, and the end
+    // point that is inside the loop when the side is crossed forward.
+    const sideA = new Int16Array(nSides);
+    const sideB = new Int16Array(nSides);
+    const sideP = new Int16Array(nSides);
+    const sideQ = new Int16Array(nSides);
+    const sideRight = new Int16Array(nSides);
+    for (let r = 0; r < n; r++) {
+      for (let c = 0; c + 1 < n; c++) {
+        const s = vSide(r, c);
+        sideA[s] = cell(r, c);
+        sideB[s] = cell(r, c + 1);
+        sideP[s] = point(r, c + 1);
+        sideQ[s] = point(r + 1, c + 1);
+        sideRight[s] = sideQ[s]; // going east, the right hand points south
+      }
+    }
+    for (let r = 0; r + 1 < n; r++) {
+      for (let c = 0; c < n; c++) {
+        const s = hSide(r, c);
+        sideA[s] = cell(r, c);
+        sideB[s] = cell(r + 1, c);
+        sideP[s] = point(r + 1, c);
+        sideQ[s] = point(r + 1, c + 1);
+        sideRight[s] = sideP[s]; // going south, the right hand points west
+      }
+    }
+
+    // Per cell: the side and the neighbour in each direction, -1 on the frame.
+    const cellSides = [];
+    const cellNb = [];
+    for (let r = 0; r < n; r++) {
+      for (let c = 0; c < n; c++) {
+        cellSides.push([
+          r > 0 ? hSide(r - 1, c) : -1,
+          c + 1 < n ? vSide(r, c) : -1,
+          r + 1 < n ? hSide(r, c) : -1,
+          c > 0 ? vSide(r, c - 1) : -1,
+        ]);
+        cellNb.push([
+          r > 0 ? cell(r - 1, c) : -1,
+          c + 1 < n ? cell(r, c + 1) : -1,
+          r + 1 < n ? cell(r + 1, c) : -1,
+          c > 0 ? cell(r, c - 1) : -1,
+        ]);
+      }
+    }
+
+    const g = {
+      n,
+      nCells,
+      nSides,
+      nVSides: nV,
+      nPoints,
+      cell,
+      vSide,
+      hSide,
+      point,
+      sideA,
+      sideB,
+      sideP,
+      sideQ,
+      sideRight,
+      cellSides,
+      cellNb,
+      cellR: (id) => Math.floor(id / n),
+      cellC: (id) => id % n,
+      isV: (s) => s < nV,
+      // Row and column as passed to vSide or hSide.
+      sideR: (s) => (s < nV ? Math.floor(s / (n - 1)) : Math.floor((s - nV) / n)),
+      sideC: (s) => (s < nV ? s % (n - 1) : (s - nV) % n),
+      sideLeft: (s) => (sideRight[s] === sideP[s] ? sideQ[s] : sideP[s]),
+      pointR: (p) => Math.floor(p / (n + 1)),
+      pointC: (p) => p % (n + 1),
+      isBorderPoint(p) {
+        const pr = Math.floor(p / (n + 1));
+        const pc = p % (n + 1);
+        return pr === 0 || pc === 0 || pr === n || pc === n;
+      },
+      // The sides meeting at a point: north, east, south, west; -1 on the frame.
+      pointSides(p) {
+        const pr = Math.floor(p / (n + 1));
+        const pc = p % (n + 1);
+        const colInner = pc >= 1 && pc < n;
+        const rowInner = pr >= 1 && pr < n;
+        return [
+          colInner && pr >= 1 ? vSide(pr - 1, pc - 1) : -1,
+          rowInner && pc < n ? hSide(pr - 1, pc) : -1,
+          colInner && pr < n ? vSide(pr, pc - 1) : -1,
+          rowInner && pc >= 1 ? hSide(pr - 1, pc - 1) : -1,
+        ];
+      },
+      // The sides on grid line `index` (1..n-1): vertical line `index` separates
+      // columns index-1 and index, horizontal line `index` rows index-1 and index.
+      lineSides(vertical, index) {
+        const out = [];
+        for (let k = 0; k < n; k++) out.push(vertical ? vSide(k, index - 1) : hSide(index - 1, k));
+        return out;
+      },
+    };
+    grids.set(n, g);
+    return g;
+  }
+
+  // ------------------------------------------------------------------------
+  // Reading and validating the embedded samples.
+  // ------------------------------------------------------------------------
+
+  const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+  const isId = (v, limit) => Number.isInteger(v) && v >= 0 && v < limit;
+  const isCount = (v) => Number.isInteger(v) && v >= 0 && v <= 255;
+  const isBoolArray = (v, len) => Array.isArray(v) && v.length === len && v.every((x) => typeof x === "boolean");
+
+  function fatal(key, detail) {
+    const err = new Error(detail || key);
+    err.key = key;
+    err.detail = detail || "";
+    return err;
+  }
+
+  /** A name given as text or as { en, ja }; a missing language falls back to the other. */
+  function bilingual(value, fallback) {
+    if (typeof value === "string" && value) return { en: value, ja: value };
+    const en = isObject(value) && typeof value.en === "string" ? value.en : "";
+    const ja = isObject(value) && typeof value.ja === "string" ? value.ja : "";
+    return { en: en || ja || fallback, ja: ja || en || fallback };
+  }
+
+  function ruleLists(value) {
+    const list = (v) => (typeof v === "string" ? [v] : Array.isArray(v) ? v.filter((x) => typeof x === "string") : []);
+    const en = isObject(value) ? list(value.en) : [];
+    const ja = isObject(value) ? list(value.ja) : [];
+    return { en: en.length ? en : ja, ja: ja.length ? ja : en };
+  }
+
+  /** Why a clue cannot be used, or "" when it is fine. */
+  function clueFault(g, clue) {
+    if (!isObject(clue)) return "not an object";
+    switch (clue.kind) {
+      case "wall":
+        return isId(clue.side, g.nSides) ? "" : "side out of range";
+      case "post":
+        return !isId(clue.point, g.nPoints) ? "point out of range" : isCount(clue.n) ? "" : "bad n";
+      case "one-way":
+        return !isId(clue.side, g.nSides)
+          ? "side out of range"
+          : typeof clue.forward === "boolean"
+            ? ""
+            : "forward must be true or false";
+      case "arrow":
+        return !isId(clue.cell, g.nCells) ? "cell out of range" : DIRS.includes(clue.dir) ? "" : "dir must be N, E, S or W";
+      case "line-count":
+        return typeof clue.vertical !== "boolean"
+          ? "vertical must be true or false"
+          : !(Number.isInteger(clue.index) && clue.index >= 1 && clue.index < g.n)
+            ? `index must be in 1..${g.n - 1}`
+            : isCount(clue.n)
+              ? ""
+              : "bad n";
+      case "count":
+        return !(Array.isArray(clue.sides) && clue.sides.length > 0 && clue.sides.every((s) => isId(s, g.nSides)))
+          ? "sides must be a non-empty list of side ids"
+          : isCount(clue.n)
+            ? ""
+            : "bad n";
+      case "lake":
+        return Array.isArray(clue.cells) && clue.cells.length > 0 && clue.cells.every((c) => isId(c, g.nCells))
+          ? ""
+          : "cells must be a non-empty list of cell ids";
+      default:
+        return `unknown clue kind ${JSON.stringify(clue.kind)}`;
+    }
+  }
+
+  /** Checks one sample; throws an Error describing the first problem. */
+  function readSample(raw, notes) {
+    const need = (ok, why) => {
+      if (!ok) throw new Error(why);
+    };
+    need(isObject(raw), "not an object");
+    need(typeof raw.id === "string" && raw.id !== "", "missing id");
+    const puzzle = raw.puzzle;
+    need(isObject(puzzle), "missing puzzle");
+    const n = puzzle.n;
+    need(Number.isInteger(n) && n >= 2 && n <= 16, `board size ${JSON.stringify(n)} is not in 2..16`);
+    const g = makeGrid(n);
+    need(isBoolArray(puzzle.blocked, g.nCells), `puzzle.blocked must hold ${g.nCells} booleans`);
+    need(puzzle.blocked.includes(false), "every cell is blocked");
+    need(isBoolArray(raw.solution, g.nSides), `solution must hold ${g.nSides} booleans`);
+    const clues = puzzle.clues === undefined ? [] : puzzle.clues;
+    need(Array.isArray(clues), "puzzle.clues must be a list");
+    clues.forEach((clue, i) => {
+      const why = clueFault(g, clue);
+      need(!why, `clues[${i}]: ${why}`);
+    });
+
+    // A damaged trace only costs the hints, not the puzzle.
+    let steps = [];
+    if (raw.steps !== undefined && raw.steps !== null) {
+      try {
+        need(Array.isArray(raw.steps), "steps must be a list");
+        steps = raw.steps.map((step, i) => {
+          need(isObject(step) && Array.isArray(step.marks), `steps[${i}]: missing marks`);
+          const marks = step.marks.map((mark) => {
+            const ok = Array.isArray(mark) && isId(mark[0], g.nSides) && (mark[1] === "line" || mark[1] === "cross");
+            need(ok, `steps[${i}]: bad mark ${JSON.stringify(mark)}`);
+            return [mark[0], mark[1]];
+          });
+          return {
+            technique: typeof step.technique === "string" ? step.technique : "",
+            note: typeof step.note === "string" ? step.note : "",
+            marks,
+          };
+        });
+      } catch (err) {
+        steps = [];
+        notes.push(`${raw.id}: trace ignored (${err.message})`);
+      }
+    }
+
+    return {
+      id: raw.id,
+      variant: typeof raw.variant === "string" && raw.variant ? raw.variant : "",
+      label: typeof raw.label === "string" && raw.label ? raw.label : raw.id,
+      puzzle: { n, blocked: puzzle.blocked, clues },
+      solution: raw.solution,
+      steps,
+      meta: isObject(raw.meta) ? raw.meta : null,
+    };
+  }
+
+  /** Parses the embedded document into { variants, samples, notes }. */
+  function readSamples() {
+    const node = document.getElementById("samples");
+    const text = node ? node.textContent.trim() : "";
+    if (text === "" || /^__[A-Z]+__$/.test(text)) throw fatal("fatalTemplate");
+    let doc;
+    try {
+      doc = JSON.parse(text);
+    } catch (err) {
+      throw fatal("fatalJson", String(err && err.message ? err.message : err));
+    }
+    if (!isObject(doc) || !Array.isArray(doc.samples)) throw fatal("fatalShape", '"samples" must be a list');
+    if (doc.version !== undefined && doc.version !== 1) {
+      throw fatal("fatalShape", `unsupported "version": ${JSON.stringify(doc.version)} (this page reads version 1)`);
+    }
+
+    const notes = [];
+    const variants = [];
+    const variantById = new Map();
+    const addVariant = (raw) => {
+      const variant = { id: raw.id, name: bilingual(raw.name, raw.id), rules: ruleLists(raw.rules), samples: [] };
+      variants.push(variant);
+      variantById.set(variant.id, variant);
+      return variant;
+    };
+    (Array.isArray(doc.variants) ? doc.variants : []).forEach((raw, i) => {
+      if (!isObject(raw) || typeof raw.id !== "string" || raw.id === "") notes.push(`variants[${i}]: missing id`);
+      else if (variantById.has(raw.id)) notes.push(`variants[${i}]: duplicate id ${JSON.stringify(raw.id)}`);
+      else addVariant(raw);
+    });
+
+    const samples = [];
+    const seen = new Set();
+    doc.samples.forEach((raw, i) => {
+      const name = isObject(raw) && typeof raw.id === "string" && raw.id ? ` (${raw.id})` : "";
+      try {
+        const sample = readSample(raw, notes);
+        if (seen.has(sample.id)) throw new Error("duplicate id");
+        seen.add(sample.id);
+        // A sample of an undeclared variant still plays; it only lacks rule text.
+        sample.variantRef = variantById.get(sample.variant) || addVariant({ id: sample.variant || "?" });
+        sample.variantRef.samples.push(sample);
+        samples.push(sample);
+      } catch (err) {
+        notes.push(`samples[${i}]${name}: ${err.message}`);
+      }
+    });
+    if (samples.length === 0) throw fatal("fatalEmpty", notes.join("\n"));
+    return { variants: variants.filter((v) => v.samples.length > 0), samples, notes };
+  }
+
+  // ------------------------------------------------------------------------
+  // The puzzle being played: clues sorted by kind and reduced to the forms the
+  // bookkeeping needs.
+  // ------------------------------------------------------------------------
+
+  function buildPuzzle(sample) {
+    const { n, blocked, clues } = sample.puzzle;
+    const g = makeGrid(n);
+    const p = {
+      sample,
+      g,
+      blocked,
+      clues,
+      solution: sample.solution,
+      steps: sample.steps,
+      nOpen: blocked.filter((b) => !b).length,
+      wall: new Uint8Array(g.nSides),
+      // A dead side can never carry a segment: it has a wall or touches a blocked cell.
+      dead: new Uint8Array(g.nSides),
+      // "Exactly n of these sides are crossed", one or two per counting clue.
+      exact: [],
+      // Direction requirements of one-way sides and arrows.
+      directed: [],
+      walls: [],
+      posts: [],
+      oneWays: [],
+      arrows: [],
+      lineV: [],
+      lineH: [],
+      counts: [],
+      lakes: [],
+      postAt: new Int16Array(g.nPoints).fill(-1),
+      arrowDir: new Int8Array(g.nCells).fill(-1),
+    };
+    for (let s = 0; s < g.nSides; s++) {
+      if (blocked[g.sideA[s]] || blocked[g.sideB[s]]) p.dead[s] = 1;
+    }
+    clues.forEach((clue, i) => {
+      switch (clue.kind) {
+        case "wall":
+          p.wall[clue.side] = 1;
+          p.dead[clue.side] = 1;
+          p.walls.push({ clue: i, side: clue.side });
+          break;
+        case "post":
+          p.posts.push({ clue: i, point: clue.point, n: clue.n });
+          p.postAt[clue.point] = i;
+          p.exact.push({ clue: i, sides: g.pointSides(clue.point).filter((s) => s >= 0), n: clue.n });
+          break;
+        case "one-way":
+          p.oneWays.push({ clue: i, side: clue.side, forward: clue.forward });
+          p.directed.push({ clue: i, side: clue.side, forward: clue.forward, mustCross: false });
+          break;
+        case "arrow": {
+          const dir = DIRS.indexOf(clue.dir);
+          const side = g.cellSides[clue.cell][dir];
+          p.arrows.push({ clue: i, cell: clue.cell, dir, side });
+          p.arrowDir[clue.cell] = dir;
+          // An arrow that points off the board can never be satisfied.
+          p.exact.push({ clue: i, sides: side >= 0 ? [side] : [], n: 1 });
+          if (side >= 0) {
+            p.directed.push({ clue: i, side, forward: g.sideA[side] === clue.cell, mustCross: true });
+          }
+          break;
+        }
+        case "line-count":
+          (clue.vertical ? p.lineV : p.lineH).push({ clue: i, index: clue.index, n: clue.n });
+          p.exact.push({ clue: i, sides: g.lineSides(clue.vertical, clue.index), n: clue.n });
+          break;
+        case "count":
+          p.counts.push({ clue: i, sides: [...new Set(clue.sides)], n: clue.n });
+          p.exact.push({ clue: i, sides: clue.sides, n: clue.n });
+          break;
+        case "lake": {
+          const member = new Uint8Array(g.nCells);
+          for (const c of clue.cells) member[c] = 1;
+          const outline = [];
+          const inner = [];
+          for (let s = 0; s < g.nSides; s++) {
+            const k = member[g.sideA[s]] + member[g.sideB[s]];
+            if (k === 2) inner.push(s);
+            else if (k === 1) outline.push(s);
+          }
+          const cells = [...new Set(clue.cells)];
+          p.lakes.push({ clue: i, cells, member, outline, style: 0 });
+          // The shore is crossed exactly twice, and the k cells are joined by k - 1 segments.
+          p.exact.push({ clue: i, sides: outline, n: 2 });
+          p.exact.push({ clue: i, sides: inner, n: Math.max(0, cells.length - 1) });
+          break;
+        }
+      }
+    });
+    p.hasFlow = p.oneWays.length + p.arrows.length > 0;
+
+    // Neighbouring lakes get different tints.
+    p.lakes.forEach((lake, k) => {
+      const taken = new Set();
+      for (const other of p.lakes.slice(0, k)) {
+        if (lake.outline.some((s) => other.member[g.sideA[s]] || other.member[g.sideB[s]])) taken.add(other.style);
+      }
+      let style = k % LAKE_LINES.length;
+      for (let tries = 0; tries < LAKE_LINES.length && taken.has(style); tries++) style = (style + 1) % LAKE_LINES.length;
+      lake.style = style;
+    });
+    return p;
+  }
+
+  /**
+   * Why `lines` (per side: crossed) is not a solution of puzzle `p`: the base
+   * rule first, then every clue. Returns "" for a solution.
+   */
+  function puzzleFault(p, lines) {
+    const g = p.g;
+    const n = g.n;
+    const degree = new Uint8Array(g.nCells);
+    for (let s = 0; s < g.nSides; s++) {
+      if (!lines[s]) continue;
+      if (p.wall[s]) return `side ${s} crosses a wall`;
+      if (p.dead[s]) return `side ${s} is crossed next to a blocked cell`;
+      degree[g.sideA[s]]++;
+      degree[g.sideB[s]]++;
+    }
+    let start = -1;
+    for (let c = 0; c < g.nCells; c++) {
+      if (p.blocked[c]) continue;
+      if (degree[c] !== 2) return `cell ${c} has ${degree[c]} crossed sides`;
+      if (start < 0) start = c;
+    }
+    // Walk the loop through `start`; it has to cover every open cell.
+    let prev = -1;
+    let cur = start;
+    let steps = 0;
+    do {
+      let next = -1;
+      for (let d = 0; d < 4 && next < 0; d++) {
+        const s = g.cellSides[cur][d];
+        if (s >= 0 && lines[s] && g.cellNb[cur][d] !== prev) next = g.cellNb[cur][d];
+      }
+      if (next < 0) return `dead end at cell ${cur}`;
+      prev = cur;
+      cur = next;
+      steps++;
+    } while (cur !== start && steps <= g.nCells);
+    if (steps !== p.nOpen) return `the loop covers ${steps} of ${p.nOpen} open cells`;
+
+    for (const e of p.exact) {
+      let k = 0;
+      for (const s of e.sides) if (lines[s]) k++;
+      if (k !== e.n) return `clue ${e.clue} (${p.clues[e.clue].kind}) does not hold`;
+    }
+    // Inside points: walk down each grid line from the frame; a crossed side flips.
+    const inside = new Uint8Array(g.nPoints);
+    for (let pc = 1; pc < n; pc++) {
+      let flag = 0;
+      for (let pr = 1; pr < n; pr++) {
+        if (lines[g.vSide(pr - 1, pc - 1)]) flag ^= 1;
+        inside[g.point(pr, pc)] = flag;
+      }
+    }
+    for (const d of p.directed) {
+      if (lines[d.side] && (inside[g.sideRight[d.side]] === 1) !== d.forward) {
+        return `clue ${d.clue} (${p.clues[d.clue].kind}) is crossed against its direction`;
+      }
+    }
+    return "";
+  }
+
+  // ------------------------------------------------------------------------
+  // Play state.
+  // ------------------------------------------------------------------------
+
+  const NONE = 0;
+  const SEG = 1;
+  const CROSS = 2;
+
+  let DATA = null; // { variants, samples, notes }
+  let P = null; // the current puzzle
+  let S = null; // the marks on it and everything around them
+  let D = null; // bookkeeping derived from the marks
+  let L = null; // geometry of the board in SVG units (CSS pixels)
+
+  const newRun = () => ({ since: 0, banked: 0, running: false, finished: "", hints: 0 });
+
+  function newPlay() {
+    return {
+      marks: new Uint8Array(P.g.nSides), // per side: NONE, SEG or CROSS
+      undo: [],
+      redo: [],
+      flagged: new Set(), // marks that Check found to contradict the solution
+      hint: null, // { kind, technique, note, marks } while a hint is highlighted
+      asking: false, // the "show the solution?" question is open
+      note: null, // [text key, ...args] of the last one-off message
+      complete: "", // "", "solution" or "other" (another loop that satisfies every clue)
+      run: newRun(),
+    };
+  }
+
+  // ----- timer -----
+
+  let ticker = 0;
+  const elapsed = () => S.run.banked + (S.run.running ? Date.now() - S.run.since : 0);
+
+  function startTimer() {
+    const run = S.run;
+    if (run.running || run.finished) return;
+    run.running = true;
+    run.since = Date.now();
+    clearInterval(ticker);
+    ticker = setInterval(renderTimer, 250);
+  }
+
+  function stopTimer() {
+    const run = S.run;
+    if (run.running) {
+      run.banked += Date.now() - run.since;
+      run.running = false;
+    }
+    clearInterval(ticker);
+  }
+
+  function clock(ms) {
+    const total = Math.floor(ms / 1000);
+    const h = Math.floor(total / 3600);
+    const m = Math.floor((total % 3600) / 60);
+    const s = String(total % 60).padStart(2, "0");
+    return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
+  }
+
+  // ----- bookkeeping -----
+
+  /**
+   * Everything the display derives from the marks:
+   *  - auto:  sides that get an automatic x (their cell already has two segments);
+   *  - label: per point -1 unknown, 0 outside, 1 inside;
+   *  - flow:  per drawn segment 0 unknown, 1 travelled forward, 2 backward;
+   *  - wrong: drawn segments that go against a one-way side or an arrow;
+   *  - state: per clue "" (open), "ok" (satisfied) or "bad" (already violated);
+   *  - tally: per clue the number of drawn segments it counts.
+   */
+  function derive() {
+    const g = P.g;
+    const m = S.marks;
+    const out = {
+      auto: new Uint8Array(g.nSides),
+      label: new Int8Array(g.nPoints).fill(-1),
+      flow: new Uint8Array(g.nSides),
+      wrong: new Uint8Array(g.nSides),
+      state: new Array(P.clues.length).fill(""),
+      tally: new Array(P.clues.length).fill(0),
+    };
+
+    const degree = new Uint8Array(g.nCells);
+    for (let s = 0; s < g.nSides; s++) {
+      if (m[s] === SEG) {
+        degree[g.sideA[s]]++;
+        degree[g.sideB[s]]++;
+      }
+    }
+    if (prefs.autoX) {
+      for (let s = 0; s < g.nSides; s++) {
+        if (m[s] === NONE && !P.dead[s] && (degree[g.sideA[s]] >= 2 || degree[g.sideB[s]] >= 2)) out.auto[s] = 1;
+      }
+    }
+    // A closed side is known not to be crossed.
+    const closed = (s) => P.dead[s] === 1 || m[s] === CROSS || out.auto[s] === 1;
+
+    // Inside/outside labels: a union-find over the points that also keeps, for
+    // every point, whether it is on the same side of the loop as its root. The
+    // extra node OUT stands for "outside".
+    const OUT = g.nPoints;
+    const parent = new Int16Array(OUT + 1);
+    const flip = new Uint8Array(OUT + 1);
+    const size = new Int16Array(OUT + 1).fill(1);
+    for (let i = 0; i <= OUT; i++) parent[i] = i;
+    let parity = 0;
+    const find = (x) => {
+      parity = 0;
+      while (parent[x] !== x) {
+        parity ^= flip[x];
+        x = parent[x];
+      }
+      return x;
+    };
+    const union = (a, b, differ) => {
+      const ra = find(a);
+      const pa = parity;
+      const rb = find(b);
+      const pb = parity;
+      if (ra === rb) return (pa ^ pb) === differ;
+      const [child, root] = size[ra] < size[rb] ? [ra, rb] : [rb, ra];
+      parent[child] = root;
+      flip[child] = pa ^ pb ^ differ;
+      size[root] += size[child];
+      return true;
+    };
+    for (let p = 0; p < g.nPoints; p++) if (g.isBorderPoint(p)) union(p, OUT, 0);
+    for (let s = 0; s < g.nSides; s++) {
+      // A relation that contradicts the earlier ones is dropped: the drawing is
+      // inconsistent there and the labels stay as they were.
+      if (m[s] === SEG) union(g.sideP[s], g.sideQ[s], 1);
+      else if (closed(s)) union(g.sideP[s], g.sideQ[s], 0);
+    }
+    // A segment on a one-way side or on an arrow fixes its end points: crossed
+    // forward, the right-hand point is inside. Per group of connected points the
+    // fixed segments either agree with what is known, or they are marked wrong.
+    const rootLabel = new Map();
+    const outRoot = find(OUT);
+    rootLabel.set(outRoot, parity);
+    const claims = new Map();
+    for (const d of P.directed) {
+      if (m[d.side] !== SEG) continue;
+      const root = find(g.sideRight[d.side]);
+      const claim = parity ^ (d.forward ? 1 : 0);
+      if (!claims.has(root)) claims.set(root, []);
+      claims.get(root).push([d.side, claim]);
+    }
+    for (const [root, list] of claims) {
+      if (rootLabel.has(root)) {
+        for (const [side, claim] of list) if (claim !== rootLabel.get(root)) out.wrong[side] = 1;
+      } else if (list.every(([, claim]) => claim === list[0][1])) {
+        rootLabel.set(root, list[0][1]);
+      } else {
+        // They contradict each other and nothing says which one is right.
+        for (const [side] of list) out.wrong[side] = 1;
+      }
+    }
+    for (let p = 0; p < g.nPoints; p++) {
+      const root = find(p);
+      if (rootLabel.has(root)) out.label[p] = parity ^ rootLabel.get(root);
+    }
+    for (let s = 0; s < g.nSides; s++) {
+      if (m[s] !== SEG) continue;
+      const right = out.label[g.sideRight[s]];
+      if (right >= 0) out.flow[s] = right === 1 ? 1 : 2;
+    }
+    // The loop leaves an arrow cell through the arrow's side only.
+    for (const arrow of P.arrows) {
+      for (let d = 0; d < 4; d++) {
+        const s = g.cellSides[arrow.cell][d];
+        if (d === arrow.dir || s < 0 || out.flow[s] === 0) continue;
+        const leaves = (g.sideA[s] === arrow.cell) === (out.flow[s] === 1);
+        if (leaves) out.wrong[s] = 1;
+      }
+    }
+
+    // Counting clues: violated when too many sides are drawn or too few remain.
+    const seen = new Uint8Array(P.clues.length);
+    for (const e of P.exact) {
+      let lines = 0;
+      let open = 0;
+      for (const s of e.sides) {
+        if (m[s] === SEG) lines++;
+        else if (!closed(s)) open++;
+      }
+      const state = lines > e.n || lines + open < e.n ? "bad" : lines === e.n ? "ok" : "";
+      if (!seen[e.clue]) {
+        seen[e.clue] = 1;
+        out.state[e.clue] = state;
+        out.tally[e.clue] = lines;
+      } else if (state === "bad" || out.state[e.clue] === "bad") {
+        out.state[e.clue] = "bad";
+      } else if (state !== "ok") {
+        out.state[e.clue] = "";
+      }
+    }
+    return out;
+  }
+
+  /** "solution", "other" (a different loop that satisfies every clue) or "". */
+  function completeness() {
+    const m = S.marks;
+    let same = true;
+    let lines = 0;
+    for (let s = 0; s < m.length; s++) {
+      const on = m[s] === SEG;
+      if (on) lines++;
+      if (on !== P.solution[s]) same = false;
+    }
+    if (same) return "solution";
+    if (lines !== P.nOpen) return "";
+    return puzzleFault(P, Array.from(m, (v) => v === SEG)) === "" ? "other" : "";
+  }
+
+  const contradicts = (s) => (S.marks[s] === SEG && !P.solution[s]) || (S.marks[s] === CROSS && P.solution[s]);
+
+  /** Whether a trace mark is already visible on the board. */
+  function onBoard([side, kind]) {
+    if (kind === "line") return S.marks[side] === SEG;
+    if (kind === "cross") return S.marks[side] === CROSS || P.dead[side] === 1 || D.auto[side] === 1;
+    return S.marks[side] !== SEG; // "none": a segment to take away
+  }
+
+  // ----- changing the board -----
+
+  /** Records `changes` ([side, before, after]) as one undo step. */
+  function record(changes, extra) {
+    const real = changes.filter(([, before, after]) => before !== after);
+    if (real.length === 0 && !extra) return;
+    S.undo.push({ changes: real, ...extra });
+    S.redo.length = 0;
+  }
+
+  /**
+   * Books what a stroke in progress has drawn so far as its own undo step, so
+   * that a button or key pressed during the stroke finds a consistent history.
+   */
+  function settleStroke() {
+    if (!stroke || stroke.before.size === 0) return;
+    record([...stroke.before].map(([s, before]) => [s, before, S.marks[s]]));
+    stroke.before.clear();
+  }
+
+  /** Brings everything derived from the marks up to date and redraws. */
+  function refresh(note) {
+    for (const s of [...S.flagged]) if (!contradicts(s)) S.flagged.delete(s);
+    D = derive();
+    if (S.hint) {
+      S.hint.marks = S.hint.marks.filter((mark) => !onBoard(mark));
+      if (S.hint.marks.length === 0) S.hint = null;
+    }
+    S.note = note || null;
+    S.asking = false;
+    S.complete = completeness();
+    if (S.complete && !S.run.finished) {
+      stopTimer();
+      S.run.finished = "solved";
+    }
+    render();
+  }
+
+  /** One user action that sets some sides: an undo step, the timer, a redraw. */
+  function act(changes, note) {
+    const real = changes.filter(([s, before, after]) => before !== after && !P.dead[s]);
+    if (real.length === 0) return false;
+    for (const [s, , after] of real) S.marks[s] = after;
+    record(real);
+    startTimer();
+    refresh(note);
+    return true;
+  }
+
+  function undo() {
+    settleStroke();
+    const entry = S.undo.pop();
+    if (!entry) return;
+    for (const [s, before] of entry.changes) S.marks[s] = before;
+    if (entry.run) {
+      // Undoing a reset brings the run back as well.
+      stopTimer();
+      S.run = { ...entry.run, running: false };
+      if (entry.run.running) startTimer();
+    }
+    S.redo.push(entry);
+    S.hint = null;
+    refresh();
+  }
+
+  function redo() {
+    settleStroke();
+    const entry = S.redo.pop();
+    if (!entry) return;
+    for (const [s, , after] of entry.changes) S.marks[s] = after;
+    if (entry.run) {
+      stopTimer();
+      S.run = newRun();
+    }
+    S.undo.push(entry);
+    S.hint = null;
+    refresh();
+  }
+
+  function reset() {
+    settleStroke();
+    const changes = [];
+    for (let s = 0; s < S.marks.length; s++) if (S.marks[s] !== NONE) changes.push([s, S.marks[s], NONE]);
+    const fresh = !S.run.running && !S.run.finished && S.run.banked === 0 && S.run.hints === 0;
+    if (changes.length === 0 && fresh) return;
+    const run = { ...S.run, banked: elapsed() };
+    stopTimer();
+    for (const [s] of changes) S.marks[s] = NONE;
+    record(changes, { run });
+    S.run = newRun();
+    S.flagged.clear();
+    S.hint = null;
+    refresh(["resetDone"]);
+  }
+
+  function check() {
+    S.flagged.clear();
+    for (let s = 0; s < S.marks.length; s++) if (contradicts(s)) S.flagged.add(s);
+    S.hint = null;
+    S.asking = false;
+    S.note = S.flagged.size ? ["checkSome", S.flagged.size] : ["checkNone"];
+    render();
+  }
+
+  /** The next thing a hint would show, or null. */
+  function nextHint() {
+    for (const step of P.steps) {
+      const marks = step.marks.filter((mark) => !P.dead[mark[0]] && !onBoard(mark));
+      if (marks.length) return { kind: "step", technique: step.technique, note: step.note, marks };
+    }
+    // No trace, or the trace is used up: one correct segment, preferably one
+    // that continues a drawn path; failing that, a drawn segment to take away.
+    const g = P.g;
+    const degree = new Uint8Array(g.nCells);
+    for (let s = 0; s < g.nSides; s++) {
+      if (S.marks[s] === SEG) {
+        degree[g.sideA[s]]++;
+        degree[g.sideB[s]]++;
+      }
+    }
+    let missing = -1;
+    for (let s = 0; s < g.nSides; s++) {
+      if (!P.solution[s] || S.marks[s] === SEG || P.dead[s]) continue;
+      if (degree[g.sideA[s]] === 1 || degree[g.sideB[s]] === 1) {
+        missing = s;
+        break;
+      }
+      if (missing < 0) missing = s;
+    }
+    if (missing >= 0) return { kind: "segment", technique: "", note: "", marks: [[missing, "line"]] };
+    for (let s = 0; s < g.nSides; s++) {
+      if (S.marks[s] === SEG && !P.solution[s]) return { kind: "remove", technique: "", note: "", marks: [[s, "none"]] };
+    }
+    return null;
+  }
+
+  function hint() {
+    if (S.complete) return;
+    settleStroke();
+    if (S.hint) {
+      // Second press: put the highlighted marks on the board.
+      const to = { line: SEG, cross: CROSS, none: NONE };
+      const changes = S.hint.marks.map(([s, kind]) => [s, S.marks[s], to[kind]]);
+      S.hint = null;
+      if (!act(changes, ["hintApplied"])) refresh(["hintApplied"]);
+      return;
+    }
+    S.hint = nextHint();
+    S.asking = false;
+    S.note = S.hint ? null : ["hintNone"];
+    if (S.hint) S.run.hints++;
+    render();
+  }
+
+  function askSolution() {
+    if (S.complete) return;
+    S.asking = true;
+    render();
+    const first = el.message.querySelector("button");
+    if (first) first.focus();
+  }
+
+  function showSolution() {
+    settleStroke();
+    const changes = [];
+    for (let s = 0; s < S.marks.length; s++) {
+      const want = P.solution[s] ? SEG : S.marks[s] === CROSS ? CROSS : NONE;
+      if (S.marks[s] !== want) changes.push([s, S.marks[s], want]);
+    }
+    stopTimer();
+    if (!S.run.finished) S.run.finished = "revealed";
+    for (const [s, , after] of changes) S.marks[s] = after;
+    record(changes, { reveal: true });
+    S.hint = null;
+    refresh();
+  }
+
+  // ------------------------------------------------------------------------
+  // Drawing the board.
+  // ------------------------------------------------------------------------
+
+  const LAKE_LINES = ["#6ea3d2", "#bfa244", "#62aa7b", "#a386c5", "#8d96a4", "#d58a5e"];
+  const el = {}; // the page's controls
+  const layer = {}; // the groups of the board, bottom to top
+  let clueNodes = []; // per clue: the elements whose class follows the clue's state
+  let tallyNodes = []; // per clue: the text node of a line-count tally
+
+  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  const q = (v) => String(Math.round(v * 100) / 100);
+
+  /** Sizes of everything on the board for the space that is available. */
+  function computeLayout() {
+    const n = P.g.n;
+    const room = Math.max(200, Math.floor(el.wrap.clientWidth));
+    const width = Math.min(room, 640);
+    const gutter = width < 430 ? 9 : 11; // room around the frame for the clockwise marks
+    const rough = (width - 2 * gutter) / n;
+    const fontClue = clamp(Math.round(rough * 0.36), 11, 16);
+    const fontTally = Math.max(9, Math.round(fontClue * 0.74));
+    const digits = (list) => list.reduce((k, c) => Math.max(k, String(c.n).length), 1);
+    // Line counts sit in the margin as "tally/target".
+    const tallyW = (String(n).length * 0.6 + 0.42) * fontTally;
+    const labelW = P.lineH.length ? Math.ceil(digits(P.lineH) * fontClue * 0.62 + tallyW + 5) : 0;
+    const labelH = P.lineV.length ? fontClue + 3 : 0;
+    const left = gutter + labelW;
+    const top = gutter + labelH;
+    let cs = Math.min(72, Math.floor((width - left - gutter) / n));
+    if (window.innerWidth >= 700) {
+      // With room to spare, keep the whole page in view as long as the cells stay usable.
+      const wrap = el.wrap.getBoundingClientRect();
+      const beside = window.matchMedia("(min-width: 980px)").matches;
+      const below = beside ? 0 : el.app.getBoundingClientRect().bottom - wrap.bottom;
+      const fit = Math.floor((window.innerHeight - (wrap.top + window.scrollY) - below - top - gutter - 10) / n);
+      cs = Math.min(cs, Math.max(fit, Math.min(cs, 40)));
+    }
+    cs = Math.max(cs, 12);
+    return {
+      n,
+      cs,
+      ox: left,
+      oy: top,
+      gutter,
+      width: left + n * cs + gutter,
+      height: top + n * cs + gutter,
+      fontClue,
+      fontTally,
+      loopW: clamp(cs * 0.19, 4, 11.5),
+      wallW: clamp(cs * 0.12, 3, 8),
+      frameW: clamp(cs * 0.07, 2, 3.5),
+      postR: clamp(cs * 0.2, 5, 11.5),
+      xR: clamp(cs * 0.11, 2.6, 6),
+      dragSlop: clamp(cs * 0.25, 5, 10),
+    };
+  }
+
+  const cellX = (cell) => L.ox + (P.g.cellC(cell) + 0.5) * L.cs;
+  const cellY = (cell) => L.oy + (P.g.cellR(cell) + 0.5) * L.cs;
+  const pointX = (p) => L.ox + P.g.pointC(p) * L.cs;
+  const pointY = (p) => L.oy + P.g.pointR(p) * L.cs;
+  const sideMidX = (s) => (pointX(P.g.sideP[s]) + pointX(P.g.sideQ[s])) / 2;
+  const sideMidY = (s) => (pointY(P.g.sideP[s]) + pointY(P.g.sideQ[s])) / 2;
+
+  const line = (cls, x1, y1, x2, y2, extra = "") =>
+    `<line class="${cls}" x1="${q(x1)}" y1="${q(y1)}" x2="${q(x2)}" y2="${q(y2)}"${extra}/>`;
+  const sideLine = (cls, s, extra) =>
+    line(cls, pointX(P.g.sideP[s]), pointY(P.g.sideP[s]), pointX(P.g.sideQ[s]), pointY(P.g.sideQ[s]), extra);
+
+  /** The inset outline of a lake as path data. */
+  function lakeOutline(lake, inset) {
+    const g = P.g;
+    const n = g.n;
+    const cs = L.cs;
+    const has = (r, c) => r >= 0 && c >= 0 && r < n && c < n && lake.member[g.cell(r, c)] === 1;
+    // How far a line end stays away from its cell corner: the inset at an
+    // outward corner, nothing where the shore runs straight on, and beyond the
+    // corner where the shore turns inward.
+    const end = (beside, diagonal) => (!beside ? inset : diagonal ? -inset : 0);
+    let d = "";
+    for (const cell of lake.cells) {
+      const r = g.cellR(cell);
+      const c = g.cellC(cell);
+      const x0 = L.ox + c * cs;
+      const y0 = L.oy + r * cs;
+      const x1 = x0 + cs;
+      const y1 = y0 + cs;
+      if (!has(r - 1, c)) {
+        d += `M${q(x0 + end(has(r, c - 1), has(r - 1, c - 1)))} ${q(y0 + inset)}H${q(x1 - end(has(r, c + 1), has(r - 1, c + 1)))}`;
+      }
+      if (!has(r + 1, c)) {
+        d += `M${q(x0 + end(has(r, c - 1), has(r + 1, c - 1)))} ${q(y1 - inset)}H${q(x1 - end(has(r, c + 1), has(r + 1, c + 1)))}`;
+      }
+      if (!has(r, c - 1)) {
+        d += `M${q(x0 + inset)} ${q(y0 + end(has(r - 1, c), has(r - 1, c - 1)))}V${q(y1 - end(has(r + 1, c), has(r + 1, c - 1)))}`;
+      }
+      if (!has(r, c + 1)) {
+        d += `M${q(x1 - inset)} ${q(y0 + end(has(r - 1, c), has(r - 1, c + 1)))}V${q(y1 - end(has(r + 1, c), has(r + 1, c + 1)))}`;
+      }
+    }
+    return d;
+  }
+
+  /**
+   * Where the number of a dashed bar goes: in a corner of a cell next to the
+   * bar, where the loop never runs. Prefers the middle of the bar and corners
+   * without a post or another bar.
+   */
+  function countSpots() {
+    const g = P.g;
+    const barAt = new Map(); // side -> number of bars on it
+    for (const ct of P.counts) for (const s of ct.sides) barAt.set(s, (barAt.get(s) || 0) + 1);
+    const used = new Set();
+    return P.counts.map((ct) => {
+      let mx = 0;
+      let my = 0;
+      for (const s of ct.sides) {
+        mx += g.pointC(g.sideP[s]) + g.pointC(g.sideQ[s]);
+        my += g.pointR(g.sideP[s]) + g.pointR(g.sideQ[s]);
+      }
+      mx /= 2 * ct.sides.length;
+      my /= 2 * ct.sides.length;
+      let best = null;
+      for (const s of ct.sides) {
+        for (const p of [g.sideP[s], g.sideQ[s]]) {
+          for (const cell of [g.sideA[s], g.sideB[s]]) {
+            const pr = g.pointR(p);
+            const pc = g.pointC(p);
+            const sx = g.cellC(cell) + 0.5 > pc ? 1 : -1;
+            const sy = g.cellR(cell) + 0.5 > pr ? 1 : -1;
+            const x = pc + 0.27 * sx;
+            const y = pr + 0.27 * sy;
+            let cost = Math.hypot(x - mx, y - my);
+            if (P.blocked[cell]) cost += 20;
+            if (used.has(`${p}:${cell}`)) cost += 10;
+            if (P.postAt[p] >= 0) cost += 3;
+            // The other side of this cell at the same corner.
+            const turn = g.isV(s) ? (sy > 0 ? 0 : 2) : sx > 0 ? 3 : 1;
+            const other = g.cellSides[cell][turn];
+            if (other >= 0 && (barAt.has(other) || P.wall[other])) cost += 1.5;
+            if (other < 0) cost += 0.4;
+            if (best === null || cost < best.cost - 1e-9) best = { cost, x, y, key: `${p}:${cell}` };
+          }
+        }
+      }
+      used.add(best.key);
+      return { x: L.ox + best.x * L.cs, y: L.oy + best.y * L.cs };
+    });
+  }
+
+  /** Everything that does not change while the puzzle is played. */
+  function renderStatic() {
+    const g = P.g;
+    const { n, cs, ox, oy } = L;
+    const size = n * cs;
+    el.svg.setAttribute("width", q(L.width));
+    el.svg.setAttribute("height", q(L.height));
+    el.svg.setAttribute("viewBox", `0 0 ${q(L.width)} ${q(L.height)}`);
+    // Bars on the sides stop at the frame.
+    const clip = document.getElementById("board-clip-rect");
+    const edge = L.frameW / 2;
+    clip.setAttribute("x", q(ox - edge));
+    clip.setAttribute("y", q(oy - edge));
+    clip.setAttribute("width", q(size + 2 * edge));
+    clip.setAttribute("height", q(size + 2 * edge));
+    const cellRect = (cell, attrs) =>
+      `<rect x="${q(ox + g.cellC(cell) * cs)}" y="${q(oy + g.cellR(cell) * cs)}" width="${q(cs)}" height="${q(cs)}" ${attrs}/>`;
+
+    // Background, lake tints.
+    let bg = `<rect class="bg" x="${ox}" y="${oy}" width="${q(size)}" height="${q(size)}"/>`;
+    for (const lake of P.lakes) {
+      for (const cell of lake.cells) bg += cellRect(cell, `fill="url(#lake-${lake.style})"`);
+    }
+    layer.bg.innerHTML = bg;
+
+    let grid = "";
+    for (let k = 1; k < n; k++) {
+      grid += line("grid", ox + k * cs, oy, ox + k * cs, oy + size);
+      grid += line("grid", ox, oy + k * cs, ox + size, oy + k * cs);
+    }
+    layer.grid.innerHTML = grid;
+
+    let blocked = "";
+    for (let cell = 0; cell < g.nCells; cell++) if (P.blocked[cell]) blocked += cellRect(cell, 'class="blocked"');
+    layer.blocked.innerHTML = blocked;
+
+    const inset = clamp(cs * 0.09, 2.5, 5);
+    layer.lakes.innerHTML = P.lakes
+      .map(
+        (lake) =>
+          `<g class="clue lake" data-clue="${lake.clue}"><path class="lake-line" stroke="${LAKE_LINES[lake.style]}" ` +
+          `stroke-width="${q(clamp(cs * 0.035, 1.2, 2))}" d="${lakeOutline(lake, inset)}"/></g>`,
+      )
+      .join("");
+
+    // Bars on sides: dashed count bars, one-way ledges, walls.
+    let bars = "";
+    const dash = cs * 0.2;
+    const gap = cs / 3 - dash;
+    const barW = clamp(cs * 0.085, 2.4, 5.5);
+    for (const ct of P.counts) {
+      bars += `<g class="clue count" data-clue="${ct.clue}" stroke-width="${q(barW)}">`;
+      const ends = new Map(); // point -> sides of this bar meeting there
+      for (const s of ct.sides) {
+        bars += sideLine("", s, ` stroke-dasharray="${q(dash)} ${q(gap)}" stroke-dashoffset="${q(dash + gap / 2)}"`);
+        for (const p of [g.sideP[s], g.sideQ[s]]) ends.set(p, (ends.get(p) || []).concat(s));
+      }
+      // A short tick closes each end of the bar.
+      for (const [p, sides] of ends) {
+        if (sides.length !== 1) continue;
+        const h = cs * 0.1;
+        const v = g.isV(sides[0]);
+        bars += line("", pointX(p) - (v ? h : 0), pointY(p) - (v ? 0 : h), pointX(p) + (v ? h : 0), pointY(p) + (v ? 0 : h),
+          ` stroke-width="${q(barW * 0.7)}"`);
+      }
+      bars += "</g>";
+    }
+    const teeth = cs >= 30 ? 4 : 3;
+    const toothH = cs * 0.15;
+    const toothB = cs * 0.085;
+    const ledgeW = clamp(cs * 0.055, 1.8, 3.4);
+    for (const ow of P.oneWays) {
+      const s = ow.side;
+      const v = g.isV(s);
+      const x1 = pointX(g.sideP[s]);
+      const y1 = pointY(g.sideP[s]);
+      // Along the side, and towards the downstream cell.
+      const [tx, ty] = v ? [0, 1] : [1, 0];
+      const sign = ow.forward ? 1 : -1;
+      const [nx, ny] = v ? [sign, 0] : [0, sign];
+      let d = "";
+      for (let k = 0; k < teeth; k++) {
+        const u = ((k + 0.5) / teeth) * cs;
+        const bx = x1 + tx * u;
+        const by = y1 + ty * u;
+        d += `M${q(bx - tx * toothB)} ${q(by - ty * toothB)}L${q(bx + tx * toothB)} ${q(by + ty * toothB)}L${q(bx + nx * toothH)} ${q(by + ny * toothH)}Z`;
+      }
+      const pad = cs * 0.04;
+      bars +=
+        `<g class="clue ledge" data-clue="${ow.clue}">` +
+        line("", x1 + tx * pad, y1 + ty * pad, x1 + tx * (cs - pad), y1 + ty * (cs - pad), ` stroke-width="${q(ledgeW)}"`) +
+        `<path d="${d}"/></g>`;
+    }
+    for (const w of P.walls) bars += sideLine("wall", w.side, ` stroke-width="${q(L.wallW)}"`);
+    layer.bars.innerHTML = bars;
+
+    // Frame, line-count ticks, clockwise marks.
+    let frame = `<rect class="frame" x="${ox}" y="${oy}" width="${q(size)}" height="${q(size)}" stroke-width="${q(L.frameW)}"/>`;
+    const tick = 4;
+    for (const lc of P.lineV) frame += line("tick", ox + lc.index * cs, oy - tick, ox + lc.index * cs, oy, ' stroke-width="1.5"');
+    for (const lc of P.lineH) frame += line("tick", ox - tick, oy + lc.index * cs, ox, oy + lc.index * cs, ' stroke-width="1.5"');
+    if (P.hasFlow) {
+      // Small chevrons that run clockwise round the frame.
+      const off = L.gutter * 0.56;
+      const a = clamp(L.gutter * 0.2, 1.6, 2.4);
+      const b = clamp(L.gutter * 0.32, 2.6, 3.8);
+      const chevron = (x, y, dx, dy) =>
+        `<path class="cw" stroke-width="1.5" d="M${q(x - dx * a + dy * b)} ${q(y - dy * a - dx * b)}L${q(x + dx * a)} ${q(y + dy * a)}L${q(x - dx * a - dy * b)} ${q(y - dy * a + dx * b)}"/>`;
+      for (let k = 0; k < n; k++) {
+        const mid = (k + 0.5) * cs;
+        if (k % 2 === 1) {
+          frame += chevron(ox + mid, oy - off, 1, 0);
+          frame += chevron(ox + size + off, oy + mid, 0, 1);
+        } else {
+          frame += chevron(ox + size - mid, oy + size + off, -1, 0);
+          frame += chevron(ox - off, oy + size - mid, 0, -1);
+        }
+      }
+    }
+    layer.frame.innerHTML = frame;
+
+    // Arrows: a short stub from the cell centre with a head, drawn over the loop.
+    const halo = clamp(cs * 0.03, 1, 1.8);
+    layer.arrows.innerHTML = P.arrows
+      .map((ar) => {
+        const cx = cellX(ar.cell);
+        const cy = cellY(ar.cell);
+        const dx = DC[ar.dir];
+        const dy = DR[ar.dir];
+        const [px, py] = [-dy, dx];
+        const a0 = -cs * 0.03;
+        const a1 = cs * 0.19;
+        const a2 = cs * 0.37;
+        const sw = clamp(cs * 0.04, 1.3, 2.6);
+        const hw = cs * 0.125;
+        const at = (along, across) => `${q(cx + dx * along + px * across)} ${q(cy + dy * along + py * across)}`;
+        return (
+          `<path class="clue arrow" data-clue="${ar.clue}" stroke-width="${q(halo)}" d="M${at(a0, sw)}L${at(a1, sw)}L${at(a1, hw)}` +
+          `L${at(a2, 0)}L${at(a1, -hw)}L${at(a1, -sw)}L${at(a0, -sw)}Z"/>`
+        );
+      })
+      .join("");
+
+    // Numbers: posts, count numbers, line counts in the margin.
+    let labels = "";
+    const fontPost = clamp(L.postR * 1.42, 8, 16);
+    for (const post of P.posts) {
+      const x = pointX(post.point);
+      const y = pointY(post.point);
+      labels +=
+        `<g class="clue post" data-clue="${post.clue}"><circle cx="${q(x)}" cy="${q(y)}" r="${q(L.postR)}" stroke-width="1"/>` +
+        `<text x="${q(x)}" y="${q(y)}" dy="0.36em" font-size="${q(fontPost)}">${post.n}</text></g>`;
+    }
+    const fontCount = clamp(cs * 0.34, 10.5, 16);
+    const spots = countSpots();
+    P.counts.forEach((ct, k) => {
+      labels +=
+        `<text class="clue count-n" data-clue="${ct.clue}" x="${q(spots[k].x)}" y="${q(spots[k].y)}" dy="0.36em" ` +
+        `font-size="${q(fontCount)}" stroke-width="${q(fontCount * 0.22)}">${ct.n}</text>`;
+    });
+    // Line counts: "tally/target", centred on the grid line.
+    const lineLabel = (lc, attrs) =>
+      `<text class="clue lc" data-clue="${lc.clue}" ${attrs} font-size="${L.fontClue}">` +
+      `<tspan class="t" data-tally="${lc.clue}" font-size="${L.fontTally}">0</tspan>` +
+      `<tspan class="s" font-size="${L.fontTally}">/</tspan><tspan class="n">${lc.n}</tspan></text>`;
+    for (const lc of P.lineV) {
+      labels += lineLabel(lc, `text-anchor="middle" x="${q(ox + lc.index * cs)}" y="${q(oy - L.gutter - 1)}"`);
+    }
+    for (const lc of P.lineH) {
+      labels += lineLabel(lc, `text-anchor="end" x="${q(ox - L.gutter - 1)}" y="${q(oy + lc.index * cs)}" dy="0.36em"`);
+    }
+    layer.labels.innerHTML = labels;
+
+    clueNodes = P.clues.map(() => []);
+    tallyNodes = P.clues.map(() => null);
+    for (const node of el.svg.querySelectorAll("[data-clue]")) {
+      clueNodes[Number(node.getAttribute("data-clue"))].push([node, node.getAttribute("class")]);
+    }
+    for (const node of el.svg.querySelectorAll("[data-tally]")) tallyNodes[Number(node.getAttribute("data-tally"))] = node;
+  }
+
+  /** Marks, loop, assists and clue states. */
+  function renderBoard() {
+    const g = P.g;
+    const m = S.marks;
+    const cs = L.cs;
+    const showFlow = prefs.flow && P.hasFlow;
+
+    // Hint: a neutral band along each side the hint is about.
+    let hints = "";
+    if (S.hint) {
+      const long = cs * 0.84;
+      const thick = cs * 0.34;
+      for (const [s] of S.hint.marks) {
+        const v = g.isV(s);
+        const w = v ? thick : long;
+        const h = v ? long : thick;
+        hints += `<rect class="hint" x="${q(sideMidX(s) - w / 2)}" y="${q(sideMidY(s) - h / 2)}" width="${q(w)}" height="${q(h)}" rx="${q(thick / 2)}" stroke-width="1.5"/>`;
+      }
+    }
+    layer.hint.innerHTML = hints;
+
+    // x marks: the user's, and lighter automatic ones.
+    const a = L.xR;
+    const xW = clamp(cs * 0.045, 1.4, 2.4);
+    let crosses = "";
+    for (let s = 0; s < g.nSides; s++) {
+      const user = m[s] === CROSS;
+      // A finished board shows the loop alone.
+      if (S.complete || (!user && !D.auto[s])) continue;
+      const x = sideMidX(s);
+      const y = sideMidY(s);
+      const d = `M${q(x - a)} ${q(y - a)}L${q(x + a)} ${q(y + a)}M${q(x - a)} ${q(y + a)}L${q(x + a)} ${q(y - a)}`;
+      const flagged = user && S.flagged.has(s);
+      if (user) crosses += `<path class="x-case" stroke-width="${q(xW + 2.4)}" d="${d}"/>`;
+      crosses += `<path class="x${user ? "" : " auto"}${flagged ? " bad" : ""}" data-side="${s}" stroke-width="${q(xW)}" d="${d}"/>`;
+      if (flagged) crosses += `<circle class="x-ring" cx="${q(x)}" cy="${q(y)}" r="${q(a * 2.1)}" stroke-width="1.5"/>`;
+    }
+    layer.x.innerHTML = crosses;
+
+    // The loop, with a thin light casing so it stays clear of the bars it crosses.
+    let casing = "";
+    let segments = "";
+    let late = "";
+    let flow = "";
+    const fa = L.loopW * 0.2;
+    const fb = L.loopW * 0.3;
+    for (let s = 0; s < g.nSides; s++) {
+      if (m[s] !== SEG) continue;
+      const x1 = cellX(g.sideA[s]);
+      const y1 = cellY(g.sideA[s]);
+      const x2 = cellX(g.sideB[s]);
+      const y2 = cellY(g.sideB[s]);
+      casing += line("seg-case", x1, y1, x2, y2);
+      const flagged = S.flagged.has(s);
+      const wrong = showFlow && D.wrong[s] === 1;
+      const cls = `seg${flagged ? " bad" : ""}${wrong ? " wrong" : ""}`;
+      const markup = line(cls, x1, y1, x2, y2, ` data-side="${s}"`);
+      if (flagged || wrong) late += markup;
+      else segments += markup;
+      if (showFlow && D.flow[s]) {
+        const sign = D.flow[s] === 1 ? 1 : -1;
+        const ux = (Math.sign(x2 - x1) || 0) * sign;
+        const uy = (Math.sign(y2 - y1) || 0) * sign;
+        const x = (x1 + x2) / 2;
+        const y = (y1 + y2) / 2;
+        flow += `<path class="flow" data-side="${s}" data-dir="${DIRS[ux > 0 ? 1 : ux < 0 ? 3 : uy > 0 ? 2 : 0]}" d="M${q(x - ux * fa - uy * fb)} ${q(y - uy * fa + ux * fb)}L${q(x + ux * fa)} ${q(y + uy * fa)}L${q(x - ux * fa + uy * fb)} ${q(y - uy * fa - ux * fb)}"/>`;
+      }
+    }
+    layer.loop.innerHTML =
+      `<g stroke-width="${q(L.loopW + 2.5)}">${casing}</g><g stroke-width="${q(L.loopW)}">${segments}${late}</g>` +
+      `<g stroke-width="${q(clamp(L.loopW * 0.17, 1.1, 2.2))}">${flow}</g>`;
+
+    // Points known to be inside or outside.
+    let points = "";
+    if (prefs.points) {
+      const r = clamp(cs * 0.075, 2.4, 4.6);
+      for (let p = 0; p < g.nPoints; p++) {
+        // The frame is outside by definition and stays unmarked.
+        if (D.label[p] < 0 || g.isBorderPoint(p)) continue;
+        const kind = D.label[p] === 1 ? "in" : "out";
+        const x = q(pointX(p));
+        const y = q(pointY(p));
+        points +=
+          P.postAt[p] >= 0
+            ? `<circle class="pt-ring-${kind}" data-point="${p}" cx="${x}" cy="${y}" r="${q(L.postR + 2.2)}" stroke-width="2"/>`
+            : `<circle class="pt-${kind}" data-point="${p}" cx="${x}" cy="${y}" r="${q(kind === "in" ? r : r * 0.86)}" stroke-width="${kind === "in" ? 1 : 1.4}"/>`;
+      }
+    }
+    layer.points.innerHTML = points;
+
+    // Clue states and tallies.
+    P.clues.forEach((clue, i) => {
+      let state = D.state[i];
+      if (clue.kind === "arrow" || clue.kind === "lake") state = state === "bad" ? "bad" : "";
+      if (clue.kind === "line-count" && state === "" && D.tally[i] > 0) state = "live";
+      for (const [node, base] of clueNodes[i]) node.setAttribute("class", state ? `${base} ${state}` : base);
+      if (tallyNodes[i]) tallyNodes[i].textContent = String(D.tally[i]);
+    });
+
+    el.svg.classList.toggle("solved", S.complete !== "" && S.run.finished === "solved");
+  }
+
+  // ------------------------------------------------------------------------
+  // Everything around the board.
+  // ------------------------------------------------------------------------
+
+  function renderTimer() {
+    el.timer.textContent = clock(elapsed());
+    el.timer.classList.toggle("idle", !S.run.running && S.run.banked === 0);
+    el.timer.classList.toggle("done", S.complete !== "" && S.run.finished === "solved");
+  }
+
+  let lastStatus = "";
+
+  function renderStatus() {
+    const box = el.message;
+    box.textContent = "";
+    box.className = "";
+    // What the line is about; a new subject is scrolled into view on small screens.
+    const subject = S.asking
+      ? "ask"
+      : S.complete
+        ? `done:${S.run.finished}`
+        : S.hint
+          ? `hint:${S.hint.marks.map((mark) => mark[0]).join(",")}`
+          : S.note
+            ? S.note.join(":")
+            : "";
+    const add = (tag, text, cls) => {
+      const node = document.createElement(tag);
+      node.textContent = text;
+      if (cls) node.className = cls;
+      box.append(node);
+      return node;
+    };
+    if (S.asking) {
+      add("span", t("confirmSolution"));
+      const row = add("div", "", "ask");
+      const yes = document.createElement("button");
+      yes.type = "button";
+      yes.id = "confirm-yes";
+      yes.className = "primary";
+      yes.textContent = t("show");
+      yes.addEventListener("click", showSolution);
+      const no = document.createElement("button");
+      no.type = "button";
+      no.id = "confirm-no";
+      no.textContent = t("cancel");
+      no.addEventListener("click", () => {
+        S.asking = false;
+        render();
+        el.solution.focus();
+      });
+      row.append(yes, no);
+    } else if (S.complete) {
+      if (S.run.finished === "revealed") {
+        const last = S.undo[S.undo.length - 1];
+        add("strong", last && last.reveal ? t("revealed") : t("solvedAfterReveal"));
+      } else {
+        box.className = "solved";
+        add("strong", t("solved", clock(S.run.banked)));
+        const extra = [];
+        if (S.run.hints > 0) extra.push(t("hintsUsed", S.run.hints));
+        if (S.complete === "other") extra.push(t("solvedOther"));
+        if (extra.length) add("span", extra.join(" · "), "sub");
+      }
+    } else if (S.hint) {
+      add("strong", t("hintStep", S.hint.technique));
+      const body = S.hint.kind === "segment" ? t("hintSegment") : S.hint.kind === "remove" ? t("hintRemove") : S.hint.note;
+      if (body) add("span", ` ${body}`);
+      add("span", t("hintAgain"), "sub");
+    } else if (S.note) {
+      if (S.note[0] === "checkSome") box.className = "bad";
+      add(S.note[0] === "checkSome" ? "strong" : "span", t(...S.note));
+    } else {
+      add("span", t("idle"));
+    }
+    // The page does not move under a finger that is drawing; the stroke's end catches up.
+    if (stroke) return;
+    if (subject !== lastStatus && subject !== "" && subject !== "resetDone") box.scrollIntoView({ block: "nearest" });
+    lastStatus = subject;
+  }
+
+  function renderControls() {
+    const done = S.complete !== "";
+    el.undo.disabled = S.undo.length === 0;
+    el.redo.disabled = S.redo.length === 0;
+    el.reset.disabled = S.undo.length === 0 && !S.marks.some((v) => v !== NONE);
+    el.check.disabled = done;
+    el.hint.disabled = done;
+    el.solution.disabled = done;
+    el.hint.classList.toggle("armed", S.hint !== null);
+    el.tAutoX.setAttribute("aria-pressed", String(prefs.autoX));
+    el.tFlow.setAttribute("aria-pressed", String(prefs.flow));
+    el.tFlow.hidden = !P.hasFlow;
+    el.tPoints.setAttribute("aria-pressed", String(prefs.points));
+  }
+
+  function render() {
+    renderBoard();
+    renderControls();
+    renderStatus();
+    renderTimer();
+  }
+
+  /** Texts that depend on the language or on the puzzle. */
+  function renderTexts() {
+    const lang = prefs.lang;
+    document.documentElement.lang = lang;
+    document.title = t("title");
+    for (const b of el.lang.querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset.lang === lang));
+    el.lang.setAttribute("aria-label", t("language"));
+    el.variant.setAttribute("aria-label", t("variant"));
+    el.puzzle.setAttribute("aria-label", t("puzzle"));
+    el.svg.setAttribute("aria-label", t("board"));
+    el.timer.setAttribute("aria-label", t("timer"));
+    el.timer.title = t("timer");
+    for (const key of ["undo", "redo", "reset", "check", "hint", "solution"]) el[key].textContent = t(key);
+    el.tAutoX.textContent = t("autoX");
+    el.tAutoX.title = t("autoXTitle");
+    el.tFlow.textContent = t("flow");
+    el.tFlow.title = t("flowTitle");
+    el.tPoints.textContent = t("points");
+    el.tPoints.title = t("pointsTitle");
+
+    // Selectors: variants, and every sample grouped by variant.
+    el.variant.textContent = "";
+    el.puzzle.textContent = "";
+    for (const variant of DATA.variants) {
+      const opt = document.createElement("option");
+      opt.value = variant.id;
+      opt.textContent = variant.name[lang];
+      el.variant.append(opt);
+      const group = document.createElement("optgroup");
+      group.label = variant.name[lang];
+      for (const sample of variant.samples) {
+        const item = document.createElement("option");
+        item.value = sample.id;
+        item.textContent = sample.label;
+        group.append(item);
+      }
+      el.puzzle.append(group);
+    }
+    el.variant.value = P.sample.variantRef.id;
+    el.puzzle.value = P.sample.id;
+
+    el.rulesTitle.textContent = t("rules");
+    el.ruleList.textContent = "";
+    for (const sentence of P.sample.variantRef.rules[lang]) {
+      const li = document.createElement("li");
+      li.textContent = sentence;
+      el.ruleList.append(li);
+    }
+    el.rules.hidden = P.sample.variantRef.rules[lang].length === 0;
+
+    // Small print: sample id, free-form meta, and a warning for a bad solution.
+    el.meta.textContent = "";
+    const parts = [P.sample.id];
+    for (const [key, value] of Object.entries(P.sample.meta || {})) {
+      parts.push(`${key}: ${value !== null && typeof value === "object" ? JSON.stringify(value) : String(value)}`);
+    }
+    el.meta.append(parts.join(" · "));
+    if (P.sample.fault) {
+      const warn = document.createElement("div");
+      warn.className = "warn";
+      warn.textContent = `${t("badSolution")} (${P.sample.fault})`;
+      el.meta.append(warn);
+    }
+    if (DATA.notes.length) {
+      el.skipped.hidden = false;
+      el.skipped.querySelector("summary").textContent = t("skipped", DATA.notes.length);
+      el.skipped.querySelector("pre").textContent = DATA.notes.join("\n");
+    }
+  }
+
+  function relayout() {
+    L = computeLayout();
+    renderStatic();
+    render();
+  }
+
+  function selectSample(sample) {
+    if (S) stopTimer();
+    stroke = null;
+    P = buildPuzzle(sample);
+    if (sample.fault === undefined) sample.fault = puzzleFault(P, sample.solution);
+    S = newPlay();
+    D = derive();
+    renderTexts();
+    relayout();
+    try {
+      history.replaceState(null, "", `#${encodeURIComponent(sample.id)}`);
+    } catch {
+      // Some embeddings forbid touching the history; the page works without it.
+    }
+  }
+
+  // ------------------------------------------------------------------------
+  // Pointer input on the board.
+  // ------------------------------------------------------------------------
+
+  let stroke = null; // { id, x, y, cell, mode, dragging, before: Map(side -> mark) }
+
+  /** Board coordinates (origin at the top-left corner of the frame) of an event. */
+  function boardXY(ev) {
+    const rect = el.svg.getBoundingClientRect();
+    const k = rect.width > 0 ? L.width / rect.width : 1;
+    return [(ev.clientX - rect.left) * k - L.ox, (ev.clientY - rect.top) * k - L.oy];
+  }
+
+  /**
+   * The side nearest to a position: each cell is split by its diagonals and
+   * every triangle belongs to the side it touches. In strict mode (taps) the
+   * surroundings of the cell centre and of the corners belong to no side.
+   */
+  function sideAt(x, y, strict) {
+    const g = P.g;
+    const { n, cs } = L;
+    if (x < 0 || y < 0 || x >= n * cs || y >= n * cs) return -1;
+    const c = Math.floor(x / cs);
+    const r = Math.floor(y / cs);
+    const u = x / cs - c;
+    const v = y / cs - r;
+    const dist = [v, 1 - u, 1 - v, u];
+    let d = 0;
+    for (let k = 1; k < 4; k++) if (dist[k] < dist[d]) d = k;
+    const along = Math.abs((d % 2 === 0 ? u : v) - 0.5);
+    if (strict && (dist[d] > 0.4 || along > 0.38)) return -1;
+    return g.cellSides[g.cell(r, c)][d];
+  }
+
+  function onPointerDown(ev) {
+    if (stroke || !P || S.complete) return;
+    if (ev.pointerType === "mouse" && ev.button !== 0) {
+      if (ev.button === 2) {
+        // Right-click: x on the nearest side; a segment there gives way to it.
+        const [x, y] = boardXY(ev);
+        const s = sideAt(x, y, false);
+        if (s >= 0) act([[s, S.marks[s], S.marks[s] === CROSS ? NONE : CROSS]]);
+      }
+      return;
+    }
+    const [x, y] = boardXY(ev);
+    const { n, cs } = L;
+    const slack = cs * 0.4;
+    if (x < -slack || y < -slack || x > n * cs + slack || y > n * cs + slack) return;
+    ev.preventDefault();
+    try {
+      el.svg.setPointerCapture(ev.pointerId);
+    } catch {
+      // Capture is a convenience; the stroke works without it.
+    }
+    const c = clamp(Math.floor(x / cs), 0, n - 1);
+    const r = clamp(Math.floor(y / cs), 0, n - 1);
+    stroke = { id: ev.pointerId, x, y, cell: P.g.cell(r, c), mode: NONE, dragging: false, before: new Map() };
+  }
+
+  /** Moves the stroke towards a position, one neighbouring cell at a time. */
+  function advance(x, y) {
+    const g = P.g;
+    const { n, cs } = L;
+    if (!stroke.dragging) {
+      if (Math.hypot(x - stroke.x, y - stroke.y) < L.dragSlop) return false;
+      stroke.dragging = true;
+    }
+    x = clamp(x, 0, n * cs - 0.01);
+    y = clamp(y, 0, n * cs - 0.01);
+    // A step is taken once the pointer is clearly inside the next cell, so a
+    // wobble along a cell border does not leave the row or column.
+    const reach = 0.6;
+    let touched = false;
+    for (let guard = 0; guard < 4 * n; guard++) {
+      const dx = x / cs - (g.cellC(stroke.cell) + 0.5);
+      const dy = y / cs - (g.cellR(stroke.cell) + 0.5);
+      let d;
+      if (Math.abs(dx) >= Math.abs(dy)) {
+        if (Math.abs(dx) <= reach) break;
+        d = dx > 0 ? 1 : 3;
+      } else {
+        if (Math.abs(dy) <= reach) break;
+        d = dy > 0 ? 2 : 0;
+      }
+      const next = g.cellNb[stroke.cell][d];
+      if (next < 0) break;
+      const s = g.cellSides[stroke.cell][d];
+      // Walls and blocked cells refuse the step; the stroke carries on beyond them.
+      if (!P.dead[s]) {
+        // The first step decides: it erases if its segment was already there.
+        if (stroke.mode === NONE) stroke.mode = S.marks[s] === SEG ? CROSS : SEG;
+        const before = S.marks[s];
+        const after = stroke.mode === SEG ? SEG : before === SEG ? NONE : before;
+        if (after !== before) {
+          if (!stroke.before.has(s)) stroke.before.set(s, before);
+          S.marks[s] = after;
+          touched = true;
+        }
+      }
+      stroke.cell = next;
+    }
+    return touched;
+  }
+
+  function onPointerMove(ev) {
+    if (!stroke || ev.pointerId !== stroke.id) return;
+    const batch = typeof ev.getCoalescedEvents === "function" ? ev.getCoalescedEvents() : [];
+    let touched = false;
+    for (const one of batch.length ? batch : [ev]) {
+      const [x, y] = boardXY(one);
+      if (advance(x, y)) touched = true;
+    }
+    if (touched) {
+      startTimer();
+      refresh();
+    }
+  }
+
+  function endStroke(ev, cancelled) {
+    if (!stroke || ev.pointerId !== stroke.id) return;
+    const done = stroke;
+    stroke = null;
+    try {
+      el.svg.releasePointerCapture(ev.pointerId);
+    } catch {
+      // Already released.
+    }
+    if (done.dragging) {
+      // The whole stroke is one undo step.
+      record([...done.before].map(([s, before]) => [s, before, S.marks[s]]));
+      renderControls();
+      renderStatus();
+    } else if (!cancelled) {
+      // A tap: toggle x; on a segment, remove the segment.
+      const s = sideAt(done.x, done.y, true);
+      if (s >= 0) act([[s, S.marks[s], S.marks[s] === NONE ? CROSS : NONE]]);
+    }
+  }
+
+  // ------------------------------------------------------------------------
+  // Start.
+  // ------------------------------------------------------------------------
+
+  function showFatal(err) {
+    const box = document.getElementById("fatal");
+    const key = err && err.key ? err.key : "fatalShape";
+    box.querySelector("h1").textContent = `${TEXT.ja.fatalTitle} / ${TEXT.en.fatalTitle}`;
+    const body = document.getElementById("fatal-text");
+    for (const lang of ["ja", "en"]) {
+      const p = document.createElement("p");
+      p.lang = lang;
+      p.textContent = TEXT[lang][key];
+      body.append(p);
+    }
+    const detail = err && err.key ? err.detail : String(err && err.stack ? err.stack : err);
+    if (detail) {
+      const pre = box.querySelector("pre");
+      pre.hidden = false;
+      pre.textContent = detail;
+    }
+    document.getElementById("app").hidden = true;
+    box.hidden = false;
+  }
+
+  function boot() {
+    loadPrefs();
+    DATA = readSamples();
+
+    const id = (name) => document.getElementById(name);
+    Object.assign(el, {
+      app: id("app"),
+      variant: id("variant"),
+      puzzle: id("puzzle"),
+      lang: id("lang"),
+      rules: id("rules"),
+      rulesTitle: id("rules-title"),
+      ruleList: id("rule-list"),
+      wrap: id("board-wrap"),
+      svg: id("board"),
+      undo: id("undo"),
+      redo: id("redo"),
+      reset: id("reset"),
+      check: id("check"),
+      hint: id("hint"),
+      solution: id("solution"),
+      tAutoX: id("t-autox"),
+      tFlow: id("t-flow"),
+      tPoints: id("t-points"),
+      message: id("message"),
+      timer: id("timer"),
+      meta: id("meta"),
+      skipped: id("skipped"),
+    });
+    for (const name of ["bg", "grid", "blocked", "lakes", "hint", "bars", "frame", "x", "loop", "arrows", "points", "labels"]) {
+      layer[name] = id(`l-${name}`);
+    }
+    el.app.hidden = false;
+    el.rules.open = prefs.rules;
+
+    // Buttons.
+    el.undo.addEventListener("click", undo);
+    el.redo.addEventListener("click", redo);
+    el.reset.addEventListener("click", reset);
+    el.check.addEventListener("click", check);
+    el.hint.addEventListener("click", hint);
+    el.solution.addEventListener("click", askSolution);
+    const toggle = (button, key) =>
+      button.addEventListener("click", () => {
+        prefs[key] = !prefs[key];
+        savePrefs();
+        refreshView();
+      });
+    toggle(el.tAutoX, "autoX");
+    toggle(el.tFlow, "flow");
+    toggle(el.tPoints, "points");
+    el.lang.addEventListener("click", (ev) => {
+      const button = ev.target.closest("button[data-lang]");
+      if (!button || button.dataset.lang === prefs.lang) return;
+      prefs.lang = button.dataset.lang;
+      savePrefs();
+      renderTexts();
+      relayout();
+    });
+    el.rules.addEventListener("toggle", () => {
+      if (prefs.rules === el.rules.open) return;
+      prefs.rules = el.rules.open;
+      savePrefs();
+      relayout();
+    });
+    el.variant.addEventListener("change", () => {
+      const variant = DATA.variants.find((v) => v.id === el.variant.value);
+      if (variant) selectSample(variant.samples[0]);
+    });
+    el.puzzle.addEventListener("change", () => {
+      const sample = DATA.samples.find((s) => s.id === el.puzzle.value);
+      if (sample) selectSample(sample);
+    });
+
+    // Board.
+    el.svg.addEventListener("pointerdown", onPointerDown);
+    el.svg.addEventListener("pointermove", onPointerMove);
+    el.svg.addEventListener("pointerup", (ev) => endStroke(ev, false));
+    el.svg.addEventListener("pointercancel", (ev) => endStroke(ev, true));
+    el.svg.addEventListener("contextmenu", (ev) => ev.preventDefault());
+    // For browsers that ignore touch-action: a drag on the board never scrolls.
+    el.svg.addEventListener("touchmove", (ev) => ev.preventDefault(), { passive: false });
+
+    window.addEventListener("keydown", (ev) => {
+      if (!(ev.ctrlKey || ev.metaKey) || ev.altKey) return;
+      const key = ev.key.toLowerCase();
+      if (key === "z") {
+        ev.preventDefault();
+        if (ev.shiftKey) redo();
+        else undo();
+      } else if (key === "y" && ev.ctrlKey && !ev.shiftKey) {
+        ev.preventDefault();
+        redo();
+      }
+    });
+
+    let pending = 0;
+    const onResize = () => {
+      cancelAnimationFrame(pending);
+      pending = requestAnimationFrame(() => {
+        const next = computeLayout();
+        if (next.cs !== L.cs || next.width !== L.width || next.height !== L.height) relayout();
+      });
+    };
+    window.addEventListener("resize", onResize);
+    if (typeof ResizeObserver === "function") new ResizeObserver(onResize).observe(el.wrap);
+
+    let first = DATA.samples[0];
+    try {
+      const wanted = decodeURIComponent(location.hash.slice(1));
+      first = DATA.samples.find((s) => s.id === wanted) || first;
+    } catch {
+      // A malformed fragment selects nothing.
+    }
+    selectSample(first);
+
+    // A small read-only window for the automated checks.
+    window.loopPlayer = {
+      grid: makeGrid,
+      sample: () => P.sample.id,
+      samples: () => DATA.samples.map((s) => s.id),
+      marks: () => Array.from(S.marks),
+      view: () => {
+        const rect = el.svg.getBoundingClientRect();
+        const k = rect.width > 0 ? rect.width / L.width : 1;
+        return { n: L.n, cell: L.cs * k, left: rect.left + L.ox * k, top: rect.top + L.oy * k };
+      },
+      derived: () => ({
+        auto: Array.from(D.auto),
+        label: Array.from(D.label),
+        flow: Array.from(D.flow),
+        wrong: Array.from(D.wrong),
+        state: [...D.state],
+        tally: [...D.tally],
+      }),
+      run: () => ({ ...S.run, elapsed: elapsed(), complete: S.complete }),
+    };
+  }
+
+  /** After an assist was switched: same marks, new bookkeeping. */
+  function refreshView() {
+    D = derive();
+    if (S.hint) {
+      S.hint.marks = S.hint.marks.filter((mark) => !onBoard(mark));
+      if (S.hint.marks.length === 0) S.hint = null;
+    }
+    render();
+  }
+
+  try {
+    boot();
+  } catch (err) {
+    showFatal(err);
+  }
+})();
+</script>
+</body>
+</html>
