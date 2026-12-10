@@ -16,8 +16,8 @@ use lab_core::{CellId, Clue, Dir, Grid, Loop, Puzzle, Rng64, SideId};
 use lab_engine::{Mark, Rules, agnostic};
 use lab_frontier::{Board, LoopTable, sample_board};
 use lab_rate::{
-    Cap, EASY, LADDER, Outcome, PRESETS, Step, Technique, all_steps, closure, next_step, rating,
-    solvable, solvable_from, trace, trace_from,
+    Cap, EASY, LADDER, Outcome, PRESETS, Step, SubKind, Technique, Tier, all_steps, closure,
+    next_step, rating, solvable, solvable_from, trace, trace_from,
 };
 
 // ----- boards -----
@@ -1263,5 +1263,113 @@ fn a_loop_closed_too_early_is_a_contradiction() {
         .collect();
     for technique in [Technique::EarlyLoop, Technique::Junction] {
         assert_eq!(all_steps(&open, &lines, technique), Ok(Vec::new()));
+    }
+}
+
+// ----- display strings -----
+
+/// The colours of a region fix a difference, not two numbers: the two middle
+/// cells of the top row of an open 4x4 board, one light and one dark, are
+/// left through one line each by some loops and through two each by others.
+/// The explanation of "colour-count" must not promise more.
+#[test]
+fn colour_count_is_explained_as_a_difference() {
+    let n = 4;
+    let grid = Grid::new(n);
+    let (light, dark) = (grid.cell(0, 1), grid.cell(0, 2));
+    assert!(!grid.is_dark(light) && grid.is_dark(dark));
+    let out_of_light = [grid.v_side(0, 0), grid.h_side(0, 1)];
+    let out_of_dark = [grid.v_side(0, 2), grid.h_side(0, 2)];
+    let mut seen = Vec::new();
+    for lp in loops_of(n, &vec![false; n * n]) {
+        let leaving = (crossed(&lp, &out_of_dark), crossed(&lp, &out_of_light));
+        assert_eq!(leaving.0, leaving.1, "as many dark as light cells");
+        if !seen.contains(&leaving) {
+            seen.push(leaving);
+        }
+    }
+    seen.sort_unstable();
+    assert_eq!(seen, [(1, 1), (2, 2)]);
+    let text = Technique::ColourCount.explanation();
+    assert!(text.en.contains("how many more lines"), "{}", text.en);
+    assert!(text.ja.contains("何本多いか"), "{}", text.ja);
+}
+
+/// "flow" also puts a cross on a one-way side that could only be crossed
+/// against its direction, with nothing known about one of its end points;
+/// its explanation has to cover that.
+#[test]
+fn flow_is_explained_with_its_ledges() {
+    let n = 4;
+    let grid = Grid::new(n);
+    // Crossed westwards, this side would have a frame point on the inside.
+    let side = grid.v_side(0, 1);
+    assert!(grid.is_border_point(grid.side_left_point(side)));
+    assert!(!grid.is_border_point(grid.side_right_point(side)));
+    let mut puzzle = Puzzle::new(n, vec![false; n * n]);
+    puzzle.clues.push(Clue::OneWay {
+        side,
+        forward: false,
+    });
+    for lp in loops_of(n, &puzzle.blocked) {
+        assert_ne!(lp.forward()[side], Some(false));
+    }
+    let none = vec![Mark::Unknown; grid.n_sides()];
+    let steps = all_steps(&puzzle, &none, Technique::Flow).expect("the puzzle has solutions");
+    let step = steps
+        .iter()
+        .find(|step| step.marks.iter().any(|deduction| deduction.side == side))
+        .expect("flow decides the one-way side");
+    assert_eq!(step.kind, Some(SubKind::OneWay));
+    assert_eq!(step.marks.len(), 1);
+    assert_eq!(step.marks[0].mark, Mark::Cross);
+    let text = Technique::Flow.explanation();
+    assert!(
+        text.en
+            .contains("ledge that could only be crossed the wrong way")
+    );
+    assert!(
+        text.ja.contains("逆向きにしか通れない段差も×"),
+        "{}",
+        text.ja
+    );
+}
+
+/// Ids, serialized names and the words of the Japanese strings: one word per
+/// thing, as the sample page uses them.
+#[test]
+fn display_strings_keep_to_the_vocabulary() {
+    let mut japanese = Vec::new();
+    for entry in &LADDER {
+        let serialized = serde_json::to_value(entry.technique).expect("a technique serializes");
+        assert_eq!(serialized, entry.id);
+        assert_eq!(Technique::from_id(entry.id), Some(entry.technique));
+        assert_eq!(entry.technique.to_string(), entry.id);
+        japanese.push(entry.name.ja);
+        japanese.push(entry.explanation.ja);
+    }
+    for tier in Tier::ALL {
+        let serialized = serde_json::to_value(tier).expect("a tier serializes");
+        assert_eq!(serialized, tier.id());
+        japanese.push(tier.name().ja);
+    }
+    japanese.extend(PRESETS.iter().map(|preset| preset.name.ja));
+    // A line is 線, a cross ×, a cell マス, a grid point 交点, the loop 輪 and
+    // a one-way side 段差; other words for them would confuse the player.
+    let avoided = [
+        "セル",
+        "ループ",
+        "格子点",
+        "頂点",
+        "バツ",
+        "ばつ",
+        "一方通行",
+        "インサイド",
+        "アウトサイド",
+    ];
+    for text in japanese {
+        for word in avoided {
+            assert!(!text.contains(word), "{text} uses {word}");
+        }
     }
 }

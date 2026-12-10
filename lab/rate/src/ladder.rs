@@ -271,8 +271,8 @@ pub const LADDER: [Entry; Technique::COUNT] = [
             ja: "進む向き",
         },
         explanation: Text {
-            en: "The loop runs clockwise, so along a stretch that touches the frame or passes an arrow or a ledge the inside is on its right: a side between an inside point and an outside point is a line, a side between two points on the same side gets a cross.",
-            ja: "輪は時計回りなので、外枠に接する線や、矢印・段差を通る線は右手が内側になり、内側の交点と外側の交点にはさまれた辺は線、同じ側の交点どうしにはさまれた辺は×になります。",
+            en: "The loop runs clockwise, so along a stretch that touches the frame or passes an arrow or a ledge the inside is on its right: a side between an inside point and an outside point is a line, a side between two points on the same side gets a cross, and so does a ledge that could only be crossed the wrong way.",
+            ja: "輪は時計回りなので、外枠に接する線や、矢印・段差を通る線は右手が内側になり、内側の交点と外側の交点にはさまれた辺は線、同じ側の交点どうしにはさまれた辺は×、逆向きにしか通れない段差も×になります。",
         },
     },
     Entry {
@@ -362,8 +362,8 @@ pub const LADDER: [Entry; Technique::COUNT] = [
             ja: "市松の数え上げ",
         },
         explanation: Text {
-            en: "Colour the cells like a chessboard: the loop alternates between dark and light cells, so the numbers of dark and light cells in a region fix how many lines leave it from dark cells and how many from light cells.",
-            ja: "マスを市松模様に塗り分けると輪は濃いマスと薄いマスを交互に通るので、ある範囲の濃いマスと薄いマスの数から、濃いマスから外へ出る線と薄いマスから外へ出る線の本数が決まります。",
+            en: "Colour the cells like a chessboard: the loop alternates between dark and light cells, so the numbers of dark and light cells in a region fix how many more lines leave it from dark cells than from light cells.",
+            ja: "マスを市松模様に塗り分けると輪は濃いマスと薄いマスを交互に通るので、ある範囲の濃いマスと薄いマスの数の差から、濃いマスから外へ出る線が薄いマスから外へ出る線より何本多いかが決まります。",
         },
     },
     Entry {
