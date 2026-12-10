@@ -10,7 +10,7 @@
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use lab_core::{Loop, Puzzle, sub_seed};
+use lab_core::{Clue, Loop, Puzzle, sub_seed};
 use lab_engine::agnostic::{self, UNBOUNDED};
 use lab_engine::{Rules, is_unique};
 use lab_variants::{
@@ -98,6 +98,8 @@ pub struct Row {
     /// Exactly one solution, by the engine's search.
     pub unique: bool,
     pub clues: ClueStats,
+    /// Clues that give something away on their own; see [`giveaways`].
+    pub giveaways: usize,
     /// Sides that are not given by blocked cells, walls or arrows.
     pub open_sides: usize,
     /// How many of them the first propagation decides with the rules of the
@@ -112,6 +114,24 @@ pub struct Row {
     /// The what-ifs of that trace by depth: 0 to 1, 2, 3 to 4, 5 and more.
     pub what_ifs: [u32; 4],
     pub deepest: u32,
+}
+
+/// The number of clues that settle a side all by themselves: on the board
+/// with this clue alone, the first propagation of `rules` decides more sides
+/// than on the board without any clue. Walls and arrows are not counted: they
+/// are marks on the board to begin with.
+pub fn giveaways(puzzle: &Puzzle, rules: Rules) -> usize {
+    let mut alone = Puzzle::new(puzzle.n, puzzle.blocked.clone());
+    let bare = agnostic::trace(&alone, rules, None).first_pass;
+    puzzle
+        .clues
+        .iter()
+        .filter(|clue| !matches!(clue, Clue::Wall { .. } | Clue::Arrow { .. }))
+        .filter(|&clue| {
+            alone.clues = vec![clue.clone()];
+            agnostic::trace(&alone, rules, None).first_pass > bare
+        })
+        .count()
 }
 
 fn measure(
@@ -150,6 +170,7 @@ fn measure(
         millis: (made.millis * 1e3).round() / 1e3,
         unique: is_unique(puzzle),
         clues: clue_stats(puzzle, lp),
+        giveaways: giveaways(puzzle, easy),
         open_sides: deep.undecided_before,
         first_pass_easy: first.first_pass,
         first_pass_all: deep.first_pass,
@@ -319,9 +340,58 @@ mod tests {
             if row.config == "walls" {
                 assert_eq!(row.clues.total, row.clues.walls, "{name}");
             }
+            assert!(
+                row.giveaways <= row.clues.total - row.clues.walls - row.clues.arrows,
+                "{name}"
+            );
             exact_medium += usize::from(row.exact && row.target == "medium");
         }
         assert!(exact_medium > 0);
+    }
+
+    #[test]
+    fn giveaways_are_clues_that_decide_something_alone() {
+        use lab_core::Grid;
+        let grid = Grid::new(6);
+        let mut puzzle = Puzzle::new(6, vec![false; 36]);
+        puzzle.clues = vec![
+            // A wall is a mark, not a giveaway.
+            Clue::Wall {
+                side: grid.v_side(2, 2),
+            },
+            // A crossing in every row of a grid line: every side of it is
+            // decided.
+            Clue::LineCount {
+                vertical: true,
+                index: 3,
+                n: 6,
+            },
+            // Two crossings somewhere on a line of six sides decide nothing.
+            Clue::LineCount {
+                vertical: false,
+                index: 3,
+                n: 2,
+            },
+            // A point with no crossing decides its four sides, one with two
+            // crossings decides nothing.
+            Clue::Post {
+                point: grid.point(3, 3),
+                n: 0,
+            },
+            Clue::Post {
+                point: grid.point(4, 4),
+                n: 2,
+            },
+        ];
+        // Every clue of the example can be satisfied on its own.
+        for clue in &puzzle.clues {
+            let mut alone = Puzzle::new(6, vec![false; 36]);
+            alone.clues = vec![clue.clone()];
+            assert_eq!(lab_engine::solve(&alone, 1).loops.len(), 1, "{clue:?}");
+        }
+        assert_eq!(giveaways(&puzzle, Rules::BASIC), 2);
+        puzzle.clues.truncate(1);
+        assert_eq!(giveaways(&puzzle, Rules::BASIC), 0);
     }
 
     #[test]

@@ -182,7 +182,7 @@ fn section(out: &mut String, n: usize, holes: usize, rows: &[&Row]) {
     // What the puzzles look like and what they ask for.
     let _ = writeln!(
         out,
-        "The puzzles of exactly the wanted tier (medians). *first pass*: share of the undecided sides that the first propagation settles, with the rules of the easy tier and with all rules. *what-ifs*: single assumptions that have to be refuted after that, with all rules; *deep* ones need more than one round. *depth*: the puzzles by the deepest what-if they need.\n"
+        "The puzzles of exactly the wanted tier (medians). *giveaways*: clues other than walls and arrows that settle a side all by themselves. *first pass*: share of the undecided sides that the first propagation settles, with the rules of the easy tier and with all rules. *what-ifs*: single assumptions that have to be refuted after that, with all rules; *deep* ones need more than one round. *depth*: the puzzles by the deepest what-if they need.\n"
     );
     let mut body = Vec::new();
     for &config in &configs {
@@ -207,6 +207,7 @@ fn section(out: &mut String, n: usize, holes: usize, rows: &[&Row]) {
                 exact.len().to_string(),
                 show(median_of(&exact, |r| r.clues.total as f64)),
                 clue_mix(&exact),
+                show(median_of(&exact, |r| r.giveaways as f64)),
                 share(|r| r.first_pass_easy),
                 share(|r| r.first_pass_all),
                 show(median_of(&exact, |r| {
@@ -227,6 +228,7 @@ fn section(out: &mut String, n: usize, holes: usize, rows: &[&Row]) {
             "puzzles",
             "clues",
             "of which",
+            "giveaways",
             "first pass (easy rules)",
             "first pass (all rules)",
             "what-ifs",
