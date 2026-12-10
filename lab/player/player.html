@@ -1658,7 +1658,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
         line("", x1 + tx * pad, y1 + ty * pad, x1 + tx * (cs - pad), y1 + ty * (cs - pad), ` stroke-width="${q(ledgeW)}"`) +
         `<path d="${d}"/></g>`;
     }
-    for (const w of P.walls) bars += sideLine("wall", w.side, ` stroke-width="${q(L.wallW)}"`);
+    for (const w of P.walls) bars += sideLine("clue wall", w.side, ` data-clue="${w.clue}" stroke-width="${q(L.wallW)}"`);
     layer.bars.innerHTML = bars;
 
     // Frame, line-count ticks, clockwise marks.
@@ -1762,7 +1762,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
         const v = g.isV(s);
         const w = v ? thick : long;
         const h = v ? long : thick;
-        hints += `<rect class="hint" x="${q(sideMidX(s) - w / 2)}" y="${q(sideMidY(s) - h / 2)}" width="${q(w)}" height="${q(h)}" rx="${q(thick / 2)}" stroke-width="1.5"/>`;
+        hints += `<rect class="hint" data-side="${s}" x="${q(sideMidX(s) - w / 2)}" y="${q(sideMidY(s) - h / 2)}" width="${q(w)}" height="${q(h)}" rx="${q(thick / 2)}" stroke-width="1.5"/>`;
       }
     }
     layer.hint.innerHTML = hints;
@@ -2333,7 +2333,14 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       view: () => {
         const rect = el.svg.getBoundingClientRect();
         const k = rect.width > 0 ? rect.width / L.width : 1;
-        return { n: L.n, cell: L.cs * k, left: rect.left + L.ox * k, top: rect.top + L.oy * k };
+        return {
+          n: L.n,
+          cell: L.cs * k,
+          left: rect.left + L.ox * k,
+          top: rect.top + L.oy * k,
+          loop: L.loopW * k,
+          post: L.postR * k,
+        };
       },
       derived: () => ({
         auto: Array.from(D.auto),
