@@ -6,9 +6,9 @@ use lab_engine::agnostic::solvable_within;
 use lab_engine::{Rules, is_unique};
 use lab_frontier::{Board, LoopTable, sample_board};
 use lab_variants::{
-    Cap, Draft, LakeOptions, OneWayOrder, OneWayProfile, Options, PostBias, Tier, VariantId,
-    anchored_points, cap_unique, chain, clue_stats, cut_lakes, draft, reduce, stroke_count,
-    thin_to,
+    Cap, Draft, LakeOptions, OneWayOrder, OneWayProfile, Options, PostBias, TUTORIAL_CROSSINGS,
+    Tier, VariantId, anchored_points, cap_unique, chain, clue_stats, cut_lakes, draft, reduce,
+    show_crossings, stroke_count, thin_to,
 };
 
 /// Every variant with every setting of its knobs.
@@ -462,4 +462,102 @@ fn thin_to_reports_the_real_tier() {
         }
     }
     assert!(exact_hard > 0, "no hard puzzle at all");
+}
+
+/// The side a wall, a one-way mark or an arrow sits on.
+fn clue_side(grid: Grid, clue: &Clue) -> usize {
+    match clue {
+        Clue::Wall { side } | Clue::OneWay { side, .. } => *side,
+        Clue::Arrow { cell, dir } => grid.cell_side(*cell, *dir).expect("an arrow across a side"),
+        other => panic!("no side: {other:?}"),
+    }
+}
+
+#[test]
+fn shown_crossings_are_true_and_sit_on_free_sides() {
+    for lp in boards(&[(6, 0), (6, 2), (8, 2)], 3) {
+        let grid = lp.grid();
+        let anchored = anchored_points(&lp);
+        let (mut d, order) = draft_of(VariantId::OneWay, &lp, &Options::default(), 17);
+        let mut cap = Tier::Medium.cap(VariantId::OneWay);
+        reduce(&mut d, &order, cap.as_mut());
+        let before = d.puzzle();
+        let taken: Vec<usize> = before.clues.iter().map(|c| clue_side(grid, c)).collect();
+        for count in [0, 1, 3, 1000] {
+            let mut puzzle = before.clone();
+            let added = show_crossings(&mut puzzle, &lp, count, &mut Rng64::new(3));
+            assert_eq!(puzzle.clues.len(), before.clues.len() + added);
+            assert_eq!(puzzle.clues[..before.clues.len()], before.clues[..]);
+            assert!(lp.satisfies_all(&puzzle));
+            let mut sides = Vec::new();
+            for clue in &puzzle.clues[before.clues.len()..] {
+                let Clue::OneWay { side, .. } = clue else {
+                    panic!("not a one-way mark: {clue:?}");
+                };
+                let (p, q) = grid.side_points(*side);
+                assert!(lp.lines[*side], "side {side} is not crossed");
+                assert!(
+                    !anchored[p] && !anchored[q],
+                    "side {side} has a fixed direction"
+                );
+                assert!(!taken.contains(side), "side {side} had a clue");
+                assert!(!sides.contains(side), "side {side} twice");
+                sides.push(*side);
+            }
+            // Every free crossed side is taken before the function gives up.
+            let free = (0..grid.n_sides())
+                .filter(|&side| {
+                    let (p, q) = grid.side_points(side);
+                    lp.lines[side] && !anchored[p] && !anchored[q] && !taken.contains(&side)
+                })
+                .count();
+            assert_eq!(added, count.min(free));
+            let mut again = before.clone();
+            show_crossings(&mut again, &lp, count, &mut Rng64::new(3));
+            assert_eq!(puzzle, again, "not deterministic");
+        }
+    }
+}
+
+#[test]
+fn the_one_way_tutorial_has_one_way_sides_of_both_kinds() {
+    let opts = Options {
+        oneway_profile: OneWayProfile::Tutorial,
+        ..Options::default()
+    };
+    let (mut arrows, mut walls, mut live, mut dead) = (0, 0, 0, 0);
+    for (b, lp) in boards(&[(6, 0), (6, 2), (8, 0)], 4).iter().enumerate() {
+        let grid = lp.grid();
+        let mut caps = tier_caps(VariantId::OneWay);
+        let made = thin_to(VariantId::OneWay, lp, &opts, &mut caps, 0, b as u64, 1);
+        assert!(made.exact, "the easy tier is always exact");
+        assert!(lp.satisfies_all(&made.puzzle));
+        assert!(is_unique(&made.puzzle));
+        // No side carries two clues.
+        let mut sides: Vec<usize> = made
+            .puzzle
+            .clues
+            .iter()
+            .map(|c| clue_side(grid, c))
+            .collect();
+        sides.sort_unstable();
+        assert!(
+            sides.windows(2).all(|w| w[0] != w[1]),
+            "a side with two clues"
+        );
+        let stats = clue_stats(&made.puzzle, lp);
+        assert!(stats.one_way_live >= TUTORIAL_CROSSINGS, "{stats:?}");
+        arrows += stats.arrows;
+        walls += stats.walls;
+        live += stats.one_way_live;
+        dead += stats.one_way_dead;
+    }
+    // One-way sides are most of the clues, crossed and uncrossed ones; arrows
+    // and walls fill the gaps. A single board may lack any of the kinds but the
+    // crossed sides put on show.
+    assert!(arrows > 0 && walls > 0 && dead > live);
+    assert!(
+        live + dead > arrows + walls,
+        "{live} + {dead} one-way sides, {arrows} arrows, {walls} walls"
+    );
 }

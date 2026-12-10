@@ -11,7 +11,11 @@ use lab_engine::Rules;
 use lab_engine::agnostic::solvable_within;
 
 use crate::slots::{Draft, reduce};
-use crate::variant::VariantId;
+use crate::variant::{OneWayProfile, VariantId, show_crossings};
+
+/// The number of crossed one-way sides [`thin_to`] puts on show in a puzzle of
+/// the one-way tutorial profile.
+pub const TUTORIAL_CROSSINGS: usize = 2;
 
 /// A cap: accepts the puzzles that are still solvable with the reasoning it
 /// stands for. It must accept every puzzle that has the same solution and
@@ -155,6 +159,10 @@ pub struct Thinned {
 /// beyond the second tier: a puzzle that is minimal for one cap is usually
 /// minimal for all of them. Starting each tier from the full draft does.
 ///
+/// A puzzle of the one-way tutorial profile gets [`TUTORIAL_CROSSINGS`] crossed
+/// one-way sides for show after the thinning (see [`show_crossings`]); its
+/// tier is measured with them.
+///
 /// # Panics
 /// If `max_attempts` is zero or `target` is out of range.
 pub fn thin_to(
@@ -175,7 +183,10 @@ pub fn thin_to(
         let mut rng = lab_core::Rng64::new(lab_core::sub_seed(seed, u64::from(attempt)));
         let (mut draft, order) = crate::variant::draft(variant, lp, opts, &mut rng);
         reduce(&mut draft, &order, caps[target].as_mut());
-        let puzzle = draft.puzzle();
+        let mut puzzle = draft.puzzle();
+        if variant == VariantId::OneWay && opts.oneway_profile == OneWayProfile::Tutorial {
+            show_crossings(&mut puzzle, lp, TUTORIAL_CROSSINGS, &mut rng);
+        }
         let tier = (0..target)
             .find(|&lower| caps[lower](&puzzle))
             .unwrap_or(target);

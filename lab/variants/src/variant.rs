@@ -4,7 +4,7 @@
 use std::fmt;
 use std::str::FromStr;
 
-use lab_core::{Clue, Dir, Grid, Loop, PointId, Rng64, SideId};
+use lab_core::{Clue, Dir, Grid, Loop, PointId, Puzzle, Rng64, SideId};
 use serde::Serialize;
 
 use crate::lakes::{LakeOptions, cut_lakes};
@@ -77,13 +77,25 @@ pub enum PostBias {
     DropThrees,
 }
 
-/// What a side crossed by the loop may show in the one-way variant.
+/// The clue mix of the one-way variant.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum OneWayProfile {
-    /// Arrows first ("the loop leaves this cell here"), weakening to one-way
-    /// sides. For first puzzles.
+    /// For first puzzles: one-way sides instead of walls, with arrows ("the loop
+    /// leaves this cell here") where the one-way sides alone are not enough.
+    ///
+    /// Every side starts with a one-way mark, the sides the loop does not
+    /// cross in a random direction, and every crossed side has an arrow on top.
+    /// The arrows are removed first, so one survives only where the one-way
+    /// sides cannot replace it; then the one-way sides are thinned. A wall
+    /// stands only where a one-way mark would say nothing (see
+    /// [`anchored_points`]). `dead_percent` and `oneway_order` are not used.
+    ///
+    /// Under a cap without what-ifs hardly any crossed one-way side survives
+    /// the thinning: the frame already tells the direction of travel almost
+    /// everywhere, so such a mark is rarely needed. [`show_crossings`] puts a
+    /// few back for show.
     Tutorial,
-    /// One-way sides only.
+    /// Walls and one-way sides.
     Standard,
 }
 
@@ -127,7 +139,8 @@ impl Default for Options {
 /// visit the slots.
 ///
 /// With every slot at its strongest option each side the loop does not cross
-/// is a wall, so the puzzle is solved by "a cell with two exits uses both".
+/// is a wall, so the puzzle is solved by "a cell with two exits uses both". The
+/// one-way tutorial profile has an arrow on every crossed side instead.
 pub fn draft(
     variant: VariantId,
     lp: &Loop,
@@ -171,6 +184,8 @@ pub fn draft(
         VariantId::OneWay => {
             let anchored = anchored_points(lp);
             let forward = lp.forward();
+            let tutorial = opts.oneway_profile == OneWayProfile::Tutorial;
+            let mut arrow_slots = Vec::new();
             let mut used_slots = Vec::new();
             let mut unused_slots = Vec::new();
             for side in open_sides(lp) {
@@ -181,20 +196,26 @@ pub fn draft(
                 let fixed = anchored[p] || anchored[q];
                 match forward[side] {
                     Some(fwd) => {
-                        let one_way = Clue::OneWay { side, forward: fwd };
-                        let arrow = arrow_across(grid, side, fwd);
-                        let slot = match (opts.oneway_profile, fixed) {
-                            (OneWayProfile::Tutorial, false) => Slot::chain([arrow, one_way]),
-                            (OneWayProfile::Tutorial, true) => Slot::chain([arrow]),
-                            (OneWayProfile::Standard, false) => Slot::chain([one_way]),
-                            (OneWayProfile::Standard, true) => continue,
-                        };
-                        used_slots.push(b.push(slot));
+                        if tutorial {
+                            let arrow = arrow_across(grid, side, fwd);
+                            arrow_slots.push(b.push(Slot::chain([arrow])));
+                        }
+                        if !fixed {
+                            let one_way = Clue::OneWay { side, forward: fwd };
+                            used_slots.push(b.push(Slot::chain([one_way])));
+                        }
                     }
                     None => {
                         let wall = Clue::Wall { side };
-                        let keep = !fixed && rng.chance(u64::from(opts.dead_percent), 100);
-                        let slot = if keep {
+                        let slot = if fixed {
+                            Slot::chain([wall])
+                        } else if tutorial {
+                            let first = rng.chance(1, 2);
+                            Slot::chain([Clue::OneWay {
+                                side,
+                                forward: first,
+                            }])
+                        } else if rng.chance(u64::from(opts.dead_percent), 100) {
                             let first = rng.chance(1, 2);
                             Slot::with_levels([
                                 (0, wall),
@@ -220,15 +241,20 @@ pub fn draft(
                     }
                 }
             }
-            match opts.oneway_order {
-                OneWayOrder::Random => b.then([unused_slots, used_slots].concat(), rng),
-                OneWayOrder::UnusedFirst => {
-                    b.then(unused_slots, rng);
-                    b.then(used_slots, rng);
-                }
-                OneWayOrder::UsedFirst => {
-                    b.then(used_slots, rng);
-                    b.then(unused_slots, rng);
+            if tutorial {
+                b.then(arrow_slots, rng);
+                b.then([unused_slots, used_slots].concat(), rng);
+            } else {
+                match opts.oneway_order {
+                    OneWayOrder::Random => b.then([unused_slots, used_slots].concat(), rng),
+                    OneWayOrder::UnusedFirst => {
+                        b.then(unused_slots, rng);
+                        b.then(used_slots, rng);
+                    }
+                    OneWayOrder::UsedFirst => {
+                        b.then(used_slots, rng);
+                        b.then(unused_slots, rng);
+                    }
                 }
             }
         }
@@ -259,6 +285,46 @@ pub fn draft(
         }
     }
     (Draft::new(lp.n, lp.blocked.clone(), b.slots), b.order)
+}
+
+/// Adds one-way marks to up to `count` sides the loop crosses and returns how
+/// many it added. The sides are drawn at random from those that carry no clue
+/// yet and whose direction is not fixed in advance (see [`anchored_points`]).
+///
+/// The marks are true, so the puzzle keeps its solution and gets no harder.
+/// They may well be redundant: a first puzzle shows them so that the solver
+/// meets a one-way side that is crossed, not only ones that turn out to be
+/// walls.
+pub fn show_crossings(puzzle: &mut Puzzle, lp: &Loop, count: usize, rng: &mut Rng64) -> usize {
+    let grid = lp.grid();
+    let anchored = anchored_points(lp);
+    let forward = lp.forward();
+    let mut taken = vec![false; grid.n_sides()];
+    for clue in &puzzle.clues {
+        match clue {
+            Clue::Wall { side } | Clue::OneWay { side, .. } => taken[*side] = true,
+            Clue::Arrow { cell, dir } => {
+                if let Some(side) = grid.cell_side(*cell, *dir) {
+                    taken[side] = true;
+                }
+            }
+            _ => {}
+        }
+    }
+    let mut free: Vec<(SideId, bool)> = open_sides(lp)
+        .filter(|&side| {
+            let (p, q) = grid.side_points(side);
+            !taken[side] && !anchored[p] && !anchored[q]
+        })
+        .filter_map(|side| forward[side].map(|fwd| (side, fwd)))
+        .collect();
+    rng.shuffle(&mut free);
+    free.truncate(count);
+    free.sort_unstable();
+    for &(side, forward) in &free {
+        puzzle.clues.push(Clue::OneWay { side, forward });
+    }
+    free.len()
 }
 
 #[derive(Default)]

@@ -311,7 +311,6 @@ mod tests {
                 tier: Tier::Easy,
                 tag: "6-easy",
                 label: "6×6 Easy",
-                tutorial: true,
             },
             Entry {
                 n: 6,
@@ -319,7 +318,6 @@ mod tests {
                 tier: Tier::Medium,
                 tag: "6-medium",
                 label: "6×6 Medium",
-                tutorial: false,
             },
         ];
         let search = Search {

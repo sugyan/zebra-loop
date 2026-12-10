@@ -21,11 +21,14 @@ mod stats;
 mod text;
 mod variant;
 
-pub use chain::{Cap, Stage, Thinned, Tier, cap_agnostic, cap_unique, chain, thin_to};
+pub use chain::{
+    Cap, Stage, TUTORIAL_CROSSINGS, Thinned, Tier, cap_agnostic, cap_unique, chain, thin_to,
+};
 pub use lakes::{LakeOptions, cut_lakes, stroke_count};
 pub use slots::{Draft, Slot, SlotOption, reduce};
 pub use stats::{ClueStats, clue_stats};
 pub use text::{RuleText, rule_text};
 pub use variant::{
     OneWayOrder, OneWayProfile, Options, PostBias, VariantId, anchored_points, draft, post_number,
+    show_crossings,
 };

@@ -20,8 +20,6 @@ pub struct Entry {
     /// The last part of the sample id.
     pub tag: &'static str,
     pub label: &'static str,
-    /// The first puzzle of a variant: the one-way variant shows arrows here.
-    pub tutorial: bool,
 }
 
 /// The samples of every variant.
@@ -32,7 +30,6 @@ pub const PLAN: [Entry; 6] = [
         tier: Tier::Easy,
         tag: "6-tutorial",
         label: "6×6 Tutorial",
-        tutorial: true,
     },
     Entry {
         n: 8,
@@ -40,7 +37,6 @@ pub const PLAN: [Entry; 6] = [
         tier: Tier::Easy,
         tag: "8-easy",
         label: "8×8 Easy",
-        tutorial: false,
     },
     Entry {
         n: 8,
@@ -48,7 +44,6 @@ pub const PLAN: [Entry; 6] = [
         tier: Tier::Medium,
         tag: "8-medium",
         label: "8×8 Medium",
-        tutorial: false,
     },
     Entry {
         n: 8,
@@ -56,7 +51,6 @@ pub const PLAN: [Entry; 6] = [
         tier: Tier::Hard,
         tag: "8-hard",
         label: "8×8 Hard",
-        tutorial: false,
     },
     Entry {
         n: 10,
@@ -64,7 +58,6 @@ pub const PLAN: [Entry; 6] = [
         tier: Tier::Hard,
         tag: "10-hard",
         label: "10×10 Hard",
-        tutorial: false,
     },
     Entry {
         n: 8,
@@ -72,7 +65,6 @@ pub const PLAN: [Entry; 6] = [
         tier: Tier::Medium,
         tag: "8-medium-blocks",
         label: "8×8 Medium, 2 blocks",
-        tutorial: false,
     },
 ];
 
@@ -163,9 +155,11 @@ pub fn describe(stats: &ClueStats) -> String {
     }
 }
 
+/// The one-way variant's easy puzzles use its tutorial profile: without
+/// what-ifs the standard profile gives puzzles that are mostly walls.
 fn options_for(variant: VariantId, entry: &Entry) -> Options {
     let mut opts = Options::default();
-    if variant == VariantId::OneWay && entry.tutorial {
+    if variant == VariantId::OneWay && entry.tier == Tier::Easy {
         opts.oneway_profile = OneWayProfile::Tutorial;
     }
     opts
