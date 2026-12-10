@@ -300,6 +300,7 @@ fn check_techniques(puzzle: &Puzzle, marks: &[Mark], solutions: &[&Loop], fired:
 
 fn check_step(puzzle: &Puzzle, marks: &[Mark], known: &[Mark], step: &Step, agreeing: &[&&Loop]) {
     assert!(!step.marks.is_empty(), "{step:?}");
+    check_form(puzzle, step);
     for deduction in &step.marks {
         assert_eq!(
             known[deduction.side],
@@ -319,6 +320,73 @@ fn check_step(puzzle: &Puzzle, marks: &[Mark], known: &[Mark], step: &Step, agre
             );
         }
     }
+}
+
+/// The form of a step: marks on different sides in ascending order, a focus
+/// of ascending lists of things the puzzle has, a depth exactly for a
+/// what-if, and a sub-kind exactly where the technique has kinds.
+fn check_form(puzzle: &Puzzle, step: &Step) {
+    let grid = puzzle.grid();
+    let ascending = |list: &[usize], limit: usize| {
+        list.windows(2).all(|pair| pair[0] < pair[1]) && list.iter().all(|&item| item < limit)
+    };
+    let sides: Vec<SideId> = step.marks.iter().map(|deduction| deduction.side).collect();
+    assert!(ascending(&sides, grid.n_sides()), "{step:?}");
+    assert!(
+        step.marks.iter().all(|d| d.mark != Mark::Unknown),
+        "{step:?}"
+    );
+    let focus = &step.focus;
+    assert!(ascending(&focus.cells, grid.n_cells()), "{step:?}");
+    assert!(ascending(&focus.points, grid.n_points()), "{step:?}");
+    assert!(ascending(&focus.sides, grid.n_sides()), "{step:?}");
+    assert!(ascending(&focus.clues, puzzle.clues.len()), "{step:?}");
+    let shown = focus.cells.len() + focus.points.len() + focus.sides.len() + focus.clues.len();
+    assert!(shown > 0, "{step:?}");
+    match step.technique.what_if_depth() {
+        Some(bound) => {
+            let depth = step.depth.expect("a what-if has a depth");
+            assert!(depth <= bound, "{step:?}");
+            // One assumed side, and the mark it turns out to have.
+            assert_eq!(focus.sides, sides, "{step:?}");
+            assert_eq!(sides.len(), 1, "{step:?}");
+        }
+        None => assert_eq!(step.depth, None, "{step:?}"),
+    }
+    let fits = match (step.technique, step.kind) {
+        (Technique::Count, Some(kind)) => {
+            assert_eq!(focus.clues.len(), 1, "{step:?}");
+            matches!(
+                (kind, &puzzle.clues[focus.clues[0]]),
+                (SubKind::Wall, Clue::Wall { .. })
+                    | (SubKind::Post, Clue::Post { .. })
+                    | (SubKind::Arrow, Clue::Arrow { .. })
+                    | (SubKind::Count, Clue::Count { .. })
+                    | (SubKind::LineCount, Clue::LineCount { .. })
+                    | (
+                        SubKind::LakeOutline | SubKind::LakeInterior,
+                        Clue::Lake { .. }
+                    )
+            )
+        }
+        (Technique::Flow | Technique::InsideOutside | Technique::CornerAudit, Some(kind)) => {
+            matches!(kind, SubKind::Bank | SubKind::OneWay)
+        }
+        (Technique::ColourCount, Some(kind)) => matches!(
+            kind,
+            SubKind::Rectangle | SubKind::Band | SubKind::Lake | SubKind::Cut
+        ),
+        (
+            Technique::Count
+            | Technique::Flow
+            | Technique::InsideOutside
+            | Technique::CornerAudit
+            | Technique::ColourCount,
+            None,
+        ) => false,
+        (_, kind) => kind.is_none(),
+    };
+    assert!(fits, "{step:?}");
 }
 
 fn json(puzzle: &Puzzle) -> String {
@@ -555,6 +623,15 @@ fn check_consistency(puzzle: &Puzzle, solutions: &[&Loop], rng: &mut Rng64, rand
         }
         for step in &result.steps {
             assert!(cap.contains(step.technique), "{cap:?} on {}", context());
+            check_form(puzzle, step);
+            // A what-if belongs to the lowest technique of the cap that looks
+            // as deep as it is.
+            if let Some(depth) = step.depth {
+                let owner = cap
+                    .techniques()
+                    .find(|t| t.what_if_depth().is_some_and(|bound| bound >= depth));
+                assert_eq!(owner, Some(step.technique), "{cap:?} on {}", context());
+            }
         }
         if index < LADDER.len() {
             assert!(
