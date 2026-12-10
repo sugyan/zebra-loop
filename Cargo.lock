@@ -62,6 +62,7 @@ dependencies = [
  "lab-engine",
  "lab-frontier",
  "serde",
+ "serde_json",
 ]
 
 [[package]]

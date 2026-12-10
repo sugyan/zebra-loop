@@ -5,15 +5,14 @@ use std::fmt;
 use std::str::FromStr;
 
 use lab_core::{Clue, Dir, Grid, Loop, PointId, Puzzle, Rng64, SideId};
-use serde::Serialize;
+use serde::{Serialize, Serializer};
 
 use crate::lakes::{LakeOptions, cut_lakes};
 use crate::slots::{Draft, Slot};
 
 /// A rule variant under study. Blocked cells belong to the board in every
 /// variant; walls are available to all of them.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize)]
-#[serde(rename_all = "kebab-case")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum VariantId {
     /// Walls only: the control.
     Walls,
@@ -51,6 +50,14 @@ impl VariantId {
 impl fmt::Display for VariantId {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.id())
+    }
+}
+
+/// A variant is written as its [`VariantId::id`], which is also what
+/// [`FromStr`] reads.
+impl Serialize for VariantId {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.id())
     }
 }
 
@@ -441,8 +448,13 @@ mod tests {
         for v in VariantId::ALL {
             assert_eq!(v.id().parse::<VariantId>(), Ok(v));
             assert_eq!(v.to_string(), v.id());
+            assert_eq!(
+                serde_json::to_string(&v).unwrap(),
+                format!("\"{}\"", v.id())
+            );
         }
         assert!("rivers".parse::<VariantId>().is_err());
+        assert!("one-way".parse::<VariantId>().is_err());
     }
 
     #[test]
