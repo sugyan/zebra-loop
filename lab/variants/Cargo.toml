@@ -5,9 +5,15 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
+description = "Rule lab: clue derivation and capped clue removal for the rule variants under study."
 
 [lints]
 workspace = true
 
 [dependencies]
 lab-core.workspace = true
+lab-engine.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+lab-frontier.workspace = true

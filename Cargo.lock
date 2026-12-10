@@ -28,6 +28,7 @@ name = "lab-engine"
 version = "0.0.0"
 dependencies = [
  "lab-core",
+ "lab-frontier",
 ]
 
 [[package]]
@@ -49,6 +50,9 @@ name = "lab-variants"
 version = "0.0.0"
 dependencies = [
  "lab-core",
+ "lab-engine",
+ "lab-frontier",
+ "serde",
 ]
 
 [[package]]

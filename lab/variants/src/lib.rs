@@ -1,1 +1,30 @@
 //! Per-variant clue derivation and clue removal.
+//!
+//! For every rule variant under study this crate turns a solved board into
+//! puzzles:
+//!
+//! 1. [`draft`] lists every clue the variant could show on the board as
+//!    [`Slot`]s, each with alternatives from strong to weak, and gives the order
+//!    in which they are tried for removal.
+//! 2. [`reduce`] weakens the slots for as long as a cap (a solvability
+//!    predicate) accepts the puzzle; [`chain`] does so for a list of caps, from
+//!    the easiest tier to the bare unique solution.
+//!
+//! [`clue_stats`] counts what is left and [`rule_text`] has the sentences a
+//! player reads.
+
+mod chain;
+mod lakes;
+mod slots;
+mod stats;
+mod text;
+mod variant;
+
+pub use chain::{Cap, Stage, Tier, cap_agnostic, cap_unique, chain};
+pub use lakes::{LakeOptions, cut_lakes, stroke_count};
+pub use slots::{Draft, Slot, SlotOption, reduce};
+pub use stats::{ClueStats, clue_stats};
+pub use text::{RuleText, rule_text};
+pub use variant::{
+    OneWayOrder, OneWayProfile, Options, PostBias, VariantId, anchored_points, draft, post_number,
+};
