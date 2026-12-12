@@ -40,6 +40,9 @@ fn show(value: Option<f64>) -> String {
     value.map_or_else(|| "–".into(), plain)
 }
 
+/// A share in whole percent, or a dash for a share of nothing. An exact half
+/// goes to the even neighbour, as it does wherever a number is printed with
+/// fewer digits than it has: 1 of 200 is 0%, 3 of 200 and 5 of 200 are 2%.
 fn percent(part: usize, whole: usize) -> String {
     if whole == 0 {
         "–".into()
@@ -135,25 +138,33 @@ fn boards_of(rows: &[&Row]) -> Vec<u64> {
     boards
 }
 
-/// How many of the boards give a puzzle of exactly each of the first three
-/// tiers of the scale with one configuration; `None` if the configuration
-/// does not aim at all three.
-fn three_tiers(scale: Scale, rows: &[&Row], config: &str) -> Option<usize> {
+/// The share of the boards that give a puzzle of exactly each of the first
+/// three tiers of the scale with one configuration, as its part and its
+/// whole. The whole is the boards on which the configuration was measured at
+/// all three tiers, which need not be every board of the rows: the rows of
+/// two runs may cover different boards. `None` if there is no such board.
+fn three_tiers(scale: Scale, rows: &[&Row], config: &str) -> Option<(usize, usize)> {
     let three = &scale.tiers()[..3];
-    let reached = |board: u64, target: &str| {
-        rows.iter()
-            .any(|r| r.board == board && r.config == config && r.target == target && r.exact)
-    };
-    let aims = |target: &str| {
-        rows.iter()
-            .any(|r| r.config == config && r.target == target)
-    };
-    three.iter().all(|&target| aims(target)).then(|| {
-        boards_of(rows)
-            .into_iter()
-            .filter(|&board| three.iter().all(|&target| reached(board, target)))
-            .count()
-    })
+    let mine: Vec<&Row> = rows
+        .iter()
+        .copied()
+        .filter(|r| r.config == config)
+        .collect();
+    let made =
+        |board: u64, target: &str| mine.iter().find(|r| r.board == board && r.target == target);
+    let measured: Vec<u64> = boards_of(&mine)
+        .into_iter()
+        .filter(|&board| three.iter().all(|&target| made(board, target).is_some()))
+        .collect();
+    let reached = measured
+        .iter()
+        .filter(|&&board| {
+            three
+                .iter()
+                .all(|&target| made(board, target).is_some_and(|r| r.exact))
+        })
+        .count();
+    (!measured.is_empty()).then_some((reached, measured.len()))
 }
 
 /// "easy, medium and hard".
@@ -162,7 +173,9 @@ fn first_three(scale: Scale) -> String {
     format!("{}, {} and {}", tiers[0], tiers[1], tiers[2])
 }
 
-/// The tables over all board sizes.
+/// The tables over all board sizes. A table without a line is left out, and
+/// so is the whole summary if that leaves nothing: rows of a study of the
+/// first tier alone have neither three tiers nor a third one.
 fn summary(out: &mut String, scale: Scale, cells: &[(usize, usize)], all: &[&Row]) {
     let groups: Vec<Vec<&Row>> = cells
         .iter()
@@ -179,60 +192,61 @@ fn summary(out: &mut String, scale: Scale, cells: &[(usize, usize)], all: &[&Row
         .collect();
     let mut head = vec!["variant"];
     head.extend(names.iter().map(String::as_str));
+    // One line per configuration with something to say in any of the groups.
+    let lines = |entry: &dyn Fn(&[&Row], &str) -> Option<String>| -> Vec<Vec<String>> {
+        configs_of(all)
+            .into_iter()
+            .filter_map(|config| {
+                let entries: Vec<Option<String>> =
+                    groups.iter().map(|g| entry(g, config)).collect();
+                entries.iter().any(Option::is_some).then(|| {
+                    std::iter::once(config.to_string())
+                        .chain(entries.into_iter().map(|e| e.unwrap_or_else(|| "–".into())))
+                        .collect()
+                })
+            })
+            .collect()
+    };
 
     let third = scale.tiers()[2];
+    let shares = lines(&|group, config| {
+        three_tiers(scale, group, config).map(|(part, whole)| percent(part, whole))
+    });
+    let times = lines(&|group, config| {
+        let mut times: Vec<f64> = group
+            .iter()
+            .filter(|r| r.config == config && r.target == third)
+            .map(|r| r.millis)
+            .collect();
+        let middle = median(&mut times)?;
+        let slowest = times.last().copied()?;
+        Some(format!("{middle:.1} / {slowest:.1}"))
+    });
+    if shares.is_empty() && times.is_empty() {
+        return;
+    }
     let _ = writeln!(out, "## Summary\n");
-    let _ = writeln!(
-        out,
-        "Share of the boards that give a puzzle of exactly each of the tiers {}:\n",
-        first_three(scale)
-    );
-    let mut body = vec![
-        std::iter::once("boards".to_string())
-            .chain(groups.iter().map(|g| boards_of(g).len().to_string()))
-            .collect::<Vec<_>>(),
-    ];
-    for config in configs_of(all) {
-        let shares: Vec<Option<String>> = groups
-            .iter()
-            .map(|g| three_tiers(scale, g, config).map(|three| percent(three, boards_of(g).len())))
-            .collect();
-        if shares.iter().all(Option::is_none) {
-            continue;
-        }
-        let mut line = vec![config.to_string()];
-        line.extend(shares.into_iter().map(|s| s.unwrap_or_else(|| "–".into())));
-        body.push(line);
+    if !shares.is_empty() {
+        let _ = writeln!(
+            out,
+            "Share of the boards that give a puzzle of exactly each of the tiers {}:\n",
+            first_three(scale)
+        );
+        let mut body = vec![
+            std::iter::once("boards".to_string())
+                .chain(groups.iter().map(|g| boards_of(g).len().to_string()))
+                .collect::<Vec<_>>(),
+        ];
+        body.extend(shares);
+        table(out, &head, &body);
     }
-    table(out, &head, &body);
-
-    let _ = writeln!(
-        out,
-        "Time to make one {third} puzzle in milliseconds, all attempts together: median and slowest.\n"
-    );
-    let mut body = Vec::new();
-    for config in configs_of(all) {
-        let times: Vec<Option<String>> = groups
-            .iter()
-            .map(|g| {
-                let mut times: Vec<f64> = g
-                    .iter()
-                    .filter(|r| r.config == config && r.target == third)
-                    .map(|r| r.millis)
-                    .collect();
-                let middle = median(&mut times)?;
-                let slowest = times.last().copied()?;
-                Some(format!("{middle:.1} / {slowest:.1}"))
-            })
-            .collect();
-        if times.iter().all(Option::is_none) {
-            continue;
-        }
-        let mut line = vec![config.to_string()];
-        line.extend(times.into_iter().map(|t| t.unwrap_or_else(|| "–".into())));
-        body.push(line);
+    if !times.is_empty() {
+        let _ = writeln!(
+            out,
+            "Time to make one {third} puzzle in milliseconds, all attempts together: median and slowest.\n"
+        );
+        table(out, &head, &times);
     }
-    table(out, &head, &body);
 }
 
 /// The techniques after the four basic ones, in ladder order. Following the
@@ -307,7 +321,7 @@ fn section(out: &mut String, scale: Scale, n: usize, holes: usize, rows: &[&Row]
         }
         line.push(
             three_tiers(scale, rows, config)
-                .map_or_else(|| "–".into(), |three| percent(three, boards.len())),
+                .map_or_else(|| "–".into(), |(part, whole)| percent(part, whole)),
         );
         body.push(line);
     }
@@ -668,7 +682,13 @@ mod tests {
         assert_eq!(plain(7.0), "7");
         assert_eq!(plain(7.5), "7.5");
         assert_eq!(percent(1, 3), "33%");
+        assert_eq!(percent(2, 3), "67%");
         assert_eq!(percent(0, 0), "–");
+        // An exact half goes to the even neighbour.
+        assert_eq!(percent(1, 200), "0%");
+        assert_eq!(percent(3, 200), "2%");
+        assert_eq!(percent(5, 200), "2%");
+        assert_eq!(percent(199, 200), "100%");
     }
 
     /// A row of the agnostic scale for a 6×6 board that says nothing but what
@@ -696,6 +716,219 @@ mod tests {
             deepest: 0,
             named: None,
         }
+    }
+
+    /// The line of a table that starts with the given cells.
+    fn line_of<'a>(text: &'a str, start: &str) -> &'a str {
+        text.lines()
+            .find(|line| line.starts_with(start))
+            .unwrap_or_else(|| panic!("no line {start:?} in\n{text}"))
+    }
+
+    #[test]
+    fn shares_are_of_the_boards_a_configuration_was_measured_on() {
+        let mut rows = Vec::new();
+        // Walls on four boards: one misses the medium tier, one the hard one.
+        for board in 0..4 {
+            rows.push(row(board, "walls", "easy", true));
+            rows.push(row(board, "walls", "medium", board != 2));
+            rows.push(row(board, "walls", "hard", board != 1));
+        }
+        // Numbers on six boards, as from a second run: one misses the hard
+        // tier.
+        for board in 0..6 {
+            rows.push(row(board, "posts", "easy", true));
+            rows.push(row(board, "posts", "medium", true));
+            rows.push(row(board, "posts", "hard", board != 5));
+        }
+        // Lakes at two of the three tiers, and at all three on no board.
+        for board in 0..3 {
+            rows.push(row(board, "lakes", "easy", true));
+            rows.push(row(board, "lakes", "medium", true));
+        }
+        rows.push(row(3, "lakes", "hard", true));
+        assert_eq!(distinct(&rows), Ok(()));
+        let text = report(&rows);
+        assert!(
+            text.contains("6 boards, 37 puzzles; 0 of them without"),
+            "{text}"
+        );
+        let head = "| variant | easy | medium | hard | expert | minimal | easy to hard |";
+        assert!(text.contains(head), "{text}");
+        assert_eq!(
+            line_of(&text, "| walls | 100% |"),
+            "| walls | 100% | 75% | 75% | – | – | 50% |"
+        );
+        assert_eq!(
+            line_of(&text, "| posts | 100% |"),
+            "| posts | 100% | 100% | 83% | – | – | 83% |"
+        );
+        assert_eq!(
+            line_of(&text, "| lakes | 100% |"),
+            "| lakes | 100% | 100% | 100% | – | – | – |"
+        );
+        // The summary has the same shares, and no line for the lakes.
+        let top = &text[..text.find("## 6×6\n").expect("the section")];
+        assert!(top.contains("| boards | 6 |\n| walls | 50% |\n| posts | 83% |\n\n"));
+        assert!(
+            top.contains("| walls | 1.0 / 1.0 |\n| posts | 1.0 / 1.0 |\n| lakes | 1.0 / 1.0 |")
+        );
+
+        // Each run alone says the same of its configurations.
+        let of = |config: &str| -> Vec<Row> {
+            rows.iter()
+                .filter(|r| r.config == config)
+                .cloned()
+                .collect()
+        };
+        let alone = report(&of("walls"));
+        assert!(
+            alone.contains("| boards | 4 |\n| walls | 50% |\n\n"),
+            "{alone}"
+        );
+        assert_eq!(
+            line_of(&alone, "| walls | 100% |"),
+            line_of(&text, "| walls | 100% |")
+        );
+    }
+
+    #[test]
+    fn tables_of_puzzles_count_the_exact_ones_and_tables_of_times_all() {
+        let mut rows = Vec::new();
+        // Four easy puzzles: a group of even size.
+        let clues = [10, 11, 12, 20];
+        let first_pass = [12, 30, 42, 60];
+        let what_ifs = [[1, 0, 0, 0], [2, 1, 0, 0], [0, 0, 0, 0], [3, 0, 1, 0]];
+        let depths = ["D1", "D2", "P", "D4"];
+        for board in 0..4 {
+            let mut easy = row(board as u64, "walls", "easy", true);
+            easy.clues.total = clues[board];
+            easy.clues.walls = clues[board];
+            easy.giveaways = board;
+            easy.first_pass_easy = first_pass[board];
+            easy.what_ifs = what_ifs[board];
+            easy.depth_tier = depths[board].into();
+            rows.push(easy);
+        }
+        // Three medium puzzles and one that missed the tier, which is in the
+        // table of the times only.
+        let millis = [4.0, 1.0, 100.0, 2.0];
+        let attempts = [1, 1, 4, 2];
+        for board in 0..4 {
+            let mut medium = row(board as u64, "walls", "medium", board != 2);
+            medium.clues.total = if board == 2 { 99 } else { 7 + 2 * board };
+            medium.clues.walls = 3;
+            medium.clues.lakes = if board == 2 { 99 } else { board };
+            medium.millis = millis[board];
+            medium.attempts = attempts[board];
+            rows.push(medium);
+        }
+        let text = report(&rows);
+        assert_eq!(
+            line_of(&text, "| walls | easy | 4 |"),
+            "| walls | easy | 4 | 11.5 | 11.5 walls | 1.5 | 60% | 100% | 2 | 0.5 | P 1, D1 1, D2 1, D4 1 |"
+        );
+        assert_eq!(
+            line_of(&text, "| walls | medium | 3 |"),
+            "| walls | medium | 3 | 9 | 3 walls, 1 lakes | 0 | 100% | 100% | 0 | 0 | P 3 |"
+        );
+        assert_eq!(
+            line_of(&text, "| walls | medium | 3.0 |"),
+            "| walls | medium | 3.0 | 100.0 | 100.0 | 2.00 |"
+        );
+        assert_eq!(
+            line_of(&text, "| walls | easy | 1.0 |"),
+            "| walls | easy | 1.0 | 1.0 | 1.0 | 1.00 |"
+        );
+        // No row has a one-way side or is rated in named techniques, and no
+        // configuration aims at a third tier.
+        assert!(!text.contains("One-way sides"), "{text}");
+        assert!(!text.contains("named techniques"), "{text}");
+        assert!(!text.contains("## Summary"), "{text}");
+
+        // The third tier alone gives a summary of the times.
+        let hard = [
+            row(0, "walls", "hard", true),
+            row(1, "walls", "hard", false),
+        ];
+        let text = report(&hard);
+        assert!(
+            text.starts_with("## Summary\n\nTime to make one hard puzzle"),
+            "{text}"
+        );
+        assert!(text.contains("| walls | 1.0 / 1.0 |\n\n## 6×6\n"), "{text}");
+    }
+
+    #[test]
+    fn tables_of_techniques_and_of_one_way_sides() {
+        let named = |steps: [(usize, u32); 5], solved: bool| {
+            let mut counts = vec![0; Technique::COUNT];
+            for (position, n) in steps {
+                counts[position - 1] += n;
+            }
+            Some(crate::study::Named {
+                marks: counts.clone(),
+                steps: counts,
+                solved,
+            })
+        };
+        let position = |technique: Technique| technique.position();
+        let (flow, junction) = (position(Technique::Flow), position(Technique::Junction));
+        let blocks = position(Technique::BlockPatterns);
+        let colours = position(Technique::ColourCount);
+        let what_if = position(Technique::WhatIf1);
+        let mut rows = Vec::new();
+        // Two hard puzzles: one of the local rung, one that needs a what-if.
+        let mut local = row(0, "walls", "hard", true);
+        local.named = named(
+            [(1, 5), (2, 5), (flow, 2), (junction, 3), (blocks, 1)],
+            true,
+        );
+        let mut deep = row(1, "walls", "hard", true);
+        deep.named = named(
+            [(1, 4), (2, 4), (junction, 2), (colours, 2), (what_if, 1)],
+            true,
+        );
+        // A puzzle that the ladder does not solve.
+        let mut unsolved = row(0, "walls", "expert", true);
+        unsolved.named = named([(1, 3), (1, 0), (1, 0), (1, 0), (1, 0)], false);
+        // One that missed its tier is in neither table.
+        let mut missed = row(2, "walls", "hard", false);
+        missed.named = named([(what_if, 9), (1, 0), (1, 0), (1, 0), (1, 0)], true);
+        rows.extend([local, deep, unsolved, missed]);
+        // Three puzzles with one-way sides and one without any.
+        for (board, (live, dead)) in [(3, 1), (1, 4), (0, 4), (0, 0)].into_iter().enumerate() {
+            let mut easy = row(board as u64, "oneway", "easy", true);
+            easy.clues.one_way_live = live;
+            easy.clues.one_way_dead = dead;
+            rows.push(easy);
+        }
+        let text = report(&rows);
+        assert_eq!(
+            line_of(&text, "| walls | hard | 2 |"),
+            "| walls | hard | 2 | 0 | – | 0 | 100% | 100% | 0 | 0 | P 2 |"
+        );
+        let rated: Vec<&str> = text
+            .lines()
+            .filter(|line| line.starts_with("| walls | hard | "))
+            .collect();
+        assert_eq!(
+            rated[1..3],
+            [
+                "| walls | hard | 2 | 4.5 | 2.5 | 50% | 0.5 | local 1, what-if-1 1 |",
+                "| walls | hard | 1.0 | 2.5 | · | · | · | 0.5 | · | 1.0 | · | 0.5 | · | · | · |",
+            ]
+        );
+        assert_eq!(
+            line_of(&text, "| walls | expert | 1 | 0 | 0 |"),
+            "| walls | expert | 1 | 0 | 0 | 0% | 0 | none 1 |"
+        );
+        // The rows without a rating are not in the tables of the techniques.
+        assert_eq!(text.matches("| oneway | easy | ").count(), 3, "{text}");
+        assert_eq!(
+            line_of(&text, "| oneway | easy | 3 |"),
+            "| oneway | easy | 3 | 20% | 33% |"
+        );
     }
 
     #[test]
