@@ -248,8 +248,24 @@ non-zero if a check fails. It needs Node 22 and a Playwright installation that
 `tests/model.mjs` is a second, independent implementation of the conventions of
 `lab/README.md` (ids, loops, inside points, clue semantics). The checks use it to
 verify the demo samples and to compare what the page shows with what should be
-there. `tests/fixtures.mjs` holds the small boards for targeted checks. The page
-exposes a read-only `window.loopPlayer` for the checks to read marks and geometry.
+there. `tests/fixtures.mjs` holds the small boards for targeted checks.
+
+The page exposes a read-only `window.loopPlayer` for the checks. Nothing in it
+changes the page, and what it returns are copies; only `grid(n)` hands out the
+grid the page itself works with, which is not to be written to.
+
+| Member | Returns |
+|---|---|
+| `grid(n)` | The grid of an `n`×`n` board as the page numbers it: the ids of cells, sides and points and how they touch. |
+| `sample()` | The id of the puzzle on screen. |
+| `samples()` | The ids of all usable samples, in the order of the file. |
+| `variants()` | The variants as `{ id, samples }`, with the ids of their samples. |
+| `marks()` | Per side `0` (nothing), `1` (segment) or `2` (×). The side of an arrow holds `1` from the start. Automatic × marks are not in here. |
+| `given()` | Per side `1` where an arrow gives the segment, else `0`. |
+| `view()` | Where the board is on the screen, in viewport coordinates (CSS pixels from the top-left corner of the window, as `getBoundingClientRect` and the `clientX`/`clientY` of a pointer event give them, not page coordinates): `left` and `top` of the top-left corner of the grid (the corner of cell (0, 0)), `cell` the width of a cell, `n` the size of the board, `loop` the width of a line, `post` the radius of a post. The centre of cell (r, c) is at `left + (c + 0.5) * cell`, `top + (r + 0.5) * cell`. The values hold until the page scrolls or is laid out anew, so read them again after either. |
+| `derived()` | The bookkeeping on the marks. Per side: `auto` (`1` for an automatic ×), `flow` (`0` unknown, `1` travelled from the first cell of the side to the second, `2` the other way), `wrong` (`1` for a line against a one-way side or an arrow), `broken` (`1` for a line that breaks the base rule as it stands). Per point: `label` (`-1` unknown, `0` outside, `1` inside). Per clue: `state` (`""`, `"ok"` or `"bad"`) and `tally` (the drawn lines it counts). |
+| `chains()` | The chains of the lines, whether or not their colours are on show. Per side: `of` (the number of its chain, `-1` without a line) and `colour` (the place of the chain's colour in `colours`, `-1` without a line). `colours` are the colours for chains, as `#rrggbb`. |
+| `run()` | The run of the puzzle on screen: `running`, `finished` (`""`, `"solved"` or `"revealed"`), `hints`, `elapsed` (milliseconds on the clock), `complete` (`""`, `"solution"`, or `"other"` for another loop that satisfies every clue), and the two numbers the clock is kept in (`since`, `banked`). |
 
 ## Sample file
 

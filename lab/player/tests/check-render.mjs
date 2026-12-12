@@ -81,6 +81,75 @@ check("page: the id arithmetic of the page agrees with the model", async (sessio
   });
 });
 
+check("page: the window for the checks hands out copies, and says where the board is in viewport coordinates", async (session) => {
+  const board = await session.open("fixtures.html", { device: "phone", sample: "fx-open" });
+  const page = board.page;
+  await board.sync();
+  const g = board.grid;
+
+  // Two lines far apart, one across and one down. The middle of each lies
+  // halfway between the centres of its two cells, as the view gives them.
+  const sides = [g.vSide(0, 0), g.hSide(8, 9)];
+  for (const side of sides) await board.drag(g.sideCells(side));
+  const read = () =>
+    page.evaluate((list) => {
+      const middles = list.map((side) => {
+        const box = document.querySelector(`#l-loop line.seg[data-side="${side}"]`).getBoundingClientRect();
+        return [box.left + box.width / 2, box.top + box.height / 2];
+      });
+      return { view: window.loopPlayer.view(), middles, scrolled: window.scrollY };
+    }, sides);
+  const agree = ({ view, middles }, what) => {
+    sides.forEach((side, k) => {
+      const centres = g.sideCells(side).map((cell) => {
+        const [r, c] = g.cellRC(cell);
+        return [view.left + (c + 0.5) * view.cell, view.top + (r + 0.5) * view.cell];
+      });
+      for (const axis of [0, 1]) {
+        const want = (centres[0][axis] + centres[1][axis]) / 2;
+        assert.ok(Math.abs(middles[k][axis] - want) < 0.6, `${what}: the line on side ${side} is at ${middles[k]}, the view puts it at ${want} on axis ${axis}`);
+      }
+    });
+  };
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const top = await read();
+  agree(top, "at the top of the page");
+  assert.equal(top.view.n, 10);
+
+  // Scrolled, the board is elsewhere in the window and the view says so: its
+  // numbers are those of a pointer event (clientX, clientY), not places on the page.
+  await page.evaluate(() => window.scrollTo(0, 90));
+  const moved = await read();
+  assert.ok(moved.scrolled > 40, `the page scrolled by ${moved.scrolled} px only`);
+  assert.ok(Math.abs(moved.view.top - (top.view.top - moved.scrolled)) < 0.6, `top went from ${top.view.top} to ${moved.view.top} for ${moved.scrolled} px of scrolling`);
+  assert.ok(Math.abs(moved.view.left - top.view.left) < 0.6);
+  assert.equal(moved.view.cell, top.view.cell);
+  agree(moved, "scrolled");
+
+  // Whatever a check does to what it was handed, the page has its own. This
+  // on a board with clues, so that every list has something in it.
+  await board.choose("fx-counting");
+  const small = board.grid;
+  await board.drag([small.cell(0, 0), small.cell(0, 1)]);
+  const marks = await board.marks();
+  const [before, after] = await page.evaluate(() => {
+    const api = window.loopPlayer;
+    const all = () => JSON.stringify([api.marks(), api.given(), api.derived(), api.chains(), { ...api.run(), elapsed: 0 }, api.view(), api.sample(), api.samples(), api.variants()]);
+    const was = all();
+    const derived = api.derived();
+    const chains = api.chains();
+    for (const list of [api.marks(), api.given(), ...Object.values(derived), chains.of, chains.colour, chains.colours, api.samples()]) list.fill(7);
+    for (const variant of api.variants()) variant.samples.length = 0;
+    Object.assign(api.run(), { finished: "solved", hints: 99 });
+    Object.assign(api.view(), { left: -1, cell: 1 });
+    return [was, all()];
+  });
+  assert.equal(after, before);
+  assert.deepEqual(await board.marks(), marks);
+  await board.drag([small.cell(0, 1), small.cell(0, 2)]);
+  assert.deepEqual(await board.sides(SEG), [small.vSide(0, 0), small.vSide(0, 1)]);
+});
+
 const CLASS_OF = { wall: "wall", post: "post", "one-way": "ledge", arrow: "arrow", "line-count": "lc", lake: "lake" };
 
 for (const device of ["desktop", "phone"]) {
