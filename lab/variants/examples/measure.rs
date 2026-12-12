@@ -5,7 +5,8 @@
 //! ```sh
 //! cargo run --release -p lab-variants --example measure -- 8 20
 //! ```
-//! The arguments are the board size and the number of boards.
+//! The arguments are the board size, the number of boards and the number of
+//! blocked cells: 8, 20 and 0 where they are left out.
 
 use lab_core::{Rng64, sub_seed};
 use lab_frontier::sample_board;
@@ -121,7 +122,7 @@ fn main() {
             let worst = rows.iter().map(|r| r.2).fold(0.0, f64::max);
             let mut times: Vec<f64> = rows.iter().map(|r| r.2).collect();
             println!(
-                "{:<28} {:<8} {:>5.2} {:>6} {:>6} {:>6} {:>6} {:>6} {:>6} {:>6} {:>7} {:>8.2} {:>5.1}({:.0})",
+                "{:<28} {:<8} {:>5.2} {:>6} {:>6} {:>6} {:>6} {:>6} {:>6} {:>6} {:>7} {:>8.0} {:>5.1}({:.0})",
                 if s == 0 { name.as_str() } else { "" },
                 Tier::ALL[s].id(),
                 exact,
@@ -133,7 +134,7 @@ fn main() {
                 med(&|c| c.arrows),
                 med(&|c| c.line_counts),
                 format!("{}/{}", med(&|c| c.lakes), med(&|c| c.lake_cells)),
-                median(&mut shares),
+                100.0 * median(&mut shares),
                 median(&mut times),
                 worst,
             );
