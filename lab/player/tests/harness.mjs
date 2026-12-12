@@ -39,6 +39,10 @@ function profile(devices, device) {
   }
 }
 
+// The language of the browser unless a check asks for another: the page
+// follows it on a first visit, and most checks read the Japanese page.
+const LOCALE = "ja-JP";
+
 /**
  * What one check works with: the shared environment (`env`), pages opened on
  * demand, and the list of problems those pages reported (console errors and
@@ -54,13 +58,14 @@ export class Session {
   /**
    * Opens a page of the scratch directory and returns a Board for it.
    * Options: `device` ("desktop", "phone" or "narrow"), `viewport` (desktop
-   * only), `sample` (id put into the fragment), `lang` ("en" presses the EN
-   * button), `init` (a script that runs before the page's own).
+   * only), `locale` (the language of the browser, "ja-JP" unless given),
+   * `sample` (id put into the fragment), `lang` ("en" presses the EN button),
+   * `init` (a script that runs before the page's own).
    */
   async open(file, options = {}) {
     const { browser, devices } = this.env;
     const device = options.device || "desktop";
-    const settings = profile(devices, device);
+    const settings = { ...profile(devices, device), locale: options.locale || LOCALE };
     if (options.viewport) settings.viewport = options.viewport;
     const context = await browser.newContext(settings);
     this.contexts.push(context);

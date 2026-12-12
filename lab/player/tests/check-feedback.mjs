@@ -317,7 +317,7 @@ check("feedback: Solution asks first, then shows the loop, stops the timer and f
   assert.deepEqual([run.finished, run.running, run.elapsed], ["", false, 0]);
 });
 
-check("language: Japanese by default, English on request, remembered", async (session) => {
+check("language: Japanese in a Japanese browser, English on request, remembered", async (session) => {
   const board = await session.open("demo.html", { sample: "demo-one-way-6" });
   const variant = session.env.demo.variants.find((v) => v.id === "demo-one-way");
   const page = board.page;
@@ -366,6 +366,60 @@ check("language: Japanese by default, English on request, remembered", async (se
   assert.equal(await board.text("#message"), "Drag across cells to draw; tap or click a side for ×.");
   await board.press('#lang button[data-lang="ja"]');
   assert.deepEqual(await rules(), variant.rules.ja);
+});
+
+check("language: a first visit follows the language of the browser, a choice made on the page wins", async (session) => {
+  const stored = (board) => board.page.evaluate(() => JSON.parse(localStorage.getItem("loop-player:prefs") || "null"));
+  const shown = async (board) => [await board.page.getAttribute("html", "lang"), await board.text("#undo")];
+
+  // Japanese for a browser whose language starts with "ja", English for every other.
+  for (const [locale, lang, undo] of [
+    ["ja-JP", "ja", "戻す"],
+    ["ja", "ja", "戻す"],
+    ["en-US", "en", "Undo"],
+    ["en-GB", "en", "Undo"],
+    ["fr-FR", "en", "Undo"],
+    ["zh-CN", "en", "Undo"],
+  ]) {
+    const board = await session.open("demo.html", { locale, sample: "demo-one-way-6" });
+    assert.equal(await board.page.evaluate(() => navigator.language), locale);
+    assert.deepEqual(await shown(board), [lang, undo], locale);
+    assert.ok(await pressed(board, `#lang button[data-lang="${lang}"]`), locale);
+    assert.equal(await stored(board), null, `${locale}: something was stored before anything was chosen`);
+    await session.close();
+  }
+
+  // What the browser said is not a choice: another preference is stored without it.
+  const board = await session.open("demo.html", { locale: "en-US", sample: "demo-one-way-6" });
+  await board.press("#t-autox");
+  assert.equal("lang" in (await stored(board)), false, "the language of the browser was stored as a choice");
+  await board.page.reload();
+  assert.deepEqual(await shown(board), ["en", "Undo"]);
+
+  // A choice wins over the browser from then on, in both directions.
+  await board.press('#lang button[data-lang="ja"]');
+  assert.equal((await stored(board)).lang, "ja");
+  await board.page.reload();
+  assert.deepEqual(await shown(board), ["ja", "戻す"]);
+  await board.shot("language-chosen-ja-in-english-browser");
+  await board.press('#lang button[data-lang="en"]');
+  await board.page.reload();
+  assert.deepEqual(await shown(board), ["en", "Undo"]);
+  await session.close();
+
+  // Pressing the language that already shows is a choice too.
+  const same = await session.open("demo.html", { locale: "ja-JP", sample: "demo-one-way-6" });
+  await same.press('#lang button[data-lang="ja"]');
+  assert.equal((await stored(same)).lang, "ja");
+  await session.close();
+
+  // A stored language the page does not have is ignored.
+  const odd = await session.open("demo.html", {
+    locale: "en-US",
+    init: () => localStorage.setItem("loop-player:prefs", JSON.stringify({ lang: "xx", points: true })),
+  });
+  assert.deepEqual(await shown(odd), ["en", "Undo"]);
+  assert.ok(await pressed(odd, "#t-points"), "the other stored preferences were dropped with the language");
 });
 
 check("selectors: variants, puzzles grouped by variant, and the fragment of the address", async (session) => {

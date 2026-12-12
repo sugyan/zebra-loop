@@ -515,7 +515,17 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   // ------------------------------------------------------------------------
 
   const PREF_KEY = "loop-player:prefs";
-  const prefs = { lang: "ja", autoX: true, flow: true, points: false, rules: true };
+
+  /** The language of a first visit: Japanese for a Japanese browser, English otherwise. */
+  function browserLang() {
+    const tag = typeof navigator.language === "string" ? navigator.language : "";
+    return tag.toLowerCase().startsWith("ja") ? "ja" : "en";
+  }
+
+  const prefs = { lang: browserLang(), autoX: true, flow: true, points: false, rules: true };
+  // Whether the language was picked with the switch, on this visit or an earlier
+  // one. Only then is it stored, so that the browser decides until somebody chooses.
+  let langChosen = false;
   let storage = null;
   try {
     const probe = window.localStorage;
@@ -531,18 +541,21 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     try {
       const saved = JSON.parse(storage.getItem(PREF_KEY) || "{}");
       for (const key of Object.keys(prefs)) {
-        if (typeof saved[key] === typeof prefs[key]) prefs[key] = saved[key];
+        if (key !== "lang" && typeof saved[key] === typeof prefs[key]) prefs[key] = saved[key];
+      }
+      if (typeof saved.lang === "string" && saved.lang in TEXT) {
+        prefs.lang = saved.lang;
+        langChosen = true;
       }
     } catch {
       // A damaged entry is ignored and overwritten by the next change.
     }
-    if (!(prefs.lang in TEXT)) prefs.lang = "ja";
   }
 
   function savePrefs() {
     if (!storage) return;
     try {
-      storage.setItem(PREF_KEY, JSON.stringify(prefs));
+      storage.setItem(PREF_KEY, JSON.stringify(langChosen ? prefs : { ...prefs, lang: undefined }));
     } catch {
       // Storage full or revoked: the choice still holds for this visit.
     }
@@ -2359,11 +2372,17 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     toggle(el.tPoints, "points");
     el.lang.addEventListener("click", (ev) => {
       const button = ev.target.closest("button[data-lang]");
-      if (!button || button.dataset.lang === prefs.lang) return;
+      if (!button) return;
+      const changed = button.dataset.lang !== prefs.lang;
+      // Pressing the language that already shows makes it a choice as well.
+      if (!changed && langChosen) return;
       prefs.lang = button.dataset.lang;
+      langChosen = true;
       savePrefs();
-      renderTexts();
-      relayout();
+      if (changed) {
+        renderTexts();
+        relayout();
+      }
     });
     el.rules.addEventListener("toggle", () => {
       if (prefs.rules === el.rules.open) return;

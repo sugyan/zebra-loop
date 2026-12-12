@@ -41,8 +41,12 @@ puzzle is pointed out in the small print next to the sample's id.
 
 ## Playing
 
-The page shows the rule sentences of the current variant (Japanese by default,
-`JA`/`EN` switches the language), the board, and below or beside it the controls.
+The page shows the rule sentences of the current variant, the board, and below or
+beside it the controls. On a first visit it is in Japanese when the language of
+the browser (`navigator.language`) starts with `ja`, and in English otherwise.
+`JA`/`EN` switches the language; a language chosen there is remembered and wins
+over the browser from then on.
+
 A rule sentence can carry a condition and then shows only for a puzzle that meets
 it, so the rules never speak of walls, black cells or arrows on a board that has
 none. The tips of the variant stand under the rules in a lighter colour, each
@@ -110,8 +114,9 @@ the board and never look at the solution:
 - **Points** (off): shows those labels, a filled dot for inside and a ring for
   outside. Points on the frame are always outside and stay unmarked.
 
-The language, the assists and whether the rules are folded away are remembered in
-`localStorage` (key `loop-player:prefs`) where the browser allows it.
+A language chosen with the switch, the assists and whether the rules are folded
+away are remembered in `localStorage` (key `loop-player:prefs`) where the browser
+allows it.
 
 ## Checks
 
