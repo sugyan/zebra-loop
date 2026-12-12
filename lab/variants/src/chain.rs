@@ -153,15 +153,21 @@ pub struct Thinned {
 ///
 /// `caps` lists the tiers from the strictest to the most lenient and `target`
 /// indexes it. Attempt `i` draws its draft from `Rng64::new(sub_seed(seed, i))`,
-/// so the result depends only on the arguments.
+/// so the result, its time apart, depends only on the arguments.
 ///
-/// Thinning one draft down the list of caps, as [`chain`] does, rarely gets
-/// beyond the second tier: a puzzle that is minimal for one cap is usually
-/// minimal for all of them. Starting each tier from the full draft does.
+/// Thinning one draft down the list of caps, as [`chain`] does, gives fewer
+/// puzzles of the higher tiers: a puzzle that is minimal for one cap is often
+/// minimal for the next one too. With the default options on 40 open 8x8
+/// boards, the third stage of a chain was a puzzle of its own on 35% of the
+/// boards with posts, 23% with line counts, 12% with lakes and on none with
+/// one-way sides or with walls alone. The full draft thinned under the third
+/// cap was one, at the first attempt, on 95%, 63%, 20%, 33% and 0% of them
+/// (the examples `measure` and `direct`, run with `8 40`, print these numbers).
 ///
 /// A puzzle of the one-way tutorial profile gets [`TUTORIAL_CROSSINGS`] crossed
-/// one-way sides for show after the thinning (see [`show_crossings`]); its
-/// tier is measured with them.
+/// one-way sides for show after the thinning (see [`show_crossings`]), drawn
+/// from the generator of the attempt after its draft; its tier is measured
+/// with them.
 ///
 /// # Panics
 /// If `max_attempts` is zero or `target` is out of range.
