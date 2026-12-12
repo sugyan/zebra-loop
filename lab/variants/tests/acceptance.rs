@@ -134,6 +134,43 @@ fn joined_to_the_frame(lp: &Loop) -> Vec<bool> {
     joined
 }
 
+/// Whether a puzzle is solved within the tier of that index: the table of
+/// [`Tier`] written out, and the engine.
+fn within(tier: usize, variant: VariantId, puzzle: &Puzzle) -> bool {
+    let easy = if variant == VariantId::OneWay {
+        Rules::FLOW
+    } else {
+        Rules::BASIC
+    };
+    match tier {
+        0 => solvable_within(puzzle, easy, None),
+        1 => solvable_within(puzzle, Rules::ALL, Some(1)),
+        2 => solvable_within(puzzle, Rules::ALL, Some(2)),
+        3 => solvable_within(puzzle, Rules::ALL, Some(4)),
+        4 => is_unique(puzzle),
+        _ => panic!("no tier {tier}"),
+    }
+}
+
+/// The first slot of the draft that `ok` lets weaken, if there is one.
+fn weakenable(d: &mut Draft, ok: &mut dyn FnMut(&Puzzle) -> bool) -> Option<usize> {
+    for slot in 0..d.slots.len() {
+        let current = d.choice[slot];
+        let level = d.slots[slot].options[current].level;
+        for candidate in 0..d.slots[slot].options.len() {
+            if d.slots[slot].options[candidate].level > level {
+                d.choice[slot] = candidate;
+                let accepted = ok(&d.puzzle());
+                d.choice[slot] = current;
+                if accepted {
+                    return Some(slot);
+                }
+            }
+        }
+    }
+    None
+}
+
 #[test]
 fn full_drafts_are_trivial_puzzles() {
     for lp in boards(&[(6, 0), (6, 2), (8, 0), (8, 2)], 3) {
@@ -595,20 +632,8 @@ fn reduction_under_the_unique_cap_is_minimal() {
             assert!(lp.satisfies_all(&puzzle), "{name}");
             assert!(is_unique(&puzzle), "{name}: reduced puzzle is not unique");
             assert!(d.n_clues() < before, "{name}: nothing was removed");
-            for slot in 0..d.slots.len() {
-                let current = d.choice[slot];
-                let level = d.slots[slot].options[current].level;
-                for candidate in 0..d.slots[slot].options.len() {
-                    if d.slots[slot].options[candidate].level > level {
-                        d.choice[slot] = candidate;
-                        assert!(
-                            !is_unique(&d.puzzle()),
-                            "{name}: slot {slot} could still be weakened"
-                        );
-                    }
-                }
-                d.choice[slot] = current;
-            }
+            let slot = weakenable(&mut d, &mut is_unique);
+            assert_eq!(slot, None, "{name}: a slot could still be weakened");
         }
     }
 }
@@ -618,7 +643,9 @@ fn tier_caps<'a>(variant: VariantId) -> Vec<Cap<'a>> {
 }
 
 #[test]
-fn chain_stages_are_nested_and_exact() {
+fn chain_stages_are_nested_exact_and_minimal() {
+    // Per stage: the chains in which it gave a puzzle of its own.
+    let mut exact = [0; Tier::ALL.len()];
     for lp in boards(&[(6, 0), (6, 2), (8, 0), (8, 2)], 3) {
         for (variant, opts, name) in configs() {
             let (mut d, order) = draft_of(variant, &lp, &opts, 33);
@@ -626,13 +653,16 @@ fn chain_stages_are_nested_and_exact() {
             let mut caps = tier_caps(variant);
             let stages = chain(&mut d, &order, &mut caps);
             assert_eq!(stages.len(), Tier::ALL.len());
-            let mut check = tier_caps(variant);
+            assert_eq!(d.choice, stages.last().expect("stages").choice);
             let mut previous: Option<&Vec<usize>> = None;
             for (i, stage) in stages.iter().enumerate() {
                 let tier = Tier::ALL[i].id();
                 assert!(lp.satisfies_all(&stage.puzzle), "{name} {tier}");
                 assert!(is_unique(&stage.puzzle), "{name} {tier}: not unique");
-                assert!(check[i](&stage.puzzle), "{name} {tier}: own cap fails");
+                assert!(
+                    within(i, variant, &stage.puzzle),
+                    "{name} {tier}: not solved within its tier"
+                );
                 if let Some(prev) = previous {
                     let mut weakened = 0;
                     for (slot, (&a, &b)) in prev.iter().zip(&stage.choice).enumerate() {
@@ -641,16 +671,25 @@ fn chain_stages_are_nested_and_exact() {
                         weakened += usize::from(a != b);
                     }
                     assert_eq!(weakened, stage.weakened, "{name} {tier}");
-                    let still_previous = check[i - 1](&stage.puzzle);
+                    let still_previous = within(i - 1, variant, &stage.puzzle);
                     assert_eq!(stage.exact, !still_previous, "{name} {tier}: exact");
                 } else {
                     assert!(stage.exact);
                 }
+                // The stage went as far as its tier allows: no slot can be
+                // weakened any further.
+                d.choice.clone_from(&stage.choice);
+                assert_eq!(d.puzzle(), stage.puzzle, "{name} {tier}");
+                let slot = weakenable(&mut d, &mut |puzzle| within(i, variant, puzzle));
+                assert_eq!(slot, None, "{name} {tier}: a slot could still be weakened");
+                exact[i] += usize::from(stage.exact);
                 previous = Some(&stage.choice);
             }
-            assert_eq!(d.choice, stages.last().expect("stages").choice);
         }
     }
+    // Every stage but the last has found something to weaken on some board;
+    // after the expert stage hardly anything is left for the last one.
+    assert!(exact[..4].iter().all(|&count| count > 0), "{exact:?}");
 }
 
 #[test]

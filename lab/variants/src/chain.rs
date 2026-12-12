@@ -212,7 +212,53 @@ pub fn thin_to(
 
 #[cfg(test)]
 mod tests {
+    use lab_core::Clue;
+
     use super::*;
+    use crate::slots::Slot;
+
+    #[test]
+    fn every_stage_thins_the_result_of_the_one_before_under_its_own_cap() {
+        // Five walls, and caps that accept a puzzle with a number of clues.
+        let slots = (0..5).map(|side| Slot::chain([Clue::Wall { side }]));
+        let mut draft = Draft::new(3, vec![false; 9], slots.collect());
+        let order = [3, 1, 4, 0, 2];
+        let mut caps: Vec<Cap<'_>> = [5, 4, 4, 2, 0]
+            .into_iter()
+            .map(|least| -> Cap<'_> { Box::new(move |puzzle| puzzle.clues.len() >= least) })
+            .collect();
+        let stages = chain(&mut draft, &order, &mut caps);
+        // Per stage: the slots that still show their wall, in the order of the
+        // slots, taken from the puzzle and from the choices.
+        let walls: Vec<Vec<usize>> = stages
+            .iter()
+            .map(|stage| {
+                let shown = (0..5).filter(|&slot| stage.choice[slot] == 0);
+                let sides: Vec<Clue> = shown.clone().map(|side| Clue::Wall { side }).collect();
+                assert_eq!(stage.puzzle.clues, sides);
+                shown.collect()
+            })
+            .collect();
+        // Every stage visits the slots in the order given and stops removing
+        // where its own cap does.
+        assert_eq!(
+            walls,
+            [
+                vec![0, 1, 2, 3, 4],
+                vec![0, 1, 2, 4],
+                vec![0, 1, 2, 4],
+                vec![0, 2],
+                vec![]
+            ]
+        );
+        let weakened: Vec<usize> = stages.iter().map(|stage| stage.weakened).collect();
+        assert_eq!(weakened, [0, 1, 0, 2, 2]);
+        // The first stage counts as a puzzle of its own even if nothing was
+        // removed; a later one only if it removed something.
+        let exact: Vec<bool> = stages.iter().map(|stage| stage.exact).collect();
+        assert_eq!(exact, [true, true, false, true, true]);
+        assert_eq!(draft.choice, stages[4].choice);
+    }
 
     #[test]
     fn the_tiers_are_the_table_of_the_documentation() {
