@@ -1,5 +1,6 @@
 //! `lab report`: Markdown tables from the rows of `lab study`.
 
+use std::collections::HashSet;
 use std::fmt::Write as _;
 
 use lab_rate::{LADDER, Technique};
@@ -546,7 +547,7 @@ fn section(out: &mut String, scale: Scale, n: usize, holes: usize, rows: &[&Row]
 /// The report for the rows of one or more runs of `lab study`: for each scale
 /// a summary over all board sizes, then one section per board size and number
 /// of blocked cells, in ascending order. Rows of both scales give two parts
-/// with a heading each.
+/// with a heading each. The rows have to be [`distinct`].
 pub fn report(rows: &[Row]) -> String {
     let parts: Vec<(Scale, Vec<&Row>)> = Scale::ALL
         .into_iter()
@@ -575,6 +576,37 @@ pub fn report(rows: &[Row]) -> String {
         }
     }
     out
+}
+
+/// Refuses rows that hold a second puzzle for the same board, configuration
+/// and wanted tier of a scale. A row names its board by size, blocked cells
+/// and number, and the tables count boards, so the second puzzle would be
+/// taken for one of the same board: a file given twice doubles every count of
+/// puzzles, and runs with two seeds merge their boards.
+pub fn distinct(rows: &[Row]) -> Result<(), String> {
+    let mut seen = HashSet::new();
+    for row in rows {
+        let key = (
+            &row.scale,
+            row.n,
+            row.holes,
+            row.board,
+            &row.config,
+            &row.target,
+        );
+        if !seen.insert(key) {
+            return Err(format!(
+                "two rows for board {} of {} with {} aiming at {} on the {} scale: a file given \
+                 twice, or runs over the same boards, which a report cannot tell apart",
+                row.board,
+                cell_name(row.n, row.holes),
+                row.config,
+                row.target,
+                row.scale
+            ));
+        }
+    }
+    Ok(())
 }
 
 /// Reads rows written by `lab study`, one JSON object per line.
@@ -637,6 +669,63 @@ mod tests {
         assert_eq!(plain(7.5), "7.5");
         assert_eq!(percent(1, 3), "33%");
         assert_eq!(percent(0, 0), "–");
+    }
+
+    /// A row of the agnostic scale for a 6×6 board that says nothing but what
+    /// the arguments say.
+    fn row(board: u64, config: &str, target: &str, exact: bool) -> Row {
+        Row {
+            n: 6,
+            holes: 0,
+            board,
+            scale: "agnostic".into(),
+            config: config.into(),
+            target: target.into(),
+            tier: if exact { target } else { "easy" }.into(),
+            exact,
+            attempts: 1,
+            millis: 1.0,
+            unique: true,
+            clues: ClueStats::default(),
+            giveaways: 0,
+            open_sides: 60,
+            first_pass_easy: 60,
+            first_pass_all: 60,
+            depth_tier: "P".into(),
+            what_ifs: [0; 4],
+            deepest: 0,
+            named: None,
+        }
+    }
+
+    #[test]
+    fn rows_for_the_same_puzzle_are_refused() {
+        let first = row(1, "walls", "easy", true);
+        let mut others = vec![first.clone()];
+        for change in [
+            |r: &mut Row| r.scale = "named".into(),
+            |r: &mut Row| r.n = 8,
+            |r: &mut Row| r.holes = 2,
+            |r: &mut Row| r.board = 0,
+            |r: &mut Row| r.config = "posts".into(),
+            |r: &mut Row| r.target = "medium".into(),
+        ] {
+            let mut other = first.clone();
+            change(&mut other);
+            others.push(other);
+        }
+        assert_eq!(distinct(&others), Ok(()));
+        // The same board again, whatever came out of it.
+        let mut again = row(1, "walls", "easy", false);
+        again.millis = 7.0;
+        others.push(again);
+        let why = distinct(&others).expect_err("a second puzzle for one board");
+        assert!(
+            why.starts_with(
+                "two rows for board 1 of 6×6 with walls aiming at easy on the agnostic scale:"
+            ),
+            "{why}"
+        );
     }
 
     #[test]

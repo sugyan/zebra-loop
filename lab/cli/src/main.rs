@@ -44,6 +44,7 @@ usage:
 
   lab report FILE... [--out FILE]
       Turns the lines of one or more runs of lab study into Markdown tables.
+      The runs must not share a board: the lines of two seeds do not mix.
 ";
 
 /// Why a command did not run to its end. Both end with status 2.
@@ -298,17 +299,23 @@ fn cmd_verify(args: &[String]) -> Result<ExitCode, Failure> {
     })
 }
 
+/// A comma-separated list of different numbers.
 fn numbers(args: &Args, name: &str, default: &[usize]) -> Result<Vec<usize>, String> {
     let Some(list) = args.get(name) else {
         return Ok(default.to_vec());
     };
-    list.split(',')
-        .map(|part| {
-            part.trim()
-                .parse()
-                .map_err(|_| format!("--{name}: {part:?} is not a number"))
-        })
-        .collect()
+    let mut numbers = Vec::new();
+    for part in list.split(',') {
+        let number: usize = part
+            .trim()
+            .parse()
+            .map_err(|_| format!("--{name}: {part:?} is not a number"))?;
+        if numbers.contains(&number) {
+            return Err(format!("--{name}: {number} is listed twice"));
+        }
+        numbers.push(number);
+    }
+    Ok(numbers)
 }
 
 fn cmd_study(args: &[String]) -> Result<ExitCode, Failure> {
@@ -380,6 +387,7 @@ fn cmd_report(args: &[String]) -> Result<ExitCode, Failure> {
             .map_err(|why| Failure::Trouble(format!("{path}: {why}")))?;
         rows.extend(parsed);
     }
+    report::distinct(&rows).map_err(Failure::Trouble)?;
     deliver(&args, &report::report(&rows))?;
     Ok(ExitCode::SUCCESS)
 }
@@ -488,5 +496,23 @@ mod tests {
         assert_eq!(scale_of(None), Ok(Scale::Agnostic));
         assert_eq!(scale_of(Some("named")), Ok(Scale::Named));
         assert!(scale_of(Some("depth")).is_err());
+    }
+
+    #[test]
+    fn lists_of_numbers() {
+        let words = ["--sizes", "6, 8", "--holes=2,2", "--boards", "3,x"];
+        let words: Vec<String> = words.iter().map(|w| w.to_string()).collect();
+        let args = Args::parse(&words, &["sizes", "holes", "boards", "seed"]).expect("fine");
+        assert_eq!(numbers(&args, "sizes", &[4]), Ok(vec![6, 8]));
+        assert_eq!(numbers(&args, "seed", &[4, 5]), Ok(vec![4, 5]));
+        // A number given twice would make every row of its boards twice.
+        assert_eq!(
+            numbers(&args, "holes", &[0]),
+            Err("--holes: 2 is listed twice".into())
+        );
+        assert_eq!(
+            numbers(&args, "boards", &[0]),
+            Err("--boards: \"x\" is not a number".into())
+        );
     }
 }
