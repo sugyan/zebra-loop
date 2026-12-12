@@ -1627,6 +1627,62 @@ fn flow_is_explained_with_its_ledges() {
     );
 }
 
+/// "inside-outside" reads the same marks off its labels as "flow", the cross
+/// on a one-way side included. Here the upper end point of the side is known
+/// to be outside only through the wall that joins it to the frame, so "flow"
+/// has nothing to say and "inside-outside" has to explain the cross.
+#[test]
+fn inside_outside_is_explained_with_its_ledges() {
+    let n = 4;
+    let grid = Grid::new(n);
+    let wall = grid.v_side(0, 1);
+    // Crossed westwards, this side would have the lower end of the wall on
+    // the inside.
+    let side = grid.v_side(1, 1);
+    assert!(grid.is_border_point(grid.side_left_point(wall)));
+    assert_eq!(grid.side_right_point(wall), grid.side_left_point(side));
+    assert!(!grid.is_border_point(grid.side_right_point(side)));
+    let mut puzzle = Puzzle::new(n, vec![false; n * n]);
+    puzzle.clues.push(Clue::Wall { side: wall });
+    puzzle.clues.push(Clue::OneWay {
+        side,
+        forward: false,
+    });
+    // A loop of the open board can cross the side westwards; none of those
+    // that keep off the wall does, and one of them leaves the side alone.
+    let loops = loops_of(n, &puzzle.blocked);
+    assert!(loops.iter().any(|lp| lp.forward()[side] == Some(false)));
+    let kept: Vec<&Loop> = loops.iter().filter(|lp| !lp.lines[wall]).collect();
+    assert!(kept.iter().any(|lp| !lp.lines[side]));
+    for lp in kept {
+        assert_ne!(lp.forward()[side], Some(false));
+    }
+    let none = vec![Mark::Unknown; grid.n_sides()];
+    let decides = |technique: Technique| -> Option<Step> {
+        all_steps(&puzzle, &none, technique)
+            .expect("the puzzle has solutions")
+            .into_iter()
+            .find(|step| step.marks.iter().any(|deduction| deduction.side == side))
+    };
+    assert_eq!(decides(Technique::Flow), None);
+    let step = decides(Technique::InsideOutside).expect("inside-outside decides the one-way side");
+    assert_eq!(step.kind, Some(SubKind::OneWay));
+    assert_eq!(step.marks.len(), 1);
+    assert_eq!(step.marks[0].mark, Mark::Cross);
+    let text = Technique::InsideOutside.explanation();
+    assert!(
+        text.en
+            .contains("a ledge that could only be crossed the wrong way gets a cross"),
+        "{}",
+        text.en
+    );
+    assert!(
+        text.ja.contains("逆向きにしか通れない段差は×"),
+        "{}",
+        text.ja
+    );
+}
+
 /// Ids, serialized names and the words of the Japanese strings: one word per
 /// thing, as the sample page uses them.
 #[test]
