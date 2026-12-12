@@ -261,7 +261,7 @@ pub const LADDER: [Entry; Technique::COUNT] = [
         },
         explanation: Text {
             en: "When a clue already has all the lines it asks for, its other sides get a cross, and when it needs every side it has left, they all become lines.",
-            ja: "ヒントが求める本数の線がそろったら残りの辺は×になり、残りの辺を全部使わないと足りないときは全部が線になります。",
+            ja: "手がかりが求める本数の線がそろったら残りの辺は×になり、残りの辺を全部使わないと足りないときは全部が線になります。",
         },
     },
     Entry {
@@ -698,6 +698,25 @@ mod tests {
         for tier in Tier::ALL {
             assert!(!tier.name().en.is_empty() && !tier.name().ja.is_empty());
         }
+    }
+
+    #[test]
+    fn a_clue_is_never_called_a_hint() {
+        // The sample page shows these texts when its Hint button (ヒント) is
+        // pressed. The word stands for that button and never for a clue,
+        // which is a 手がかり.
+        for entry in &LADDER {
+            for text in [entry.name, entry.explanation] {
+                assert!(!text.ja.contains("ヒント"), "{}: {}", entry.id, text.ja);
+                assert!(
+                    !text.en.to_lowercase().contains("hint"),
+                    "{}: {}",
+                    entry.id,
+                    text.en
+                );
+            }
+        }
+        assert!(Technique::Count.explanation().ja.starts_with("手がかりが"));
     }
 
     #[test]
