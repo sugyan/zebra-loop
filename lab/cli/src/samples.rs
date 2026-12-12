@@ -3,9 +3,11 @@
 //! The tiers of the samples are the rungs of the ladder of named techniques:
 //! an easy puzzle takes the basic techniques only, a medium one the local
 //! ones as well, a hard one those that look at regions, and an expert one a
-//! what-if that fails within one round.
+//! what-if that fails within one round. A tutorial is an easy puzzle that
+//! ends gently: of the candidates, one with the shortest early-loop argument.
 
 use lab_core::{Loop, Puzzle};
+use lab_rate::{Technique, Trace};
 use lab_variants::{
     ClueStats, OneWayProfile, Options, Rule, Tip, VariantId, clue_stats, rule_text, thin_to,
 };
@@ -162,7 +164,7 @@ pub struct Search {
     pub boards: u64,
     /// Removal orders tried per board.
     pub attempts: u32,
-    /// Puzzles of the wanted tier to collect before the typical one is taken.
+    /// Puzzles of the wanted tier to collect before one of them is chosen.
     pub candidates: usize,
 }
 
@@ -267,27 +269,67 @@ fn options_for(variant: VariantId, entry: &Entry) -> Options {
     opts
 }
 
-struct Candidate {
-    board: u64,
-    lp: Loop,
-    puzzle: Puzzle,
+/// What decides which candidate becomes the sample.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Rank {
     /// Steps above the basic rung.
     effort: usize,
+    clues: usize,
+    board: u64,
+    /// The cells of the longest path that an early-loop step of the puzzle
+    /// has to follow; 0 if it has no such step.
+    closure: usize,
 }
 
-/// The typical puzzle of a variant for one plan entry: among the first
-/// puzzles of exactly the wanted tier, the median by the number of steps above
-/// the basic rung and then of clues. `None` if no board yields the tier.
+struct Candidate {
+    rank: Rank,
+    lp: Loop,
+    puzzle: Puzzle,
+}
+
+/// The longest early-loop argument of a trace. An early-loop step sees that
+/// a line would close a path into a loop that misses cells; its focus holds
+/// the cells of that path, and the longer the path, the harder the step is
+/// to see.
+fn longest_closure(trace: &Trace) -> usize {
+    trace
+        .steps
+        .iter()
+        .filter(|step| step.technique == Technique::EarlyLoop)
+        .map(|step| step.focus.cells.len())
+        .max()
+        .unwrap_or(0)
+}
+
+/// The index of the candidate that becomes the sample; `None` without
+/// candidates.
+///
+/// It is the typical one: the median by the number of steps above the basic
+/// rung, then of clues, then by board. A tutorial should end gently, so it is
+/// chosen in the same way, but only among the candidates whose longest
+/// early-loop argument is the shortest there is.
+fn choose(ranks: &[Rank], level: Level) -> Option<usize> {
+    let shortest = ranks.iter().map(|rank| rank.closure).min()?;
+    let mut order: Vec<usize> = (0..ranks.len())
+        .filter(|&i| level != Level::Tutorial || ranks[i].closure == shortest)
+        .collect();
+    order.sort_by_key(|&i| (ranks[i].effort, ranks[i].clues, ranks[i].board));
+    Some(order[(order.len() - 1) / 2])
+}
+
+/// The first puzzles of exactly the tier of a plan entry, at most
+/// `search.candidates` of them, in the order of their boards. There is none
+/// if the entry has no boards.
 ///
 /// `taken` lists the solutions of the variant's samples so far: a board with
 /// one of them is passed over, because a solved sample would give the new one
 /// away.
-pub fn find(
+fn candidates(
     variant: VariantId,
     entry: &Entry,
     search: &Search,
     taken: &[Vec<bool>],
-) -> Option<Sample> {
+) -> Vec<Candidate> {
     let opts = options_for(variant, entry);
     let target = entry.level.rung();
     let basic = RUNGS[0].cap;
@@ -302,7 +344,10 @@ pub fn find(
             entry.holes,
             index,
         );
-        let lp = board(seed, entry.n, entry.holes)?;
+        let Some(lp) = board(seed, entry.n, entry.holes) else {
+            // The size and the blocked cells do not go together.
+            return Vec::new();
+        };
         if taken.contains(&lp.lines) {
             continue;
         }
@@ -326,28 +371,45 @@ pub fn find(
             .map(|count| count.steps)
             .sum();
         found.push(Candidate {
-            board: index,
+            rank: Rank {
+                effort,
+                clues: made.puzzle.clues.len(),
+                board: index,
+                closure: longest_closure(&trace),
+            },
             lp,
             puzzle: made.puzzle,
-            effort,
         });
         if found.len() >= search.candidates {
             break;
         }
     }
-    found.sort_by_key(|c| (c.effort, c.puzzle.clues.len(), c.board));
-    let middle = found.len().checked_sub(1)? / 2;
-    let chosen = found.swap_remove(middle);
+    found
+}
+
+/// The sample of a variant for one plan entry: the one of its candidates
+/// that `choose` picks, which is the typical one or, for a tutorial, the
+/// typical one among those that end most gently. `None` if no board yields
+/// the tier.
+pub fn find(
+    variant: VariantId,
+    entry: &Entry,
+    search: &Search,
+    taken: &[Vec<bool>],
+) -> Option<Sample> {
+    let mut found = candidates(variant, entry, search, taken);
+    let ranks: Vec<Rank> = found.iter().map(|candidate| candidate.rank).collect();
+    let chosen = found.swap_remove(choose(&ranks, entry.level)?);
     let (steps, trace) = steps(&chosen.puzzle);
     Some(Sample {
         id: format!("{}-{}", variant.id(), entry.tag),
         variant: variant.id(),
         label: label(entry.n, entry.level, entry.holes),
         meta: Meta {
-            tier: RUNGS[target].id,
+            tier: RUNGS[entry.level.rung()].id,
             clues: describe(&clue_stats(&chosen.puzzle, &chosen.lp)),
             techniques: techniques_used(&trace),
-            board: chosen.board,
+            board: chosen.rank.board,
         },
         solution: chosen.lp.lines.clone(),
         puzzle: chosen.puzzle,
@@ -594,6 +656,104 @@ mod tests {
                 .len(),
             3
         );
+    }
+
+    fn rank(effort: usize, clues: usize, board: u64, closure: usize) -> Rank {
+        Rank {
+            effort,
+            clues,
+            board,
+            closure,
+        }
+    }
+
+    #[test]
+    fn a_tutorial_is_the_typical_candidate_among_the_gentlest() {
+        // Five candidates of one effort, in the order of their boards.
+        let ranks = [
+            rank(0, 9, 0, 26),
+            rank(0, 7, 1, 4),
+            rank(0, 8, 2, 12),
+            rank(0, 6, 3, 4),
+            rank(0, 10, 4, 4),
+        ];
+        // The typical one is the median by clues, whatever its closure.
+        for level in [Level::Easy, Level::Medium, Level::Hard, Level::Expert] {
+            assert_eq!(choose(&ranks, level), Some(2), "{level:?}");
+        }
+        // Three candidates have the shortest closure, with 7, 6 and 10
+        // clues: the tutorial is the median of those.
+        assert_eq!(choose(&ranks, Level::Tutorial), Some(1));
+
+        // A single gentlest candidate is the tutorial, however much effort
+        // it takes; a puzzle without an early-loop step is the gentlest.
+        let mut ranks = ranks.to_vec();
+        ranks.push(rank(5, 20, 5, 0));
+        assert_eq!(choose(&ranks, Level::Tutorial), Some(5));
+        // For the other levels it is the last of six, and the median the
+        // third.
+        assert_eq!(choose(&ranks, Level::Easy), Some(2));
+
+        // The order is by effort first, then by clues, then by board; of an
+        // even number the lower median is taken.
+        let ranks = [
+            rank(2, 1, 0, 3),
+            rank(0, 9, 1, 3),
+            rank(1, 5, 2, 3),
+            rank(1, 5, 3, 3),
+        ];
+        assert_eq!(choose(&ranks, Level::Tutorial), Some(2));
+        assert_eq!(choose(&ranks, Level::Hard), Some(2));
+        assert_eq!(choose(&ranks[..1], Level::Tutorial), Some(0));
+        assert_eq!(choose(&[], Level::Tutorial), None);
+        assert_eq!(choose(&[], Level::Easy), None);
+    }
+
+    #[test]
+    fn the_tutorial_of_a_variant_is_one_of_its_gentlest_candidates() {
+        let search = Search {
+            seed: 3,
+            boards: 30,
+            attempts: 2,
+            candidates: 5,
+        };
+        let tutorial = Entry {
+            level: Level::Tutorial,
+            tag: "6-tutorial",
+            ..EASY
+        };
+        let early_loop = Technique::EarlyLoop.id();
+        let mut with_early_loop = 0;
+        for variant in VariantId::ALL {
+            let found = candidates(variant, &tutorial, &search, &[]);
+            assert!(!found.is_empty(), "{variant}");
+            // The closure of a candidate, counted on the steps of its sample.
+            let mut shortest = usize::MAX;
+            for candidate in &found {
+                let (steps, _) = steps(&candidate.puzzle);
+                let paths: Vec<usize> = steps
+                    .iter()
+                    .filter(|step| step.id == early_loop)
+                    .map(|step| step.focus.cells.len())
+                    .collect();
+                // The path that would close is at least two cells long and
+                // misses a cell.
+                assert!(paths.iter().all(|&len| (2..36).contains(&len)), "{paths:?}");
+                let longest = paths.iter().copied().max().unwrap_or(0);
+                assert_eq!(candidate.rank.closure, longest, "{variant}");
+                with_early_loop += usize::from(longest > 0);
+                shortest = shortest.min(longest);
+            }
+            // The tutorial is one of the candidates that end most gently.
+            let sample = find(variant, &tutorial, &search, &[]).expect("a sample");
+            let chosen = found
+                .iter()
+                .find(|candidate| candidate.lp.lines == sample.solution)
+                .expect("the sample is a candidate");
+            assert_eq!(chosen.rank.closure, shortest, "{variant}");
+            assert_eq!(sample.meta.board, chosen.rank.board);
+        }
+        assert!(with_early_loop > 0, "no candidate has an early-loop step");
     }
 
     #[test]
