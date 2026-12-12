@@ -1476,8 +1476,10 @@ fn display_strings_keep_to_the_vocabulary() {
         japanese.push(tier.name().ja);
     }
     japanese.extend(PRESETS.iter().map(|preset| preset.name.ja));
-    // A line is 線, a cross ×, a cell マス, a grid point 交点, the loop 輪 and
-    // a one-way side 段差; other words for them would confuse the player.
+    // A line is 線, a cross ×, a cell マス, a grid point 交点, the loop 輪, a
+    // one-way side 段差 and a clue 手がかり; other words for them would
+    // confuse the player. ヒント is the hint button of the sample page, which
+    // shows these very strings, and so it never stands for a clue.
     let avoided = [
         "セル",
         "ループ",
@@ -1488,10 +1490,15 @@ fn display_strings_keep_to_the_vocabulary() {
         "一方通行",
         "インサイド",
         "アウトサイド",
+        "ヒント",
     ];
     for text in japanese {
         for word in avoided {
             assert!(!text.contains(word), "{text} uses {word}");
         }
     }
+    // "count" is the technique that speaks of a clue.
+    let count = Technique::Count.explanation();
+    assert!(count.en.contains("a clue"), "{}", count.en);
+    assert!(count.ja.contains("手がかり"), "{}", count.ja);
 }
