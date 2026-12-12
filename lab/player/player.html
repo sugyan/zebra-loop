@@ -156,9 +156,10 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   -webkit-tap-highlight-color: transparent;
   cursor: default;
 }
-/* What is drawn anew while a stroke runs is never the target of a pointer: a
-   touch whose target leaves the document can cost the tap after it its click. */
-#l-hint, #l-points, #l-x, #l-loop, #l-ghost { pointer-events: none; }
+/* One element lies over the whole board and takes the pointer. It stays while
+   everything under it is drawn anew: a touch whose target leaves the document
+   can cost the tap after it its click. */
+#board-touch { fill: none; pointer-events: all; }
 .board text { font-family: var(--font); font-variant-numeric: tabular-nums; pointer-events: none; }
 .board .bg { fill: #fff; }
 .board .grid { stroke: var(--rule); stroke-width: 1; shape-rendering: crispEdges; }
@@ -3263,6 +3264,12 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       el.svg.append(group);
       layer[name] = group;
     }
+    // Over the layers, the element that takes the pointer for all of them.
+    const touch = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+    touch.id = "board-touch";
+    touch.setAttribute("width", "100%");
+    touch.setAttribute("height", "100%");
+    el.svg.append(touch);
     el.app.hidden = false;
 
     // Buttons.

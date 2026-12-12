@@ -456,12 +456,13 @@ check("play (phone): the tap that follows a stroke begun on a drawn line is not 
   const [v, h] = [(r, c) => g.vSide(r, c), (r, c) => g.hSide(r, c)];
   await board.drag([g.cell(1, 0), g.cell(1, 1), g.cell(1, 2)]);
   // The finger goes down on the line, and the stroke has the line drawn anew
-  // under it. No element of the line is the target of the touch.
+  // under it. No element of the line is the target of the touch: the one
+  // element that lies over the board is.
   const target = await board.page.evaluate(([x, y]) => {
     const node = document.elementFromPoint(x, y);
     return (node.closest("g[id]") || node).id;
   }, board.center(g.cell(1, 2)));
-  assert.ok(!["l-loop", "l-x", "l-ghost", "l-hint", "l-points"].includes(target), `a touch there lands on ${target}`);
+  assert.equal(target, "board-touch");
   // A button pressed right after such a stroke answers, whether the stroke erased or drew.
   await board.drag([g.cell(1, 2), g.cell(1, 1)]);
   assert.deepEqual(await board.sides(SEG), [v(1, 0)]);
@@ -475,6 +476,44 @@ check("play (phone): the tap that follows a stroke begun on a drawn line is not 
   assert.deepEqual(await board.sides(SEG), [v(1, 0), v(1, 1), h(1, 2)].sort((a, b) => a - b));
   await board.press("#reset");
   assert.deepEqual(await board.sides(SEG), []);
+});
+
+check("play (phone): the tap that follows a stroke during which the board was laid out anew is not lost", async (session) => {
+  const board = await session.open("fixtures.html", { device: "phone", sample: "fx-plain" });
+  await board.sync();
+  const g = board.grid;
+  const v = (r, c) => g.vSide(r, c);
+  const client = await board.context.newCDPSession(board.page);
+  const finger = (type, cell) => {
+    const at = cell === undefined ? [] : [board.center(cell)].map(([x, y]) => ({ x, y, id: 1 }));
+    return client.send("Input.dispatchTouchEvent", { type, touchPoints: at });
+  };
+
+  // What lays the board out anew: the other language, the rules folded away.
+  // A second finger can press either while the first one draws; here the
+  // page is told so while the finger is down.
+  for (const [control, row] of [
+    ['#lang button[data-lang="en"]', 1],
+    ["#rules-toggle", 2],
+  ]) {
+    await board.sync();
+    await finger("touchStart", g.cell(row, 0));
+    await finger("touchMove", g.cell(row, 1));
+    assert.deepEqual(await board.sides(SEG), [v(row, 0)], control);
+    await board.page.$eval("#l-bg rect", (node) => node.setAttribute("data-old", ""));
+    await board.page.$eval(control, (node) => node.click());
+    assert.equal(await board.count("#l-bg [data-old]"), 0, `${control} did not have the board drawn anew`);
+    // The stroke goes on where the board is now, and ends.
+    await board.sync();
+    await finger("touchMove", g.cell(row, 2));
+    await finger("touchMove", g.cell(row, 3));
+    await finger("touchEnd");
+    assert.deepEqual(await board.sides(SEG), [v(row, 0), v(row, 1), v(row, 2)], control);
+    // The very next tap is answered: the whole stroke is undone.
+    await board.press("#undo");
+    assert.deepEqual(await board.sides(SEG), [], control);
+    assert.equal(await board.page.locator("#undo").isDisabled(), true, control);
+  }
 });
 
 check("play (phone): a drag on the board draws and does not scroll the page", async (session) => {
