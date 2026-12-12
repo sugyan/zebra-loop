@@ -6,7 +6,8 @@ mod common;
 use common::*;
 use lab_core::{Clue, Dir, Loop, MAX_N, Puzzle, Rng64};
 use lab_engine::{
-    Contradiction, Mark, PATIENCE, Rules, State, is_unique, propagate, solve, solve_random,
+    Contradiction, Mark, PATIENCE, Rules, State, is_unique, propagate, propagate_rounds, solve,
+    solve_random,
 };
 
 /// Asserts that the solver finds exactly the loops of `all` that satisfy the
@@ -360,6 +361,15 @@ fn reference_probe(state: &mut State) -> Result<(), Contradiction> {
     }
 }
 
+/// Asserts that the preset rules derive nothing from `state`, not even when
+/// they look at everything again.
+fn assert_fixpoint(state: &State) {
+    let mut rescanned = state.clone();
+    // A run without rules makes the copy forget what the state has noted.
+    propagate_rounds(&mut rescanned, Rules::NONE, 0);
+    assert_eq!(propagate(&mut rescanned, Rules::ALL), Ok(false));
+}
+
 /// What the reference search has seen so far.
 #[derive(Default)]
 struct Seen {
@@ -369,6 +379,9 @@ struct Seen {
     probed: u64,
     /// Dead ends since the last solution.
     barren: u32,
+    /// Per solution: the nodes up to its leaf, and whether that leaf was
+    /// probed.
+    found_at: Vec<(u64, bool)>,
 }
 
 /// The search as documented, written against the public state API: propagate
@@ -383,6 +396,10 @@ fn reference_search(state: &mut State, seen: &mut Seen) {
         seen.barren += 1;
         return;
     }
+    if probing {
+        // What the search branches on is a fixpoint again.
+        assert_fixpoint(state);
+    }
     let grid = state.grid();
     let cell = (0..grid.n_cells())
         .filter(|&cell| state.cell_unknown(cell) > 0)
@@ -391,6 +408,7 @@ fn reference_search(state: &mut State, seen: &mut Seen) {
         match state.to_loop() {
             Some(lp) => {
                 seen.loops.push(lp);
+                seen.found_at.push((seen.nodes, probing));
                 seen.barren = 0;
             }
             None => seen.barren += 1,
@@ -424,11 +442,26 @@ fn a_board_that_needs_probing() -> Puzzle {
     let backward = [
         12, 20, 29, 31, 56, 67, 95, 111, 140, 152, 171, 174, 193, 194, 198, 202, 206, 219, 250, 257,
     ];
+    walls_and_one_ways(12, &walls, &forward, &backward)
+}
+
+/// A 10x10 puzzle of walls and one-way sides with 7 solutions. The search
+/// runs out of patience three times: before the first solution, before the
+/// second and before the fourth.
+fn a_board_that_probes_between_solutions() -> Puzzle {
+    let walls = [4, 43, 50, 64, 87, 97, 110, 116, 136, 173];
+    let forward = [145, 168];
+    let backward = [1, 23, 24, 25, 69, 124, 128, 147, 154, 166];
+    walls_and_one_ways(10, &walls, &forward, &backward)
+}
+
+/// The open board of size `n` with walls and one-way marks on these sides.
+fn walls_and_one_ways(n: usize, walls: &[usize], forward: &[usize], backward: &[usize]) -> Puzzle {
     let mut clues: Vec<Clue> = walls.iter().map(|&side| Clue::Wall { side }).collect();
-    for (sides, forward) in [(&forward[..], true), (&backward[..], false)] {
+    for (sides, forward) in [(forward, true), (backward, false)] {
         clues.extend(sides.iter().map(|&side| Clue::OneWay { side, forward }));
     }
-    with_clues(&board(12, &[]), clues)
+    with_clues(&board(n, &[]), clues)
 }
 
 #[test]
@@ -464,6 +497,37 @@ fn the_search_visits_nodes_in_the_documented_order() {
     // preset rules no longer derive what they did.
     assert_eq!(solve(&puzzles[0], usize::MAX).nodes, 11);
     assert_eq!(solve(&puzzles[1], usize::MAX).nodes, 2143);
+}
+
+#[test]
+fn a_smaller_limit_returns_the_first_solutions_of_a_probing_search() {
+    let puzzle = a_board_that_probes_between_solutions();
+    let mut seen = Seen::default();
+    reference_search(&mut State::new(&puzzle), &mut seen);
+    // The leaves of three solutions were probed, and four came after the
+    // search had found its feet again.
+    let probed: Vec<bool> = seen.found_at.iter().map(|&(_, probing)| probing).collect();
+    assert_eq!(probed, [true, true, false, true, false, false, false]);
+    let all = solve(&puzzle, usize::MAX);
+    assert_eq!(all.loops, seen.loops);
+    assert_eq!(all.nodes, seen.nodes);
+    assert_eq!(solve(&puzzle, usize::MAX), all);
+    let mut distinct = line_sets(&all.loops);
+    distinct.dedup();
+    assert_eq!(distinct.len(), all.loops.len());
+    assert!(all.loops.iter().all(|lp| lp.satisfies_all(&puzzle)));
+    assert!(!is_unique(&puzzle));
+    for limit in 1..=all.loops.len() + 1 {
+        let found = solve(&puzzle, limit);
+        let count = limit.min(all.loops.len());
+        assert_eq!(found.loops, all.loops[..count], "limit {limit}");
+        // The search stops at the leaf of its last solution.
+        let nodes = seen
+            .found_at
+            .get(limit - 1)
+            .map_or(seen.nodes, |find| find.0);
+        assert_eq!(found.nodes, nodes, "limit {limit}");
+    }
 }
 
 #[test]
