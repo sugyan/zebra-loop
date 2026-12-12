@@ -525,9 +525,9 @@ fn the_removal_order_follows_the_options() {
                 .position(holds)
                 .expect("a kind of the variant")
         };
-        // Per group: whether some board has its kinds in an order that is not
-        // sorted by kind.
-        let mut mixed = vec![false; groups.len()];
+        // Pairs of kinds: on some board a slot of the first is tried before a
+        // slot of the second.
+        let mut before: Vec<(String, String)> = Vec::new();
         for lp in &sampled {
             let (d, order) = draft_of(variant, lp, &opts, 29);
             let kinds: Vec<String> = order
@@ -536,23 +536,36 @@ fn the_removal_order_follows_the_options() {
                 .collect();
             let numbers: Vec<usize> = kinds.iter().map(group_of).collect();
             assert!(numbers.is_sorted(), "{name}: {kinds:?}");
-            for (group, mixed) in mixed.iter_mut().enumerate() {
-                let members = kinds.iter().zip(&numbers).filter(|pair| *pair.1 == group);
-                let members: Vec<&String> = members.map(|pair| pair.0).collect();
-                let mut distinct = members.clone();
-                distinct.sort();
-                distinct.dedup();
-                let changes = members.windows(2).filter(|w| w[0] != w[1]).count();
-                *mixed |= changes >= distinct.len();
+            let mut distinct = kinds.clone();
+            distinct.sort();
+            distinct.dedup();
+            for first in &distinct {
+                for second in &distinct {
+                    let earliest = kinds.iter().position(|kind| kind == first);
+                    let latest = kinds.iter().rposition(|kind| kind == second);
+                    let pair = (first.clone(), second.clone());
+                    if first != second && earliest < latest && !before.contains(&pair) {
+                        before.push(pair);
+                    }
+                }
             }
         }
         // The slots of one group are tried in one random order, whatever
-        // their kinds.
-        for (group, kinds) in groups.iter().enumerate() {
-            assert!(
-                kinds.len() == 1 || mixed[group],
-                "{name}: {kinds:?} come one kind after the other"
-            );
+        // their kinds: of two kinds of a group, each comes before the other
+        // on some board. Kinds that no board has together are in no pair.
+        let found =
+            |first: &str, second: &str| before.iter().any(|(a, b)| a == first && b == second);
+        for group in &groups {
+            for first in group {
+                for second in group {
+                    if found(first, second) || found(second, first) {
+                        assert!(
+                            found(first, second),
+                            "{name}: no {first} is tried before a {second}"
+                        );
+                    }
+                }
+            }
         }
     }
 }
