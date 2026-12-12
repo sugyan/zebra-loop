@@ -14,8 +14,11 @@
 //! the verdict is given sample by sample as well. A sample that cannot be
 //! read, in whole or in part, is a wrong sample with a report of its own,
 //! named by its id or else by its place in the file, and the samples around
-//! it are still checked. Only a text that is no sample file of this version
-//! is turned away as a whole.
+//! it are still checked. A sample also has to be written the way
+//! `lab samples` writes it: a reader that takes a list for an object, or a
+//! missing list for an empty one, would otherwise approve a puzzle that the
+//! page shows differently or not at all. Only a text that is no sample file
+//! of this version is turned away as a whole.
 
 use lab_core::{Clue, Loop, Puzzle, SideId};
 use lab_engine::{Mark, State, solve};
@@ -67,8 +70,8 @@ static NULL: Value = Value::Null;
 /// What `lab verify` found out about one sample.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Report {
-    /// The id of the sample. A sample without one is named by its place in
-    /// the file, counted from 0.
+    /// The id of the sample. A sample without an id that can stand on a line
+    /// of its own is named by its place in the file, counted from 0.
     pub id: String,
     /// Reasons the sample is wrong. Empty for a good sample.
     pub problems: Vec<String>,
@@ -326,6 +329,9 @@ fn check_sample(sample: &SampleIn<'_>, declared: &[&str], limit: u128, report: &
         problems.push(format!("the puzzle is malformed: {why}"));
         return;
     }
+    if let Some((first, second)) = repeated_clue(&puzzle.clues) {
+        problems.push(format!("clue {second} repeats clue {first}"));
+    }
     check_label(sample, problems);
     let variant: Option<VariantId> = sample.variant.parse().ok();
     match variant {
@@ -393,11 +399,31 @@ fn check_sample(sample: &SampleIn<'_>, declared: &[&str], limit: u128, report: &
     }
 }
 
+/// The first clue that is in the list a second time, with the place of the
+/// first: `lab samples` writes every clue once.
+fn repeated_clue(clues: &[Clue]) -> Option<(usize, usize)> {
+    (0..clues.len()).find_map(|second| {
+        let first = clues[..second]
+            .iter()
+            .position(|clue| *clue == clues[second])?;
+        Some((first, second))
+    })
+}
+
+/// Whether an id can stand on a line of the log: lower-case letters, digits
+/// and hyphens, as `lab samples` writes it.
+fn is_plain(id: &str) -> bool {
+    let plain = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-';
+    !id.is_empty() && id.chars().all(plain)
+}
+
 /// The name of the sample in place `index` of the file for the log and for
-/// complaints: its id, or its place where it has none.
+/// complaints: its id, or its place where the id is missing or would not
+/// stand on a line of its own.
 fn name_of(sample: &Value, index: usize) -> String {
     match sample.get("id") {
-        Some(Value::String(id)) if !id.is_empty() => id.clone(),
+        Some(Value::String(id)) if is_plain(id) => id.clone(),
+        Some(Value::String(id)) if !id.is_empty() => format!("sample {index} ({id:?})"),
         _ => format!("sample {index}"),
     }
 }
@@ -422,19 +448,39 @@ fn text_of<'a>(
     }
 }
 
-/// A sample has an id, which is a text.
-fn check_id(fields: &Map<String, Value>, problems: &mut Vec<String>) {
+/// The id of a sample is its variant, a hyphen and a tag.
+fn check_id(fields: &Map<String, Value>, variant: &str, problems: &mut Vec<String>) {
     match fields.get("id") {
-        Some(Value::String(id)) if !id.is_empty() => {}
-        Some(Value::String(_)) | Some(Value::Null) | None => {
-            problems.push("the sample has no id".into());
+        Some(Value::String(id)) if id.is_empty() => problems.push("the sample has no id".into()),
+        Some(Value::String(id)) if !is_plain(id) => problems.push(format!(
+            "the id {id:?} is not made of lower-case letters, digits and hyphens"
+        )),
+        Some(Value::String(id)) => {
+            let tag = id
+                .strip_prefix(variant)
+                .and_then(|rest| rest.strip_prefix('-'));
+            if !variant.is_empty() && tag.is_none_or(str::is_empty) {
+                problems.push(format!(
+                    "the id {id:?} is not its variant {variant:?}, a hyphen and a tag"
+                ));
+            }
         }
+        None | Some(Value::Null) => problems.push("the sample has no id".into()),
         Some(other) => problems.push(format!("the id is not a text: {other}")),
     }
 }
 
-/// Reads the puzzle of a sample. It is an object: the reader would also
-/// take a list of its entries.
+/// What the reader says is wrong, on one line of the log: it may quote a
+/// text of the file, line breaks and all.
+fn reason(why: &serde_json::Error) -> String {
+    let breaks = |c: char| c.is_control() || c == '\u{2028}' || c == '\u{2029}';
+    let on_the_line = |c: char| if breaks(c) { ' ' } else { c };
+    why.to_string().chars().map(on_the_line).collect()
+}
+
+/// Reads the puzzle of a sample. It has to be written as `lab samples`
+/// writes it: the reader would also take a clue as a list of its values, or
+/// with entries that are not its own.
 fn read_puzzle(stored: Option<&Value>, problems: &mut Vec<String>) -> Option<Puzzle> {
     let Some(stored) = stored else {
         problems.push("the sample has no puzzle".into());
@@ -447,15 +493,29 @@ fn read_puzzle(stored: Option<&Value>, problems: &mut Vec<String>) -> Option<Puz
     let puzzle: Puzzle = match Puzzle::deserialize(stored) {
         Ok(puzzle) => puzzle,
         Err(why) => {
-            problems.push(format!("the puzzle cannot be read: {why}"));
+            problems.push(format!("the puzzle cannot be read: {}", reason(&why)));
             return None;
         }
     };
+    let written = serde_json::to_value(&puzzle).expect("a puzzle is plain data");
+    if *stored != written {
+        let clue = stored["clues"]
+            .as_array()
+            .zip(written["clues"].as_array())
+            .and_then(|(stored, written)| stored.iter().zip(written).find(|(a, b)| a != b));
+        problems.push(match clue {
+            Some((stored, written)) => {
+                format!("the clue {stored} is not written as lab samples writes it: {written}")
+            }
+            None => "the puzzle has entries that lab samples does not write".into(),
+        });
+    }
     Some(puzzle)
 }
 
 /// Reads the small print of a sample: the tier, the clues and the techniques
-/// as texts.
+/// as texts and the number of the board, and nothing else, because the page
+/// shows every entry.
 fn read_meta<'a>(stored: Option<&'a Value>, problems: &mut Vec<String>) -> MetaIn<'a> {
     let Some(fields) = stored.and_then(Value::as_object) else {
         problems.push(match stored {
@@ -464,6 +524,15 @@ fn read_meta<'a>(stored: Option<&'a Value>, problems: &mut Vec<String>) -> MetaI
         });
         return MetaIn::default();
     };
+    let known = ["tier", "clues", "techniques", "board"];
+    for key in fields.keys().filter(|key| !known.contains(&key.as_str())) {
+        problems.push(format!(
+            "meta has the entry {key:?}, which is not the lab's"
+        ));
+    }
+    if fields.get("board").and_then(Value::as_u64).is_none() {
+        problems.push("no board number in meta".into());
+    }
     MetaIn {
         tier: text_of(fields, "tier", problems),
         clues: text_of(fields, "clues", problems),
@@ -493,7 +562,7 @@ fn read_sample<'a>(
             ""
         }
     };
-    check_id(fields, problems);
+    check_id(fields, variant, problems);
     let puzzle = read_puzzle(fields.get("puzzle"), problems);
     let solution = match fields.get("solution") {
         None => {
@@ -501,7 +570,9 @@ fn read_sample<'a>(
             None
         }
         Some(stored) => Vec::<bool>::deserialize(stored)
-            .map_err(|why| problems.push(format!("the solution cannot be read: {why}")))
+            .map_err(|why| {
+                problems.push(format!("the solution cannot be read: {}", reason(&why)));
+            })
             .ok(),
     };
     let steps = match fields.get("steps") {
@@ -1448,6 +1519,21 @@ mod tests {
             );
         }
 
+        // A complaint stands on one line of the log, whatever it quotes.
+        let forged = "bridge\nok    posts-6-medium: unique by search";
+        for (field, value) in [("kind", forged), ("dir", forged)] {
+            let mut doc = good.clone();
+            doc["samples"][index]["puzzle"]["clues"][0] =
+                json!({"kind": "arrow", "cell": 0, "dir": "N"});
+            doc["samples"][index]["puzzle"]["clues"][0][field] = value.into();
+            let (_, problems) = wrong_alone(&doc, index);
+            assert_eq!(problems.len(), 1, "{problems:?}");
+            assert!(
+                problems[0].starts_with("the puzzle cannot be read: unknown variant `bridge ok "),
+                "{problems:?}"
+            );
+        }
+
         // A sample that is no object has no id: its place in the file, counted
         // from 0, names it.
         for sample in [json!(null), json!(7), json!("posts-6-medium"), json!({})] {
@@ -1492,6 +1578,167 @@ mod tests {
         let (name, problems) = wrong_alone(&doc, index);
         assert_eq!(name, "sample 3");
         assert_eq!(problems, ["the sample has no id"]);
+    }
+
+    /// A clue as the list of its values, which a reader that goes by position
+    /// takes for the clue itself.
+    fn positional(clue: &Value) -> Value {
+        let fields: &[&str] = match clue["kind"].as_str().expect("a kind") {
+            "wall" => &["side"],
+            "post" => &["point", "n"],
+            "one-way" => &["side", "forward"],
+            "arrow" => &["cell", "dir"],
+            "line-count" => &["vertical", "index", "n"],
+            "lake" => &["cells"],
+            other => panic!("lab samples writes no {other} clue"),
+        };
+        let mut list = vec![clue["kind"].clone()];
+        list.extend(fields.iter().map(|&field| clue[field].clone()));
+        list.into()
+    }
+
+    #[test]
+    fn a_puzzle_is_written_the_way_lab_samples_writes_it() {
+        let good = small_file();
+        let not_as_written = "is not written as lab samples writes it";
+
+        // Every clue as a list of its values: the same puzzle to a reader
+        // that goes by position, and nothing the page can draw.
+        let mut kinds = Vec::new();
+        for index in 0..10 {
+            let mut doc = good.clone();
+            let clues = doc["samples"][index]["puzzle"]["clues"]
+                .as_array_mut()
+                .expect("clues");
+            for clue in clues.iter_mut() {
+                let list = positional(clue);
+                let read: Clue = serde_json::from_value(list.clone()).expect("a clue by position");
+                assert_eq!(serde_json::to_value(&read).expect("a clue"), *clue);
+                kinds.push(clue["kind"].as_str().expect("a kind").to_string());
+                *clue = list;
+            }
+            let (_, problems) = wrong_alone(&doc, index);
+            assert_eq!(problems.len(), 1, "{problems:?}");
+            assert!(problems[0].contains(not_as_written), "{problems:?}");
+        }
+        for kind in ["wall", "post", "one-way", "line-count", "lake"] {
+            assert!(kinds.iter().any(|seen| seen == kind), "no {kind} clue");
+        }
+
+        // An entry that is not the clue's, the puzzle's or the lab's.
+        let mut doc = good.clone();
+        doc["samples"][0]["puzzle"]["clues"][0]["n"] = 3.into();
+        let (_, problems) = wrong_alone(&doc, 0);
+        assert!(problems[0].contains(not_as_written), "{problems:?}");
+        let mut doc = good.clone();
+        doc["samples"][0]["puzzle"]["hint"] = "start at the top".into();
+        let (_, problems) = wrong_alone(&doc, 0);
+        assert_eq!(
+            problems,
+            ["the puzzle has entries that lab samples does not write"]
+        );
+
+        // A clue that is there twice.
+        let mut doc = good.clone();
+        let clues = doc["samples"][0]["puzzle"]["clues"]
+            .as_array_mut()
+            .expect("clues");
+        let (first, count) = (clues[0].clone(), clues.len());
+        clues.push(first);
+        let (_, problems) = wrong_alone(&doc, 0);
+        assert_eq!(problems, [format!("clue {count} repeats clue 0")]);
+    }
+
+    #[test]
+    fn an_id_is_the_variant_a_hyphen_and_a_tag() {
+        let good = small_file();
+        assert_eq!(good["samples"][0]["id"], "walls-6-easy");
+        let with_id = |id: Value| {
+            let mut doc = good.clone();
+            doc["samples"][0]["id"] = id;
+            wrong_alone(&doc, 0)
+        };
+
+        // An id that would not stand on a line of the log by itself: it is
+        // quoted there after the place of the sample.
+        let not_plain = "is not made of lower-case letters, digits and hyphens";
+        let forged = "walls-6-easy: unique\nok    posts-6-easy";
+        let (name, problems) = with_id(forged.into());
+        assert_eq!(
+            name,
+            "sample 0 (\"walls-6-easy: unique\\nok    posts-6-easy\")"
+        );
+        assert!(problems[0].ends_with(not_plain), "{problems:?}");
+        for id in ["  ", "walls 6 easy", "Walls-6-easy", "walls-6-easy#1"] {
+            let (name, problems) = with_id(id.into());
+            assert_eq!(name, format!("sample 0 ({id:?})"));
+            assert!(problems[0].ends_with(not_plain), "{problems:?}");
+        }
+
+        // A plain id that does not start with the variant of the sample, or
+        // has no tag after it.
+        for id in [
+            "rivers-6-easy",
+            "posts-6-easy-2",
+            "walls",
+            "walls-",
+            "walls6-easy",
+        ] {
+            let (name, problems) = with_id(id.into());
+            assert_eq!(name, id);
+            assert_eq!(
+                problems,
+                [format!(
+                    "the id {id:?} is not its variant \"walls\", a hyphen and a tag"
+                )]
+            );
+        }
+        // Any tag will do.
+        let mut doc = good.clone();
+        doc["samples"][0]["id"] = "walls-0".into();
+        assert!(problems_of(&doc).is_empty());
+    }
+
+    #[test]
+    fn the_small_print_has_the_entries_of_the_lab_and_no_others() {
+        let good = small_file();
+        let keys: Vec<&String> = good["samples"][0]["meta"]
+            .as_object()
+            .expect("meta")
+            .keys()
+            .collect();
+        assert_eq!(keys, ["board", "clues", "techniques", "tier"]);
+        let with_meta = |key: &str, value: Option<Value>| {
+            let mut doc = good.clone();
+            let meta = doc["samples"][0]["meta"].as_object_mut().expect("meta");
+            match value {
+                Some(value) => meta.insert(key.into(), value),
+                None => meta.remove(key),
+            };
+            wrong_alone(&doc, 0).1
+        };
+
+        // The page shows every entry, so one more is one too many.
+        assert_eq!(
+            with_meta("seed", Some(5.into())),
+            ["meta has the entry \"seed\", which is not the lab's"]
+        );
+        // The number of the board.
+        for board in [None, Some("3".into()), Some((-1).into()), Some(2.5.into())] {
+            assert_eq!(with_meta("board", board), ["no board number in meta"]);
+        }
+        // The three texts.
+        for key in ["tier", "clues", "techniques"] {
+            assert_eq!(with_meta(key, None), [format!("no {key} in meta")]);
+            assert_eq!(
+                with_meta(key, Some(json!(null))),
+                [format!("no {key} in meta")]
+            );
+            assert_eq!(
+                with_meta(key, Some(3.into())),
+                [format!("meta has 3 for {key}, which is not a text")]
+            );
+        }
     }
 
     #[test]

@@ -519,6 +519,14 @@ mod tests {
             }
             // The open cells of a board with a loop are even in number.
             assert_eq!((entry.n * entry.n - entry.holes) % 2, 0, "{}", entry.tag);
+            // The id of a sample is its variant, a hyphen and the tag, in
+            // lower-case letters, digits and hyphens: `lab verify` takes no
+            // other.
+            let plain = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-';
+            assert!(!entry.tag.is_empty() && entry.tag.chars().all(plain));
+        }
+        for variant in VariantId::ALL {
+            assert!(variant.id().chars().all(|c| c.is_ascii_lowercase()));
         }
     }
 
