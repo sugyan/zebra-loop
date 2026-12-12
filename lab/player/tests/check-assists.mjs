@@ -395,6 +395,47 @@ check("assists: a line of legend for each assist that is switched on", async (se
   assert.deepEqual(await legend(board), { flow: LEGENDS.en.flow });
 });
 
+check("assists: the hollow marker is dark, and markers lie under the walls", async (session) => {
+  const board = await session.open("fixtures.html", { sample: "fx-wall-only" });
+  await board.sync();
+  const g = board.grid;
+  await board.press("#t-points");
+  // The wall runs from the frame to this point, so the point is outside like the frame.
+  const end = g.point(1, 2);
+  assert.deepEqual(await points(board), { [end]: "pt-out" });
+
+  const seen = await board.page.evaluate(
+    ([x, y]) => {
+      const marker = document.querySelector("#l-points circle");
+      const style = getComputedStyle(marker);
+      return {
+        stack: document.elementsFromPoint(x, y).map((node) => node.getAttribute("class") || node.id),
+        layers: [...document.querySelectorAll("#board > g")].map((node) => node.id),
+        stroke: style.stroke,
+        strokeWidth: parseFloat(style.strokeWidth),
+        fill: style.fill,
+      };
+    },
+    board.corner(end),
+  );
+  // At the end of the wall the wall is on top, and the marker is under it.
+  const [wall, marker] = [seen.stack.indexOf("clue wall"), seen.stack.indexOf("pt-out")];
+  assert.ok(wall >= 0 && marker >= 0, `at the end of the wall: ${seen.stack.join(", ")}`);
+  assert.ok(wall < marker, "the marker is drawn on top of the wall");
+  assert.ok(seen.layers.indexOf("l-points") < seen.layers.indexOf("l-bars"), `layers: ${seen.layers.join(", ")}`);
+
+  // A white dot with a ring that stands out from the white of the board (4.5 to 1 or more).
+  assert.equal(seen.fill, "rgb(255, 255, 255)");
+  const [r, gr, b] = seen.stroke.match(/\d+/g).map((part) => {
+    const c = Number(part) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  const contrast = 1.05 / (0.2126 * r + 0.7152 * gr + 0.0722 * b + 0.05);
+  assert.ok(contrast >= 4.5, `the ring of the hollow marker has a contrast of ${contrast.toFixed(2)} to 1 against white`);
+  assert.ok(seen.strokeWidth >= 1.4, `the ring is ${seen.strokeWidth} px thick`);
+  await board.shot("assist-points-under-wall");
+});
+
 check("clues: a violated clue turns red, a satisfied post, count or line count is muted", async (session) => {
   const board = await session.open("fixtures.html", { sample: "fx-counting" });
   await board.sync();

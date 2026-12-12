@@ -130,8 +130,8 @@ legend under the switches says how to read what it shows.
   crosses a one-way side against its direction, or leaves an arrow cell by
   another side, is drawn in red.
 - 「内側・外側を表示」 / **Show inside/outside** (off): shows those labels, a filled
-  dot for inside and a ring for outside. Points on the frame are always outside
-  and stay unmarked.
+  dot for inside and a white dot with a dark ring for outside, drawn under the
+  walls. Points on the frame are always outside and stay unmarked.
 
 The id of the sample and its `meta` are lab data: they sit at the bottom of the
 page in a folded block, 「この問題のデータ（開発用）」 or "About this puzzle (lab
