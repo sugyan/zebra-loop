@@ -268,6 +268,39 @@ check("chains: a stroke that runs along a chain and then draws gives the chain b
   assert.equal(colourOf(await coloured(board), v(1, 2)), third);
 });
 
+check("chains: a stroke that begins along an arrow and then draws leaves the other chains their colours", async (session) => {
+  const board = await session.open("fixtures.html", { sample: "fx-arrows" });
+  await board.sync();
+  const g = board.grid;
+  const [v, h] = [(r, c) => g.vSide(r, c), (r, c) => g.hSide(r, c)];
+  await board.press("#t-chains");
+
+  // Four arrows, and a chain of two lines up the first column. It is the
+  // biggest chain and the last to get a colour, so a page that worked the
+  // colours out from nothing would give it another one.
+  await board.drag([g.cell(2, 0), g.cell(1, 0), g.cell(0, 0)]);
+  const before = await coloured(board);
+  assert.equal(before.length, 5);
+  assert.equal(new Set(before.map((chain) => chain.colour)).size, 5);
+
+  // The stroke runs along the arrow of (2,1), which stays, and draws on to
+  // the cell of the arrow of (1,2): the two arrows and the new line are one
+  // chain, in the colour of one of the arrows.
+  await board.drag([g.cell(2, 1), g.cell(2, 2), g.cell(1, 2)]);
+  const joined = sorted([v(2, 1), h(1, 2), h(0, 2)]);
+  const after = await coloured(board);
+  assert.deepEqual(after.find((chain) => chain.sides.includes(h(1, 2))).sides, joined);
+  assert.ok([colourOf(before, v(2, 1)), colourOf(before, h(0, 2))].includes(colourOf(after, h(1, 2))));
+  // The chains that the stroke did not touch are as they were.
+  for (const side of [h(0, 0), h(1, 0), h(0, 1), v(3, 2)]) assert.equal(colourOf(after, side), colourOf(before, side), `the chain of side ${side}`);
+
+  // One step: Undo takes the new line away and gives every chain its colour back.
+  await board.press("#undo");
+  assert.deepEqual(await coloured(board), before);
+  await board.press("#redo");
+  assert.deepEqual(await coloured(board), after);
+});
+
 check("chains: with more chains than colours, chains of one colour stay out of each other's reach", async (session) => {
   const board = await session.open("fixtures.html", { sample: "fx-open" });
   await board.sync();
