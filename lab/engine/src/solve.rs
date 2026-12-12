@@ -38,6 +38,10 @@ pub const PATIENCE: u32 = 256;
 /// as hundreds of plain ones and is worth it only where the plain search gets
 /// nowhere.
 ///
+/// Probing does not see everything either. Where solutions abound, on boards
+/// with few clues or none, the search can still spend a very long time below
+/// one choice that leaves no solution before it finds the first one.
+///
 /// The search is complete and exact for every mix of clues: with a `limit`
 /// above the number of solutions it returns every solution once, and it never
 /// returns anything else. The order of the solutions is deterministic, and a

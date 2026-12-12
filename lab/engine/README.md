@@ -97,6 +97,18 @@ while there are `PATIENCE` (256) or more of them it also *probes* every node: ea
 `Unknown` side is tried with either mark, and a mark that propagation refutes gives
 the side the other one. With that the same puzzle takes 1151 nodes and 20 ms.
 
+Probing does not see everything either. A choice can leave the board without a loop
+for reasons that no single what-if shows, and the search then goes through all that
+the rest of the board allows before it takes the choice back. This happens where
+solutions abound, on boards with few clues or none. The open 10×10 board with the one
+clue that the loop crosses the middle vertical line twice has 27.9 billion solutions,
+and the search takes 1.3 million nodes and half a minute to find the first. One 12×12
+board with 8 blocked cells and no clue has 240 billion loops, and the search had none
+after nine minutes; `solve_random` finds one in a few milliseconds. Of 100 boards of
+16×16 with 10 random blocked cells and loops, 9 kept `solve(puzzle, 1)` busy for more
+than two seconds. Nothing of the kind was seen on puzzles that are unique or nearly
+so, like those of the Cost section.
+
 A loop alternates between the two checkerboard colours, so a board whose open cells
 are not half of each colour has none. Propagation does not see that and a search
 would take exponential time to prove it; both searches reject such a board at once.
