@@ -178,6 +178,26 @@ legend under the switches says how to read what it shows.
 - 「内側・外側を表示」 / **Show inside/outside** (off): shows those labels, a filled
   dot for inside and a white dot with a dark ring for outside, drawn under the
   walls. Points on the frame are always outside and stay unmarked.
+- 「線を色分け」 / **Colour chains** (off): every chain of joined lines is drawn in
+  a colour of its own, and an arrow in the colour of the chain it is a piece
+  of, so that the two ends of one chain are easy to tell from the ends of
+  another. The legend says 「つながっている線は同じ色です。同じ色の端どうしをつなぐと輪が閉じます。」 /
+  "Lines that are joined have one colour. Joining two ends of the same colour
+  closes a loop." A chain keeps its colour while it grows. When two chains are
+  joined, the smaller takes the colour of the bigger; when a chain is cut, the
+  bigger part keeps the colour. Undo and Redo bring the colours back with the
+  lines. There are eight colours, blues, violets and pinks, the first of them
+  the usual colour of a line; they keep clear of the red of a warning, the
+  orange of a hint and the green of the solved loop. A board with more chains
+  than colours uses a colour again, for a new chain the colour of the chain
+  farthest from it. When a chain then grows to within two cells of another of
+  its colour, the other one changes, so that two ends near each other have one
+  colour only if they are the ends of one chain; only a chain that has all
+  eight colours within two cells of it can keep a neighbour of its own colour.
+  A red line stays red: the warning colour goes before the colour of the
+  chain. The finished loop looks as it does without the assist: green when
+  solved, the plain colour of a line after the solution was shown, with dark
+  arrows.
 
 The id of the sample and its `meta` are lab data: they sit at the bottom of the
 page in a folded block, 「この問題のデータ（開発用）」 or "About this puzzle (lab

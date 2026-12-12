@@ -228,6 +228,31 @@ export function loopFault(n, blocked, lines) {
 }
 
 /**
+ * The chains of a drawing: its lines in groups that are joined through
+ * cells. Returns, per side, the lowest side of its chain, or -1 where no
+ * line is drawn.
+ */
+export function chainOf(n, lines) {
+  const g = new Grid(n);
+  const drawn = lines.flatMap((line, side) => (line ? [side] : []));
+  const of = new Array(g.nSides).fill(-1);
+  for (const first of drawn) {
+    if (of[first] >= 0) continue;
+    of[first] = first;
+    const queue = [first];
+    while (queue.length) {
+      const cells = g.sideCells(queue.pop());
+      for (const other of drawn) {
+        if (of[other] >= 0 || !g.sideCells(other).some((cell) => cells.includes(cell))) continue;
+        of[other] = first;
+        queue.push(other);
+      }
+    }
+  }
+  return of;
+}
+
+/**
  * The drawn sides that break the base rule as they stand, sorted: those at a
  * cell where three or more meet, and those on a closed loop (a side whose two
  * cells are still joined by the other lines), unless the lines are the one

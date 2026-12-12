@@ -190,10 +190,16 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .board .arrow-case { stroke: #fff; stroke-opacity: 0.85; stroke-linecap: round; }
 .board .arrow-line { stroke: var(--given); stroke-linecap: round; }
 .board .arrow-head { fill: var(--given); stroke: #fff; paint-order: stroke; stroke-linejoin: round; }
+/* With the chains in colours a line, and an arrow as a piece of one, has the
+   colour of its chain (--chain). The rules for a warning and for the solved
+   loop come later and win. */
+.board .arrow.chain .arrow-line { stroke: var(--chain); }
+.board .arrow.chain .arrow-head { fill: var(--chain); }
 .board .arrow.bad .arrow-line { stroke: var(--bad); }
 .board .arrow.bad .arrow-head { fill: var(--bad); }
 .board .seg-case { stroke: #fff; stroke-opacity: 0.85; stroke-linecap: round; fill: none; }
 .board .seg { stroke: var(--ink); stroke-linecap: round; fill: none; }
+.board .seg.chain { stroke: var(--chain); }
 .board .seg.bad, .board .seg.wrong { stroke: var(--bad); }
 .board.solved .seg { stroke: var(--ink-solved); }
 .board .flow { fill: none; stroke: #fff; stroke-linecap: round; stroke-linejoin: round; }
@@ -561,11 +567,14 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       autoX: "×を自動でつける",
       flow: "向きを表示",
       points: "内側・外側を表示",
+      chains: "線を色分け",
       autoXTitle: "線が2本通ったマスと、数がそろった手がかりの、残りの辺に薄い×を自動で表示します",
       flowTitle: "進む向きが決まった線に矢羽を表示します",
       pointsTitle: "輪の内側・外側とわかった格子点に印をつけます",
+      chainsTitle: "つながっている線を、ひとつながりごとに違う色で表示します",
       flowLegend: "向き（矢羽）は、外枠・壁・×と線からわかったところに自動で表示されます。",
       pointsLegend: "● 輪の内側　○ 輪の外側　色の違うとなり同士のあいだには線が通ります。",
+      chainsLegend: "つながっている線は同じ色です。同じ色の端どうしをつなぐと輪が閉じます。",
       idle: "ドラッグで線を引きます。辺をタップ（クリック）すると×。もう一度なぞるかタップすると消えます。",
       checkNone: "いまある線と×に、解答と食い違うものはありません。",
       checkSome: (k) => `解答と食い違う線・×が ${k} か所あります（赤で表示）。`,
@@ -628,11 +637,14 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       autoX: "Auto ×",
       flow: "Show direction",
       points: "Show inside/outside",
+      chains: "Colour chains",
       autoXTitle: "Show light × marks on the remaining sides of a cell that has two segments, and of a clue that has reached its number",
       flowTitle: "Show chevrons on segments whose direction of travel is known",
       pointsTitle: "Mark the grid points known to be inside or outside the loop",
+      chainsTitle: "Draw every chain of joined lines in a colour of its own",
       flowLegend: "Direction marks appear wherever the frame, walls, × marks and lines settle it.",
       pointsLegend: "● inside the loop  ○ outside  A line passes between neighbours of different kinds.",
+      chainsLegend: "Lines that are joined have one colour. Joining two ends of the same colour closes a loop.",
       idle: "Drag to draw a line; tap (click) a side for ×. Drag or tap again to erase.",
       checkNone: "No segment or × on the board contradicts the solution.",
       checkSome: (k) =>
@@ -688,7 +700,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   }
 
   // `folded` names the variant whose rules are folded away, "" while they show.
-  const prefs = { lang: browserLang(), autoX: true, flow: true, points: false, folded: "" };
+  const prefs = { lang: browserLang(), autoX: true, flow: true, points: false, chains: false, folded: "" };
   // Whether the language was picked with the switch, on this visit or an earlier
   // one. Only then is it stored, so that the browser decides until somebody chooses.
   let langChosen = false;
@@ -1295,6 +1307,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       complete: "", // "", "solution" or "other" (another loop that satisfies every clue)
       run: newRun(),
       kept: false, // storage holds an entry of this play
+      chains: null, // the chains of the lines and their colours, see chainsOf
     };
   }
 
@@ -1650,6 +1663,101 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     for (const s of onLoop) broken[s] = 1;
   }
 
+  // The colours of the chains, the first being the colour of a line. They are
+  // far apart from each other and keep clear of the colours that say something
+  // else: the warning, the hint, the solved loop and the given segments.
+  const CHAIN_COLOURS = ["#2160d4", "#df5fc8", "#820a73", "#963bf9", "#009edb", "#8c6c9b", "#b40eae", "#9980fe"];
+  // Two chains this many cells apart or less are within reach of each other.
+  const CHAIN_REACH = 2;
+
+  /**
+   * The chains of the marks `m`: the groups of segments that are joined
+   * through cells, each with a number and a colour (an index into
+   * CHAIN_COLOURS). Returns { of, colour, next }: per side the number of its
+   * chain or -1, per number the colour, and the next number to give out.
+   *
+   * `before` is the result for the marks as they were, or null. A chain
+   * keeps its number, and with it its colour, while it grows and when it
+   * takes a smaller chain in; of two chains that were one, the bigger keeps
+   * them. A new chain takes a colour that no chain has; once all are in use
+   * it takes the one whose nearest chain is the farthest away. And when a
+   * chain grows to within reach of another of its colour, the other takes a
+   * new colour: ends that could be joined have one colour only if they are
+   * the two ends of one chain.
+   */
+  function chainsOf(p, m, before) {
+    const g = p.g;
+    const seen = new Uint8Array(g.nCells);
+    const chains = [];
+    for (let start = 0; start < g.nCells; start++) {
+      if (seen[start] || !g.cellSides[start].some((s) => s >= 0 && m[s] === SEG)) continue;
+      const cells = [start];
+      const sides = [];
+      seen[start] = 1;
+      for (let k = 0; k < cells.length; k++) {
+        for (const s of g.cellSides[cells[k]]) {
+          if (s < 0 || m[s] !== SEG) continue;
+          // Every segment is met from both of its cells, and counted from the first.
+          if (g.sideA[s] === cells[k]) sides.push(s);
+          const next = g.sideA[s] === cells[k] ? g.sideB[s] : g.sideA[s];
+          if (!seen[next]) {
+            seen[next] = 1;
+            cells.push(next);
+          }
+        }
+      }
+      // A chain has grown when it holds a segment that was not there before.
+      chains.push({ cells, sides, id: -1, colour: -1, grown: !before || sides.some((s) => before.of[s] < 0) });
+    }
+    // The bigger chain comes first; among equals the one found first.
+    chains.sort((a, b) => b.sides.length - a.sides.length);
+
+    // Which chain each was: the one that most of its segments belonged to,
+    // unless a bigger chain was that one.
+    const out = { of: new Int32Array(g.nSides).fill(-1), colour: new Map(), next: before ? before.next : 0 };
+    const taken = new Set();
+    for (const chain of chains) {
+      const votes = new Map();
+      if (before) for (const s of chain.sides) if (before.of[s] >= 0) votes.set(before.of[s], (votes.get(before.of[s]) || 0) + 1);
+      let was = -1;
+      for (const [id, count] of votes) if (!taken.has(id) && (was < 0 || count > votes.get(was))) was = id;
+      chain.id = was >= 0 ? was : out.next++;
+      chain.colour = was >= 0 ? before.colour.get(was) : -1;
+      taken.add(chain.id);
+    }
+
+    // The colours: the chains that have grown choose before the others, and
+    // so keep theirs. The distance of two chains is the smallest number of
+    // king's moves between their cells.
+    chains.sort((a, b) => Number(b.grown) - Number(a.grown));
+    const apart = (a, b) => {
+      let least = Infinity;
+      for (const x of a.cells) {
+        for (const y of b.cells) {
+          least = Math.min(least, Math.max(Math.abs(g.cellR(x) - g.cellR(y)), Math.abs(g.cellC(x) - g.cellC(y))));
+        }
+      }
+      return least;
+    };
+    chains.forEach((chain, k) => {
+      // Whether a chain that chose before this one holds its colour within reach.
+      const clash = chains.some((other, j) => j < k && other.colour === chain.colour && apart(chain, other) <= CHAIN_REACH);
+      if (chain.colour < 0 || clash) {
+        // Per colour, how far away the nearest other chain of that colour is.
+        const nearest = CHAIN_COLOURS.map(() => Infinity);
+        for (const other of chains) {
+          if (other !== chain && other.colour >= 0) nearest[other.colour] = Math.min(nearest[other.colour], apart(chain, other));
+        }
+        // A chain gives its colour up only for one that is farther from the others.
+        const far = Math.max(...nearest);
+        if (chain.colour < 0 || nearest[chain.colour] < far) chain.colour = nearest.indexOf(far);
+      }
+      for (const s of chain.sides) out.of[s] = chain.id;
+      out.colour.set(chain.id, chain.colour);
+    });
+    return out;
+  }
+
   /** "solution", "other" (a different loop that satisfies every clue) or "". */
   function completeness() {
     const m = S.marks;
@@ -1676,11 +1784,16 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 
   // ----- changing the board -----
 
-  /** Records `changes` ([side, before, after]) as one undo step. */
-  function record(changes, extra) {
+  /**
+   * Records `changes` ([side, before, after]) as one undo step. `chains` are
+   * the chains of the lines as they were before the step: an entry of the
+   * history holds the chains of that side of its step which the board is not
+   * on, and Undo and Redo put them back with the marks.
+   */
+  function record(changes, chains, extra) {
     const real = changes.filter(([, before, after]) => before !== after);
     if (real.length === 0 && !extra) return;
-    S.undo.push({ changes: real, ...extra });
+    S.undo.push({ changes: real, chains, ...extra });
     S.redo.length = 0;
   }
 
@@ -1690,14 +1803,20 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
    */
   function settleStroke() {
     if (!stroke || stroke.before.size === 0) return;
-    record([...stroke.before].map(([s, before]) => [s, before, S.marks[s]]));
+    record([...stroke.before].map(([s, before]) => [s, before, S.marks[s]]), stroke.chains);
     stroke.before.clear();
+  }
+
+  /** Works out anew what the board on the page derives from its marks. */
+  function bookkeep() {
+    D = derive(P, S.marks, prefs.autoX);
+    S.chains = chainsOf(P, S.marks, S.chains);
   }
 
   /** Brings everything derived from the marks up to date and redraws. */
   function refresh(note) {
     for (const s of [...S.flagged]) if (!contradicts(s)) S.flagged.delete(s);
-    D = derive(P, S.marks, prefs.autoX);
+    bookkeep();
     if (S.hint) {
       S.hint.marks = S.hint.marks.filter((mark) => !onBoard(mark));
       if (S.hint.marks.length === 0) S.hint = null;
@@ -1721,7 +1840,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     const real = changes.filter(([s, before, after]) => before !== after && !P.dead[s] && !P.given[s]);
     if (real.length === 0) return false;
     for (const [s, , after] of real) S.marks[s] = after;
-    record(real);
+    record(real, S.chains);
     startTimer();
     refresh(note);
     return true;
@@ -1732,6 +1851,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     const entry = S.undo.pop();
     if (!entry) return;
     for (const [s, before] of entry.changes) S.marks[s] = before;
+    [S.chains, entry.chains] = [entry.chains, S.chains];
     if (entry.run) {
       // Undoing a reset brings the run back as well.
       stopTimer();
@@ -1748,6 +1868,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     const entry = S.redo.pop();
     if (!entry) return;
     for (const [s, , after] of entry.changes) S.marks[s] = after;
+    [S.chains, entry.chains] = [entry.chains, S.chains];
     if (entry.run) {
       stopTimer();
       S.run = newRun();
@@ -1766,7 +1887,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     const run = { ...S.run, banked: elapsed() };
     stopTimer();
     for (const [s] of changes) S.marks[s] = NONE;
-    record(changes, { run });
+    record(changes, S.chains, { run });
     S.run = newRun();
     S.flagged.clear();
     S.hint = null;
@@ -1866,7 +1987,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     stopTimer();
     if (!S.run.finished) S.run.finished = "revealed";
     for (const [s, , after] of changes) S.marks[s] = after;
-    record(changes, { reveal: true });
+    record(changes, S.chains, { reveal: true });
     S.hint = null;
     refresh();
   }
@@ -1894,6 +2015,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     { key: "autoX", id: "t-autox" },
     { key: "flow", id: "t-flow", legend: true, only: (p) => p.hasFlow },
     { key: "points", id: "t-points", legend: true },
+    { key: "chains", id: "t-chains", legend: true },
   ];
   const switches = new Map(); // per key of an assist: { row, input, name }
 
@@ -2270,7 +2392,8 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
      * what `derive` made of them (`derived`), the sides that Check `flagged`,
      * the `hint` on show or null, and what to show: `bare` leaves the x marks
      * out, `flow` draws the direction of travel, `points` the labels of the
-     * grid points.
+     * grid points, and `chains` (what `chainsOf` made of the marks, or null)
+     * gives every line the colour of its chain.
      */
     function moving(play) {
       const m = play.marks;
@@ -2343,7 +2466,8 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
         casing += line("seg-case", x1, y1, x2, y2);
         const flagged = play.flagged.has(s);
         const wrong = warned(d, s, play.flow);
-        const markup = line(`seg${flagged ? " bad" : ""}${wrong ? " wrong" : ""}`, x1, y1, x2, y2, ` data-side="${s}"`);
+        const tint = play.chains ? ` style="--chain:${CHAIN_COLOURS[play.chains.colour.get(play.chains.of[s])]}"` : "";
+        const markup = line(`seg${tint ? " chain" : ""}${flagged ? " bad" : ""}${wrong ? " wrong" : ""}`, x1, y1, x2, y2, ` data-side="${s}"${tint}`);
         if (flagged || wrong) late += markup;
         else segments += markup;
         if (play.flow && d.flow[s]) {
@@ -2417,23 +2541,34 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   /** Marks, loop, assists and clue states of the board on the page. */
   function renderBoard() {
     const flow = prefs.flow && P.hasFlow;
+    // A finished board shows the loop alone, in the colour of the loop.
+    const bare = S.complete !== "";
+    const chains = prefs.chains && !bare ? S.chains : null;
     const art = painted.moving({
       marks: S.marks,
       derived: D,
       flagged: S.flagged,
       hint: S.hint,
-      // A finished board shows the loop alone.
-      bare: S.complete !== "",
+      bare,
       flow,
       points: prefs.points,
+      chains,
     });
     for (const [name, markup] of Object.entries(art)) layer[name].innerHTML = markup;
 
-    // An arrow is a line of the loop as well, and warns as a line does.
-    const warning = new Set(P.arrows.filter((arrow) => P.given[arrow.side] === 1 && warned(D, arrow.side, flow)).map((arrow) => arrow.clue));
+    // An arrow is a line of the loop as well: it warns as a line does, and
+    // has the colour of its chain.
+    const pieces = new Map(P.arrows.filter((arrow) => P.given[arrow.side] === 1).map((arrow) => [arrow.clue, arrow.side]));
     P.clues.forEach((clue, i) => {
-      const look = warning.has(i) ? "bad" : clueLook(clue, D.state[i], D.tally[i]);
-      for (const [node, base] of clueNodes[i]) node.setAttribute("class", look ? `${base} ${look}` : base);
+      const side = pieces.get(i);
+      const piece = side !== undefined;
+      const tint = piece && chains ? CHAIN_COLOURS[chains.colour.get(chains.of[side])] : "";
+      const look = piece && warned(D, side, flow) ? "bad" : clueLook(clue, D.state[i], D.tally[i]);
+      for (const [node, base] of clueNodes[i]) {
+        node.setAttribute("class", `${base}${tint ? " chain" : ""}${look ? ` ${look}` : ""}`);
+        // Set to nothing, the colour is taken off the arrow.
+        if (piece) node.style.setProperty("--chain", tint);
+      }
       if (tallyNodes[i]) tallyNodes[i].textContent = String(D.tally[i]);
     });
 
@@ -2582,6 +2717,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
         bare: true,
         flow: spec.flow === true,
         points: false,
+        chains: null,
       }),
     };
     const box = spec.cut ? [l.ox + spec.cut[0] * l.cs, l.oy + spec.cut[1] * l.cs, spec.cut[2] * l.cs, spec.cut[3] * l.cs] : [0, 0, l.width, l.height];
@@ -2874,7 +3010,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       savePrefs();
     }
     S = playOf(sample);
-    D = derive(P, S.marks, prefs.autoX);
+    bookkeep();
     S.complete = completeness();
     if (S.complete && !S.run.finished) S.run.finished = "solved";
     renderTexts();
@@ -2890,10 +3026,11 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   // Pointer input on the board.
   // ------------------------------------------------------------------------
 
-  // The stroke in progress: { id, x, y, cell, mode, dragging, before }. `mode`
-  // is "" until the first step, then "erase" while the stroke only retraces
-  // segments, and "draw" from its first side without one. `before` maps every
-  // side the stroke changed to the mark it held when the stroke began.
+  // The stroke in progress: { id, x, y, cell, mode, dragging, before, chains }.
+  // `mode` is "" until the first step, then "erase" while the stroke only
+  // retraces segments, and "draw" from its first side without one. `before`
+  // maps every side the stroke changed to the mark it held when the stroke
+  // began, and `chains` are the chains of the lines as they were then.
   let stroke = null;
 
   /** Board coordinates (origin at the top-left corner of the frame) of an event. */
@@ -2947,13 +3084,14 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     }
     const c = clamp(Math.floor(x / cs), 0, n - 1);
     const r = clamp(Math.floor(y / cs), 0, n - 1);
-    stroke = { id: ev.pointerId, x, y, cell: P.g.cell(r, c), mode: "", dragging: false, before: new Map() };
+    stroke = { id: ev.pointerId, x, y, cell: P.g.cell(r, c), mode: "", dragging: false, before: new Map(), chains: null };
   }
 
   /** Sets the mark of a side for the stroke in progress; says whether that changed it. */
   function strokeSet(s, after) {
     const before = S.marks[s];
     if (after === before) return false;
+    if (stroke.before.size === 0) stroke.chains = S.chains;
     if (!stroke.before.has(s)) stroke.before.set(s, before);
     S.marks[s] = after;
     return true;
@@ -2962,8 +3100,8 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   /**
    * One step of the stroke over side `s`; says whether the board changed. A
    * stroke that only runs along segments erases them. Its first side without
-   * a segment makes it a drawing stroke: what it erased comes back, and from
-   * there on it draws, also over an x.
+   * a segment makes it a drawing stroke: what it erased comes back, as the
+   * chains it was part of, and from there on it draws, also over an x.
    */
   function strokeStep(s) {
     // What the side held when the stroke began.
@@ -2974,10 +3112,11 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       return P.given[s] ? false : strokeSet(s, NONE);
     }
     let changed = false;
-    if (stroke.mode === "erase") {
+    if (stroke.mode === "erase" && stroke.before.size > 0) {
       for (const [side, before] of stroke.before) S.marks[side] = before;
-      changed = stroke.before.size > 0;
+      S.chains = stroke.chains;
       stroke.before.clear();
+      changed = true;
     }
     stroke.mode = "draw";
     return strokeSet(s, SEG) || changed;
@@ -3043,7 +3182,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     }
     if (done.dragging) {
       // The whole stroke is one undo step.
-      record([...done.before].map(([s, before]) => [s, before, S.marks[s]]));
+      record([...done.before].map(([s, before]) => [s, before, S.marks[s]]), done.chains);
       renderControls();
       renderStatus();
     } else if (!cancelled) {
@@ -3260,13 +3399,18 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
         state: [...D.state],
         tally: [...D.tally],
       }),
+      chains: () => ({
+        of: Array.from(S.chains.of),
+        colour: Array.from(S.chains.of, (id) => (id < 0 ? -1 : S.chains.colour.get(id))),
+        colours: [...CHAIN_COLOURS],
+      }),
       run: () => ({ ...S.run, elapsed: elapsed(), complete: S.complete }),
     };
   }
 
   /** After an assist was switched: same marks, new bookkeeping. */
   function refreshView() {
-    D = derive(P, S.marks, prefs.autoX);
+    bookkeep();
     if (S.hint) {
       S.hint.marks = S.hint.marks.filter((mark) => !onBoard(mark));
       if (S.hint.marks.length === 0) S.hint = null;

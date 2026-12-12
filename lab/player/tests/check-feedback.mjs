@@ -556,7 +556,7 @@ check("language: Japanese in a Japanese browser, English on request, remembered"
   assert.equal(await page.getAttribute("html", "lang"), "ja");
   assert.ok(await pressed(board, '#lang button[data-lang="ja"]'));
   assert.deepEqual(await rules(), variant.rules.ja);
-  assert.deepEqual(await labels(), ["戻す", "進む", "リセット", "チェック", "ヒント", "解答", "×を自動でつける", "向きを表示", "内側・外側を表示"]);
+  assert.deepEqual(await labels(), ["戻す", "進む", "リセット", "チェック", "ヒント", "解答", "×を自動でつける", "向きを表示", "内側・外側を表示", "線を色分け"]);
   assert.equal(await board.text("#rules-title"), "ルール");
   assert.equal(await board.text("#message"), "ドラッグで線を引きます。辺をタップ（クリック）すると×。もう一度なぞるかタップすると消えます。");
   assert.equal(await page.title(), "ループパズル 試遊ページ");
@@ -572,7 +572,7 @@ check("language: Japanese in a Japanese browser, English on request, remembered"
   assert.ok(await pressed(board, '#lang button[data-lang="en"]'));
   assert.equal(await pressed(board, '#lang button[data-lang="ja"]'), false);
   assert.deepEqual(await rules(), variant.rules.en);
-  assert.deepEqual(await labels(), ["Undo", "Redo", "Reset", "Check", "Hint", "Solution", "Auto ×", "Show direction", "Show inside/outside"]);
+  assert.deepEqual(await labels(), ["Undo", "Redo", "Reset", "Check", "Hint", "Solution", "Auto ×", "Show direction", "Show inside/outside", "Colour chains"]);
   assert.equal(await board.text("#rules-title"), "Rules");
   assert.equal(await page.title(), "Loop puzzle sample player");
   assert.equal(await board.text("#variant option:checked"), variant.name.en);
@@ -821,14 +821,15 @@ check("preferences: toggles, language and the folded rules are remembered", asyn
     autoX: await switchedOn(board, "#t-autox"),
     flow: await switchedOn(board, "#t-flow"),
     points: await switchedOn(board, "#t-points"),
+    chains: await switchedOn(board, "#t-chains"),
     rules: (await page.getAttribute("#rules-toggle", "aria-expanded")) === "true",
     lang: await page.getAttribute("html", "lang"),
   });
-  assert.deepEqual(await read(), { autoX: true, flow: true, points: false, rules: true, lang: "ja" });
+  assert.deepEqual(await read(), { autoX: true, flow: true, points: false, chains: false, rules: true, lang: "ja" });
 
   const top = (await page.locator("#board").boundingBox()).y;
-  for (const selector of ["#t-autox", "#t-flow", "#t-points", "#rules-toggle", '#lang button[data-lang="en"]']) await board.press(selector);
-  const changed = { autoX: false, flow: false, points: true, rules: false, lang: "en" };
+  for (const selector of ["#t-autox", "#t-flow", "#t-points", "#t-chains", "#rules-toggle", '#lang button[data-lang="en"]']) await board.press(selector);
+  const changed = { autoX: false, flow: false, points: true, chains: true, rules: false, lang: "en" };
   assert.deepEqual(await read(), changed);
   assert.ok((await page.locator("#board").boundingBox()).y < top, "folding the rules did not move the board up");
   // The rules are folded away for the variant on screen.
@@ -836,6 +837,7 @@ check("preferences: toggles, language and the folded rules are remembered", asyn
     autoX: false,
     flow: false,
     points: true,
+    chains: true,
     folded: "demo-one-way",
     lang: "en",
   });

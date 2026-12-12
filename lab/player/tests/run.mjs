@@ -25,6 +25,7 @@ import "./check-render.mjs";
 import "./check-input.mjs";
 import "./check-givens.mjs";
 import "./check-warnings.mjs";
+import "./check-chains.mjs";
 import "./check-assists.mjs";
 import "./check-feedback.mjs";
 import "./check-kept.mjs";

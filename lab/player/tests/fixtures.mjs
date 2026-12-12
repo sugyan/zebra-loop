@@ -256,6 +256,10 @@ export function fixtures() {
       return sample("fx-lakes", "fx-counting", snake(8), cells.map(([r, c]) => ({ kind: "lake", cells: [g8.cell(r, c)] })));
     })(),
 
+    // A large open board without a clue: room for more chains of lines than
+    // the page has colours for them.
+    sample("fx-open", "fx-plain", snake(10), []),
+
     // Optional fields left out: no label, no steps, no meta, no clue list.
     (() => {
       const { n, blocked, lines } = fromAscii(COMB);
