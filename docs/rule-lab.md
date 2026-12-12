@@ -203,17 +203,18 @@ equally likely, then a loop of that board.
 **Puzzles.** For a board, a candidate and a tier, the generator reads every clue
 the candidate allows off the solution and then removes or weakens clues one at a
 time for as long as the puzzle stays solvable within the tier: first the walls,
-then the candidate's own clues (for one-way the sides the loop does not cross
-before the crossed ones), in random order within each group. It keeps the result
-if no lower tier solves it; otherwise it starts again from a fresh full set and
-another order, four attempts in all. "A board gives a tier" means that one of
-these attempts ended in a puzzle that needs exactly that tier. If none did, the
-puzzle of the highest tier reached stays in the rows (17,756 of the 52,520:
-none at the first tier, 57% to 77% of the puzzles at the two top tiers of each
-scale). One-way gets one more first-tier puzzle per board, made with the
-*tutorial* profile of 5.4 (`oneway-tutorial` in the tables), which makes 26
-puzzles per board and scale. All 52,520 puzzles of the two runs have exactly one
-solution, checked by search one by one.
+then the candidate's own clues, in random order within each group. One-way has
+two groups of its own instead: first the sides the loop does not cross, where a
+wall is weakened to a ledge or removed in one visit, then the crossed ledges.
+The generator keeps the result if no lower tier solves it; otherwise it starts
+again from a fresh full set and another order, four attempts in all. "A board
+gives a tier" means that one of these attempts ended in a puzzle that needs
+exactly that tier. If none did, the puzzle of the highest tier reached stays in
+the rows (17,756 of the 52,520: none at the first tier, 57% to 77% of the
+puzzles at the two top tiers of each scale). One-way gets one more first-tier
+puzzle per board, made with the *tutorial* profile of 5.4 (`oneway-tutorial` in
+the tables), which makes 26 puzzles per board and scale. All 52,520 puzzles of
+the two runs have exactly one solution, checked by search one by one.
 
 **Two scales.** "Solvable within a tier" is defined twice.
 
@@ -231,9 +232,10 @@ solution, checked by search one by one.
   through one cell, inside and outside, and whatever follows from the corners of
   one cell or of a 2×2 block. *regions*: a part of the board needs two ways in,
   colour counting, 2×3 blocks. *what-if-1* and *what-if-2*: everything below
-  plus assumptions refuted within one and two rounds. Assumptions of four rounds
-  and deeper lie above the top rung and appear only in the full trace described
-  next. This is the kind of scale a product rates, generates and explains with.
+  plus assumptions refuted within one and two rounds. Assumptions that take
+  three rounds or more lie above the top rung and appear only in the full trace
+  described next. This is the kind of scale a product rates, generates and
+  explains with.
 
 Every puzzle of both runs is also run once through the full ladder, cheapest
 technique first, which gives the steps and techniques quoted below. The ladder
@@ -312,8 +314,9 @@ basic techniques and different techniques among them (medians).
 
 Which techniques those steps are: mean steps per puzzle of the *regions* rung at
 8×8 without blocked cells (a dot: none at all; one-way also has 5.0 steps of
-direction of travel, which belong to the basic rung; halves are rounded as in
-5.2, so 0.15 reads 0.1).
+direction of travel, which belong to the basic rung; the two 0.1 of lakes are
+30 steps in 200 puzzles, 0.15, which `lab report` prints as 0.1 because the
+quotient it stores lies just below 0.15).
 
 | Candidate | Ways through a cell | Inside and outside | Cell patterns | Block patterns | Two ways in | Colour count | Wide patterns |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -328,7 +331,8 @@ direction of travel, which belong to the basic rung; halves are rounded as in
   of them under one technique, so the count of different techniques understates
   the variety a player meets (a 3 in the open, a 1 at the border, and so on). Two
   numbers side by side are a different technique, *wide patterns* (2×3 blocks;
-  1.0 step per puzzle, six in ten of them with two numbers in the block).
+  1.0 step per puzzle, six in ten of them with a number on both inner points of
+  the block).
 - **One-way** has the most even profile: direction of travel, the corners of a
   cell, the ways through a cell and 2×2 blocks each give three to five steps.
   Already its *local* puzzles take 13 steps.
@@ -336,9 +340,11 @@ direction of travel, which belong to the basic rung; halves are rounded as in
   is nearly empty (one and three steps at 8×8), so a second tier has little to
   set it apart from the first, and what the *regions* rung adds is colour
   counting (4.3 and 4.7 steps per puzzle).
-- **Walls only** needs few steps where it gives puzzles: 3 to 9 up to the
-  *what-if-1* rung, and at *regions* and *what-if-1* no more than any candidate.
-  Its rare *what-if-2* puzzles take 16 to 17.
+- **Walls only** needs few steps where it gives puzzles: on the boards of the
+  table 3 to 9 up to the *what-if-1* rung, and at *regions* and *what-if-1* no
+  more than any candidate (over all boards 2 to 14.5; at 6×6 with two blocked
+  cells lakes need fewer at *regions*, 2 against 3). Its rare *what-if-2*
+  puzzles, one at 8×8 and five at 10×10, take 17 steps and a median of 16.
 - The corner check produced one step in all 52,520 puzzles.
 
 The agnostic tiers seen through the ladder (8×8, open boards): share of the
@@ -359,10 +365,10 @@ counts and lakes are trial and error in the terms of the ladder. The reverse
 also happens: the named techniques solve, without any assumption, puzzles for
 which the agnostic scale needs deep assumptions (of the 191 *regions* puzzles of
 corner numbers at 8×8, 89 need two or more rounds) or finds no single assumption
-at all (54 of the 14,369 puzzles of the first three rungs, 33 of them line
-counts and 20 one-way). The two scales measure different things; a product
-should be built on the named one, where a tier is a promise about the techniques
-a player needs.
+at all (54 of the 14,369 puzzles that were made for one of the first three
+rungs and need exactly it, 33 of them line counts and 20 one-way). The two
+scales measure different things; a product should be built on the named one,
+where a tier is a promise about the techniques a player needs.
 
 ### 5.4 Clues
 
@@ -389,16 +395,18 @@ Median clues of a puzzle of the *regions* rung, on boards without blocked cells:
   on the board.
 - Line counts need more walls as the board grows, because the 2(n − 1) lines of a
   board cannot hold the loop on their own: at the third tier 3 walls at 8×8 and
-  8 to 9 at 10×10 (3 to 4 and 7 to 11 over all tiers).
+  8 to 9 at 10×10 without blocked cells (3 to 4 and 7 to 11 over all tiers), 1
+  to 2 and 6 with two blocked cells (1 to 3 and 4 to 9).
 - Clues that settle a side all by themselves are rare: the median is one or none
   per puzzle in most groups and never more than two.
 - **One-way puzzles of the first tier are often not one-way puzzles.** In about
   a quarter of them at 8×8 without blocked cells (seven in ten at 6×6, one in
-  ten at 10×10; with two blocked cells more at 6×6 and 8×8, 85% and 40% to 52%,
-  but not at 10×10, 6% to 8%) the loop crosses no ledge, so every ledge could as
-  well be a wall. From the second tier on this is rare, 6 of 3,965 puzzles and
-  all of them on 6×6 boards with two blocked cells; above the first tier about
-  half of the ledges of a puzzle are crossed. A first puzzle therefore needs the
+  ten at 10×10; with two blocked cells more at 6×6 and 8×8, 171 of 200 and 40%
+  to 52%, but not at 10×10, 6% to 8%) the loop crosses no ledge, so every ledge
+  could as well be a wall. From the second tier on this is rare: 6 of the 3,965
+  puzzles that need exactly the tier they were made for, all of them on 6×6
+  boards with two blocked cells. Above the first tier about half of the ledges
+  of a puzzle are crossed. A first puzzle therefore needs the
   *tutorial* profile, which shows two crossed ledges and keeps the arrows the
   thinning cannot remove (none on half of the 6×6 boards without blocked cells
   and on three quarters of those with two; a median of two at 8×8 and four at
@@ -431,11 +439,11 @@ until it learned to probe; that is fixed.
 | Criterion | Result |
 |---|---|
 | Three tiers from one board on at least 70% of the boards | Agnostic scale: corner numbers from 8×8, also at 6×6 without blocked cells; line counts from 8×8; one-way at 8×8 without blocked cells and from 10×10; lakes only at 12×12 (8 of 10 boards); the control never. Named scale: lakes always; corner numbers and line counts from 8×8; one-way and the control at 8×8 without blocked cells and from 10×10. |
-| Medium tier: a median of 8 steps after the basic ones, of 4 techniques | Agnostic medium at 8×8 without blocked cells: lakes 11 / 4 pass; corner numbers 8.5 / 3 and one-way 13 / 3 have the steps but one technique too few; line counts 7 / 3 and the control 4 / 2 fail. With two blocked cells no candidate passes at 8×8 (corner numbers 8 / 3, one-way 10 / 3, line counts 6 / 2, lakes 8 / 3). At 10×10 all four candidates pass, with and without blocked cells (15 / 4, 23 / 4, 12 / 4, 20 / 5 without); the control has 8 / 3. On the named scale the second rung, *local*, fails for every candidate at 8×8 (7 / 2, 13 / 3, 1 / 1, 3 / 2) and passes only for one-way at 10×10 (22 / 4); one rung higher, at *regions*, corner numbers and one-way pass at 8×8 (10 / 4, 14 / 4). |
+| Medium tier: a median of 8 steps after the basic ones, of 4 techniques | Agnostic medium at 8×8 without blocked cells: lakes 11 / 4 pass; corner numbers 8.5 / 3 and one-way 13 / 3 have the steps but one technique too few; line counts 7 / 3 and the control 4 / 2 fail. With two blocked cells no candidate passes at 8×8 (corner numbers 8 / 3, one-way 10 / 3, line counts 6 / 2, lakes 8 / 3). At 10×10 all four candidates pass, with and without blocked cells (15 / 4, 23 / 4, 12 / 4, 20 / 5 without); the control has 8 / 3. On the named scale the second rung, *local*, fails for every candidate at 8×8 (7 / 2, 13 / 3, 1 / 1, 3 / 2) and passes only for one-way at 10×10 (22 / 4); one rung higher, at *regions*, corner numbers and one-way pass at 8×8 without blocked cells (10 / 4, 14 / 4); with two, one-way passes (12 / 4) and corner numbers do not (9 / 3). |
 | At least 80% of the hard puzzles are solved by named techniques and assumptions of at most two rounds | 100%, by construction: the *what-if-2* rung contains the agnostic hard tier (checked in the tests of `lab/rate`). The share solved without any assumption is in 5.3. |
-| One-way: puzzles whose ledges could all be walls are rare beyond the first tier | 6 of 3,965 puzzles from the second tier on (0.15%), all at 6×6 with two blocked cells. |
+| One-way: puzzles whose ledges could all be walls are rare beyond the first tier | 6 of the 3,965 puzzles of exactly the wanted tier from the second tier on (0.15%), all at 6×6 with two blocked cells. |
 | Line counts: at most 5 walls at 8×8 | A median of 3 to 4 at every tier without blocked cells, of 1 to 3 with two. |
-| A puzzle takes much less than a second | Yes on the named scale and for every capped tier of the agnostic one. One-way is the slowest there: at the *regions* rung a median of 45 ms at 10×10 and 116 ms at 12×12, and 0.27 s and 0.62 s in the worst case of the what-if rungs. No for thinning to bare uniqueness at 12×12: up to 6.9 s for line counts (median 0.27 s, two of ten boards above 6 s) and 1.6 s for one-way. |
+| A puzzle takes much less than a second | Yes on the named scale and for every capped tier of the agnostic one. One-way is the slowest there in nearly every group of board and tier (59 of 63 by the median): at the *regions* rung a median of 45 ms at 10×10 and 116 ms at 12×12, and 0.27 s and 0.62 s in the worst case of the what-if rungs. No for thinning to bare uniqueness at 12×12: up to 6.9 s for line counts (median 0.27 s, two of ten boards above 6 s) and 1.6 s for one-way. |
 
 ### 5.7 Other findings
 
