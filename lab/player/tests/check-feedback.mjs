@@ -303,7 +303,8 @@ for (const device of ["phone", "desktop"]) {
     const dotted = await board.page.$$eval("#l-loop line.seg", (nodes) =>
       nodes.filter((node) => node.getAttribute("stroke-dasharray")).map((node) => [Number(node.getAttribute("data-side")), node.getAttribute("class")]),
     );
-    assert.deepEqual(dotted, [[stray, "seg going"]]);
+    // It is the third line at both of its cells, and red with their other lines.
+    assert.deepEqual(dotted, [[stray, "seg wrong going"]]);
     await board.shot(`${device}-hint-remove`);
     await board.press("#hint");
     assert.equal((await board.marks())[stray], NONE);

@@ -1335,6 +1335,9 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
    *  - label: per point -1 unknown, 0 outside, 1 inside;
    *  - flow:  per drawn segment 0 unknown, 1 travelled forward, 2 backward;
    *  - wrong: drawn segments that go against a one-way side or an arrow;
+   *  - broken: drawn segments that break the base rule as they stand: those
+   *           at a cell where three or more meet, and those on a closed loop
+   *           that is not the one loop through every open cell;
    *  - state: per clue "" (open), "ok" (satisfied) or "bad" (already violated);
    *  - tally: per clue the number of drawn segments it counts.
    */
@@ -1345,6 +1348,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       label: new Int8Array(g.nPoints).fill(-1),
       flow: new Uint8Array(g.nSides),
       wrong: new Uint8Array(g.nSides),
+      broken: new Uint8Array(g.nSides),
       state: new Array(p.clues.length).fill(""),
       tally: new Array(p.clues.length).fill(0),
     };
@@ -1356,6 +1360,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
         degree[g.sideB[s]]++;
       }
     }
+    markBroken(p, m, degree, out.broken);
     if (autoX) {
       for (let s = 0; s < g.nSides; s++) {
         if (m[s] === NONE && !p.dead[s] && (degree[g.sideA[s]] >= 2 || degree[g.sideB[s]] >= 2)) out.auto[s] = 1;
@@ -1478,6 +1483,56 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       }
     }
     return out;
+  }
+
+  /**
+   * Sets in `broken` the segments of `m` that break the base rule as they
+   * stand. `degree` is the number of segments at every cell.
+   */
+  function markBroken(p, m, degree, broken) {
+    const g = p.g;
+    let lines = 0;
+    let crowded = false;
+    for (let s = 0; s < g.nSides; s++) {
+      if (m[s] !== SEG) continue;
+      lines++;
+      if (degree[g.sideA[s]] > 2 || degree[g.sideB[s]] > 2) {
+        broken[s] = 1;
+        crowded = true;
+      }
+    }
+    // A segment lies on a closed loop when its two cells stay joined without
+    // it. A walk through the drawing finds these: `low` is the earliest cell
+    // that a cell or what was reached through it joins back to.
+    const order = new Int16Array(g.nCells).fill(-1);
+    const low = new Int16Array(g.nCells);
+    const onLoop = [];
+    let reached = 0;
+    let parts = 0;
+    const walk = (cell, from) => {
+      order[cell] = low[cell] = reached++;
+      for (const s of g.cellSides[cell]) {
+        if (s < 0 || s === from || m[s] !== SEG) continue;
+        const next = g.sideA[s] === cell ? g.sideB[s] : g.sideA[s];
+        if (order[next] < 0) {
+          walk(next, s);
+          low[cell] = Math.min(low[cell], low[next]);
+          if (low[next] <= order[cell]) onLoop.push(s);
+        } else if (order[next] < order[cell]) {
+          low[cell] = Math.min(low[cell], order[next]);
+          onLoop.push(s);
+        }
+      }
+    };
+    for (let cell = 0; cell < g.nCells; cell++) {
+      if (degree[cell] === 0 || order[cell] >= 0) continue;
+      parts++;
+      walk(cell, -1);
+    }
+    // One piece without a crowded cell and with a segment for every open
+    // cell is the loop through all of them: the one closed loop in order.
+    if (parts === 1 && !crowded && lines === p.nOpen) return;
+    for (const s of onLoop) broken[s] = 1;
   }
 
   /** "solution", "other" (a different loop that satisfies every clue) or "". */
@@ -2208,10 +2263,11 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   }
 
   /**
-   * Whether the line on side `s` shows in the warning colour: with the
-   * direction on show (`flow`), a line that goes the wrong way.
+   * Whether the line on side `s` shows in the warning colour: a line that
+   * breaks the base rule as it stands and, with the direction on show
+   * (`flow`), a line that goes the wrong way.
    */
-  const warned = (d, s, flow) => flow && d.wrong[s] === 1;
+  const warned = (d, s, flow) => d.broken[s] === 1 || (flow && d.wrong[s] === 1);
 
   /** How a clue is drawn for the state the bookkeeping gives it: "bad", "ok", "live" or "". */
   function clueLook(clue, state, tally) {
@@ -3064,6 +3120,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
         label: Array.from(D.label),
         flow: Array.from(D.flow),
         wrong: Array.from(D.wrong),
+        broken: Array.from(D.broken),
         state: [...D.state],
         tally: [...D.tally],
       }),

@@ -227,6 +227,39 @@ export function loopFault(n, blocked, lines) {
   return steps === nOpen ? null : `loop covers ${steps} of ${nOpen} open cells`;
 }
 
+/**
+ * The drawn sides that break the base rule as they stand, sorted: those at a
+ * cell where three or more meet, and those on a closed loop (a side whose two
+ * cells are still joined by the other lines), unless the lines are the one
+ * loop through every open cell.
+ */
+export function brokenSides(n, blocked, lines) {
+  const g = new Grid(n);
+  const drawn = lines.flatMap((line, side) => (line ? [side] : []));
+  const degree = new Array(g.nCells).fill(0);
+  for (const side of drawn) for (const cell of g.sideCells(side)) degree[cell]++;
+  const joinedWithout = (side) => {
+    const [from, to] = g.sideCells(side);
+    const seen = new Set([from]);
+    const queue = [from];
+    while (queue.length) {
+      const cell = queue.pop();
+      for (const other of drawn) {
+        if (other === side) continue;
+        const [a, b] = g.sideCells(other);
+        const next = a === cell ? b : b === cell ? a : -1;
+        if (next >= 0 && !seen.has(next)) {
+          seen.add(next);
+          queue.push(next);
+        }
+      }
+    }
+    return seen.has(to);
+  };
+  const whole = loopFault(n, blocked, lines) === null;
+  return drawn.filter((side) => g.sideCells(side).some((cell) => degree[cell] >= 3) || (!whole && joinedWithout(side)));
+}
+
 /** Per point: true if the point is inside the loop. */
 export function insidePoints(n, lines) {
   const g = new Grid(n);

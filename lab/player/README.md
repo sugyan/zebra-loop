@@ -139,6 +139,12 @@ While drawing, a post, count, line count or lake that can no longer be satisfied
 turns red (too many segments, or too few sides left), and a satisfied post, count
 or line count fades.
 
+Lines that break the base rule turn red at once as well, whatever the assists
+say: all the lines of a cell where three or more meet, and every line of a
+closed loop that is not the one loop through every open cell (a loop closed
+too early, or one of several). An arrow that is part of such a cell or loop is
+red with it. This reads the marks only, never the solution.
+
 Under the status line are the assists, a switch each, labelled with what it
 does. Each is switched on and off by itself; they only do bookkeeping on what is
 on the board and never look at the solution. While an assist is on, a line of
