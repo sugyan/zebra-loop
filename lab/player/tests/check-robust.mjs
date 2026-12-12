@@ -97,8 +97,15 @@ check("robust: unusable samples are skipped and listed, the others play", async 
   const doc = { ...env.fixtures, samples: [...env.fixtures.samples, ...bad.map(([sample]) => sample), half] };
 
   const board = await session.open(builtPage(env, "skipped.html", doc), { lang: "en" });
-  const ids = await board.page.$$eval("#puzzle option", (nodes) => nodes.map((node) => node.value));
+  const ids = await board.page.evaluate(() => window.loopPlayer.samples());
   assert.deepEqual([...ids].sort(), [...env.fixtures.samples.map((sample) => sample.id), "half-trace"].sort());
+  // Each of them is in the list of its variant.
+  const offered = [];
+  for (const variant of await board.page.$$eval("#variant option", (nodes) => nodes.map((node) => node.value))) {
+    await board.page.selectOption("#variant", variant);
+    offered.push(...(await board.page.$$eval("#puzzle option", (nodes) => nodes.map((node) => node.value))));
+  }
+  assert.deepEqual(offered.sort(), [...ids].sort());
   assert.ok(await board.page.locator("#skipped").isVisible());
   assert.equal(await board.text("#skipped summary"), `${bad.length + 1} samples could not be loaded`);
   const listed = await board.page.$eval("#skipped pre", (node) => node.textContent);

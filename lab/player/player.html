@@ -2069,24 +2069,15 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     el.tPoints.textContent = t("points");
     el.tPoints.title = t("pointsTitle");
 
-    // Selectors: variants, and every sample grouped by variant.
-    el.variant.textContent = "";
-    el.puzzle.textContent = "";
-    for (const variant of DATA.variants) {
-      const opt = document.createElement("option");
-      opt.value = variant.id;
-      opt.textContent = variant.name[lang];
-      el.variant.append(opt);
-      const group = document.createElement("optgroup");
-      group.label = variant.name[lang];
-      for (const sample of variant.samples) {
-        const item = document.createElement("option");
-        item.value = sample.id;
-        item.textContent = sample.label[lang];
-        group.append(item);
-      }
-      el.puzzle.append(group);
-    }
+    // Selectors: the variants, and the puzzles of the current one.
+    const option = (value, text) => {
+      const node = document.createElement("option");
+      node.value = value;
+      node.textContent = text;
+      return node;
+    };
+    el.variant.replaceChildren(...DATA.variants.map((variant) => option(variant.id, variant.name[lang])));
+    el.puzzle.replaceChildren(...P.sample.variantRef.samples.map((sample) => option(sample.id, sample.label[lang])));
     el.variant.value = P.sample.variantRef.id;
     el.puzzle.value = P.sample.id;
 
@@ -2453,6 +2444,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       grid: makeGrid,
       sample: () => P.sample.id,
       samples: () => DATA.samples.map((s) => s.id),
+      variants: () => DATA.variants.map((v) => ({ id: v.id, samples: v.samples.map((s) => s.id) })),
       marks: () => Array.from(S.marks),
       view: () => {
         const rect = el.svg.getBoundingClientRect();

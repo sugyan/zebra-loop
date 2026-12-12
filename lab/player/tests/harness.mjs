@@ -190,8 +190,17 @@ export class Board {
     else await this.page.locator(selector).click();
   }
 
-  /** Switches to another sample with the puzzle selector. */
+  /**
+   * Switches to another sample with the selectors: its variant first when
+   * that is not the current one, then the puzzle, which is listed only then.
+   */
   async choose(sampleId) {
+    const variant = await this.page.evaluate((id) => {
+      const found = window.loopPlayer.variants().find((entry) => entry.samples.includes(id));
+      return found ? found.id : null;
+    }, sampleId);
+    if (variant === null) throw new Error(`the page has no sample ${sampleId}`);
+    if ((await this.page.inputValue("#variant")) !== variant) await this.page.selectOption("#variant", variant);
     await this.page.selectOption("#puzzle", sampleId);
     await this.sync();
   }

@@ -50,8 +50,9 @@ over the browser from then on.
 A rule sentence can carry a condition and then shows only for a puzzle that meets
 it, so the rules never speak of walls, black cells or arrows on a board that has
 none. The tips of the variant stand under the rules in a lighter colour, each
-behind 「コツ：」 or "Tip:", and fold away with them. The puzzle selector lists
-the puzzles by their label in the language of the page.
+behind 「コツ：」 or "Tip:", and fold away with them. The first selector chooses
+the variant and brings its first puzzle; the second lists the puzzles of that
+variant only, by their label in the language of the page.
 
 On a phone the board takes the full width of the screen. In a wider window it is
 at most about 640 px wide with cells of at most 80 px, so a 6×6 board is 480 px

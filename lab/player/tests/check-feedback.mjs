@@ -335,7 +335,6 @@ check("language: Japanese in a Japanese browser, English on request, remembered"
   assert.equal(await board.text("#message"), "ドラッグで線を引き、辺をタップ（クリック）で×をつけます。");
   assert.equal(await page.title(), "ループパズル 試遊ページ");
   assert.equal(await board.text("#variant option:checked"), variant.name.ja);
-  assert.equal(await page.getAttribute("#puzzle optgroup:nth-of-type(3)", "label"), variant.name.ja);
 
   // Marks survive the switch.
   const cycle = M.cycle(6, sample.puzzle.blocked, sample.solution);
@@ -422,54 +421,58 @@ check("language: a first visit follows the language of the browser, a choice mad
   assert.ok(await pressed(odd, "#t-points"), "the other stored preferences were dropped with the language");
 });
 
-check("selectors: variants, puzzles grouped by variant, and the fragment of the address", async (session) => {
+check("selectors: variants, the puzzles of the current variant, and the fragment of the address", async (session) => {
   const { demo: doc } = session.env;
   const board = await session.open("demo.html");
   const page = board.page;
   const current = () => page.evaluate(() => window.loopPlayer.sample());
+  const puzzles = () => page.$$eval("#puzzle option", (nodes) => nodes.map((node) => [node.value, node.textContent]));
+  const of = (variant) => doc.samples.filter((sample) => sample.variant === variant).map((sample) => [sample.id, sample.label]);
 
   assert.equal(await current(), doc.samples[0].id);
   assert.deepEqual(
     await page.$$eval("#variant option", (nodes) => nodes.map((node) => [node.value, node.textContent])),
     doc.variants.map((variant) => [variant.id, variant.name.ja]),
   );
-  const groups = await page.$$eval("#puzzle optgroup", (nodes) =>
-    nodes.map((node) => ({ label: node.label, options: [...node.children].map((option) => [option.value, option.textContent]) })),
-  );
-  assert.deepEqual(
-    groups,
-    doc.variants.map((variant) => ({
-      label: variant.name.ja,
-      options: doc.samples.filter((sample) => sample.variant === variant.id).map((sample) => [sample.id, sample.label]),
-    })),
-  );
+  // Only the puzzles of the variant on screen are listed, in the order of the file.
+  assert.deepEqual(await puzzles(), of("demo-walls"));
+  assert.equal(await board.count("#puzzle optgroup"), 0);
   assert.equal(await board.text("#meta"), "demo-walls-6 · tier: demo · seed: 11");
 
-  // A variant brings its first puzzle and its rules.
+  // A variant brings its first puzzle, its list of puzzles and its rules.
+  for (const variant of doc.variants) {
+    await page.selectOption("#variant", variant.id);
+    assert.deepEqual(await puzzles(), of(variant.id), variant.id);
+    assert.equal(await current(), of(variant.id)[0][0]);
+    assert.equal(await page.inputValue("#puzzle"), of(variant.id)[0][0]);
+  }
   await page.selectOption("#variant", "demo-lakes");
   assert.equal(await current(), "demo-lakes-6");
-  assert.equal(await page.inputValue("#puzzle"), "demo-lakes-6");
   assert.equal(new URL(page.url()).hash, "#demo-lakes-6");
   assert.deepEqual(
     await page.$$eval("#rule-list li", (nodes) => nodes.map((node) => node.textContent)),
     doc.variants.find((variant) => variant.id === "demo-lakes").rules.ja,
   );
+  await board.shot("selectors-one-variant");
 
-  // A puzzle brings its variant; the board starts empty with the clock at zero.
+  // Another puzzle of the variant: the board starts empty with the clock at zero.
   await board.drag([0, 1]);
-  await page.selectOption("#puzzle", "demo-arrows-10");
-  assert.equal(await current(), "demo-arrows-10");
-  assert.equal(await page.inputValue("#variant"), "demo-arrows");
+  await page.selectOption("#puzzle", "demo-lakes-10");
+  assert.equal(await current(), "demo-lakes-10");
+  assert.equal(await page.inputValue("#variant"), "demo-lakes");
+  assert.equal(new URL(page.url()).hash, "#demo-lakes-10");
   assert.equal((await board.sync()).n, 10);
   assert.deepEqual(await board.sides(SEG), []);
   assert.equal(await board.text("#timer"), "0:00");
   assert.equal((await board.run()).running, false);
   await session.close();
 
-  // The fragment selects the puzzle to start with; an unknown one is ignored.
+  // The fragment selects the puzzle to start with, and with it the variant and its list.
   const direct = await session.open("demo.html", { sample: "demo-mixed-10" });
   assert.equal(await direct.page.evaluate(() => window.loopPlayer.sample()), "demo-mixed-10");
   assert.equal(await direct.text("#meta"), "demo-mixed-10");
+  assert.equal(await direct.page.inputValue("#variant"), "demo-mixed");
+  assert.deepEqual(await direct.page.$$eval("#puzzle option", (nodes) => nodes.map((node) => node.value)), ["demo-mixed-6", "demo-mixed-10"]);
 
   // A link to another sample of the open page changes the fragment only.
   await direct.page.evaluate(() => {
@@ -478,6 +481,7 @@ check("selectors: variants, puzzles grouped by variant, and the fragment of the 
   await direct.page.waitForFunction(() => window.loopPlayer.sample() === "demo-posts-6");
   assert.equal(await direct.page.inputValue("#puzzle"), "demo-posts-6");
   assert.equal(await direct.page.inputValue("#variant"), "demo-posts");
+  assert.deepEqual(await direct.page.$$eval("#puzzle option", (nodes) => nodes.map((node) => node.value)), ["demo-posts-6", "demo-posts-10"]);
   assert.equal((await direct.sync()).n, 6);
   // A fragment that names no sample leaves the board alone.
   await direct.drag([0, 1]);
@@ -503,17 +507,27 @@ check("selectors: the label of a puzzle follows the page language", async (sessi
 
   // The fixtures have labels in two languages; a sample without label is listed by its id.
   const board = await session.open("fixtures.html", { device: "phone" });
-  const wanted = (lang) => Object.fromEntries(env.fixtures.samples.map((sample) => [sample.id, sample.label ? sample.label[lang] : sample.id]));
-  assert.deepEqual(await listed(board), wanted("ja"));
-  assert.equal(await board.text('#puzzle option[value="fx-walls"]'), "4×4 fx-walls（試験用）");
+  const variants = [...new Set(env.fixtures.samples.map((sample) => sample.variant))];
+  const wanted = (lang, variant) =>
+    Object.fromEntries(
+      env.fixtures.samples
+        .filter((sample) => sample.variant === variant)
+        .map((sample) => [sample.id, sample.label ? sample.label[lang] : sample.id]),
+    );
+  for (const lang of ["ja", "en"]) {
+    await board.press(`#lang button[data-lang="${lang}"]`);
+    for (const variant of variants) {
+      await board.page.selectOption("#variant", variant);
+      assert.deepEqual(await listed(board), wanted(lang, variant), `${variant} in ${lang}`);
+    }
+  }
+  await board.choose("fx-loose");
   assert.equal(await board.text('#puzzle option[value="fx-loose"]'), "fx-loose");
-  await board.press('#lang button[data-lang="en"]');
-  assert.deepEqual(await listed(board), wanted("en"));
-  assert.equal(await board.text('#puzzle option[value="fx-walls"]'), "4×4 fx-walls");
   await board.choose("fx-walls");
   assert.equal(await board.text("#puzzle option:checked"), "4×4 fx-walls");
   await board.press('#lang button[data-lang="ja"]');
   assert.equal(await board.text("#puzzle option:checked"), "4×4 fx-walls（試験用）");
+  assert.equal(await board.text('#puzzle option[value="fx-wall-only"]'), "4×4 fx-wall-only（試験用）");
   await session.close();
 
   // A label as plain text, in one language only, or unusable.
