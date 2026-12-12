@@ -129,7 +129,8 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 #tip-list p { margin: 4px 0 0; padding-left: 1.6em; color: var(--soft); }
 #tip-list .lead { font-weight: 600; }
 
-/* Board. */
+/* The board that is played. What is drawn on a board is styled by class, so
+   that a drawing of a board anywhere on the page looks the same. */
 #board-wrap { display: flex; justify-content: center; width: 100%; }
 #board {
   display: block;
@@ -141,56 +142,56 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   -webkit-tap-highlight-color: transparent;
   cursor: default;
 }
-#board text { font-family: var(--font); font-variant-numeric: tabular-nums; pointer-events: none; }
-#board .bg { fill: #fff; }
-#board .grid { stroke: var(--rule); stroke-width: 1; shape-rendering: crispEdges; }
-#board .blocked { fill: var(--frame); }
-#board .frame { fill: none; stroke: var(--frame); stroke-linejoin: miter; }
-#board .wall { stroke: var(--frame); stroke-linecap: square; }
-#board .ledge line { stroke: var(--ledge); stroke-linecap: round; }
-#board .ledge path { fill: var(--ledge); stroke: var(--ledge); stroke-width: 0.6; stroke-linejoin: round; }
-#board .cw { fill: none; stroke: var(--faint); stroke-linecap: round; stroke-linejoin: round; }
-#board .tick { stroke: var(--frame); }
-#board .lake-line { fill: none; stroke-linecap: round; }
-#board .lake.bad .lake-line { stroke: var(--bad); }
-#board .count line { stroke: var(--count); }
-#board .count-n { fill: var(--count); font-weight: 700; text-anchor: middle; paint-order: stroke; stroke: #fff; stroke-linejoin: round; }
-#board .count.ok line { stroke: var(--done); }
-#board .count-n.ok { fill: var(--done); }
-#board .count.bad line { stroke: var(--bad); }
-#board .count-n.bad { fill: var(--bad); }
-#board .post circle { fill: var(--frame); stroke: #fff; }
-#board .post text { fill: #fff; font-weight: 700; text-anchor: middle; }
-#board .post.ok circle { fill: var(--done); }
-#board .post.bad circle { fill: var(--bad); }
-#board .lc .n { fill: var(--text); font-weight: 700; }
-#board .lc .t, #board .lc .s { fill: var(--faint); }
-#board .lc.live .t { fill: var(--text); }
-#board .lc.ok tspan { fill: var(--done); }
-#board .lc.bad tspan { fill: var(--bad); }
-#board .lc.bad .t { font-weight: 700; }
-#board .arrow { fill: var(--frame); stroke: #fff; paint-order: stroke; stroke-linejoin: round; }
-#board .arrow.bad { fill: var(--bad); }
-#board .seg-case { stroke: #fff; stroke-opacity: 0.85; stroke-linecap: round; fill: none; }
-#board .seg { stroke: var(--ink); stroke-linecap: round; fill: none; }
-#board .seg.bad, #board .seg.wrong { stroke: var(--bad); }
-#board.solved .seg { stroke: var(--ink-solved); }
-#board .flow { fill: none; stroke: #fff; stroke-linecap: round; stroke-linejoin: round; }
-#board .x-case { stroke: #fff; stroke-opacity: 0.9; stroke-linecap: round; fill: none; }
-#board .x { stroke: var(--x); stroke-linecap: round; fill: none; }
-#board .x.auto { stroke: var(--x-auto); }
-#board .x.bad { stroke: var(--bad); }
-#board .x-ring { fill: none; stroke: var(--bad); }
-#board .hint { fill: var(--hint); fill-opacity: 0.4; stroke: var(--hint); animation: hint-pulse 1.3s ease-in-out infinite; }
-#board .focus-cell { fill: var(--hint); fill-opacity: 0.13; }
-#board .focus-side { stroke: var(--hint); stroke-opacity: 0.75; stroke-linecap: round; fill: none; }
-#board .focus-point { fill: #fff; stroke: var(--hint); }
-#board .pt-in { fill: var(--inside); stroke: #fff; }
-#board .pt-out { fill: #fff; stroke: var(--outside); }
-#board .pt-ring-in { fill: none; stroke: var(--inside); }
-#board .pt-ring-out { fill: none; stroke: var(--outside); }
+.board text { font-family: var(--font); font-variant-numeric: tabular-nums; pointer-events: none; }
+.board .bg { fill: #fff; }
+.board .grid { stroke: var(--rule); stroke-width: 1; shape-rendering: crispEdges; }
+.board .blocked { fill: var(--frame); }
+.board .frame { fill: none; stroke: var(--frame); stroke-linejoin: miter; }
+.board .wall { stroke: var(--frame); stroke-linecap: square; }
+.board .ledge line { stroke: var(--ledge); stroke-linecap: round; }
+.board .ledge path { fill: var(--ledge); stroke: var(--ledge); stroke-width: 0.6; stroke-linejoin: round; }
+.board .cw { fill: none; stroke: var(--faint); stroke-linecap: round; stroke-linejoin: round; }
+.board .tick { stroke: var(--frame); }
+.board .lake-line { fill: none; stroke-linecap: round; }
+.board .lake.bad .lake-line { stroke: var(--bad); }
+.board .count line { stroke: var(--count); }
+.board .count-n { fill: var(--count); font-weight: 700; text-anchor: middle; paint-order: stroke; stroke: #fff; stroke-linejoin: round; }
+.board .count.ok line { stroke: var(--done); }
+.board .count-n.ok { fill: var(--done); }
+.board .count.bad line { stroke: var(--bad); }
+.board .count-n.bad { fill: var(--bad); }
+.board .post circle { fill: var(--frame); stroke: #fff; }
+.board .post text { fill: #fff; font-weight: 700; text-anchor: middle; }
+.board .post.ok circle { fill: var(--done); }
+.board .post.bad circle { fill: var(--bad); }
+.board .lc .n { fill: var(--text); font-weight: 700; }
+.board .lc .t, .board .lc .s { fill: var(--faint); }
+.board .lc.live .t { fill: var(--text); }
+.board .lc.ok tspan { fill: var(--done); }
+.board .lc.bad tspan { fill: var(--bad); }
+.board .lc.bad .t { font-weight: 700; }
+.board .arrow { fill: var(--frame); stroke: #fff; paint-order: stroke; stroke-linejoin: round; }
+.board .arrow.bad { fill: var(--bad); }
+.board .seg-case { stroke: #fff; stroke-opacity: 0.85; stroke-linecap: round; fill: none; }
+.board .seg { stroke: var(--ink); stroke-linecap: round; fill: none; }
+.board .seg.bad, .board .seg.wrong { stroke: var(--bad); }
+.board.solved .seg { stroke: var(--ink-solved); }
+.board .flow { fill: none; stroke: #fff; stroke-linecap: round; stroke-linejoin: round; }
+.board .x-case { stroke: #fff; stroke-opacity: 0.9; stroke-linecap: round; fill: none; }
+.board .x { stroke: var(--x); stroke-linecap: round; fill: none; }
+.board .x.auto { stroke: var(--x-auto); }
+.board .x.bad { stroke: var(--bad); }
+.board .x-ring { fill: none; stroke: var(--bad); }
+.board .hint { fill: var(--hint); fill-opacity: 0.4; stroke: var(--hint); animation: hint-pulse 1.3s ease-in-out infinite; }
+.board .focus-cell { fill: var(--hint); fill-opacity: 0.13; }
+.board .focus-side { stroke: var(--hint); stroke-opacity: 0.75; stroke-linecap: round; fill: none; }
+.board .focus-point { fill: #fff; stroke: var(--hint); }
+.board .pt-in { fill: var(--inside); stroke: #fff; }
+.board .pt-out { fill: #fff; stroke: var(--outside); }
+.board .pt-ring-in { fill: none; stroke: var(--inside); }
+.board .pt-ring-out { fill: none; stroke: var(--outside); }
 @keyframes hint-pulse { 50% { fill-opacity: 0.16; } }
-@media (prefers-reduced-motion: reduce) { #board .hint { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .board .hint { animation: none; } }
 
 /* Under the board: how to read a line count in the margin. */
 #board-note { margin: 2px 10px 0; font-size: 12px; line-height: 18px; text-align: center; color: var(--soft); }
@@ -400,7 +401,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   </section>
   <div id="main">
     <div id="board-wrap">
-      <svg id="board" role="application" width="0" height="0">
+      <svg id="board" class="board" role="application" width="0" height="0">
         <defs>
           <clipPath id="board-clip"><rect id="board-clip-rect" x="0" y="0" width="0" height="0"/></clipPath>
           <pattern id="lake-0" width="8" height="8" patternUnits="userSpaceOnUse">
@@ -428,18 +429,6 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
             <path d="M-2 6L2 10M0 0L8 8M6 -2L10 2" stroke="#edc7aa" stroke-width="1.3"/>
           </pattern>
         </defs>
-        <g id="l-bg"></g>
-        <g id="l-grid"></g>
-        <g id="l-blocked"></g>
-        <g id="l-lakes"></g>
-        <g id="l-hint"></g>
-        <g id="l-points"></g>
-        <g id="l-bars" clip-path="url(#board-clip)"></g>
-        <g id="l-frame"></g>
-        <g id="l-x"></g>
-        <g id="l-loop"></g>
-        <g id="l-arrows"></g>
-        <g id="l-labels"></g>
       </svg>
     </div>
     <p id="board-note" hidden></p>
@@ -1243,7 +1232,8 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   // ----- bookkeeping -----
 
   /**
-   * Everything the display derives from the marks:
+   * Everything the display derives from the marks `m` on puzzle `p`, with or
+   * without automatic x marks (`autoX`):
    *  - auto:  sides that get an automatic x (their cell already has two segments);
    *  - label: per point -1 unknown, 0 outside, 1 inside;
    *  - flow:  per drawn segment 0 unknown, 1 travelled forward, 2 backward;
@@ -1251,16 +1241,15 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
    *  - state: per clue "" (open), "ok" (satisfied) or "bad" (already violated);
    *  - tally: per clue the number of drawn segments it counts.
    */
-  function derive() {
-    const g = P.g;
-    const m = S.marks;
+  function derive(p, m, autoX) {
+    const g = p.g;
     const out = {
       auto: new Uint8Array(g.nSides),
       label: new Int8Array(g.nPoints).fill(-1),
       flow: new Uint8Array(g.nSides),
       wrong: new Uint8Array(g.nSides),
-      state: new Array(P.clues.length).fill(""),
-      tally: new Array(P.clues.length).fill(0),
+      state: new Array(p.clues.length).fill(""),
+      tally: new Array(p.clues.length).fill(0),
     };
 
     const degree = new Uint8Array(g.nCells);
@@ -1270,13 +1259,13 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
         degree[g.sideB[s]]++;
       }
     }
-    if (prefs.autoX) {
+    if (autoX) {
       for (let s = 0; s < g.nSides; s++) {
-        if (m[s] === NONE && !P.dead[s] && (degree[g.sideA[s]] >= 2 || degree[g.sideB[s]] >= 2)) out.auto[s] = 1;
+        if (m[s] === NONE && !p.dead[s] && (degree[g.sideA[s]] >= 2 || degree[g.sideB[s]] >= 2)) out.auto[s] = 1;
       }
     }
     // A closed side is known not to be crossed.
-    const closed = (s) => P.dead[s] === 1 || m[s] === CROSS || out.auto[s] === 1;
+    const closed = (s) => p.dead[s] === 1 || m[s] === CROSS || out.auto[s] === 1;
 
     // Inside/outside labels: a union-find over the points that also keeps, for
     // every point, whether it is on the same side of the loop as its root. The
@@ -1321,7 +1310,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     const outRoot = find(OUT);
     rootLabel.set(outRoot, parity);
     const claims = new Map();
-    for (const d of P.directed) {
+    for (const d of p.directed) {
       if (m[d.side] !== SEG) continue;
       const root = find(g.sideRight[d.side]);
       const claim = parity ^ (d.forward ? 1 : 0);
@@ -1348,7 +1337,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       if (right >= 0) out.flow[s] = right === 1 ? 1 : 2;
     }
     // The loop leaves an arrow cell through the arrow's side only.
-    for (const arrow of P.arrows) {
+    for (const arrow of p.arrows) {
       for (let d = 0; d < 4; d++) {
         const s = g.cellSides[arrow.cell][d];
         if (d === arrow.dir || s < 0 || out.flow[s] === 0) continue;
@@ -1358,8 +1347,8 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     }
 
     // Counting clues: violated when too many sides are drawn or too few remain.
-    const seen = new Uint8Array(P.clues.length);
-    for (const e of P.exact) {
+    const seen = new Uint8Array(p.clues.length);
+    for (const e of p.exact) {
       let lines = 0;
       let open = 0;
       for (const s of e.sides) {
@@ -1427,7 +1416,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   /** Brings everything derived from the marks up to date and redraws. */
   function refresh(note) {
     for (const s of [...S.flagged]) if (!contradicts(s)) S.flagged.delete(s);
-    D = derive();
+    D = derive(P, S.marks, prefs.autoX);
     if (S.hint) {
       S.hint.marks = S.hint.marks.filter((mark) => !onBoard(mark));
       if (S.hint.marks.length === 0) S.hint = null;
@@ -1582,10 +1571,14 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   }
 
   // ------------------------------------------------------------------------
-  // Drawing the board.
+  // Drawing a board. A painter draws one puzzle at one size and gives the
+  // markup of every layer; the board on the page is one user of it.
   // ------------------------------------------------------------------------
 
   const LAKE_LINES = ["#6ea3d2", "#bfa244", "#62aa7b", "#a386c5", "#8d96a4", "#d58a5e"];
+
+  // The layers of a board, bottom to top.
+  const LAYERS = ["bg", "grid", "blocked", "lakes", "hint", "points", "bars", "frame", "x", "loop", "arrows", "labels"];
 
   // The assists, in the order of their switches. `key` is the preference a
   // switch sets and the name of its texts (`<key>Title` for the tooltip,
@@ -1599,26 +1592,68 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   const switches = new Map(); // per key of an assist: { row, input, name }
 
   const el = {}; // the page's controls
-  const layer = {}; // the groups of the board, bottom to top
+  const layer = {}; // the groups of the board on the page, by name
+  let painted = null; // the painter of the board on the page
   let clueNodes = []; // per clue: the elements whose class follows the clue's state
   let tallyNodes = []; // per clue: the text node of a line-count tally
 
   const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
   const q = (v) => String(Math.round(v * 100) / 100);
 
-  /** Sizes of everything on the board for the space that is available. */
+  /** The fonts of the line counts in the margin of a board with cells of about `cs` px. */
+  function clueFonts(cs) {
+    const fontClue = clamp(Math.round(cs * 0.36), 11, 16);
+    return { fontClue, fontTally: Math.max(9, Math.round(fontClue * 0.74)) };
+  }
+
+  /** The widest the label of a line count can get: it reads "tally/target". */
+  const lineLabelW = (n, lc, fonts) => String(lc.n).length * fonts.fontClue * 0.62 + (String(n).length * 0.6 + 0.42) * fonts.fontTally;
+
+  /** The room left of the frame: the gutter, and the line counts of the rows. */
+  const leftMargin = (p, gutter, fonts) =>
+    gutter + (p.lineH.length ? Math.ceil(Math.max(...p.lineH.map((lc) => lineLabelW(p.g.n, lc, fonts))) + 5) : 0);
+
+  /** The room above the frame: the gutter, and one or two rows of line counts. */
+  const topMargin = (p, gutter, fonts, stagger) =>
+    gutter + (p.lineV.length ? fonts.fontClue + 3 : 0) + (stagger ? fonts.fontClue + 1 : 0);
+
+  /**
+   * The layout of puzzle `p` with cells of `cs` px: where the frame starts
+   * behind its margins, how large the drawing is, and the sizes of the marks.
+   * `gutter` is the room round the frame; `stagger` puts the line counts above
+   * the board on two rows.
+   */
+  function layoutFor(p, cs, gutter, fonts, stagger) {
+    const n = p.g.n;
+    const ox = leftMargin(p, gutter, fonts);
+    const oy = topMargin(p, gutter, fonts, stagger);
+    return {
+      n,
+      cs,
+      ox,
+      oy,
+      gutter,
+      width: ox + n * cs + gutter,
+      height: oy + n * cs + gutter,
+      ...fonts,
+      stagger,
+      loopW: clamp(cs * 0.19, 4, 11.5),
+      wallW: clamp(cs * 0.12, 3, 8),
+      frameW: clamp(cs * 0.07, 2, 3.5),
+      postR: clamp(cs * 0.2, 5, 11.5),
+      xR: clamp(cs * 0.11, 2.6, 6),
+      dragSlop: clamp(cs * 0.25, 5, 10),
+    };
+  }
+
+  /** The layout of the board on the page for the space that is available. */
   function computeLayout() {
     const n = P.g.n;
     const room = Math.max(200, Math.floor(el.wrap.clientWidth));
     const width = Math.min(room, 640);
     const gutter = width < 430 ? 9 : 11; // room around the frame for the clockwise marks
-    const rough = (width - 2 * gutter) / n;
-    const fontClue = clamp(Math.round(rough * 0.36), 11, 16);
-    const fontTally = Math.max(9, Math.round(fontClue * 0.74));
-    // Line counts sit in the margin as "tally/target"; this is the widest a label can get.
-    const tallyW = (String(n).length * 0.6 + 0.42) * fontTally;
-    const labelW = (lc) => String(lc.n).length * fontClue * 0.62 + tallyW;
-    const left = gutter + (P.lineH.length ? Math.ceil(Math.max(...P.lineH.map(labelW)) + 5) : 0);
+    const fonts = clueFonts((width - 2 * gutter) / n);
+    const left = leftMargin(P, gutter, fonts);
     const cellSize = (top) => {
       let cs = Math.min(80, Math.floor((width - left - gutter) / n));
       if (window.innerWidth >= 700) {
@@ -1632,301 +1667,402 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       }
       return Math.max(cs, 12);
     };
-    let top = gutter + (P.lineV.length ? fontClue + 3 : 0);
-    let cs = cellSize(top);
+    let cs = cellSize(topMargin(P, gutter, fonts, false));
     // Labels above the board that would run into a neighbour alternate between two rows.
     const above = [...P.lineV].sort((a, b) => a.index - b.index);
+    const labelW = (lc) => lineLabelW(n, lc, fonts);
     const stagger = above.some((lc, k) => k > 0 && (labelW(lc) + labelW(above[k - 1])) / 2 + 3 > (lc.index - above[k - 1].index) * cs);
-    if (stagger) {
-      top += fontClue + 1;
-      cs = cellSize(top);
-    }
-    return {
-      n,
-      cs,
-      ox: left,
-      oy: top,
-      gutter,
-      width: left + n * cs + gutter,
-      height: top + n * cs + gutter,
-      fontClue,
-      fontTally,
-      stagger,
-      loopW: clamp(cs * 0.19, 4, 11.5),
-      wallW: clamp(cs * 0.12, 3, 8),
-      frameW: clamp(cs * 0.07, 2, 3.5),
-      postR: clamp(cs * 0.2, 5, 11.5),
-      xR: clamp(cs * 0.11, 2.6, 6),
-      dragSlop: clamp(cs * 0.25, 5, 10),
-    };
+    if (stagger) cs = cellSize(topMargin(P, gutter, fonts, true));
+    return layoutFor(P, cs, gutter, fonts, stagger);
   }
 
-  const cellX = (cell) => L.ox + (P.g.cellC(cell) + 0.5) * L.cs;
-  const cellY = (cell) => L.oy + (P.g.cellR(cell) + 0.5) * L.cs;
-  const pointX = (p) => L.ox + P.g.pointC(p) * L.cs;
-  const pointY = (p) => L.oy + P.g.pointR(p) * L.cs;
-  const sideMidX = (s) => (pointX(P.g.sideP[s]) + pointX(P.g.sideQ[s])) / 2;
-  const sideMidY = (s) => (pointY(P.g.sideP[s]) + pointY(P.g.sideQ[s])) / 2;
+  /** The box the bars on the sides are clipped to: they stop at the frame. */
+  function clipBox(l) {
+    const edge = l.frameW / 2;
+    const size = l.n * l.cs + 2 * edge;
+    return { x: l.ox - edge, y: l.oy - edge, width: size, height: size };
+  }
 
   const line = (cls, x1, y1, x2, y2, extra = "") =>
     `<line class="${cls}" x1="${q(x1)}" y1="${q(y1)}" x2="${q(x2)}" y2="${q(y2)}"${extra}/>`;
-  const sideLine = (cls, s, extra) =>
-    line(cls, pointX(P.g.sideP[s]), pointY(P.g.sideP[s]), pointX(P.g.sideQ[s]), pointY(P.g.sideQ[s]), extra);
-
-  /** The inset outline of a lake as path data. */
-  function lakeOutline(lake, inset) {
-    const g = P.g;
-    const n = g.n;
-    const cs = L.cs;
-    const has = (r, c) => r >= 0 && c >= 0 && r < n && c < n && lake.member[g.cell(r, c)] === 1;
-    // How far a line end stays away from its cell corner: the inset at an
-    // outward corner, nothing where the shore runs straight on, and beyond the
-    // corner where the shore turns inward.
-    const end = (beside, diagonal) => (!beside ? inset : diagonal ? -inset : 0);
-    let d = "";
-    for (const cell of lake.cells) {
-      const r = g.cellR(cell);
-      const c = g.cellC(cell);
-      const x0 = L.ox + c * cs;
-      const y0 = L.oy + r * cs;
-      const x1 = x0 + cs;
-      const y1 = y0 + cs;
-      if (!has(r - 1, c)) {
-        d += `M${q(x0 + end(has(r, c - 1), has(r - 1, c - 1)))} ${q(y0 + inset)}H${q(x1 - end(has(r, c + 1), has(r - 1, c + 1)))}`;
-      }
-      if (!has(r + 1, c)) {
-        d += `M${q(x0 + end(has(r, c - 1), has(r + 1, c - 1)))} ${q(y1 - inset)}H${q(x1 - end(has(r, c + 1), has(r + 1, c + 1)))}`;
-      }
-      if (!has(r, c - 1)) {
-        d += `M${q(x0 + inset)} ${q(y0 + end(has(r - 1, c), has(r - 1, c - 1)))}V${q(y1 - end(has(r + 1, c), has(r + 1, c - 1)))}`;
-      }
-      if (!has(r, c + 1)) {
-        d += `M${q(x1 - inset)} ${q(y0 + end(has(r - 1, c), has(r - 1, c + 1)))}V${q(y1 - end(has(r + 1, c), has(r + 1, c + 1)))}`;
-      }
-    }
-    return d;
-  }
 
   /**
-   * Where the number of a dashed bar goes: in a corner of a cell next to the
-   * bar, where the loop never runs. Prefers the middle of the bar and corners
-   * without a post or another bar.
+   * The painter of puzzle `p` in layout `l`. `fixed()` gives the markup of the
+   * layers that do not change while the puzzle is played, `moving(play)` that
+   * of the layers that follow the marks.
    */
-  function countSpots() {
-    const g = P.g;
-    const barAt = new Map(); // side -> number of bars on it
-    for (const ct of P.counts) for (const s of ct.sides) barAt.set(s, (barAt.get(s) || 0) + 1);
-    const used = new Set();
-    return P.counts.map((ct) => {
-      let mx = 0;
-      let my = 0;
-      for (const s of ct.sides) {
-        mx += g.pointC(g.sideP[s]) + g.pointC(g.sideQ[s]);
-        my += g.pointR(g.sideP[s]) + g.pointR(g.sideQ[s]);
-      }
-      mx /= 2 * ct.sides.length;
-      my /= 2 * ct.sides.length;
-      let best = null;
-      for (const s of ct.sides) {
-        for (const p of [g.sideP[s], g.sideQ[s]]) {
-          for (const cell of [g.sideA[s], g.sideB[s]]) {
-            const pr = g.pointR(p);
-            const pc = g.pointC(p);
-            const sx = g.cellC(cell) + 0.5 > pc ? 1 : -1;
-            const sy = g.cellR(cell) + 0.5 > pr ? 1 : -1;
-            const x = pc + 0.27 * sx;
-            const y = pr + 0.27 * sy;
-            let cost = Math.hypot(x - mx, y - my);
-            if (P.blocked[cell]) cost += 20;
-            if (used.has(`${p}:${cell}`)) cost += 10;
-            if (P.postAt[p] >= 0) cost += 3;
-            // The other side of this cell at the same corner.
-            const turn = g.isV(s) ? (sy > 0 ? 0 : 2) : sx > 0 ? 3 : 1;
-            const other = g.cellSides[cell][turn];
-            if (other >= 0 && (barAt.has(other) || P.wall[other])) cost += 1.5;
-            if (other < 0) cost += 0.4;
-            if (best === null || cost < best.cost - 1e-9) best = { cost, x, y, key: `${p}:${cell}` };
-          }
-        }
-      }
-      used.add(best.key);
-      return { x: L.ox + best.x * L.cs, y: L.oy + best.y * L.cs };
-    });
-  }
-
-  /** Everything that does not change while the puzzle is played. */
-  function renderStatic() {
-    const g = P.g;
-    const { n, cs, ox, oy } = L;
+  function painter(p, l) {
+    const g = p.g;
+    const { n, cs, ox, oy } = l;
     const size = n * cs;
-    el.svg.setAttribute("width", q(L.width));
-    el.svg.setAttribute("height", q(L.height));
-    el.svg.setAttribute("viewBox", `0 0 ${q(L.width)} ${q(L.height)}`);
-    // Bars on the sides stop at the frame.
-    const clip = document.getElementById("board-clip-rect");
-    const edge = L.frameW / 2;
-    clip.setAttribute("x", q(ox - edge));
-    clip.setAttribute("y", q(oy - edge));
-    clip.setAttribute("width", q(size + 2 * edge));
-    clip.setAttribute("height", q(size + 2 * edge));
+
+    const cellX = (cell) => ox + (g.cellC(cell) + 0.5) * cs;
+    const cellY = (cell) => oy + (g.cellR(cell) + 0.5) * cs;
+    const pointX = (pt) => ox + g.pointC(pt) * cs;
+    const pointY = (pt) => oy + g.pointR(pt) * cs;
+    const sideMidX = (s) => (pointX(g.sideP[s]) + pointX(g.sideQ[s])) / 2;
+    const sideMidY = (s) => (pointY(g.sideP[s]) + pointY(g.sideQ[s])) / 2;
+    const sideLine = (cls, s, extra) => line(cls, pointX(g.sideP[s]), pointY(g.sideP[s]), pointX(g.sideQ[s]), pointY(g.sideQ[s]), extra);
     const cellRect = (cell, attrs) =>
       `<rect x="${q(ox + g.cellC(cell) * cs)}" y="${q(oy + g.cellR(cell) * cs)}" width="${q(cs)}" height="${q(cs)}" ${attrs}/>`;
 
-    // Background, lake tints.
-    let bg = `<rect class="bg" x="${ox}" y="${oy}" width="${q(size)}" height="${q(size)}"/>`;
-    for (const lake of P.lakes) {
-      for (const cell of lake.cells) bg += cellRect(cell, `fill="url(#lake-${lake.style})"`);
-    }
-    layer.bg.innerHTML = bg;
-
-    let grid = "";
-    for (let k = 1; k < n; k++) {
-      grid += line("grid", ox + k * cs, oy, ox + k * cs, oy + size);
-      grid += line("grid", ox, oy + k * cs, ox + size, oy + k * cs);
-    }
-    layer.grid.innerHTML = grid;
-
-    let blocked = "";
-    for (let cell = 0; cell < g.nCells; cell++) if (P.blocked[cell]) blocked += cellRect(cell, 'class="blocked"');
-    layer.blocked.innerHTML = blocked;
-
-    const inset = clamp(cs * 0.09, 2.5, 5);
-    layer.lakes.innerHTML = P.lakes
-      .map(
-        (lake) =>
-          `<g class="clue lake" data-clue="${lake.clue}"><path class="lake-line" stroke="${LAKE_LINES[lake.style]}" ` +
-          `stroke-width="${q(clamp(cs * 0.035, 1.2, 2))}" d="${lakeOutline(lake, inset)}"/></g>`,
-      )
-      .join("");
-
-    // Bars on sides: dashed count bars, one-way ledges, walls.
-    let bars = "";
-    const dash = cs * 0.2;
-    const gap = cs / 3 - dash;
-    const barW = clamp(cs * 0.085, 2.4, 5.5);
-    for (const ct of P.counts) {
-      bars += `<g class="clue count" data-clue="${ct.clue}" stroke-width="${q(barW)}">`;
-      const ends = new Map(); // point -> sides of this bar meeting there
-      for (const s of ct.sides) {
-        bars += sideLine("", s, ` stroke-dasharray="${q(dash)} ${q(gap)}" stroke-dashoffset="${q(dash + gap / 2)}"`);
-        for (const p of [g.sideP[s], g.sideQ[s]]) ends.set(p, (ends.get(p) || []).concat(s));
-      }
-      // A short tick closes each end of the bar.
-      for (const [p, sides] of ends) {
-        if (sides.length !== 1) continue;
-        const h = cs * 0.1;
-        const v = g.isV(sides[0]);
-        bars += line("", pointX(p) - (v ? h : 0), pointY(p) - (v ? 0 : h), pointX(p) + (v ? h : 0), pointY(p) + (v ? 0 : h),
-          ` stroke-width="${q(barW * 0.7)}"`);
-      }
-      bars += "</g>";
-    }
-    const teeth = cs >= 30 ? 4 : 3;
-    const toothH = cs * 0.15;
-    const toothB = cs * 0.085;
-    const ledgeW = clamp(cs * 0.055, 1.8, 3.4);
-    for (const ow of P.oneWays) {
-      const s = ow.side;
-      const v = g.isV(s);
-      const x1 = pointX(g.sideP[s]);
-      const y1 = pointY(g.sideP[s]);
-      // Along the side, and towards the downstream cell.
-      const [tx, ty] = v ? [0, 1] : [1, 0];
-      const sign = ow.forward ? 1 : -1;
-      const [nx, ny] = v ? [sign, 0] : [0, sign];
+    /** The inset outline of a lake as path data. */
+    function lakeOutline(lake, inset) {
+      const has = (r, c) => r >= 0 && c >= 0 && r < n && c < n && lake.member[g.cell(r, c)] === 1;
+      // How far a line end stays away from its cell corner: the inset at an
+      // outward corner, nothing where the shore runs straight on, and beyond the
+      // corner where the shore turns inward.
+      const end = (beside, diagonal) => (!beside ? inset : diagonal ? -inset : 0);
       let d = "";
-      for (let k = 0; k < teeth; k++) {
-        const u = ((k + 0.5) / teeth) * cs;
-        const bx = x1 + tx * u;
-        const by = y1 + ty * u;
-        d += `M${q(bx - tx * toothB)} ${q(by - ty * toothB)}L${q(bx + tx * toothB)} ${q(by + ty * toothB)}L${q(bx + nx * toothH)} ${q(by + ny * toothH)}Z`;
-      }
-      const pad = cs * 0.04;
-      bars +=
-        `<g class="clue ledge" data-clue="${ow.clue}">` +
-        line("", x1 + tx * pad, y1 + ty * pad, x1 + tx * (cs - pad), y1 + ty * (cs - pad), ` stroke-width="${q(ledgeW)}"`) +
-        `<path d="${d}"/></g>`;
-    }
-    for (const w of P.walls) bars += sideLine("clue wall", w.side, ` data-clue="${w.clue}" stroke-width="${q(L.wallW)}"`);
-    layer.bars.innerHTML = bars;
-
-    // Frame, line-count ticks, clockwise marks.
-    let frame = `<rect class="frame" x="${ox}" y="${oy}" width="${q(size)}" height="${q(size)}" stroke-width="${q(L.frameW)}"/>`;
-    const tick = 4;
-    for (const lc of P.lineV) frame += line("tick", ox + lc.index * cs, oy - tick, ox + lc.index * cs, oy, ' stroke-width="1.5"');
-    for (const lc of P.lineH) frame += line("tick", ox - tick, oy + lc.index * cs, ox, oy + lc.index * cs, ' stroke-width="1.5"');
-    if (P.hasFlow) {
-      // Small chevrons that run clockwise round the frame.
-      const off = L.gutter * 0.56;
-      const a = clamp(L.gutter * 0.2, 1.6, 2.4);
-      const b = clamp(L.gutter * 0.32, 2.6, 3.8);
-      const chevron = (x, y, dx, dy) =>
-        `<path class="cw" stroke-width="1.5" d="M${q(x - dx * a + dy * b)} ${q(y - dy * a - dx * b)}L${q(x + dx * a)} ${q(y + dy * a)}L${q(x - dx * a - dy * b)} ${q(y - dy * a + dx * b)}"/>`;
-      for (let k = 0; k < n; k++) {
-        const mid = (k + 0.5) * cs;
-        if (k % 2 === 1) {
-          frame += chevron(ox + mid, oy - off, 1, 0);
-          frame += chevron(ox + size + off, oy + mid, 0, 1);
-        } else {
-          frame += chevron(ox + size - mid, oy + size + off, -1, 0);
-          frame += chevron(ox - off, oy + size - mid, 0, -1);
+      for (const cell of lake.cells) {
+        const r = g.cellR(cell);
+        const c = g.cellC(cell);
+        const x0 = ox + c * cs;
+        const y0 = oy + r * cs;
+        const x1 = x0 + cs;
+        const y1 = y0 + cs;
+        if (!has(r - 1, c)) {
+          d += `M${q(x0 + end(has(r, c - 1), has(r - 1, c - 1)))} ${q(y0 + inset)}H${q(x1 - end(has(r, c + 1), has(r - 1, c + 1)))}`;
+        }
+        if (!has(r + 1, c)) {
+          d += `M${q(x0 + end(has(r, c - 1), has(r + 1, c - 1)))} ${q(y1 - inset)}H${q(x1 - end(has(r, c + 1), has(r + 1, c + 1)))}`;
+        }
+        if (!has(r, c - 1)) {
+          d += `M${q(x0 + inset)} ${q(y0 + end(has(r - 1, c), has(r - 1, c - 1)))}V${q(y1 - end(has(r + 1, c), has(r + 1, c - 1)))}`;
+        }
+        if (!has(r, c + 1)) {
+          d += `M${q(x1 - inset)} ${q(y0 + end(has(r - 1, c), has(r - 1, c + 1)))}V${q(y1 - end(has(r + 1, c), has(r + 1, c + 1)))}`;
         }
       }
+      return d;
     }
-    layer.frame.innerHTML = frame;
 
-    // Arrows: a short stub from the cell centre with a head, drawn over the loop.
-    const halo = clamp(cs * 0.03, 1, 1.8);
-    layer.arrows.innerHTML = P.arrows
-      .map((ar) => {
-        const cx = cellX(ar.cell);
-        const cy = cellY(ar.cell);
-        const dx = DC[ar.dir];
-        const dy = DR[ar.dir];
-        const [px, py] = [-dy, dx];
-        const a0 = -cs * 0.03;
-        const a1 = cs * 0.19;
-        const a2 = cs * 0.37;
-        const sw = clamp(cs * 0.04, 1.3, 2.6);
-        const hw = cs * 0.125;
-        const at = (along, across) => `${q(cx + dx * along + px * across)} ${q(cy + dy * along + py * across)}`;
-        return (
-          `<path class="clue arrow" data-clue="${ar.clue}" stroke-width="${q(halo)}" d="M${at(a0, sw)}L${at(a1, sw)}L${at(a1, hw)}` +
-          `L${at(a2, 0)}L${at(a1, -hw)}L${at(a1, -sw)}L${at(a0, -sw)}Z"/>`
-        );
-      })
-      .join("");
+    /**
+     * Where the number of a dashed bar goes: in a corner of a cell next to the
+     * bar, where the loop never runs. Prefers the middle of the bar and corners
+     * without a post or another bar.
+     */
+    function countSpots() {
+      const barAt = new Map(); // side -> number of bars on it
+      for (const ct of p.counts) for (const s of ct.sides) barAt.set(s, (barAt.get(s) || 0) + 1);
+      const used = new Set();
+      return p.counts.map((ct) => {
+        let mx = 0;
+        let my = 0;
+        for (const s of ct.sides) {
+          mx += g.pointC(g.sideP[s]) + g.pointC(g.sideQ[s]);
+          my += g.pointR(g.sideP[s]) + g.pointR(g.sideQ[s]);
+        }
+        mx /= 2 * ct.sides.length;
+        my /= 2 * ct.sides.length;
+        let best = null;
+        for (const s of ct.sides) {
+          for (const pt of [g.sideP[s], g.sideQ[s]]) {
+            for (const cell of [g.sideA[s], g.sideB[s]]) {
+              const pr = g.pointR(pt);
+              const pc = g.pointC(pt);
+              const sx = g.cellC(cell) + 0.5 > pc ? 1 : -1;
+              const sy = g.cellR(cell) + 0.5 > pr ? 1 : -1;
+              const x = pc + 0.27 * sx;
+              const y = pr + 0.27 * sy;
+              let cost = Math.hypot(x - mx, y - my);
+              if (p.blocked[cell]) cost += 20;
+              if (used.has(`${pt}:${cell}`)) cost += 10;
+              if (p.postAt[pt] >= 0) cost += 3;
+              // The other side of this cell at the same corner.
+              const turn = g.isV(s) ? (sy > 0 ? 0 : 2) : sx > 0 ? 3 : 1;
+              const other = g.cellSides[cell][turn];
+              if (other >= 0 && (barAt.has(other) || p.wall[other])) cost += 1.5;
+              if (other < 0) cost += 0.4;
+              if (best === null || cost < best.cost - 1e-9) best = { cost, x, y, key: `${pt}:${cell}` };
+            }
+          }
+        }
+        used.add(best.key);
+        return { x: ox + best.x * cs, y: oy + best.y * cs };
+      });
+    }
 
-    // Numbers: posts, count numbers, line counts in the margin.
-    let labels = "";
-    const fontPost = clamp(L.postR * 1.42, 8, 16);
-    for (const post of P.posts) {
-      const x = pointX(post.point);
-      const y = pointY(post.point);
-      labels +=
-        `<g class="clue post" data-clue="${post.clue}"><circle cx="${q(x)}" cy="${q(y)}" r="${q(L.postR)}" stroke-width="1"/>` +
-        `<text x="${q(x)}" y="${q(y)}" dy="0.36em" font-size="${q(fontPost)}">${post.n}</text></g>`;
+    /** Everything that does not change while the puzzle is played, per layer. */
+    function fixed() {
+      // Background, lake tints.
+      let bg = `<rect class="bg" x="${ox}" y="${oy}" width="${q(size)}" height="${q(size)}"/>`;
+      for (const lake of p.lakes) {
+        for (const cell of lake.cells) bg += cellRect(cell, `fill="url(#lake-${lake.style})"`);
+      }
+
+      let grid = "";
+      for (let k = 1; k < n; k++) {
+        grid += line("grid", ox + k * cs, oy, ox + k * cs, oy + size);
+        grid += line("grid", ox, oy + k * cs, ox + size, oy + k * cs);
+      }
+
+      let blocked = "";
+      for (let cell = 0; cell < g.nCells; cell++) if (p.blocked[cell]) blocked += cellRect(cell, 'class="blocked"');
+
+      const inset = clamp(cs * 0.09, 2.5, 5);
+      const lakes = p.lakes
+        .map(
+          (lake) =>
+            `<g class="clue lake" data-clue="${lake.clue}"><path class="lake-line" stroke="${LAKE_LINES[lake.style]}" ` +
+            `stroke-width="${q(clamp(cs * 0.035, 1.2, 2))}" d="${lakeOutline(lake, inset)}"/></g>`,
+        )
+        .join("");
+
+      // Bars on sides: dashed count bars, one-way ledges, walls.
+      let bars = "";
+      const dash = cs * 0.2;
+      const gap = cs / 3 - dash;
+      const barW = clamp(cs * 0.085, 2.4, 5.5);
+      for (const ct of p.counts) {
+        bars += `<g class="clue count" data-clue="${ct.clue}" stroke-width="${q(barW)}">`;
+        const ends = new Map(); // point -> sides of this bar meeting there
+        for (const s of ct.sides) {
+          bars += sideLine("", s, ` stroke-dasharray="${q(dash)} ${q(gap)}" stroke-dashoffset="${q(dash + gap / 2)}"`);
+          for (const pt of [g.sideP[s], g.sideQ[s]]) ends.set(pt, (ends.get(pt) || []).concat(s));
+        }
+        // A short tick closes each end of the bar.
+        for (const [pt, sides] of ends) {
+          if (sides.length !== 1) continue;
+          const h = cs * 0.1;
+          const v = g.isV(sides[0]);
+          bars += line("", pointX(pt) - (v ? h : 0), pointY(pt) - (v ? 0 : h), pointX(pt) + (v ? h : 0), pointY(pt) + (v ? 0 : h),
+            ` stroke-width="${q(barW * 0.7)}"`);
+        }
+        bars += "</g>";
+      }
+      const teeth = cs >= 30 ? 4 : 3;
+      const toothH = cs * 0.15;
+      const toothB = cs * 0.085;
+      const ledgeW = clamp(cs * 0.055, 1.8, 3.4);
+      for (const ow of p.oneWays) {
+        const s = ow.side;
+        const v = g.isV(s);
+        const x1 = pointX(g.sideP[s]);
+        const y1 = pointY(g.sideP[s]);
+        // Along the side, and towards the downstream cell.
+        const [tx, ty] = v ? [0, 1] : [1, 0];
+        const sign = ow.forward ? 1 : -1;
+        const [nx, ny] = v ? [sign, 0] : [0, sign];
+        let d = "";
+        for (let k = 0; k < teeth; k++) {
+          const u = ((k + 0.5) / teeth) * cs;
+          const bx = x1 + tx * u;
+          const by = y1 + ty * u;
+          d += `M${q(bx - tx * toothB)} ${q(by - ty * toothB)}L${q(bx + tx * toothB)} ${q(by + ty * toothB)}L${q(bx + nx * toothH)} ${q(by + ny * toothH)}Z`;
+        }
+        const pad = cs * 0.04;
+        bars +=
+          `<g class="clue ledge" data-clue="${ow.clue}">` +
+          line("", x1 + tx * pad, y1 + ty * pad, x1 + tx * (cs - pad), y1 + ty * (cs - pad), ` stroke-width="${q(ledgeW)}"`) +
+          `<path d="${d}"/></g>`;
+      }
+      for (const w of p.walls) bars += sideLine("clue wall", w.side, ` data-clue="${w.clue}" stroke-width="${q(l.wallW)}"`);
+
+      // Frame, line-count ticks, clockwise marks.
+      let frame = `<rect class="frame" x="${ox}" y="${oy}" width="${q(size)}" height="${q(size)}" stroke-width="${q(l.frameW)}"/>`;
+      const tick = 4;
+      for (const lc of p.lineV) frame += line("tick", ox + lc.index * cs, oy - tick, ox + lc.index * cs, oy, ' stroke-width="1.5"');
+      for (const lc of p.lineH) frame += line("tick", ox - tick, oy + lc.index * cs, ox, oy + lc.index * cs, ' stroke-width="1.5"');
+      if (p.hasFlow) {
+        // Small chevrons that run clockwise round the frame.
+        const off = l.gutter * 0.56;
+        const a = clamp(l.gutter * 0.2, 1.6, 2.4);
+        const b = clamp(l.gutter * 0.32, 2.6, 3.8);
+        const chevron = (x, y, dx, dy) =>
+          `<path class="cw" stroke-width="1.5" d="M${q(x - dx * a + dy * b)} ${q(y - dy * a - dx * b)}L${q(x + dx * a)} ${q(y + dy * a)}L${q(x - dx * a - dy * b)} ${q(y - dy * a + dx * b)}"/>`;
+        for (let k = 0; k < n; k++) {
+          const mid = (k + 0.5) * cs;
+          if (k % 2 === 1) {
+            frame += chevron(ox + mid, oy - off, 1, 0);
+            frame += chevron(ox + size + off, oy + mid, 0, 1);
+          } else {
+            frame += chevron(ox + size - mid, oy + size + off, -1, 0);
+            frame += chevron(ox - off, oy + size - mid, 0, -1);
+          }
+        }
+      }
+
+      // Arrows: a short stub from the cell centre with a head, drawn over the loop.
+      const halo = clamp(cs * 0.03, 1, 1.8);
+      const arrows = p.arrows
+        .map((ar) => {
+          const cx = cellX(ar.cell);
+          const cy = cellY(ar.cell);
+          const dx = DC[ar.dir];
+          const dy = DR[ar.dir];
+          const [px, py] = [-dy, dx];
+          const a0 = -cs * 0.03;
+          const a1 = cs * 0.19;
+          const a2 = cs * 0.37;
+          const sw = clamp(cs * 0.04, 1.3, 2.6);
+          const hw = cs * 0.125;
+          const at = (along, across) => `${q(cx + dx * along + px * across)} ${q(cy + dy * along + py * across)}`;
+          return (
+            `<path class="clue arrow" data-clue="${ar.clue}" stroke-width="${q(halo)}" d="M${at(a0, sw)}L${at(a1, sw)}L${at(a1, hw)}` +
+            `L${at(a2, 0)}L${at(a1, -hw)}L${at(a1, -sw)}L${at(a0, -sw)}Z"/>`
+          );
+        })
+        .join("");
+
+      // Numbers: posts, count numbers, line counts in the margin.
+      let labels = "";
+      const fontPost = clamp(l.postR * 1.42, 8, 16);
+      for (const post of p.posts) {
+        const x = pointX(post.point);
+        const y = pointY(post.point);
+        labels +=
+          `<g class="clue post" data-clue="${post.clue}"><circle cx="${q(x)}" cy="${q(y)}" r="${q(l.postR)}" stroke-width="1"/>` +
+          `<text x="${q(x)}" y="${q(y)}" dy="0.36em" font-size="${q(fontPost)}">${post.n}</text></g>`;
+      }
+      const fontCount = clamp(cs * 0.34, 10.5, 16);
+      const spots = countSpots();
+      p.counts.forEach((ct, k) => {
+        labels +=
+          `<text class="clue count-n" data-clue="${ct.clue}" x="${q(spots[k].x)}" y="${q(spots[k].y)}" dy="0.36em" ` +
+          `font-size="${q(fontCount)}" stroke-width="${q(fontCount * 0.22)}">${ct.n}</text>`;
+      });
+      // Line counts: "tally/target", centred on the grid line.
+      const lineLabel = (lc, attrs) =>
+        `<text class="clue lc" data-clue="${lc.clue}" ${attrs} font-size="${l.fontClue}">` +
+        `<tspan class="t" data-tally="${lc.clue}" font-size="${l.fontTally}">0</tspan>` +
+        `<tspan class="s" font-size="${l.fontTally}">/</tspan><tspan class="n">${lc.n}</tspan></text>`;
+      for (const lc of p.lineV) {
+        const lift = l.stagger && lc.index % 2 === 0 ? l.fontClue + 1 : 0;
+        labels += lineLabel(lc, `text-anchor="middle" x="${q(ox + lc.index * cs)}" y="${q(oy - l.gutter - 1 - lift)}"`);
+      }
+      for (const lc of p.lineH) {
+        labels += lineLabel(lc, `text-anchor="end" x="${q(ox - l.gutter - 1)}" y="${q(oy + lc.index * cs)}" dy="0.36em"`);
+      }
+
+      return { bg, grid, blocked, lakes, bars, frame, arrows, labels };
     }
-    const fontCount = clamp(cs * 0.34, 10.5, 16);
-    const spots = countSpots();
-    P.counts.forEach((ct, k) => {
-      labels +=
-        `<text class="clue count-n" data-clue="${ct.clue}" x="${q(spots[k].x)}" y="${q(spots[k].y)}" dy="0.36em" ` +
-        `font-size="${q(fontCount)}" stroke-width="${q(fontCount * 0.22)}">${ct.n}</text>`;
-    });
-    // Line counts: "tally/target", centred on the grid line.
-    const lineLabel = (lc, attrs) =>
-      `<text class="clue lc" data-clue="${lc.clue}" ${attrs} font-size="${L.fontClue}">` +
-      `<tspan class="t" data-tally="${lc.clue}" font-size="${L.fontTally}">0</tspan>` +
-      `<tspan class="s" font-size="${L.fontTally}">/</tspan><tspan class="n">${lc.n}</tspan></text>`;
-    for (const lc of P.lineV) {
-      const lift = L.stagger && lc.index % 2 === 0 ? L.fontClue + 1 : 0;
-      labels += lineLabel(lc, `text-anchor="middle" x="${q(ox + lc.index * cs)}" y="${q(oy - L.gutter - 1 - lift)}"`);
+
+    /**
+     * What follows the play, per layer. `play` holds the `marks` per side and
+     * what `derive` made of them (`derived`), the sides that Check `flagged`,
+     * the `hint` on show or null, and what to show: `bare` leaves the x marks
+     * out, `flow` draws the direction of travel, `points` the labels of the
+     * grid points.
+     */
+    function moving(play) {
+      const m = play.marks;
+      const d = play.derived;
+
+      // Hint: what the step looks at (cells tinted, sides traced, grid points
+      // ringed), then a neutral band along each side the hint is about.
+      let hint = "";
+      if (play.hint) {
+        const long = cs * 0.84;
+        const thick = cs * 0.34;
+        const focus = play.hint.focus || { cells: [], points: [], sides: [] };
+        const marked = new Set(play.hint.marks.map((mark) => mark[0]));
+        for (const c of focus.cells) {
+          hint += `<rect class="focus-cell" data-cell="${c}" x="${q(cellX(c) - cs / 2)}" y="${q(cellY(c) - cs / 2)}" width="${q(cs)}" height="${q(cs)}"/>`;
+        }
+        for (const s of focus.sides) {
+          if (marked.has(s)) continue;
+          hint += sideLine("focus-side", s, ` data-side="${s}" stroke-width="${q(clamp(cs * 0.09, 2.5, 5))}"`);
+        }
+        for (const pt of focus.points) {
+          hint += `<circle class="focus-point" data-point="${pt}" cx="${q(pointX(pt))}" cy="${q(pointY(pt))}" r="${q(clamp(cs * 0.13, 4, 8))}" stroke-width="${q(clamp(cs * 0.05, 1.5, 3))}"/>`;
+        }
+        for (const [s] of play.hint.marks) {
+          const v = g.isV(s);
+          const w = v ? thick : long;
+          const h = v ? long : thick;
+          hint += `<rect class="hint" data-side="${s}" x="${q(sideMidX(s) - w / 2)}" y="${q(sideMidY(s) - h / 2)}" width="${q(w)}" height="${q(h)}" rx="${q(thick / 2)}" stroke-width="1.5"/>`;
+        }
+      }
+
+      // x marks: the user's, and lighter automatic ones.
+      const a = l.xR;
+      const xW = clamp(cs * 0.045, 1.4, 2.4);
+      let x = "";
+      for (let s = 0; s < g.nSides && !play.bare; s++) {
+        const user = m[s] === CROSS;
+        if (!user && !d.auto[s]) continue;
+        const mx = sideMidX(s);
+        const my = sideMidY(s);
+        const path = `M${q(mx - a)} ${q(my - a)}L${q(mx + a)} ${q(my + a)}M${q(mx - a)} ${q(my + a)}L${q(mx + a)} ${q(my - a)}`;
+        const flagged = user && play.flagged.has(s);
+        if (user) x += `<path class="x-case" stroke-width="${q(xW + 2.4)}" d="${path}"/>`;
+        x += `<path class="x${user ? "" : " auto"}${flagged ? " bad" : ""}" data-side="${s}" stroke-width="${q(xW)}" d="${path}"/>`;
+        if (flagged) x += `<circle class="x-ring" cx="${q(mx)}" cy="${q(my)}" r="${q(a * 2.1)}" stroke-width="1.5"/>`;
+      }
+
+      // The loop, with a thin light casing so it stays clear of the bars it crosses.
+      let casing = "";
+      let segments = "";
+      let late = "";
+      let chevrons = "";
+      const fa = l.loopW * 0.2;
+      const fb = l.loopW * 0.3;
+      for (let s = 0; s < g.nSides; s++) {
+        if (m[s] !== SEG) continue;
+        const x1 = cellX(g.sideA[s]);
+        const y1 = cellY(g.sideA[s]);
+        const x2 = cellX(g.sideB[s]);
+        const y2 = cellY(g.sideB[s]);
+        casing += line("seg-case", x1, y1, x2, y2);
+        const flagged = play.flagged.has(s);
+        const wrong = play.flow && d.wrong[s] === 1;
+        const cls = `seg${flagged ? " bad" : ""}${wrong ? " wrong" : ""}`;
+        const markup = line(cls, x1, y1, x2, y2, ` data-side="${s}"`);
+        if (flagged || wrong) late += markup;
+        else segments += markup;
+        if (play.flow && d.flow[s]) {
+          const sign = d.flow[s] === 1 ? 1 : -1;
+          const ux = (Math.sign(x2 - x1) || 0) * sign;
+          const uy = (Math.sign(y2 - y1) || 0) * sign;
+          const mx = (x1 + x2) / 2;
+          const my = (y1 + y2) / 2;
+          chevrons += `<path class="flow" data-side="${s}" data-dir="${DIRS[ux > 0 ? 1 : ux < 0 ? 3 : uy > 0 ? 2 : 0]}" d="M${q(mx - ux * fa - uy * fb)} ${q(my - uy * fa + ux * fb)}L${q(mx + ux * fa)} ${q(my + uy * fa)}L${q(mx - ux * fa + uy * fb)} ${q(my - uy * fa - ux * fb)}"/>`;
+        }
+      }
+      const loop =
+        `<g stroke-width="${q(l.loopW + 2.5)}">${casing}</g><g stroke-width="${q(l.loopW)}">${segments}${late}</g>` +
+        `<g stroke-width="${q(clamp(l.loopW * 0.17, 1.1, 2.2))}">${chevrons}</g>`;
+
+      // Points known to be inside or outside.
+      let points = "";
+      if (play.points) {
+        const r = clamp(cs * 0.075, 2.4, 4.6);
+        for (let pt = 0; pt < g.nPoints; pt++) {
+          // The frame is outside by definition and stays unmarked.
+          if (d.label[pt] < 0 || g.isBorderPoint(pt)) continue;
+          const kind = d.label[pt] === 1 ? "in" : "out";
+          const px = q(pointX(pt));
+          const py = q(pointY(pt));
+          points +=
+            p.postAt[pt] >= 0
+              ? `<circle class="pt-ring-${kind}" data-point="${pt}" cx="${px}" cy="${py}" r="${q(l.postR + 2.2)}" stroke-width="2"/>`
+              : `<circle class="pt-${kind}" data-point="${pt}" cx="${px}" cy="${py}" r="${q(kind === "in" ? r : r * 0.86)}" stroke-width="${kind === "in" ? 1 : 1.4}"/>`;
+        }
+      }
+
+      return { hint, points, x, loop };
     }
-    for (const lc of P.lineH) {
-      labels += lineLabel(lc, `text-anchor="end" x="${q(ox - L.gutter - 1)}" y="${q(oy + lc.index * cs)}" dy="0.36em"`);
-    }
-    layer.labels.innerHTML = labels;
+
+    return { fixed, moving };
+  }
+
+  /** How a clue is drawn for the state the bookkeeping gives it: "bad", "ok", "live" or "". */
+  function clueLook(clue, state, tally) {
+    if (clue.kind === "arrow" || clue.kind === "lake") return state === "bad" ? "bad" : "";
+    if (clue.kind === "line-count" && state === "" && tally > 0) return "live";
+    return state;
+  }
+
+  /** Everything on the board of the page that does not change while the puzzle is played. */
+  function renderStatic() {
+    el.svg.setAttribute("width", q(L.width));
+    el.svg.setAttribute("height", q(L.height));
+    el.svg.setAttribute("viewBox", `0 0 ${q(L.width)} ${q(L.height)}`);
+    const clip = document.getElementById("board-clip-rect");
+    for (const [name, value] of Object.entries(clipBox(L))) clip.setAttribute(name, q(value));
+    painted = painter(P, L);
+    for (const [name, markup] of Object.entries(painted.fixed())) layer[name].innerHTML = markup;
 
     clueNodes = P.clues.map(() => []);
     tallyNodes = P.clues.map(() => null);
@@ -1936,115 +2072,23 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     for (const node of el.svg.querySelectorAll("[data-tally]")) tallyNodes[Number(node.getAttribute("data-tally"))] = node;
   }
 
-  /** Marks, loop, assists and clue states. */
+  /** Marks, loop, assists and clue states of the board on the page. */
   function renderBoard() {
-    const g = P.g;
-    const m = S.marks;
-    const cs = L.cs;
-    const showFlow = prefs.flow && P.hasFlow;
-
-    // Hint: what the step looks at (cells tinted, sides traced, grid points
-    // ringed), then a neutral band along each side the hint is about.
-    let hints = "";
-    if (S.hint) {
-      const long = cs * 0.84;
-      const thick = cs * 0.34;
-      const focus = S.hint.focus || { cells: [], points: [], sides: [] };
-      const marked = new Set(S.hint.marks.map((mark) => mark[0]));
-      for (const c of focus.cells) {
-        hints += `<rect class="focus-cell" data-cell="${c}" x="${q(cellX(c) - cs / 2)}" y="${q(cellY(c) - cs / 2)}" width="${q(cs)}" height="${q(cs)}"/>`;
-      }
-      for (const s of focus.sides) {
-        if (marked.has(s)) continue;
-        hints += `<line class="focus-side" data-side="${s}" x1="${q(pointX(g.sideP[s]))}" y1="${q(pointY(g.sideP[s]))}" x2="${q(pointX(g.sideQ[s]))}" y2="${q(pointY(g.sideQ[s]))}" stroke-width="${q(clamp(cs * 0.09, 2.5, 5))}"/>`;
-      }
-      for (const p of focus.points) {
-        hints += `<circle class="focus-point" data-point="${p}" cx="${q(pointX(p))}" cy="${q(pointY(p))}" r="${q(clamp(cs * 0.13, 4, 8))}" stroke-width="${q(clamp(cs * 0.05, 1.5, 3))}"/>`;
-      }
-      for (const [s] of S.hint.marks) {
-        const v = g.isV(s);
-        const w = v ? thick : long;
-        const h = v ? long : thick;
-        hints += `<rect class="hint" data-side="${s}" x="${q(sideMidX(s) - w / 2)}" y="${q(sideMidY(s) - h / 2)}" width="${q(w)}" height="${q(h)}" rx="${q(thick / 2)}" stroke-width="1.5"/>`;
-      }
-    }
-    layer.hint.innerHTML = hints;
-
-    // x marks: the user's, and lighter automatic ones.
-    const a = L.xR;
-    const xW = clamp(cs * 0.045, 1.4, 2.4);
-    let crosses = "";
-    for (let s = 0; s < g.nSides; s++) {
-      const user = m[s] === CROSS;
+    const art = painted.moving({
+      marks: S.marks,
+      derived: D,
+      flagged: S.flagged,
+      hint: S.hint,
       // A finished board shows the loop alone.
-      if (S.complete || (!user && !D.auto[s])) continue;
-      const x = sideMidX(s);
-      const y = sideMidY(s);
-      const d = `M${q(x - a)} ${q(y - a)}L${q(x + a)} ${q(y + a)}M${q(x - a)} ${q(y + a)}L${q(x + a)} ${q(y - a)}`;
-      const flagged = user && S.flagged.has(s);
-      if (user) crosses += `<path class="x-case" stroke-width="${q(xW + 2.4)}" d="${d}"/>`;
-      crosses += `<path class="x${user ? "" : " auto"}${flagged ? " bad" : ""}" data-side="${s}" stroke-width="${q(xW)}" d="${d}"/>`;
-      if (flagged) crosses += `<circle class="x-ring" cx="${q(x)}" cy="${q(y)}" r="${q(a * 2.1)}" stroke-width="1.5"/>`;
-    }
-    layer.x.innerHTML = crosses;
+      bare: S.complete !== "",
+      flow: prefs.flow && P.hasFlow,
+      points: prefs.points,
+    });
+    for (const [name, markup] of Object.entries(art)) layer[name].innerHTML = markup;
 
-    // The loop, with a thin light casing so it stays clear of the bars it crosses.
-    let casing = "";
-    let segments = "";
-    let late = "";
-    let flow = "";
-    const fa = L.loopW * 0.2;
-    const fb = L.loopW * 0.3;
-    for (let s = 0; s < g.nSides; s++) {
-      if (m[s] !== SEG) continue;
-      const x1 = cellX(g.sideA[s]);
-      const y1 = cellY(g.sideA[s]);
-      const x2 = cellX(g.sideB[s]);
-      const y2 = cellY(g.sideB[s]);
-      casing += line("seg-case", x1, y1, x2, y2);
-      const flagged = S.flagged.has(s);
-      const wrong = showFlow && D.wrong[s] === 1;
-      const cls = `seg${flagged ? " bad" : ""}${wrong ? " wrong" : ""}`;
-      const markup = line(cls, x1, y1, x2, y2, ` data-side="${s}"`);
-      if (flagged || wrong) late += markup;
-      else segments += markup;
-      if (showFlow && D.flow[s]) {
-        const sign = D.flow[s] === 1 ? 1 : -1;
-        const ux = (Math.sign(x2 - x1) || 0) * sign;
-        const uy = (Math.sign(y2 - y1) || 0) * sign;
-        const x = (x1 + x2) / 2;
-        const y = (y1 + y2) / 2;
-        flow += `<path class="flow" data-side="${s}" data-dir="${DIRS[ux > 0 ? 1 : ux < 0 ? 3 : uy > 0 ? 2 : 0]}" d="M${q(x - ux * fa - uy * fb)} ${q(y - uy * fa + ux * fb)}L${q(x + ux * fa)} ${q(y + uy * fa)}L${q(x - ux * fa + uy * fb)} ${q(y - uy * fa - ux * fb)}"/>`;
-      }
-    }
-    layer.loop.innerHTML =
-      `<g stroke-width="${q(L.loopW + 2.5)}">${casing}</g><g stroke-width="${q(L.loopW)}">${segments}${late}</g>` +
-      `<g stroke-width="${q(clamp(L.loopW * 0.17, 1.1, 2.2))}">${flow}</g>`;
-
-    // Points known to be inside or outside.
-    let points = "";
-    if (prefs.points) {
-      const r = clamp(cs * 0.075, 2.4, 4.6);
-      for (let p = 0; p < g.nPoints; p++) {
-        // The frame is outside by definition and stays unmarked.
-        if (D.label[p] < 0 || g.isBorderPoint(p)) continue;
-        const kind = D.label[p] === 1 ? "in" : "out";
-        const x = q(pointX(p));
-        const y = q(pointY(p));
-        points +=
-          P.postAt[p] >= 0
-            ? `<circle class="pt-ring-${kind}" data-point="${p}" cx="${x}" cy="${y}" r="${q(L.postR + 2.2)}" stroke-width="2"/>`
-            : `<circle class="pt-${kind}" data-point="${p}" cx="${x}" cy="${y}" r="${q(kind === "in" ? r : r * 0.86)}" stroke-width="${kind === "in" ? 1 : 1.4}"/>`;
-      }
-    }
-    layer.points.innerHTML = points;
-
-    // Clue states and tallies.
     P.clues.forEach((clue, i) => {
-      let state = D.state[i];
-      if (clue.kind === "arrow" || clue.kind === "lake") state = state === "bad" ? "bad" : "";
-      if (clue.kind === "line-count" && state === "" && D.tally[i] > 0) state = "live";
-      for (const [node, base] of clueNodes[i]) node.setAttribute("class", state ? `${base} ${state}` : base);
+      const look = clueLook(clue, D.state[i], D.tally[i]);
+      for (const [node, base] of clueNodes[i]) node.setAttribute("class", look ? `${base} ${look}` : base);
       if (tallyNodes[i]) tallyNodes[i].textContent = String(D.tally[i]);
     });
 
@@ -2294,7 +2338,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       savePrefs();
     }
     S = newPlay();
-    D = derive();
+    D = derive(P, S.marks, prefs.autoX);
     renderTexts();
     relayout();
     try {
@@ -2503,8 +2547,12 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       meta: id("meta"),
       skipped: id("skipped"),
     });
-    for (const name of ["bg", "grid", "blocked", "lakes", "hint", "bars", "frame", "x", "loop", "arrows", "points", "labels"]) {
-      layer[name] = id(`l-${name}`);
+    for (const name of LAYERS) {
+      const group = document.createElementNS("http://www.w3.org/2000/svg", "g");
+      group.id = `l-${name}`;
+      if (name === "bars") group.setAttribute("clip-path", "url(#board-clip)");
+      el.svg.append(group);
+      layer[name] = group;
     }
     el.app.hidden = false;
 
@@ -2645,7 +2693,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 
   /** After an assist was switched: same marks, new bookkeeping. */
   function refreshView() {
-    D = derive();
+    D = derive(P, S.marks, prefs.autoX);
     if (S.hint) {
       S.hint.marks = S.hint.marks.filter((mark) => !onBoard(mark));
       if (S.hint.marks.length === 0) S.hint = null;
