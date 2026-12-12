@@ -850,6 +850,108 @@ fn lakes_are_stretches_with_several_strokes() {
     );
 }
 
+#[test]
+fn single_cells_as_lakes_spell_the_loop_clockwise_from_a_random_cell() {
+    let one_by_one = LakeOptions {
+        min_cells: 1,
+        max_cells: 1,
+        max_gap: 0,
+        min_strokes: 1,
+    };
+    for lp in boards(&[(6, 0), (6, 2), (8, 2)], 2) {
+        let grid = lp.grid();
+        let mut first_cells = Vec::new();
+        for seed in 0..20 {
+            let lakes = cut_lakes(&lp, &one_by_one, &mut Rng64::new(seed));
+            assert!(lakes.iter().all(|lake| lake.len() == 1), "{lakes:?}");
+            let walk: Vec<CellId> = lakes.iter().map(|lake| lake[0]).collect();
+            // The walk goes once around the loop.
+            let mut cells = walk.clone();
+            cells.sort_unstable();
+            cells.dedup();
+            assert_eq!((walk.len(), cells.len()), (lp.n_open(), lp.n_open()));
+            let step = |i: usize| (walk[i], walk[(i + 1) % walk.len()]);
+            assert!((0..walk.len()).all(|i| {
+                let (from, to) = step(i);
+                grid.side_between(from, to)
+                    .is_some_and(|side| lp.lines[side])
+            }));
+            // Twice the area the walk goes around, counted positive for a
+            // clockwise walk (rows grow downward).
+            let area: i64 = (0..walk.len())
+                .map(|i| {
+                    let (from, to) = step(i);
+                    let ((r0, c0), (r1, c1)) = (grid.cell_rc(from), grid.cell_rc(to));
+                    (c0 * r1) as i64 - (c1 * r0) as i64
+                })
+                .sum();
+            assert!(area > 0, "counterclockwise: {walk:?}");
+            first_cells.push(walk[0]);
+        }
+        first_cells.sort_unstable();
+        first_cells.dedup();
+        assert!(first_cells.len() >= 8, "starts: {first_cells:?}");
+    }
+}
+
+#[test]
+fn lakes_take_every_size_and_every_gap_the_options_allow() {
+    // With one walk asked for every stretch passes, so that only the sizes
+    // and the gaps are left to chance.
+    let opts = LakeOptions {
+        min_cells: 3,
+        max_cells: 6,
+        max_gap: 2,
+        min_strokes: 1,
+    };
+    let mut sizes = [0; 7];
+    let mut gaps = [0; 3];
+    for lp in boards(&[(8, 0), (8, 2)], 2) {
+        let cycle = lp.cycle();
+        let m = cycle.len();
+        let mut place = vec![usize::MAX; lp.grid().n_cells()];
+        for (i, &cell) in cycle.iter().enumerate() {
+            place[cell] = i;
+        }
+        // Where on the loop a lake begins: at its one cell that does not
+        // follow another cell of the lake.
+        let begin = |lake: &Vec<CellId>| {
+            let follows = |&at: &usize| lake.contains(&cycle[(at + m - 1) % m]);
+            let places = lake.iter().map(|&cell| place[cell]);
+            let firsts: Vec<usize> = places.filter(|at| !follows(at)).collect();
+            assert_eq!(firsts.len(), 1, "not one stretch: {lake:?}");
+            firsts[0]
+        };
+        for seed in 0..25 {
+            let lakes = cut_lakes(&lp, &opts, &mut Rng64::new(seed));
+            let start = begin(&lakes[0]);
+            // The cells from the start of the first lake to the end of the
+            // last one so far.
+            let mut done = 0;
+            for (i, lake) in lakes.iter().enumerate() {
+                assert!((opts.min_cells..=opts.max_cells).contains(&lake.len()));
+                let offset = (begin(lake) + m - start) % m;
+                assert!(offset >= done, "lakes overlap or go backward");
+                assert!(offset + lake.len() <= m, "a lake beyond the start");
+                if i > 0 {
+                    assert!(offset - done <= opts.max_gap, "gap of {}", offset - done);
+                    gaps[offset - done] += 1;
+                }
+                sizes[lake.len()] += 1;
+                done = offset + lake.len();
+            }
+            // The cut goes on while a lake still fits behind the last gap.
+            assert!(
+                m - done < opts.min_cells + opts.max_gap,
+                "{} left",
+                m - done
+            );
+        }
+    }
+    assert!(sizes[3..].iter().all(|&count| count > 0), "sizes {sizes:?}");
+    assert!(gaps.iter().all(|&count| count > 0), "gaps {gaps:?}");
+}
+
 /// Hamiltonian paths of the induced grid graph by trying every order of the
 /// cells; a path and its reverse counted once.
 fn strokes_by_permutation(grid: Grid, cells: &[CellId]) -> u32 {
