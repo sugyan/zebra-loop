@@ -39,7 +39,7 @@ function readBoard(board) {
       frames: count("#l-frame rect.frame"),
       clockwise: count("#l-frame path.cw"),
       lakeCells: count('#l-bg rect[fill^="url(#lake-"]'),
-      flowToggle: !document.getElementById("t-flow").hidden,
+      flowToggle: document.getElementById("t-flow").offsetParent !== null,
       innerWidth: window.innerWidth,
       innerHeight: window.innerHeight,
       scrollWidth: document.documentElement.scrollWidth,
@@ -518,8 +518,12 @@ check("layout: a 375 px wide phone screen", async (session) => {
     assert.ok(seen.svg.width >= 375 - n, `${id}: the board is only ${seen.svg.width} px wide`);
     assert.ok(board.view.cell >= (n === 10 ? 30 : 50), `${id}: cells of ${board.view.cell} px`);
     const controls = await board.page.$$eval(
-      "#actions button, #toggles button:not([hidden]), .bar select, #lang button, #rules-toggle",
-      (nodes) => nodes.map((node) => ({ id: node.id || node.dataset.lang, ...node.getBoundingClientRect().toJSON() })),
+      "#actions button, #toggles label:not([hidden]), .bar select, #lang button, #rules-toggle",
+      (nodes) =>
+        nodes.map((node) => ({
+          id: node.id || node.dataset.lang || node.querySelector("input").id,
+          ...node.getBoundingClientRect().toJSON(),
+        })),
     );
     for (const control of controls) {
       assert.ok(control.left >= 0 && control.right <= 375, `${id}: ${control.id} leaves the screen`);

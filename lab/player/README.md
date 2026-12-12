@@ -112,21 +112,26 @@ While drawing, a post, count, line count or lake that can no longer be satisfied
 turns red (too many segments, or too few sides left), and a satisfied post, count
 or line count fades.
 
-Three assists can be switched on and off; they only do bookkeeping on what is on
-the board and never look at the solution:
+Under the status line are the assists, a switch each, labelled with what it
+does. Each is switched on and off by itself; they only do bookkeeping on what is
+on the board and never look at the solution. While an assist is on, a line of
+legend under the switches says how to read what it shows.
 
-- **Auto ×** (on): the remaining sides of a cell with two segments get a light ×.
-  These are not marks of yours: they are not stored and not part of undo.
-- **Flow** (on; only for puzzles with a one-way side or an arrow): a chevron on
-  every segment whose direction of travel is known. Grid points are labelled
-  inside or outside, starting from the frame, which is outside: the two ends of a
-  side have the same label across a wall, an ×, the side of a blocked cell and
-  along the frame, and different labels across a segment. A segment on a one-way
-  side or on an arrow's side fixes both of its ends, because the inside is on the
-  right-hand side of travel. A segment that crosses a one-way side against its
-  direction, or leaves an arrow cell by another side, is drawn in red.
-- **Points** (off): shows those labels, a filled dot for inside and a ring for
-  outside. Points on the frame are always outside and stay unmarked.
+- 「×を自動でつける」 / **Auto ×** (on): the remaining sides of a cell with two
+  segments get a light ×. These are not marks of yours: they are not stored and
+  not part of undo.
+- 「向きを表示」 / **Show direction** (on; only for puzzles with a one-way side or
+  an arrow): a chevron on every segment whose direction of travel is known. Grid
+  points are labelled inside or outside, starting from the frame, which is
+  outside: the two ends of a side have the same label across a wall, an ×, the
+  side of a blocked cell and along the frame, and different labels across a
+  segment. A segment on a one-way side or on an arrow's side fixes both of its
+  ends, because the inside is on the right-hand side of travel. A segment that
+  crosses a one-way side against its direction, or leaves an arrow cell by
+  another side, is drawn in red.
+- 「内側・外側を表示」 / **Show inside/outside** (off): shows those labels, a filled
+  dot for inside and a ring for outside. Points on the frame are always outside
+  and stay unmarked.
 
 The id of the sample and its `meta` are lab data: they sit at the bottom of the
 page in a folded block, 「この問題のデータ（開発用）」 or "About this puzzle (lab

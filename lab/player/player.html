@@ -214,30 +214,69 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .controls button:active:not(:disabled) { background: #eceef2; }
 .controls .gap { flex: 0 0 4px; }
 #hint.armed { border-color: var(--hint); box-shadow: inset 0 0 0 1px var(--hint); }
-.toggles button {
-  flex: 0 1 auto;
+
+/* Assists: a switch each, with what it does written beside it, and under
+   them a line of legend for those that are on. */
+#toggles { display: flex; flex-wrap: wrap; gap: 4px 6px; padding: 4px 8px 0; }
+.switch {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 34px;
-  padding: 0 12px 0 9px;
-  border-radius: 17px;
+  gap: 7px;
+  min-height: 40px;
+  padding: 0 12px 0 8px;
+  font-size: 13px;
+  white-space: nowrap;
   color: var(--soft);
+  border: 1px solid var(--rule);
+  border-radius: 20px;
+  background: var(--panel);
+  user-select: none;
+  -webkit-user-select: none;
 }
-.toggles button::before {
+/* The checkbox itself covers the whole switch and is not drawn. */
+.switch input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.switch .track { position: relative; flex: none; width: 30px; height: 18px; border-radius: 9px; background: #bfc5cf; }
+.switch .track::after {
   content: "";
-  flex: none;
-  width: 11px;
-  height: 11px;
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
   border-radius: 50%;
-  border: 1.5px solid var(--faint);
+  background: #fff;
 }
-.toggles button[aria-pressed="true"] { color: var(--text); border-color: #a9c0ec; background: #eef4ff; }
-.toggles button[aria-pressed="true"]::before {
-  border-color: var(--ink);
-  background: var(--ink);
-  box-shadow: inset 0 0 0 2px #eef4ff;
+.switch input:checked + .track { background: var(--ink); }
+.switch input:checked + .track::after { left: 14px; }
+.switch input:checked ~ .name { color: var(--text); }
+.switch input:focus-visible + .track { outline: 2px solid var(--ink); outline-offset: 2px; }
+#legend { padding: 0 10px; font-size: 12px; line-height: 1.45; color: var(--soft); }
+#legend p { margin: 5px 0 0; white-space: pre-wrap; }
+/* The two dots of the inside/outside legend are drawn like the markers on
+   the board; the character they stand for stays in the text. */
+#legend .dot-in, #legend .dot-out {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  overflow: hidden;
+  vertical-align: -1px;
+  line-height: 10px;
+  color: transparent;
+  border-radius: 50%;
 }
+#legend .dot-in { background: var(--inside); }
+#legend .dot-out { background: #fff; border: 1.6px solid var(--outside); }
 
 /* Status: what the page has to say, and the clock beside it. */
 #status { display: flex; align-items: flex-start; gap: 12px; min-height: 46px; padding: 7px 10px 0; }
@@ -334,7 +373,8 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   #actions { display: grid; grid-template-columns: repeat(3, 1fr); padding: 0; }
   #actions .gap { display: none; }
   #status { padding: 10px 2px 0; min-height: 60px; }
-  #toggles { padding: 8px 0 0; }
+  #toggles { padding: 4px 0 0; }
+  #legend { padding: 0 2px; }
   #fault { padding: 4px 2px 0; }
   #data { margin: 8px 2px 0; }
   #skipped { margin: 2px 2px 0; }
@@ -418,11 +458,8 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       <div id="message" role="status" aria-live="polite"></div>
       <div id="timer" class="idle">0:00</div>
     </div>
-    <div class="controls toggles" id="toggles">
-      <button type="button" id="t-autox" aria-pressed="false"></button>
-      <button type="button" id="t-flow" aria-pressed="false"></button>
-      <button type="button" id="t-points" aria-pressed="false"></button>
-    </div>
+    <div id="toggles" role="group"></div>
+    <div id="legend"></div>
     <div id="fault" hidden></div>
     <details id="data">
       <summary></summary>
@@ -465,12 +502,15 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       check: "チェック",
       hint: "ヒント",
       solution: "解答",
-      autoX: "自動×",
-      flow: "向き",
-      points: "内外",
+      assists: "補助表示",
+      autoX: "×を自動でつける",
+      flow: "向きを表示",
+      points: "内側・外側を表示",
       autoXTitle: "線が2本通ったマスの残りの辺に、薄い×を自動で表示します",
       flowTitle: "進む向きが決まった線に矢羽を表示します",
       pointsTitle: "輪の内側・外側とわかった格子点に印をつけます",
+      flowLegend: "向き（矢羽）は、外枠・壁・×と線からわかったところに自動で表示されます。",
+      pointsLegend: "● 輪の内側　○ 輪の外側　色の違うとなり同士のあいだには線が通ります。",
       idle: "ドラッグで線を引きます。辺をタップ（クリック）すると×。もう一度なぞるかタップすると消えます。",
       checkNone: "いまある線と×に、解答と食い違うものはありません。",
       checkSome: (k) => `解答と食い違う線・×が ${k} か所あります（赤で表示）。`,
@@ -515,12 +555,15 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       check: "Check",
       hint: "Hint",
       solution: "Solution",
+      assists: "Assists",
       autoX: "Auto ×",
-      flow: "Flow",
-      points: "Points",
+      flow: "Show direction",
+      points: "Show inside/outside",
       autoXTitle: "Show light × marks on the remaining sides of a cell that already has two segments",
       flowTitle: "Show chevrons on segments whose direction of travel is known",
       pointsTitle: "Mark the grid points known to be inside or outside the loop",
+      flowLegend: "Direction marks appear wherever the frame, walls, × marks and lines settle it.",
+      pointsLegend: "● inside the loop  ○ outside  A line passes between neighbours of different kinds.",
       idle: "Drag to draw a line; tap (click) a side for ×. Drag or tap again to erase.",
       checkNone: "No segment or × on the board contradicts the solution.",
       checkSome: (k) =>
@@ -1543,6 +1586,18 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   // ------------------------------------------------------------------------
 
   const LAKE_LINES = ["#6ea3d2", "#bfa244", "#62aa7b", "#a386c5", "#8d96a4", "#d58a5e"];
+
+  // The assists, in the order of their switches. `key` is the preference a
+  // switch sets and the name of its texts (`<key>Title` for the tooltip,
+  // `<key>Legend` for the line shown while it is on, if `legend` is set);
+  // `only` says for which puzzles the switch is there at all.
+  const ASSISTS = [
+    { key: "autoX", id: "t-autox" },
+    { key: "flow", id: "t-flow", legend: true, only: (p) => p.hasFlow },
+    { key: "points", id: "t-points", legend: true },
+  ];
+  const switches = new Map(); // per key of an assist: { row, input, name }
+
   const el = {}; // the page's controls
   const layer = {}; // the groups of the board, bottom to top
   let clueNodes = []; // per clue: the elements whose class follows the clue's state
@@ -2089,10 +2144,42 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     el.hint.disabled = done;
     el.solution.disabled = done;
     el.hint.classList.toggle("armed", S.hint !== null);
-    el.tAutoX.setAttribute("aria-pressed", String(prefs.autoX));
-    el.tFlow.setAttribute("aria-pressed", String(prefs.flow));
-    el.tFlow.hidden = !P.hasFlow;
-    el.tPoints.setAttribute("aria-pressed", String(prefs.points));
+    renderAssists();
+  }
+
+  let legendShown = "";
+
+  /** The switches of the assists, and a legend line for each one that is on. */
+  function renderAssists() {
+    const lines = [];
+    for (const assist of ASSISTS) {
+      const { row, input } = switches.get(assist.key);
+      const offered = !assist.only || assist.only(P);
+      row.hidden = !offered;
+      input.checked = prefs[assist.key];
+      if (offered && assist.legend && prefs[assist.key]) lines.push(assist.key);
+    }
+    const shown = `${prefs.lang} ${lines.join(" ")}`;
+    if (shown === legendShown) return;
+    legendShown = shown;
+    el.legend.replaceChildren(
+      ...lines.map((key) => {
+        const line = document.createElement("p");
+        line.dataset.for = key;
+        // The two dots of the inside/outside legend are drawn like the markers.
+        for (const part of t(`${key}Legend`).split(/([●○])/)) {
+          if (part !== "●" && part !== "○") {
+            line.append(part);
+            continue;
+          }
+          const dot = document.createElement("span");
+          dot.className = part === "●" ? "dot-in" : "dot-out";
+          dot.textContent = part;
+          line.append(dot);
+        }
+        return line;
+      }),
+    );
   }
 
   function render() {
@@ -2115,12 +2202,12 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     el.timer.setAttribute("aria-label", t("timer"));
     el.timer.title = t("timer");
     for (const key of ["undo", "redo", "reset", "check", "hint", "solution"]) el[key].textContent = t(key);
-    el.tAutoX.textContent = t("autoX");
-    el.tAutoX.title = t("autoXTitle");
-    el.tFlow.textContent = t("flow");
-    el.tFlow.title = t("flowTitle");
-    el.tPoints.textContent = t("points");
-    el.tPoints.title = t("pointsTitle");
+    el.toggles.setAttribute("aria-label", t("assists"));
+    for (const assist of ASSISTS) {
+      const { row, name } = switches.get(assist.key);
+      name.textContent = t(assist.key);
+      row.title = t(`${assist.key}Title`);
+    }
 
     // Selectors: the variants, and the puzzles of the current one.
     const option = (value, text) => {
@@ -2188,6 +2275,12 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     L = computeLayout();
     renderStatic();
     render();
+  }
+
+  /** Draws the board anew if the room it has calls for another size. */
+  function fitBoard() {
+    const next = computeLayout();
+    if (next.cs !== L.cs || next.width !== L.width || next.height !== L.height) relayout();
   }
 
   function selectSample(sample) {
@@ -2401,9 +2494,8 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       check: id("check"),
       hint: id("hint"),
       solution: id("solution"),
-      tAutoX: id("t-autox"),
-      tFlow: id("t-flow"),
-      tPoints: id("t-points"),
+      toggles: id("toggles"),
+      legend: id("legend"),
       message: id("message"),
       timer: id("timer"),
       fault: id("fault"),
@@ -2423,15 +2515,27 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     el.check.addEventListener("click", check);
     el.hint.addEventListener("click", hint);
     el.solution.addEventListener("click", askSolution);
-    const toggle = (button, key) =>
-      button.addEventListener("click", () => {
-        prefs[key] = !prefs[key];
+    // One switch per assist: a checkbox, its track and its name.
+    for (const assist of ASSISTS) {
+      const row = document.createElement("label");
+      row.className = "switch";
+      const input = document.createElement("input");
+      input.type = "checkbox";
+      input.id = assist.id;
+      input.setAttribute("role", "switch");
+      const track = document.createElement("span");
+      track.className = "track";
+      const name = document.createElement("span");
+      name.className = "name";
+      row.append(input, track, name);
+      input.addEventListener("change", () => {
+        prefs[assist.key] = input.checked;
         savePrefs();
         refreshView();
       });
-    toggle(el.tAutoX, "autoX");
-    toggle(el.tFlow, "flow");
-    toggle(el.tPoints, "points");
+      el.toggles.append(row);
+      switches.set(assist.key, { row, input, name });
+    }
     el.lang.addEventListener("click", (ev) => {
       const button = ev.target.closest("button[data-lang]");
       if (!button) return;
@@ -2487,10 +2591,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     let pending = 0;
     const onResize = () => {
       cancelAnimationFrame(pending);
-      pending = requestAnimationFrame(() => {
-        const next = computeLayout();
-        if (next.cs !== L.cs || next.width !== L.width || next.height !== L.height) relayout();
-      });
+      pending = requestAnimationFrame(fitBoard);
     };
     window.addEventListener("resize", onResize);
     if (typeof ResizeObserver === "function") new ResizeObserver(onResize).observe(el.wrap);
@@ -2550,6 +2651,8 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       if (S.hint.marks.length === 0) S.hint = null;
     }
     render();
+    // A legend line that came or went may leave the board another height.
+    fitBoard();
   }
 
   try {

@@ -13,6 +13,7 @@ const fixture = (session, id) => session.env.fixtures.samples.find((sample) => s
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const sorted = (list) => [...list].sort((a, b) => a - b);
 const pressed = async (board, selector) => (await board.page.locator(selector).getAttribute("aria-pressed")) === "true";
+const switchedOn = (board, selector) => board.page.locator(selector).isChecked();
 const hinted = (board) => board.numbers("#l-hint rect.hint");
 
 /** Sides that can carry a mark, split by whether the solution crosses them. */
@@ -323,14 +324,14 @@ check("language: Japanese in a Japanese browser, English on request, remembered"
   const page = board.page;
   const rules = () => page.$$eval("#rule-list li", (nodes) => nodes.map((node) => node.textContent));
   const labels = () =>
-    page.$$eval("#actions button, #toggles button", (nodes) => nodes.map((node) => node.textContent));
+    page.$$eval("#actions button, #toggles .name", (nodes) => nodes.map((node) => node.textContent));
   const sample = demo(session, "demo-one-way-6");
   const g = new M.Grid(6);
 
   assert.equal(await page.getAttribute("html", "lang"), "ja");
   assert.ok(await pressed(board, '#lang button[data-lang="ja"]'));
   assert.deepEqual(await rules(), variant.rules.ja);
-  assert.deepEqual(await labels(), ["戻す", "進む", "リセット", "チェック", "ヒント", "解答", "自動×", "向き", "内外"]);
+  assert.deepEqual(await labels(), ["戻す", "進む", "リセット", "チェック", "ヒント", "解答", "×を自動でつける", "向きを表示", "内側・外側を表示"]);
   assert.equal(await board.text("#rules-title"), "ルール");
   assert.equal(await board.text("#message"), "ドラッグで線を引きます。辺をタップ（クリック）すると×。もう一度なぞるかタップすると消えます。");
   assert.equal(await page.title(), "ループパズル 試遊ページ");
@@ -346,7 +347,7 @@ check("language: Japanese in a Japanese browser, English on request, remembered"
   assert.ok(await pressed(board, '#lang button[data-lang="en"]'));
   assert.equal(await pressed(board, '#lang button[data-lang="ja"]'), false);
   assert.deepEqual(await rules(), variant.rules.en);
-  assert.deepEqual(await labels(), ["Undo", "Redo", "Reset", "Check", "Hint", "Solution", "Auto ×", "Flow", "Points"]);
+  assert.deepEqual(await labels(), ["Undo", "Redo", "Reset", "Check", "Hint", "Solution", "Auto ×", "Show direction", "Show inside/outside"]);
   assert.equal(await board.text("#rules-title"), "Rules");
   assert.equal(await page.title(), "Loop puzzle sample player");
   assert.equal(await board.text("#variant option:checked"), variant.name.en);
@@ -418,7 +419,7 @@ check("language: a first visit follows the language of the browser, a choice mad
     init: () => localStorage.setItem("loop-player:prefs", JSON.stringify({ lang: "xx", points: true })),
   });
   assert.deepEqual(await shown(odd), ["en", "Undo"]);
-  assert.ok(await pressed(odd, "#t-points"), "the other stored preferences were dropped with the language");
+  assert.ok(await switchedOn(odd, "#t-points"), "the other stored preferences were dropped with the language");
 });
 
 check("selectors: variants, the puzzles of the current variant, and the fragment of the address", async (session) => {
@@ -592,9 +593,9 @@ check("preferences: toggles, language and the folded rules are remembered", asyn
   const board = await session.open("demo.html", { device: "phone", sample: "demo-one-way-6" });
   const page = board.page;
   const read = async () => ({
-    autoX: await pressed(board, "#t-autox"),
-    flow: await pressed(board, "#t-flow"),
-    points: await pressed(board, "#t-points"),
+    autoX: await switchedOn(board, "#t-autox"),
+    flow: await switchedOn(board, "#t-flow"),
+    points: await switchedOn(board, "#t-points"),
     rules: (await page.getAttribute("#rules-toggle", "aria-expanded")) === "true",
     lang: await page.getAttribute("html", "lang"),
   });
@@ -630,16 +631,16 @@ check("preferences: without localStorage the page works and forgets silently", a
   ]) {
     const board = await session.open("demo.html", { sample: "demo-one-way-6", init });
     const sample = demo(session, "demo-one-way-6");
-    assert.ok(await pressed(board, "#t-autox"));
+    assert.ok(await switchedOn(board, "#t-autox"));
     await board.press("#t-points");
     await board.press("#t-autox");
     await board.press('#lang button[data-lang="en"]');
-    assert.deepEqual([await pressed(board, "#t-points"), await pressed(board, "#t-autox")], [true, false]);
+    assert.deepEqual([await switchedOn(board, "#t-points"), await switchedOn(board, "#t-autox")], [true, false]);
     assert.equal(await board.text("#undo"), "Undo");
     await board.drag(M.cycle(6, sample.puzzle.blocked, sample.solution).slice(0, 3));
     assert.equal((await board.sides(SEG)).length, 2);
     await board.page.reload();
-    assert.deepEqual([await pressed(board, "#t-points"), await pressed(board, "#t-autox")], [false, true]);
+    assert.deepEqual([await switchedOn(board, "#t-points"), await switchedOn(board, "#t-autox")], [false, true]);
     assert.equal(await board.text("#undo"), "戻す");
     await session.close();
   }

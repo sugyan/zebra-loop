@@ -6,7 +6,7 @@ import { CROSS, check } from "./harness.mjs";
 import * as M from "./model.mjs";
 
 const demo = (session, id) => session.env.demo.samples.find((sample) => sample.id === id);
-const pressed = async (board, id) => (await board.page.locator(`#${id}`).getAttribute("aria-pressed")) === "true";
+const switchedOn = (board, id) => board.page.locator(`#${id}`).isChecked();
 const sorted = (list) => [...list].sort((a, b) => a - b);
 
 /** { side: direction } of the chevrons on the board. */
@@ -27,7 +27,7 @@ check("assists: automatic x marks surround a cell with two segments and are neve
   const board = await session.open("fixtures.html", { sample: "fx-plain" });
   await board.sync();
   const g = board.grid;
-  assert.ok(await pressed(board, "t-autox"), "auto x is not on by default");
+  assert.ok(await switchedOn(board, "t-autox"), "auto x is not on by default");
 
   // Cell (1,1) gets its west and south sides drawn; north and east are left.
   await board.drag([g.cell(1, 0), g.cell(1, 1), g.cell(2, 1)]);
@@ -46,12 +46,12 @@ check("assists: automatic x marks surround a cell with two segments and are neve
 
   // Switched off, only the user's marks remain; the choice survives a reload.
   await board.press("#t-autox");
-  assert.equal(await pressed(board, "t-autox"), false);
+  assert.equal(await switchedOn(board, "t-autox"), false);
   assert.equal(await board.count("#l-x path.x.auto"), 0);
   assert.equal(await board.count("#l-x path.x"), 1);
   await board.page.reload();
   await board.sync();
-  assert.equal(await pressed(board, "t-autox"), false);
+  assert.equal(await switchedOn(board, "t-autox"), false);
   await board.drag([g.cell(1, 0), g.cell(1, 1), g.cell(2, 1)]);
   assert.equal(await board.count("#l-x path.x"), 0);
   await board.press("#t-autox");
@@ -68,7 +68,7 @@ check("assists: flow chevrons appear where the direction of travel is known", as
   const g = board.grid;
   const [v, h] = [(r, c) => g.vSide(r, c), (r, c) => g.hSide(r, c)];
   assert.ok(await board.page.locator("#t-flow").isVisible());
-  assert.ok(await pressed(board, "t-flow"), "flow is not on by default");
+  assert.ok(await switchedOn(board, "t-flow"), "flow is not on by default");
 
   // A segment in the middle of the board: nothing says which way it runs.
   await board.drag([g.cell(1, 1), g.cell(2, 1)]);
@@ -195,7 +195,7 @@ check("assists: points known to be inside or outside can be shown", async (sessi
   const board = await session.open("fixtures.html", { sample: "fx-counting" });
   await board.sync();
   const g = board.grid;
-  assert.equal(await pressed(board, "t-points"), false, "points are on by default");
+  assert.equal(await switchedOn(board, "t-points"), false, "points are on by default");
 
   // A segment at the top frame: the point below it is inside.
   await board.drag([g.cell(0, 0), g.cell(0, 1)]);
@@ -220,11 +220,179 @@ check("assists: points known to be inside or outside can be shown", async (sessi
 
   // Remembered, and switched off again.
   await board.page.reload();
-  assert.ok(await pressed(board, "t-points"));
+  assert.ok(await switchedOn(board, "t-points"));
   await board.press("#t-points");
   await board.sync();
   await board.drag([g.cell(0, 0), g.cell(0, 1)]);
   assert.deepEqual(await points(board), {});
+});
+
+// What the switches are called, in the order they stand in.
+const NAMES = {
+  ja: { "t-autox": "×を自動でつける", "t-flow": "向きを表示", "t-points": "内側・外側を表示" },
+  en: { "t-autox": "Auto ×", "t-flow": "Show direction", "t-points": "Show inside/outside" },
+};
+const LEGENDS = {
+  ja: {
+    flow: "向き（矢羽）は、外枠・壁・×と線からわかったところに自動で表示されます。",
+    points: "● 輪の内側　○ 輪の外側　色の違うとなり同士のあいだには線が通ります。",
+  },
+  en: {
+    flow: "Direction marks appear wherever the frame, walls, × marks and lines settle it.",
+    points: "● inside the loop  ○ outside  A line passes between neighbours of different kinds.",
+  },
+};
+
+/** The switches on the page: what they are, what they say and where they are. */
+function switches(board) {
+  return board.page.$$eval("#toggles label:not([hidden])", (rows) =>
+    rows.map((row) => {
+      const input = row.querySelector("input");
+      const box = row.getBoundingClientRect();
+      const name = row.querySelector(".name").getBoundingClientRect();
+      return {
+        id: input.id,
+        type: input.type,
+        role: input.getAttribute("role"),
+        on: input.checked,
+        text: row.textContent,
+        tip: row.title,
+        left: box.left,
+        right: box.right,
+        width: box.width,
+        height: box.height,
+        // A spot on the words of the switch, away from its knob.
+        words: [name.left + name.width * 0.7, name.top + name.height / 2],
+      };
+    }),
+  );
+}
+
+/** { assist: text } of the legend lines under the switches. */
+function legend(board) {
+  return board.page.$$eval("#legend p", (lines) => Object.fromEntries(lines.map((line) => [line.dataset.for, line.textContent])));
+}
+
+for (const device of ["phone", "desktop"]) {
+  check(`assists (${device}): each is a switch of its own that says what it does`, async (session) => {
+    const board = await session.open("demo.html", { device, sample: "demo-one-way-6" });
+    await board.sync();
+    const width = await board.page.evaluate(() => window.innerWidth);
+
+    let seen = await switches(board);
+    assert.deepEqual(seen.map((one) => one.id), ["t-autox", "t-flow", "t-points"]);
+    for (const one of seen) {
+      assert.deepEqual([one.type, one.role], ["checkbox", "switch"], one.id);
+      assert.equal(one.text, NAMES.ja[one.id]);
+      assert.notEqual(one.tip, "", `${one.id} has no longer explanation`);
+      assert.ok(one.height >= 40, `${one.id} is ${one.height} px high`);
+      assert.ok(one.left >= 0 && one.right <= width, `${one.id} leaves the screen`);
+    }
+    assert.equal(await board.count("#toggles [aria-pressed]"), 0, "a switch is still a toggle button");
+    assert.equal(await board.page.getAttribute("#toggles", "aria-label"), "補助表示");
+    // Each is switched by itself: nothing here is one choice among three.
+    assert.deepEqual(seen.map((one) => one.on), [true, true, false]);
+    await board.press("#t-points");
+    assert.deepEqual((await switches(board)).map((one) => one.on), [true, true, true]);
+    await board.press("#t-autox");
+    assert.deepEqual((await switches(board)).map((one) => one.on), [false, true, true]);
+
+    // The words belong to the switch: a tap on them switches as well.
+    seen = await switches(board);
+    await board.tapAt(...seen[1].words);
+    assert.deepEqual((await switches(board)).map((one) => one.on), [false, false, true]);
+    await board.tapAt(...seen[1].words);
+    assert.deepEqual((await switches(board)).map((one) => one.on), [false, true, true]);
+    if (device === "desktop") {
+      // With the keyboard: the space bar on the switch that has the focus.
+      await board.page.focus("#t-autox");
+      await board.page.keyboard.press("Space");
+      assert.deepEqual((await switches(board)).map((one) => one.on), [true, true, true]);
+    }
+    await board.shot(`${device}-switches`);
+
+    await board.press('#lang button[data-lang="en"]');
+    seen = await switches(board);
+    assert.deepEqual(seen.map((one) => one.text), ["Auto ×", "Show direction", "Show inside/outside"]);
+    assert.equal(await board.page.getAttribute("#toggles", "aria-label"), "Assists");
+    for (const one of seen) assert.ok(one.left >= 0 && one.right <= width && one.height >= 40, `${one.id} in English`);
+
+    // The direction of travel is an assist of one-way puzzles only.
+    await board.choose("demo-walls-6");
+    assert.deepEqual((await switches(board)).map((one) => one.text), ["Auto ×", "Show inside/outside"]);
+    assert.ok(await board.page.locator("#t-flow").isHidden());
+  });
+}
+
+check("assists: a line of legend for each assist that is switched on", async (session) => {
+  const board = await session.open("demo.html", { device: "phone", sample: "demo-one-way-6" });
+  await board.sync();
+  const sample = demo(session, "demo-one-way-6");
+
+  // Direction is on from the start, inside/outside is not; automatic x needs no legend.
+  assert.deepEqual(await legend(board), { flow: LEGENDS.ja.flow });
+  await board.press("#t-points");
+  assert.deepEqual(Object.entries(await legend(board)), [
+    ["flow", LEGENDS.ja.flow],
+    ["points", LEGENDS.ja.points],
+  ]);
+  await board.press("#t-flow");
+  assert.deepEqual(await legend(board), { points: LEGENDS.ja.points });
+  await board.press("#t-autox");
+  await board.press("#t-autox");
+  assert.deepEqual(await legend(board), { points: LEGENDS.ja.points });
+  await board.press("#t-flow");
+
+  // The two dots of the legend are the markers of the board.
+  const cycle = M.cycle(6, sample.puzzle.blocked, sample.solution);
+  await board.drag(cycle.slice(0, Math.round(cycle.length * 0.55)));
+  const colours = await board.page.evaluate(() => {
+    const style = (selector) => {
+      const node = document.querySelector(selector);
+      return node ? getComputedStyle(node) : null;
+    };
+    const [inside, outside, dotIn, dotOut] = ["#l-points .pt-in", "#l-points .pt-out", "#legend .dot-in", "#legend .dot-out"].map(style);
+    if (!inside || !outside || !dotIn || !dotOut) return null;
+    return {
+      inside: inside.fill,
+      outside: [outside.fill, outside.stroke],
+      dotIn: dotIn.backgroundColor,
+      dotOut: [dotOut.backgroundColor, dotOut.borderTopColor],
+      glyphs: [dotIn.color, dotOut.color],
+      texts: [...document.querySelectorAll("#legend .dot-in, #legend .dot-out")].map((node) => node.textContent),
+    };
+  });
+  assert.ok(colours, "the board shows no marker of each kind, or the legend no dot");
+  assert.equal(colours.dotIn, colours.inside);
+  assert.deepEqual(colours.dotOut, colours.outside);
+  assert.deepEqual(colours.texts, ["●", "○"]);
+  assert.deepEqual(colours.glyphs, ["rgba(0, 0, 0, 0)", "rgba(0, 0, 0, 0)"], "a dot is drawn twice, as a shape and as a character");
+  await board.shot("phone-legend");
+
+  // In the page language, and within the screen.
+  await board.press('#lang button[data-lang="en"]');
+  assert.deepEqual(Object.entries(await legend(board)), [
+    ["flow", LEGENDS.en.flow],
+    ["points", LEGENDS.en.points],
+  ]);
+  const box = await board.page.evaluate(() => {
+    const rect = document.getElementById("legend").getBoundingClientRect();
+    const gaps = getComputedStyle(document.querySelector("#legend p")).whiteSpace;
+    return { left: rect.left, right: rect.right, page: document.documentElement.scrollWidth, width: window.innerWidth, gaps };
+  });
+  assert.ok(box.left >= 0 && box.right <= box.width && box.page <= box.width, "the legend leaves the screen");
+  assert.match(box.gaps, /^pre/, "the gaps between the parts of a legend line collapse");
+  await board.shot("phone-legend-en");
+
+  // A puzzle without a direction of travel says nothing about direction marks,
+  // although that assist is still switched on.
+  await board.choose("demo-walls-6");
+  assert.deepEqual(await legend(board), { points: LEGENDS.en.points });
+  await board.press("#t-points");
+  assert.deepEqual(await legend(board), {});
+  assert.equal(await board.page.$eval("#legend", (node) => node.getBoundingClientRect().height), 0);
+  await board.choose("demo-one-way-6");
+  assert.deepEqual(await legend(board), { flow: LEGENDS.en.flow });
 });
 
 check("clues: a violated clue turns red, a satisfied post, count or line count is muted", async (session) => {
