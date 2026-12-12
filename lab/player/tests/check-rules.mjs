@@ -1,0 +1,218 @@
+// The rules and tips of a variant: which sentences show for the puzzle on
+// screen, and the shapes in which a samples file can give them.
+
+import assert from "node:assert/strict";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { buildPage } from "../build.mjs";
+import { check } from "./harness.mjs";
+
+// The conditions of a rule entry, worked out from the puzzle of a sample.
+const HOLDS = {
+  open: (puzzle) => !puzzle.blocked.includes(true),
+  blocked: (puzzle) => puzzle.blocked.includes(true),
+  walls: (puzzle) => (puzzle.clues || []).some((clue) => clue.kind === "wall"),
+  arrows: (puzzle) => (puzzle.clues || []).some((clue) => clue.kind === "arrow"),
+};
+
+const OPEN = { ja: "すべてのマスを通る輪を1つ描きます。", en: "Draw one closed loop through every cell." };
+const BLOCKED = { ja: "黒マス以外のすべてのマスを通る輪を1つ描きます。", en: "Draw one closed loop through every cell except the black ones." };
+const WALLS = { ja: "壁は越えられません。", en: "The loop cannot cross a wall." };
+
+const rules = (board) => board.page.$$eval("#rule-list li", (nodes) => nodes.map((node) => node.textContent));
+const tips = (board) => board.page.$$eval("#tip-list p", (nodes) => nodes.map((node) => node.textContent));
+const language = (board, lang) => board.press(`#lang button[data-lang="${lang}"]`);
+
+/** Writes a page built from a samples document. */
+function builtPage(env, name, doc) {
+  writeFileSync(join(env.outDir, name), buildPage(env.template, doc));
+  return name;
+}
+
+/** How light a colour of the form rgb(r, g, b) is, from 0 to 255. */
+function lightness(color) {
+  const [r, g, b] = color.match(/\d+/g).map(Number);
+  return 0.299 * r + 0.587 * g + 0.114 * b;
+}
+
+check("rules: a sentence shows exactly when its condition holds for the puzzle on screen", async (session) => {
+  const doc = session.env.fixtures;
+  const board = await session.open("fixtures.html", { device: "phone" });
+
+  // The boards that differ in what they have, with their sentences by hand.
+  const byHand = {
+    "fx-plain": [OPEN.ja, "手がかりはありません。"],
+    "fx-walls": [BLOCKED.ja, WALLS.ja],
+    "fx-wall-only": [OPEN.ja, WALLS.ja],
+    "fx-blocked-only": [BLOCKED.ja],
+    "fx-one-way": [OPEN.ja, "段差。"],
+    "fx-arrows": [OPEN.ja, "段差。", "矢印。"],
+  };
+  for (const [id, sentences] of Object.entries(byHand)) {
+    await board.choose(id);
+    assert.deepEqual(await rules(board), sentences, id);
+    await board.shot(`rules-${id}`);
+  }
+
+  // Every board in both languages: each entry of its variant once where the
+  // condition holds, in the order of the file, and not at all where it fails.
+  const met = new Set();
+  for (const lang of ["en", "ja"]) {
+    await language(board, lang);
+    for (const sample of doc.samples) {
+      const variant = doc.variants.find((v) => v.id === sample.variant);
+      if (!variant || !Array.isArray(variant.rules)) continue;
+      await board.choose(sample.id);
+      const wanted = variant.rules.filter((rule) => !rule.when || HOLDS[rule.when](sample.puzzle));
+      assert.deepEqual(await rules(board), wanted.map((rule) => rule[lang]), `${sample.id} in ${lang}`);
+      for (const rule of variant.rules.filter((r) => r.when)) met.add(`${rule.when} ${wanted.includes(rule) ? "holds" : "fails"}`);
+    }
+  }
+  for (const when of Object.keys(HOLDS)) {
+    for (const outcome of ["holds", "fails"]) assert.ok(met.has(`${when} ${outcome}`), `no fixture where "${when}" ${outcome}`);
+  }
+});
+
+check("rules: tips stand under the rules, behind a lead word and in a lighter colour", async (session) => {
+  for (const device of ["phone", "desktop"]) {
+    const board = await session.open("fixtures.html", { device, sample: "fx-counting" });
+    const page = board.page;
+    assert.deepEqual(await tips(board), ["コツ：ひとつめのコツ。", "コツ：ふたつめのコツ。"]);
+    assert.deepEqual(await rules(board), [OPEN.ja, "数字。"]);
+
+    const seen = await page.evaluate(() => {
+      const box = (node) => node.getBoundingClientRect().toJSON();
+      const rule = document.querySelector("#rule-list li:last-child");
+      const lines = [...document.querySelectorAll("#tip-list p")];
+      return {
+        rule: box(rule),
+        ruleColor: getComputedStyle(rule).color,
+        tips: lines.map(box),
+        tipColor: getComputedStyle(lines[0]).color,
+        panel: box(document.getElementById("rules")),
+        inPanel: lines.every((line) => line.closest("#rules") !== null && line.closest("#rule-list") === null),
+        scrollWidth: document.documentElement.scrollWidth,
+        innerWidth: window.innerWidth,
+      };
+    });
+    assert.ok(seen.inPanel, `${device}: a tip is outside the panel or inside the list of rules`);
+    assert.ok(seen.tips[0].top >= seen.rule.bottom, `${device}: the first tip is not below the rules`);
+    assert.ok(seen.tips[1].top >= seen.tips[0].bottom, `${device}: the tips overlap`);
+    for (const tip of seen.tips) {
+      assert.ok(tip.left >= seen.panel.left && tip.right <= seen.panel.right, `${device}: a tip leaves the panel`);
+      assert.ok(tip.height >= 14, `${device}: a tip is ${tip.height} px high`);
+    }
+    assert.ok(seen.scrollWidth <= seen.innerWidth, `${device}: the page scrolls sideways`);
+    assert.ok(lightness(seen.tipColor) > lightness(seen.ruleColor) + 30, `${device}: tips in ${seen.tipColor}, rules in ${seen.ruleColor}`);
+    await board.shot(`rules-tips-${device}`);
+
+    await language(board, "en");
+    assert.deepEqual(await tips(board), ["Tip: A first tip.", "Tip: A second tip."]);
+
+    // A variant with one tip, and one without tips.
+    await board.choose("fx-one-way");
+    assert.deepEqual(await tips(board), ["Tip: Parallel lines run in opposite directions."]);
+    await board.choose("fx-plain");
+    assert.deepEqual(await tips(board), []);
+    await board.choose("fx-walls");
+    assert.deepEqual(await tips(board), []);
+
+    // Tips fold away with the rules.
+    await board.choose("fx-counting");
+    assert.ok(await page.locator("#tip-list p").first().isVisible());
+    await board.press("#rules-title");
+    assert.equal(await page.locator("#tip-list p").first().isVisible(), false);
+    assert.equal(await page.locator("#rule-list li").first().isVisible(), false);
+    await session.close();
+  }
+});
+
+check("rules: entries may lack a language; a broken one is left out or always shown, and listed", async (session) => {
+  const { env } = session;
+  const plain = env.fixtures.samples.find((sample) => sample.id === "fx-plain");
+  const doc = {
+    version: 2,
+    variants: [
+      {
+        id: "v",
+        name: { en: "Variant", ja: "種類" },
+        rules: [
+          { en: "Both.", ja: "両方。" },
+          { ja: "日本語だけ。" },
+          { en: "English only." },
+          { en: "Walls.", ja: "壁。", when: "walls" },
+          { en: "Night.", ja: "夜。", when: "night" },
+          { en: "", ja: "" },
+          "just text",
+        ],
+        // A tip has no condition: whatever "when" says, it shows and nothing is noted.
+        tips: [
+          { ja: "コツは日本語だけ。" },
+          { en: "Not about walls.", ja: "壁とは関係なく。", when: "walls" },
+          { en: "Nor about the night.", ja: "夜とも関係なく。", when: "night" },
+          {},
+        ],
+      },
+      // Nothing to show on a board without walls: no sentence holds and there is no tip.
+      { id: "empty", name: "Empty", rules: [{ en: "Walls.", ja: "壁。", when: "walls" }] },
+      // Tips without rules.
+      { id: "tips-only", name: "Tips only", tips: [{ en: "Alone.", ja: "ひとつだけ。" }] },
+    ],
+    samples: [
+      { ...plain, id: "loose", variant: "v" },
+      { ...plain, id: "empty", variant: "empty" },
+      { ...plain, id: "tips-only", variant: "tips-only" },
+    ],
+  };
+  const board = await session.open(builtPage(env, "loose-rules.html", doc));
+  const page = board.page;
+
+  assert.deepEqual(await rules(board), ["両方。", "日本語だけ。", "English only.", "夜。"]);
+  assert.deepEqual(await tips(board), ["コツ：コツは日本語だけ。", "コツ：壁とは関係なく。", "コツ：夜とも関係なく。"]);
+  await language(board, "en");
+  assert.deepEqual(await rules(board), ["Both.", "日本語だけ。", "English only.", "Night."]);
+  assert.deepEqual(await tips(board), ["Tip: コツは日本語だけ。", "Tip: Not about walls.", "Tip: Nor about the night."]);
+  assert.deepEqual((await page.$eval("#skipped pre", (node) => node.textContent)).split("\n"), [
+    'variants[0] (v): rules[4]: unknown condition "night", always shown',
+    "variants[0] (v): rules[5]: no text",
+    "variants[0] (v): rules[6]: no text",
+    "variants[0] (v): tips[3]: no text",
+  ]);
+
+  await board.choose("empty");
+  assert.ok(await page.locator("#rules").isHidden(), "an empty panel is shown");
+  await board.choose("tips-only");
+  assert.ok(await page.locator("#rules").isVisible());
+  assert.deepEqual(await rules(board), []);
+  assert.deepEqual(await tips(board), ["Tip: Alone."]);
+  await board.shot("rules-tips-only");
+});
+
+check("rules: a file of version 1 and a file of version 2 with the same sentences show the same", async (session) => {
+  const { env } = session;
+  const plain = env.fixtures.samples.find((sample) => sample.id === "fx-plain");
+  const name = { en: "Variant", ja: "種類" };
+  const sentences = [
+    { en: "One.", ja: "いち。" },
+    { en: "Two.", ja: "に。" },
+  ];
+  const docs = {
+    "shape-1.html": {
+      version: 1,
+      variants: [{ id: "v", name, rules: { en: sentences.map((s) => s.en), ja: sentences.map((s) => s.ja) } }],
+      samples: [{ ...plain, variant: "v" }],
+    },
+    "shape-2.html": { version: 2, variants: [{ id: "v", name, rules: sentences, tips: [] }], samples: [{ ...plain, variant: "v" }] },
+    // The version may be left out with either shape.
+    "shape-none.html": { variants: [{ id: "v", name, rules: sentences }], samples: [{ ...plain, variant: "v" }] },
+  };
+  for (const [file, doc] of Object.entries(docs)) {
+    const board = await session.open(builtPage(env, file, doc));
+    assert.deepEqual(await rules(board), ["いち。", "に。"], file);
+    assert.deepEqual(await tips(board), [], file);
+    await language(board, "en");
+    assert.deepEqual(await rules(board), ["One.", "Two."], file);
+    assert.ok(await board.page.locator("#skipped").isHidden(), file);
+    await session.close();
+  }
+});

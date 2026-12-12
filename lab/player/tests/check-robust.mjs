@@ -61,7 +61,7 @@ check("robust: unreadable samples give a message instead of a blank page", async
     ["{ not json", /not valid JSON/, /./],
     ["[1, 2]", /expected shape/, /"samples" must be a list/],
     ['{"version": 1, "samples": "none"}', /expected shape/, /"samples" must be a list/],
-    ['{"version": 3, "samples": []}', /expected shape/, /version/],
+    ['{"version": 3, "samples": []}', /expected shape/, /unsupported "version": 3 \(this page reads versions 1 and 2\)/],
     ['{"version": 1, "samples": []}', /no usable sample/, /^$/],
     [JSON.stringify({ samples: [broken, 7] }), /no usable sample/, /samples\[0\] \(fx-plain\): solution must hold 24 booleans\s+samples\[1\]: not an object/],
   ];

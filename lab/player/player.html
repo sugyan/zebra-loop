@@ -104,6 +104,9 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 #rule-list { margin: 0; padding: 0 0 0 1.5em; }
 #rule-list li { padding-left: 0.1em; }
 #rule-list li::marker { color: var(--faint); font-size: 11px; }
+/* Tips stand under the rules, lighter, each behind its lead word. */
+#tip-list p { margin: 4px 0 0; padding-left: 1.6em; color: var(--soft); }
+#tip-list .lead { font-weight: 600; }
 
 /* Board. */
 #board-wrap { display: flex; justify-content: center; width: 100%; }
@@ -319,6 +322,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   <details id="rules" open>
     <summary id="rules-title"></summary>
     <ol id="rule-list"></ol>
+    <div id="tip-list"></div>
   </details>
   <div id="board-wrap">
     <svg id="board" role="application" width="0" height="0">
@@ -408,6 +412,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       puzzle: "問題",
       language: "表示言語",
       rules: "ルール",
+      tip: "コツ：",
       board: "盤面",
       undo: "戻す",
       redo: "進む",
@@ -454,6 +459,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       puzzle: "Puzzle",
       language: "Language",
       rules: "Rules",
+      tip: "Tip: ",
       board: "Board",
       undo: "Undo",
       redo: "Redo",
@@ -694,11 +700,48 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     return { en: en || ja || fallback, ja: ja || en || fallback };
   }
 
-  function ruleLists(value) {
+  // The conditions a rule sentence can carry. Each is worked out from the puzzle
+  // on screen (see buildPuzzle), so a sentence about walls shows only on a board
+  // that has one.
+  const WHEN = {
+    open: (p) => p.nOpen === p.g.nCells,
+    blocked: (p) => p.nOpen < p.g.nCells,
+    walls: (p) => p.walls.length > 0,
+    arrows: (p) => p.arrows.length > 0,
+  };
+
+  /**
+   * The sentences of a variant per language, each as { text, when } with the
+   * name of its condition, "" for a sentence that always shows. They come as a
+   * list of entries { en, ja, when } or, in files of the older shape, as
+   * { en: [...], ja: [...] }; a missing language falls back to the other.
+   * `when` is read only for `conditional` sentences. An entry without text is
+   * left out and one with an unknown condition always shows; both are noted.
+   */
+  function sentences(value, conditional, where, notes) {
+    if (Array.isArray(value)) {
+      const out = { en: [], ja: [] };
+      value.forEach((raw, i) => {
+        const text = bilingual(isObject(raw) ? raw : null, "");
+        if (!text.en) {
+          notes.push(`${where}[${i}]: no text`);
+          return;
+        }
+        let when = "";
+        if (conditional && isObject(raw) && raw.when !== undefined) {
+          if (Object.keys(WHEN).includes(raw.when)) when = raw.when;
+          else notes.push(`${where}[${i}]: unknown condition ${JSON.stringify(raw.when)}, always shown`);
+        }
+        out.en.push({ text: text.en, when });
+        out.ja.push({ text: text.ja, when });
+      });
+      return out;
+    }
     const list = (v) => (typeof v === "string" ? [v] : Array.isArray(v) ? v.filter((x) => typeof x === "string") : []);
+    const plain = (texts) => texts.map((text) => ({ text, when: "" }));
     const en = isObject(value) ? list(value.en) : [];
     const ja = isObject(value) ? list(value.ja) : [];
-    return { en: en.length ? en : ja, ja: ja.length ? ja : en };
+    return { en: plain(en.length ? en : ja), ja: plain(ja.length ? ja : en) };
   }
 
   /** Why a clue cannot be used, or "" when it is fine. */
@@ -814,15 +857,23 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       throw fatal("fatalJson", String(err && err.message ? err.message : err));
     }
     if (!isObject(doc) || !Array.isArray(doc.samples)) throw fatal("fatalShape", '"samples" must be a list');
-    if (doc.version !== undefined && doc.version !== 1) {
-      throw fatal("fatalShape", `unsupported "version": ${JSON.stringify(doc.version)} (this page reads version 1)`);
+    // Version 2 gives the rules as entries with conditions and adds tips. The
+    // shapes are told apart field by field, whatever the version says.
+    if (doc.version !== undefined && doc.version !== 1 && doc.version !== 2) {
+      throw fatal("fatalShape", `unsupported "version": ${JSON.stringify(doc.version)} (this page reads versions 1 and 2)`);
     }
 
     const notes = [];
     const variants = [];
     const variantById = new Map();
-    const addVariant = (raw) => {
-      const variant = { id: raw.id, name: bilingual(raw.name, raw.id), rules: ruleLists(raw.rules), samples: [] };
+    const addVariant = (raw, where) => {
+      const variant = {
+        id: raw.id,
+        name: bilingual(raw.name, raw.id),
+        rules: sentences(raw.rules, true, `${where}: rules`, notes),
+        tips: sentences(raw.tips, false, `${where}: tips`, notes),
+        samples: [],
+      };
       variants.push(variant);
       variantById.set(variant.id, variant);
       return variant;
@@ -830,7 +881,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     (Array.isArray(doc.variants) ? doc.variants : []).forEach((raw, i) => {
       if (!isObject(raw) || typeof raw.id !== "string" || raw.id === "") notes.push(`variants[${i}]: missing id`);
       else if (variantById.has(raw.id)) notes.push(`variants[${i}]: duplicate id ${JSON.stringify(raw.id)}`);
-      else addVariant(raw);
+      else addVariant(raw, `variants[${i}] (${raw.id})`);
     });
 
     const samples = [];
@@ -842,7 +893,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
         if (seen.has(sample.id)) throw new Error("duplicate id");
         seen.add(sample.id);
         // A sample of an undeclared variant still plays; it only lacks rule text.
-        sample.variantRef = variantById.get(sample.variant) || addVariant({ id: sample.variant || "?" });
+        sample.variantRef = variantById.get(sample.variant) || addVariant({ id: sample.variant || "?" }, "");
         sample.variantRef.samples.push(sample);
         samples.push(sample);
       } catch (err) {
@@ -2025,14 +2076,26 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     el.variant.value = P.sample.variantRef.id;
     el.puzzle.value = P.sample.id;
 
+    // The rule sentences whose condition holds for this puzzle, then the tips.
+    const rules = P.sample.variantRef.rules[lang].filter((rule) => rule.when === "" || WHEN[rule.when](P));
+    const tips = P.sample.variantRef.tips[lang];
     el.rulesTitle.textContent = t("rules");
     el.ruleList.textContent = "";
-    for (const sentence of P.sample.variantRef.rules[lang]) {
+    for (const rule of rules) {
       const li = document.createElement("li");
-      li.textContent = sentence;
+      li.textContent = rule.text;
       el.ruleList.append(li);
     }
-    el.rules.hidden = P.sample.variantRef.rules[lang].length === 0;
+    el.tipList.textContent = "";
+    for (const tip of tips) {
+      const line = document.createElement("p");
+      const lead = document.createElement("span");
+      lead.className = "lead";
+      lead.textContent = t("tip");
+      line.append(lead, tip.text);
+      el.tipList.append(line);
+    }
+    el.rules.hidden = rules.length + tips.length === 0;
 
     // Small print: sample id, free-form meta, and a warning for a bad solution.
     el.meta.textContent = "";
@@ -2254,6 +2317,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       rules: id("rules"),
       rulesTitle: id("rules-title"),
       ruleList: id("rule-list"),
+      tipList: id("tip-list"),
       wrap: id("board-wrap"),
       svg: id("board"),
       undo: id("undo"),

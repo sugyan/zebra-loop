@@ -32,8 +32,10 @@ changes the fragment of the open page; the address follows the puzzle selector.
 The page checks the samples when it loads. A sample it cannot use is left out and
 listed at the bottom of the page with the reason; if nothing is usable, the page
 says why instead of staying blank. `steps`, `meta`, `label` and `puzzle.clues` may
-be missing, a variant may have its name and rules in one language only, and a
-sample may name a variant that is not declared (it then has no rule text). A
+be missing, a variant may have its name, rules and tips in one language only, and
+a sample may name a variant that is not declared (it then has no rule text). A
+rule or tip without text is left out, a rule with a condition the page does not
+know is always shown, and both are listed at the bottom of the page as well. A
 stored solution that does not satisfy its own puzzle is pointed out in the small
 print next to the sample's id.
 
@@ -41,6 +43,10 @@ print next to the sample's id.
 
 The page shows the rule sentences of the current variant (Japanese by default,
 `JA`/`EN` switches the language), the board, and below or beside it the controls.
+A rule sentence can carry a condition and then shows only for a puzzle that meets
+it, so the rules never speak of walls, black cells or arrows on a board that has
+none. The tips of the variant stand under the rules in a lighter colour, each
+behind 「コツ：」 or "Tip:", and fold away with them.
 
 On a phone the board takes the full width of the screen. In a wider window it is
 at most about 640 px wide with cells of at most 80 px, so a 6×6 board is 480 px
@@ -112,11 +118,11 @@ The language, the assists and whether the rules are folded away are remembered i
 node lab/player/tests/run.mjs
 ```
 
-builds the demo page and a page of small test boards into a scratch directory,
-opens them from `file://` in headless Chromium, on a desktop viewport and on an
-emulated phone, and exits non-zero if a check fails. It needs Node 22 and a
-Playwright installation that `require("playwright")` can find; nothing is
-downloaded or installed.
+builds the demo page (a samples file of version 1) and a page of small test
+boards (version 2) into a scratch directory, opens them from `file://` in
+headless Chromium, on a desktop viewport and on an emulated phone, and exits
+non-zero if a check fails. It needs Node 22 and a Playwright installation that
+`require("playwright")` can find; nothing is downloaded or installed.
 
 | Option | Effect |
 |---|---|
@@ -133,18 +139,23 @@ exposes a read-only `window.loopPlayer` for the checks to read marks and geometr
 
 ## Sample file
 
-`lab samples` (from `lab-cli`) writes one JSON document; the page reads the same
-shape. Ids follow `lab/README.md`: cells `r * n + c`, vertical sides first, points
+A samples file is one JSON document; `lab samples` (from `lab-cli`) writes one.
+The page reads version 2, shown here, and version 1 (below). Ids follow
+`lab/README.md`: cells `r * n + c`, vertical sides first, points
 `pr * (n + 1) + pc`.
 
 ```jsonc
 {
-  "version": 1,
+  "version": 2,
   "variants": [
     {
       "id": "posts",                       // referenced by samples[].variant
       "name": { "en": "...", "ja": "..." },
-      "rules": { "en": ["..."], "ja": ["..."] }   // one sentence per entry, shown above the board
+      "rules": [                           // shown above the board, in this order
+        { "en": "...", "ja": "..." },
+        { "en": "...", "ja": "...", "when": "walls" }   // only for a puzzle that meets the condition
+      ],
+      "tips": [{ "en": "...", "ja": "..." }]   // optional; shown under the rules, never conditional
     }
   ],
   "samples": [
@@ -180,6 +191,20 @@ shape. Ids follow `lab/README.md`: cells `r * n + c`, vertical sides first, poin
   ]
 }
 ```
+
+The conditions of a rule (`when`), which the page works out from the puzzle:
+
+| `when` | The puzzle has |
+|---|---|
+| `open` | no blocked cell |
+| `blocked` | a blocked cell |
+| `walls` | a `wall` clue |
+| `arrows` | an `arrow` clue |
+
+Version 1 is the older shape, without conditions and tips: the rules of a variant
+are one list of sentences per language, `"rules": { "en": ["..."], "ja": ["..."] }`.
+The page tells the two shapes apart field by field, whatever `version` says; a
+file without `version` is read as well, any other version is refused.
 
 Clue semantics (all on top of the base rule: one closed loop through every open
 cell, never into a blocked cell):
