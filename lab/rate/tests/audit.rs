@@ -1392,9 +1392,10 @@ fn the_bulk_path_sees_the_contradictions_of_a_trace_under_any_cap() {
 /// one of them and left by the other. Under a cap with "colour-count" and
 /// without "two-ways-in" a trace learns that from the colours of the part, as
 /// the answer of its equations, and ends in a contradiction where they have
-/// none. The bulk path has to solve them too before it draws the two lines.
+/// none. `closure` has to end there too; the bulk path, which draws the two
+/// lines without a look at the colours, is not for such a cap.
 #[test]
-fn the_bulk_path_checks_the_colours_of_a_cut_of_two_sides() {
+fn closure_ends_where_the_colours_behind_a_cut_of_two_sides_are_wrong() {
     // A wall with one step parts a 10x10 board: on its left the columns 0-3
     // of the rows 0-3 and the columns 0-5 of the rows below, as many dark as
     // light cells. Both parts are wide, so the cell rules find little in
@@ -1471,9 +1472,9 @@ fn the_bulk_path_checks_the_colours_of_a_cut_of_two_sides() {
         assert_eq!(closure(&puzzle, cap), Some(result.marks), "{cap:?}");
     }
 
-    // Wherever the two doors are, the bulk path ends as the trace does; so it
-    // does under the caps with "two-ways-in", which draws the lines without a
-    // look at the colours.
+    // Wherever the two doors are, closure ends as the trace does; so it does
+    // under the caps with "two-ways-in", which draws the lines without a look
+    // at the colours, in a trace and in bulk.
     let with = [
         cells.with(Technique::TwoWaysIn),
         Cap::through(Technique::ColourCount),
@@ -1493,6 +1494,84 @@ fn the_bulk_path_checks_the_colours_of_a_cut_of_two_sides() {
         }
     }
     assert!(refused > 0);
+}
+
+/// No loop crosses the three doors of a wall, and under the cell rules with
+/// "colour-count" nothing says so. The colours of a lake cross two sides of
+/// its middle cell and the cell rules then draw the last two doors, so that
+/// "colour-count" finds the cut of the three doors decided when it comes back
+/// to it, and a decided cut is not examined. The trace stops without a
+/// verdict, and `closure` has to return its marks. The bulk path would look
+/// at the cut between the crosses of the lake and the cell rules, at marks
+/// that no trace passes, and refuse them; it is not for a cap that has
+/// "colour-count" without "two-ways-in".
+#[test]
+fn closure_follows_the_trace_past_a_cut_it_no_longer_examines() {
+    // The part left of the wall: two columns of the first row, four of the
+    // rows 1-4 and six of the rows below.
+    let n = 10;
+    let grid = Grid::new(n);
+    let is_left = |cell: CellId| {
+        let (r, c) = grid.cell_rc(cell);
+        c < match r {
+            0 => 2,
+            1..=4 => 4,
+            _ => 6,
+        }
+    };
+    let doors = [grid.h_side(0, 2), grid.v_side(3, 3), grid.v_side(4, 3)];
+    let mut puzzle = Puzzle::new(n, vec![false; n * n]);
+    for side in 0..grid.n_sides() {
+        let (a, b) = grid.side_cells(side);
+        if is_left(a) != is_left(b) && !doors.contains(&side) {
+            puzzle.clues.push(Clue::Wall { side });
+        }
+    }
+    assert_eq!(puzzle.clues.len(), 11);
+    // A dark, a light and a dark cell in a row, through the second door.
+    let lake = [grid.cell(3, 3), grid.cell(3, 4), grid.cell(3, 5)];
+    assert!(grid.is_dark(lake[0]) && !grid.is_dark(lake[1]) && grid.is_dark(lake[2]));
+    puzzle.clues.push(Clue::Lake {
+        cells: lake.to_vec(),
+    });
+
+    let cells = Cap::through(Technique::TwoExits);
+    let cap = cells.with(Technique::ColourCount);
+    let result = trace(&puzzle, cap);
+    assert_eq!(result.outcome, Outcome::Stuck);
+    for door in doors {
+        assert_eq!(result.marks[door], Mark::Line);
+    }
+    // Three lines through the wall: no loop agrees with these marks, so the
+    // puzzle has no solution.
+    let loops = agreeing_solutions(&puzzle, &result.marks, 0).map(|loops| loops.len());
+    assert_eq!(loops, Some(0));
+    assert_eq!(closure(&puzzle, cap), Some(result.marks));
+    assert!(!solvable(&puzzle, cap));
+
+    // The same under other caps, with and without "two-ways-in".
+    let local = Cap::through(Technique::BlockPatterns);
+    let mut stuck = 0;
+    for cap in [
+        cells.with(Technique::Count).with(Technique::ColourCount),
+        local.with(Technique::ColourCount),
+        cells.with(Technique::TwoWaysIn),
+        cells
+            .with(Technique::TwoWaysIn)
+            .with(Technique::ColourCount),
+        local
+            .with(Technique::TwoWaysIn)
+            .with(Technique::ColourCount),
+        Cap::FULL,
+    ] {
+        let result = trace(&puzzle, cap);
+        let stopped = result.outcome == Outcome::Contradiction;
+        stuck += usize::from(result.outcome == Outcome::Stuck);
+        assert_eq!(solvable(&puzzle, cap), result.solved, "{cap:?}");
+        let end = (!stopped).then_some(result.marks);
+        assert_eq!(closure(&puzzle, cap), end, "{cap:?}");
+    }
+    assert!(stuck > 0);
 }
 
 /// A loop alternates between dark and light cells all the way round, so a

@@ -82,6 +82,13 @@ impl Plan {
         if plan.what_if.is_some() && rules != BASE {
             return None;
         }
+        // In bulk "colour-count" gives the two sides of a cut their lines as
+        // "two-ways-in" does, without a look at the colours behind the cut.
+        // A trace without "two-ways-in" solves the equations of such a cut
+        // instead, and can end in a contradiction there.
+        if plan.colour_count && !plan.two_ways_in {
+            return None;
+        }
         Some(plan)
     }
 
@@ -205,10 +212,9 @@ impl Workspace {
         self.regions.apply_two_ways_in(&mut self.state, &self.topo)
     }
 
-    fn colour_count(&mut self, two_ways_in: bool) -> Result<bool, Contradiction> {
+    fn colour_count(&mut self) -> Result<bool, Contradiction> {
         self.ready_regions();
-        self.regions
-            .apply_colour_count(&mut self.state, &self.topo, two_ways_in)
+        self.regions.apply_colour_count(&mut self.state, &self.topo)
     }
 
     fn ready_regions(&mut self) {
@@ -239,7 +245,7 @@ impl Workspace {
             // The cheaper techniques get to act first after every change.
             let progress = self.windows(small)?
                 || (plan.two_ways_in && self.two_ways_in()?)
-                || (plan.colour_count && self.colour_count(plan.two_ways_in)?)
+                || (plan.colour_count && self.colour_count()?)
                 || self.windows(wide)?;
             if !progress {
                 return Ok(());
@@ -413,6 +419,21 @@ mod tests {
             }
             assert_eq!(Plan::of(Cap::NONE, directed), None);
             assert_eq!(Plan::of(Cap::only(Technique::WhatIf1), directed), None);
+        }
+    }
+
+    #[test]
+    fn colour_count_has_a_plan_only_next_to_two_ways_in() {
+        let cells = Cap::through(Technique::TwoExits);
+        let local = Cap::through(Technique::BlockPatterns);
+        for directed in [false, true] {
+            for cap in [cells, local, local.with(Technique::WidePatterns)] {
+                let alone = cap.with(Technique::ColourCount);
+                assert_eq!(Plan::of(alone, directed), None, "{alone:?}");
+                let both = alone.with(Technique::TwoWaysIn);
+                let plan = Plan::of(both, directed).unwrap();
+                assert!(plan.two_ways_in && plan.colour_count, "{both:?}");
+            }
         }
     }
 
