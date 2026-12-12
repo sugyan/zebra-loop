@@ -543,6 +543,35 @@ check("feedback: Solution asks first, then shows the loop, stops the timer and f
   assert.deepEqual([run.finished, run.running, run.elapsed], ["", false, 0]);
 });
 
+check("feedback (phone): the two answers to the question before the solution are as easy to hit as the buttons", async (session) => {
+  const board = await session.open("demo.html", { device: "phone", sample: "demo-arrows-6" });
+  const [width, height] = await board.page.evaluate(() => [window.innerWidth, window.innerHeight]);
+  const boxes = (selector) =>
+    board.page.$$eval(selector, (buttons) =>
+      buttons.map((button) => {
+        const box = button.getBoundingClientRect();
+        return { id: button.id, left: box.left, right: box.right, top: box.top, bottom: box.bottom, height: box.height };
+      }),
+    );
+  for (const lang of ["ja", "en"]) {
+    await board.press(`#lang button[data-lang="${lang}"]`);
+    await board.press("#solution");
+    const [yes, no] = await boxes("#message .ask button");
+    assert.deepEqual([yes.id, no.id], ["confirm-yes", "confirm-no"]);
+    // One of the two ends the run: a finger must not take one for the other.
+    const buttons = await boxes(".controls button");
+    for (const one of [yes, no]) {
+      assert.ok(one.height >= 40 && buttons.every((button) => one.height >= button.height), `${lang}: ${one.id} is ${one.height} px high`);
+      // The page scrolls the question in; its last line may end on the edge of the screen.
+      assert.ok(one.left >= 0 && one.right <= width && one.top >= 0 && one.bottom <= height + 0.5, `${lang}: ${one.id} is not on the screen`);
+    }
+    assert.ok(no.left - yes.right >= 10, `${lang}: ${no.left - yes.right} px between the two answers`);
+    await board.press("#confirm-no");
+    assert.equal(await board.count("#confirm-yes"), 0);
+    assert.equal((await board.run()).finished, "");
+  }
+});
+
 check("language: Japanese in a Japanese browser, English on request, remembered", async (session) => {
   const board = await session.open("demo.html", { sample: "demo-one-way-6" });
   const variant = session.env.demo.variants.find((v) => v.id === "demo-one-way");
