@@ -226,21 +226,22 @@ pub struct SampleFile {
     pub samples: Vec<Sample>,
 }
 
-/// A readable clue mix, for the small print.
+/// A readable clue mix, for the small print: how many clues of each kind the
+/// puzzle shows. It says nothing that only the solution knows, so one-way
+/// sides are counted together, crossed or not.
 pub fn describe(stats: &ClueStats) -> String {
     let mut parts = Vec::new();
-    let mut add = |count: usize, what: &str| {
-        if count > 0 {
-            parts.push(format!("{count} {what}"));
-        }
+    let mut add = |count: usize, one: &str| match count {
+        0 => {}
+        1 => parts.push(format!("1 {one}")),
+        _ => parts.push(format!("{count} {one}s")),
     };
-    add(stats.walls, "walls");
-    add(stats.n_posts(), "numbers");
-    add(stats.one_way_live, "one-way crossed");
-    add(stats.one_way_dead, "one-way uncrossed");
-    add(stats.arrows, "arrows");
-    add(stats.line_counts, "line counts");
-    add(stats.lakes, "lakes");
+    add(stats.walls, "wall");
+    add(stats.n_posts(), "number");
+    add(stats.n_one_way(), "ledge");
+    add(stats.arrows, "arrow");
+    add(stats.line_counts, "line count");
+    add(stats.lakes, "lake");
     if parts.is_empty() {
         "no clues".into()
     } else {
@@ -450,6 +451,49 @@ mod tests {
             // The open cells of a board with a loop are even in number.
             assert_eq!((entry.n * entry.n - entry.holes) % 2, 0, "{}", entry.tag);
         }
+    }
+
+    #[test]
+    fn the_clue_mix_counts_each_kind_and_keeps_the_solution_to_itself() {
+        let many = ClueStats {
+            walls: 4,
+            posts: [1, 0, 2, 0, 0],
+            one_way_live: 6,
+            one_way_dead: 10,
+            arrows: 2,
+            line_counts: 5,
+            lakes: 3,
+            ..ClueStats::default()
+        };
+        assert_eq!(
+            describe(&many),
+            "4 walls, 3 numbers, 16 ledges, 2 arrows, 5 line counts, 3 lakes"
+        );
+        let one_each = ClueStats {
+            walls: 1,
+            posts: [0, 0, 0, 1, 0],
+            one_way_dead: 1,
+            arrows: 1,
+            line_counts: 1,
+            lakes: 1,
+            ..ClueStats::default()
+        };
+        assert_eq!(
+            describe(&one_each),
+            "1 wall, 1 number, 1 ledge, 1 arrow, 1 line count, 1 lake"
+        );
+        // Which ledges the loop crosses is the solver's business.
+        let crossed = ClueStats {
+            one_way_live: 5,
+            ..ClueStats::default()
+        };
+        let uncrossed = ClueStats {
+            one_way_dead: 5,
+            ..ClueStats::default()
+        };
+        assert_eq!(describe(&crossed), "5 ledges");
+        assert_eq!(describe(&uncrossed), "5 ledges");
+        assert_eq!(describe(&ClueStats::default()), "no clues");
     }
 
     #[test]
