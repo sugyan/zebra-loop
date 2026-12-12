@@ -83,7 +83,7 @@ controls beside it.
 
 | Input | Effect |
 |---|---|
-| Drag from cell to cell | Draws segments along the way, in one stroke through as many cells as you like. A stroke whose first step runs along an existing segment erases instead. Walls and blocked cells take no segment; the stroke carries on behind them. Drawing over an × replaces it, erasing leaves it. |
+| Drag from cell to cell | Draws segments along the way, in one stroke through as many cells as you like. A stroke that only runs along existing segments erases them. As soon as it steps over a side without a segment it is a drawing stroke: the segments it erased so far come back and it draws from there on, so a line is extended by starting anywhere on it. Walls and blocked cells take no segment; the stroke carries on behind them. Drawing over an × replaces it. |
 | Tap or click the middle of a side | Toggles an ×. On a side with a segment it removes the segment. |
 | Right-click a side | Toggles an ×, also on a side with a segment. |
 | Ctrl/Cmd+Z, Shift+Ctrl/Cmd+Z or Ctrl+Y | Undo, redo. Every action is one step, a whole stroke included. |

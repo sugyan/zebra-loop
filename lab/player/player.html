@@ -2669,7 +2669,11 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   // Pointer input on the board.
   // ------------------------------------------------------------------------
 
-  let stroke = null; // { id, x, y, cell, mode, dragging, before: Map(side -> mark) }
+  // The stroke in progress: { id, x, y, cell, mode, dragging, before }. `mode`
+  // is "" until the first step, then "erase" while the stroke only retraces
+  // segments, and "draw" from its first side without one. `before` maps every
+  // side the stroke changed to the mark it held when the stroke began.
+  let stroke = null;
 
   /** Board coordinates (origin at the top-left corner of the frame) of an event. */
   function boardXY(ev) {
@@ -2722,7 +2726,39 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     }
     const c = clamp(Math.floor(x / cs), 0, n - 1);
     const r = clamp(Math.floor(y / cs), 0, n - 1);
-    stroke = { id: ev.pointerId, x, y, cell: P.g.cell(r, c), mode: NONE, dragging: false, before: new Map() };
+    stroke = { id: ev.pointerId, x, y, cell: P.g.cell(r, c), mode: "", dragging: false, before: new Map() };
+  }
+
+  /** Sets the mark of a side for the stroke in progress; says whether that changed it. */
+  function strokeSet(s, after) {
+    const before = S.marks[s];
+    if (after === before) return false;
+    if (!stroke.before.has(s)) stroke.before.set(s, before);
+    S.marks[s] = after;
+    return true;
+  }
+
+  /**
+   * One step of the stroke over side `s`; says whether the board changed. A
+   * stroke that only runs along segments erases them. Its first side without
+   * a segment makes it a drawing stroke: what it erased comes back, and from
+   * there on it draws, also over an x.
+   */
+  function strokeStep(s) {
+    // What the side held when the stroke began.
+    const was = stroke.before.has(s) ? stroke.before.get(s) : S.marks[s];
+    if (was === SEG && stroke.mode !== "draw") {
+      stroke.mode = "erase";
+      return strokeSet(s, NONE);
+    }
+    let changed = false;
+    if (stroke.mode === "erase") {
+      for (const [side, before] of stroke.before) S.marks[side] = before;
+      changed = stroke.before.size > 0;
+      stroke.before.clear();
+    }
+    stroke.mode = "draw";
+    return strokeSet(s, SEG) || changed;
   }
 
   /** Moves the stroke towards a position, one neighbouring cell at a time. */
@@ -2754,17 +2790,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       if (next < 0) break;
       const s = g.cellSides[stroke.cell][d];
       // Walls and blocked cells refuse the step; the stroke carries on beyond them.
-      if (!P.dead[s]) {
-        // The first step decides: it erases if its segment was already there.
-        if (stroke.mode === NONE) stroke.mode = S.marks[s] === SEG ? CROSS : SEG;
-        const before = S.marks[s];
-        const after = stroke.mode === SEG ? SEG : before === SEG ? NONE : before;
-        if (after !== before) {
-          if (!stroke.before.has(s)) stroke.before.set(s, before);
-          S.marks[s] = after;
-          touched = true;
-        }
-      }
+      if (!P.dead[s] && strokeStep(s)) touched = true;
       stroke.cell = next;
     }
     return touched;

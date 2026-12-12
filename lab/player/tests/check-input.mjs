@@ -132,40 +132,127 @@ check("play: every action is one undo step; undo and redo by button and by keybo
   assert.deepEqual(await board.marks(), empty);
 });
 
-check("play: the first step of a stroke decides between drawing and erasing", async (session) => {
+for (const device of ["desktop", "phone"]) {
+  check(`play (${device}): a stroke erases while it only retraces segments, and draws from its first empty side on`, async (session) => {
+    const board = await session.open("fixtures.html", { device, sample: "fx-plain" });
+    await board.sync();
+    const g = board.grid;
+    const [v, h] = [(r, c) => g.vSide(r, c), (r, c) => g.hSide(r, c)];
+    const sorted = (list) => [...list].sort((a, b) => a - b);
+    const segments = async () => board.sides(SEG);
+    const row = [g.cell(1, 0), g.cell(1, 1), g.cell(1, 2), g.cell(1, 3)];
+
+    await board.drag(row);
+    assert.deepEqual(await segments(), [v(1, 0), v(1, 1), v(1, 2)]);
+
+    // A stroke that only runs along segments erases them, whichever way it runs.
+    await board.drag([g.cell(1, 3), g.cell(1, 2), g.cell(1, 1)]);
+    assert.deepEqual(await segments(), [v(1, 0)]);
+
+    // Extending a line from one cell back: the segment the stroke starts on stays.
+    await board.drag(row);
+    assert.deepEqual(await segments(), [v(1, 0), v(1, 1), v(1, 2)]);
+    // That was one step of the history, and it never held the erasure.
+    await board.press("#undo");
+    assert.deepEqual(await segments(), [v(1, 0)]);
+    await board.press("#redo");
+    assert.deepEqual(await segments(), [v(1, 0), v(1, 1), v(1, 2)]);
+
+    // Retracing the whole line and going on round a corner draws the corner and keeps the line.
+    await board.drag([...row, g.cell(2, 3)]);
+    assert.deepEqual(await segments(), sorted([v(1, 0), v(1, 1), v(1, 2), h(1, 3)]));
+    await board.press("#undo");
+    assert.deepEqual(await segments(), [v(1, 0), v(1, 1), v(1, 2)]);
+
+    // Back and forth over one segment is still nothing but retracing: it erases.
+    await board.drag([g.cell(1, 2), g.cell(1, 3), g.cell(1, 2)]);
+    assert.deepEqual(await segments(), [v(1, 0), v(1, 1)]);
+    // Back and forth, and then on to an empty side: it draws, and nothing is lost.
+    await board.drag([g.cell(1, 1), g.cell(1, 2), g.cell(1, 1), g.cell(2, 1)]);
+    assert.deepEqual(await segments(), sorted([v(1, 0), v(1, 1), h(1, 1)]));
+    await board.press("#undo");
+    assert.deepEqual(await segments(), [v(1, 0), v(1, 1)]);
+
+    // Starting with a new segment draws, and keeps the segments it passes over.
+    await board.drag([g.cell(0, 1), g.cell(1, 1), g.cell(1, 0), g.cell(2, 0)]);
+    assert.deepEqual(await segments(), sorted([v(1, 0), v(1, 1), h(0, 1), h(1, 0)]));
+
+    // An x is a side without a segment: a stroke that meets one draws over it,
+    // and the segment it retraced before comes back.
+    await board.tap(v(2, 0));
+    assert.deepEqual(await board.sides(CROSS), [v(2, 0)]);
+    await board.drag([g.cell(1, 0), g.cell(2, 0), g.cell(2, 1)]);
+    assert.deepEqual(await segments(), sorted([v(1, 0), v(1, 1), v(2, 0), h(0, 1), h(1, 0)]));
+    assert.deepEqual(await board.sides(CROSS), []);
+    // One undo brings the x back and leaves the segment.
+    await board.press("#undo");
+    assert.deepEqual(await segments(), sorted([v(1, 0), v(1, 1), h(0, 1), h(1, 0)]));
+    assert.deepEqual(await board.sides(CROSS), [v(2, 0)]);
+    await board.shot(`${device}-stroke-extended`);
+  });
+}
+
+check("play: what a stroke erased is gone while it only retraces, and back the moment it draws", async (session) => {
   const board = await session.open("fixtures.html", { sample: "fx-plain" });
   await board.sync();
   const g = board.grid;
   const [v, h] = [(r, c) => g.vSide(r, c), (r, c) => g.hSide(r, c)];
+  const sorted = (list) => [...list].sort((a, b) => a - b);
   const segments = async () => board.sides(SEG);
+  const shown = () => board.numbers("#l-loop line.seg");
+  const to = (r, c) => board.page.mouse.move(...board.center(g.cell(r, c)), { steps: 2 });
 
-  await board.drag([g.cell(1, 0), g.cell(1, 1), g.cell(1, 2), g.cell(1, 3)]);
-  assert.deepEqual(await segments(), [v(1, 0), v(1, 1), v(1, 2)]);
+  await board.drag([g.cell(1, 0), g.cell(1, 1), g.cell(1, 2)]);
+  await board.drag([g.cell(3, 0), g.cell(3, 1)]);
+  const start = sorted([v(1, 0), v(1, 1), v(3, 0)]);
+  assert.deepEqual(await segments(), start);
 
-  // Starting on a drawn segment erases, and draws nothing where there is nothing to erase.
-  await board.drag([g.cell(1, 1), g.cell(1, 2), g.cell(1, 3), g.cell(2, 3)]);
-  assert.deepEqual(await segments(), [v(1, 0)]);
+  // One stroke, looked at after every step.
+  await board.page.mouse.move(...board.center(g.cell(1, 0)));
+  await board.page.mouse.down();
+  await to(1, 1);
+  assert.deepEqual(await shown(), sorted([v(1, 1), v(3, 0)]), "the first retraced segment is still drawn");
+  await to(1, 2);
+  assert.deepEqual(await shown(), [v(3, 0)], "the second retraced segment is still drawn");
+  await to(1, 3);
+  assert.deepEqual(await shown(), sorted([v(1, 0), v(1, 1), v(1, 2), v(3, 0)]), "the erased segments did not come back with the first new one");
+  await to(2, 3);
+  await board.page.mouse.up();
+  assert.deepEqual(await segments(), sorted([v(1, 0), v(1, 1), v(1, 2), v(3, 0), h(1, 3)]));
 
-  // Starting with a new segment draws, and keeps the segments it passes over.
-  await board.drag([g.cell(0, 1), g.cell(1, 1), g.cell(1, 0), g.cell(2, 0)]);
-  assert.deepEqual(await segments(), [v(1, 0), h(0, 1), h(1, 0)].sort((a, b) => a - b));
+  // The whole stroke is one step: undo gives the board as it was before the stroke.
+  await board.press("#undo");
+  assert.deepEqual(await segments(), start);
+  await board.press("#redo");
+  assert.deepEqual(await segments(), sorted([v(1, 0), v(1, 1), v(1, 2), v(3, 0), h(1, 3)]));
+  await board.press("#undo");
 
-  // Erasing leaves an x alone; drawing replaces it.
-  await board.tap(v(2, 0));
-  await board.drag([g.cell(1, 0), g.cell(2, 0), g.cell(2, 1)]);
-  assert.deepEqual(await segments(), [v(1, 0), h(0, 1)].sort((a, b) => a - b));
-  assert.deepEqual(await board.sides(CROSS), [v(2, 0)]);
-  await board.drag([g.cell(3, 0), g.cell(2, 0), g.cell(2, 1)]);
-  assert.deepEqual(await segments(), [v(1, 0), v(2, 0), h(0, 1), h(2, 0)].sort((a, b) => a - b));
-  assert.deepEqual(await board.sides(CROSS), []);
+  // Once it draws, a stroke erases nothing: not the side it has just drawn
+  // when it comes back over it, and not a segment that was there before.
+  await board.page.mouse.move(...board.center(g.cell(3, 0)));
+  await board.page.mouse.down();
+  await to(3, 1);
+  assert.deepEqual(await shown(), sorted([v(1, 0), v(1, 1)]));
+  await to(2, 1);
+  await to(3, 1);
+  await to(3, 0);
+  await board.page.mouse.up();
+  assert.deepEqual(await segments(), sorted([v(1, 0), v(1, 1), v(3, 0), h(2, 1)]));
+  await board.press("#undo");
+  assert.deepEqual(await segments(), start);
 
   // A pointer that jumps several cells at once still draws every segment on its way.
-  await board.sync();
   await board.page.mouse.move(...board.center(g.cell(3, 0)));
   await board.page.mouse.down();
   await board.page.mouse.move(...board.center(g.cell(3, 3)));
   await board.page.mouse.up();
-  assert.deepEqual(await segments(), [v(1, 0), v(2, 0), v(3, 0), v(3, 1), v(3, 2), h(0, 1), h(2, 0)].sort((a, b) => a - b));
+  assert.deepEqual(await segments(), sorted([v(1, 0), v(1, 1), v(3, 0), v(3, 1), v(3, 2)]));
+  // And one that jumps along a drawn line erases all of it.
+  await board.page.mouse.move(...board.center(g.cell(3, 3)));
+  await board.page.mouse.down();
+  await board.page.mouse.move(...board.center(g.cell(3, 0)));
+  await board.page.mouse.up();
+  assert.deepEqual(await segments(), sorted([v(1, 0), v(1, 1)]));
 
   // A stroke that ends where it began without leaving the cell is no stroke.
   const before = await board.marks();
@@ -201,6 +288,18 @@ check("play: walls and blocked cells refuse the stroke and take no x", async (se
   await board.press("#undo");
   assert.deepEqual(await board.sides(SEG), []);
   assert.ok(await disabled(board, "undo"));
+
+  // A wall on the way does not make a retracing stroke a drawing one: the
+  // stroke along the bottom row draws on both sides of the wall, and erases both.
+  const bottom = [g.cell(3, 0), g.cell(3, 1), g.cell(3, 2), g.cell(3, 3)];
+  await board.drag(bottom);
+  assert.deepEqual(await board.sides(SEG), [v(3, 0), v(3, 2)]);
+  await board.drag(bottom);
+  assert.deepEqual(await board.sides(SEG), []);
+  // Nor does it stop one that draws.
+  await board.drag([g.cell(3, 2), g.cell(3, 3)]);
+  await board.drag([g.cell(3, 3), g.cell(3, 2), g.cell(3, 1), g.cell(3, 0)]);
+  assert.deepEqual(await board.sides(SEG), [v(3, 0), v(3, 2)]);
 });
 
 check("play: a tap toggles an x, a tap on a segment removes it, a right-click toggles an x", async (session) => {

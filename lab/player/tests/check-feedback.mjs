@@ -425,9 +425,9 @@ check("feedback: Solution asks first, then shows the loop, stops the timer and f
   run = await board.run();
   assert.deepEqual([run.finished, run.running], ["revealed", false]);
   // Finished by hand afterwards, the run still counts as revealed. (The stroke
-  // starts where nothing is drawn yet, or it would erase.)
+  // starts on the segment that is drawn already, and keeps it.)
   const cycle = M.cycle(sample.puzzle.n, sample.puzzle.blocked, sample.solution);
-  const from = cycle.findIndex((cell, i) => g.sideBetween(cell, cycle[(i + 1) % cycle.length]) !== on[0]);
+  const from = cycle.findIndex((cell, i) => g.sideBetween(cell, cycle[(i + 1) % cycle.length]) === on[0]);
   await board.tap(off[0]);
   await board.drag([...cycle.slice(from), ...cycle.slice(0, from + 1)], 1);
   assert.equal((await board.run()).complete, "solution");
