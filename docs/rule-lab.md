@@ -10,8 +10,9 @@ section 7.
 
 ## 1. The question
 
-The starting point is a known genre: on a square grid, draw one closed loop that
-passes through every open cell exactly once, moving orthogonally; some cells are
+The starting point is a known genre, usually called Simple Loop (Barred Simple
+Loop when sides carry walls): on a square grid, draw one closed loop that passes
+through every open cell exactly once, moving orthogonally; some cells are
 blocked and some sides carry a wall the loop cannot cross. Walls and blocked
 cells are the only clues.
 
@@ -38,8 +39,8 @@ names of existing products.
 
 All candidates share the base rule:
 
-> Draw one closed loop that passes through every white cell exactly once, moving
-> up, down, left or right. The loop cannot enter a dark cell or cross a wall
+> Draw one closed loop that passes through every cell except the black ones
+> exactly once, moving up, down, left or right. The loop cannot cross a wall
 > (thick line).
 
 | Id | Working title | Added rule | Clues on the board |
