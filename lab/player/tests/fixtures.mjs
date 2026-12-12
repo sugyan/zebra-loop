@@ -204,6 +204,34 @@ export function fixtures() {
       { kind: "lake", cells: [g.cell(1, 3), g.cell(2, 3), g.cell(3, 3)] },
     ]),
 
+    // The same clues with a trace whose first and third step only cross out
+    // what the count of nought and the full number at the grid point leave.
+    sample(
+      "fx-counting-traced",
+      "fx-counting",
+      COMB,
+      [
+        { kind: "post", point: g.point(1, 2), n: 2 },
+        { kind: "line-count", vertical: true, index: 2, n: 2 },
+        { kind: "line-count", vertical: false, index: 1, n: 4 },
+        { kind: "count", sides: [v(2, 1), h(2, 1)], n: 1 },
+        { kind: "count", sides: [v(1, 0), v(1, 1), v(1, 2)], n: 0 },
+        { kind: "lake", cells: [g.cell(1, 3), g.cell(2, 3), g.cell(3, 3)] },
+      ],
+      {
+        steps: [
+          { technique: "nought", marks: [[v(1, 0), "cross"], [v(1, 1), "cross"], [v(1, 2), "cross"]] },
+          { technique: "all four", marks: [[h(0, 0), "line"], [h(0, 1), "line"], [h(0, 2), "line"], [h(0, 3), "line"]] },
+          { technique: "full", marks: [[v(0, 1), "cross"], [v(1, 1), "cross"]] },
+          { technique: "corner", marks: [[v(0, 0), "line"], [v(0, 2), "line"]] },
+        ],
+      },
+    ),
+
+    // A lake of two by two cells, which the loop passes in one go: three of
+    // its four inner sides are crossed.
+    sample("fx-lake-square", "fx-counting", COMB, [{ kind: "lake", cells: [g.cell(1, 1), g.cell(1, 2), g.cell(2, 1), g.cell(2, 2)] }]),
+
     // A large board with a number on every grid line: the snake crosses the
     // first vertical line twice, every other vertical line in each row, and
     // every horizontal line twice.

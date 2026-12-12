@@ -89,11 +89,13 @@ check("givens: the segment of an arrow counts for the automatic x, the numbers a
 
   // Before anything is drawn the arrow's segment is counted: it is one of the
   // three lines at the point and one of the two crossings of the grid line,
-  // and the count of one is full.
+  // and the count of one is full, so that its other side has an automatic x.
   assert.deepEqual(await board.sides(SEG), [v(2, 1)]);
   let derived = await board.derived();
   assert.deepEqual([derived.tally[POST], derived.tally[LINE], derived.tally[COUNT]], [1, 1, 1]);
   assert.deepEqual([ARROW, POST, LINE, COUNT, LAKE].map((clue) => derived.state[clue]), ["ok", "", "", "ok", ""]);
+  assert.deepEqual(derived.auto.flatMap((on, side) => (on ? [side] : [])), [h(2, 1)]);
+  assert.deepEqual(await board.numbers("#l-x path.x.auto"), [h(2, 1)]);
   assert.equal(await board.text(`#board text.lc[data-clue="${LINE}"]`), "1/2");
   assert.deepEqual([await look(POST), await look(LINE), await look(COUNT), await look(ARROW)], ["", "live", "ok", ""]);
   await board.shot("givens-counting");

@@ -563,7 +563,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       autoX: "×を自動でつける",
       flow: "向きを表示",
       points: "内側・外側を表示",
-      autoXTitle: "線が2本通ったマスの残りの辺に、薄い×を自動で表示します",
+      autoXTitle: "線が2本通ったマスと、数がそろった手がかりの、残りの辺に薄い×を自動で表示します",
       flowTitle: "進む向きが決まった線に矢羽を表示します",
       pointsTitle: "輪の内側・外側とわかった格子点に印をつけます",
       flowLegend: "向き（矢羽）は、外枠・壁・×と線からわかったところに自動で表示されます。",
@@ -630,7 +630,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       autoX: "Auto ×",
       flow: "Show direction",
       points: "Show inside/outside",
-      autoXTitle: "Show light × marks on the remaining sides of a cell that already has two segments",
+      autoXTitle: "Show light × marks on the remaining sides of a cell that has two segments, and of a clue that has reached its number",
       flowTitle: "Show chevrons on segments whose direction of travel is known",
       pointsTitle: "Mark the grid points known to be inside or outside the loop",
       flowLegend: "Direction marks appear wherever the frame, walls, × marks and lines settle it.",
@@ -1330,7 +1330,8 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   /**
    * Everything the display derives from the marks `m` on puzzle `p`, with or
    * without automatic x marks (`autoX`):
-   *  - auto:  sides that get an automatic x (their cell already has two segments);
+   *  - auto:  sides that get an automatic x: the remaining sides of a cell
+   *           with two segments and of a clue that has reached its number;
    *  - label: per point -1 unknown, 0 outside, 1 inside;
    *  - flow:  per drawn segment 0 unknown, 1 travelled forward, 2 backward;
    *  - wrong: drawn segments that go against a one-way side or an arrow;
@@ -1358,6 +1359,15 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     if (autoX) {
       for (let s = 0; s < g.nSides; s++) {
         if (m[s] === NONE && !p.dead[s] && (degree[g.sideA[s]] >= 2 || degree[g.sideB[s]] >= 2)) out.auto[s] = 1;
+      }
+      // A number that is reached leaves nothing for its other sides: those
+      // round a grid point, on a grid line, under a count, on the shore of a
+      // lake that is crossed twice, and inside a lake whose cells are joined.
+      for (const e of p.exact) {
+        let lines = 0;
+        for (const s of e.sides) if (m[s] === SEG) lines++;
+        if (lines !== e.n) continue;
+        for (const s of e.sides) if (m[s] === NONE && !p.dead[s]) out.auto[s] = 1;
       }
     }
     // A closed side is known not to be crossed.

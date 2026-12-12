@@ -6,8 +6,17 @@ import { CROSS, SEG, check } from "./harness.mjs";
 import * as M from "./model.mjs";
 
 const demo = (session, id) => session.env.demo.samples.find((sample) => sample.id === id);
+const fixture = (session, id) => session.env.fixtures.samples.find((sample) => sample.id === id);
 const switchedOn = (board, id) => board.page.locator(`#${id}`).isChecked();
 const sorted = (list) => [...list].sort((a, b) => a - b);
+const hinted = (board) => board.numbers("#l-ghost .hint");
+/** The sides with an automatic x, as the bookkeeping has them. */
+const automatic = async (board) => (await board.derived()).auto.flatMap((on, side) => (on ? [side] : []));
+/** How a clue is drawn: "bad", "ok", "live" or "". */
+async function look(board, clue) {
+  const classes = await board.classes(`#board [data-clue="${clue}"]`);
+  return classes.includes("bad") ? "bad" : classes.includes("ok") ? "ok" : classes.includes("live") ? "live" : "";
+}
 
 /** { side: direction } of the chevrons on the board. */
 function flows(board) {
@@ -60,6 +69,197 @@ check("assists: automatic x marks surround a cell with two segments and are neve
   // Taking a segment away takes the automatic marks away.
   await board.tap(g.vSide(1, 0));
   assert.equal(await board.count("#l-x path.x"), 0);
+});
+
+check("assists: a clue that has reached its number gets an automatic x on its other sides", async (session) => {
+  const board = await session.open("fixtures.html", { sample: "fx-counting" });
+  await board.sync();
+  const g = board.grid;
+  const [v, h] = [(r, c) => g.vSide(r, c), (r, c) => g.hSide(r, c)];
+  // Clues of the fixture, by index.
+  const [POST, LINE_V, , COUNT_ONE, COUNT_NONE, LAKE] = [0, 1, 2, 3, 4, 5];
+  const shown = () => board.numbers("#l-x path.x.auto");
+
+  // A count of nought is reached before anything is drawn.
+  const nought = [v(1, 0), v(1, 1), v(1, 2)];
+  assert.deepEqual([await automatic(board), await shown()], [nought, nought]);
+  assert.equal(await look(board, COUNT_NONE), "ok");
+  assert.deepEqual(await board.sides(CROSS), [], "an automatic x was stored as a mark");
+  assert.ok(await board.page.locator("#undo").isDisabled(), "an automatic x is a step of the history");
+
+  // A count of one: with its line drawn, its other side is crossed out.
+  await board.drag([g.cell(2, 1), g.cell(2, 2)]);
+  assert.deepEqual(await automatic(board), sorted([...nought, h(2, 1)]));
+  assert.equal(await look(board, COUNT_ONE), "ok");
+  // A grid line with its two crossings: the rest of the line.
+  await board.drag([g.cell(3, 1), g.cell(3, 2)]);
+  assert.deepEqual(await automatic(board), sorted([...nought, v(0, 1), h(2, 1)]));
+  assert.deepEqual([await look(board, LINE_V), await shown()], ["ok", sorted([...nought, v(0, 1), h(2, 1)])]);
+  await board.shot("assist-auto-x-full-clues");
+
+  // None of them is a mark, and none a step: Undo takes a line back and its x goes with it.
+  assert.deepEqual(await board.sides(CROSS), []);
+  await board.press("#undo");
+  assert.deepEqual(await automatic(board), sorted([...nought, h(2, 1)]));
+  await board.press("#undo");
+  assert.deepEqual(await automatic(board), nought);
+  assert.ok(await board.page.locator("#undo").isDisabled());
+  await board.press("#redo");
+  await board.press("#redo");
+
+  // A tap makes an automatic x a mark of the player's, and Undo an automatic one again.
+  await board.tap(v(0, 1));
+  assert.deepEqual([await board.sides(CROSS), await shown()], [[v(0, 1)], sorted([...nought, h(2, 1)])]);
+  await board.press("#undo");
+  assert.deepEqual([await board.sides(CROSS), await shown()], [[], sorted([...nought, v(0, 1), h(2, 1)])]);
+
+  // Switched off they are gone, switched on they are back.
+  await board.press("#t-autox");
+  assert.deepEqual([await automatic(board), await shown()], [[], []]);
+  await board.press("#t-autox");
+  assert.deepEqual(await shown(), sorted([...nought, v(0, 1), h(2, 1)]));
+
+  // A number at a grid point with its two lines: the other two sides round the point.
+  await board.press("#reset");
+  assert.deepEqual(await automatic(board), nought);
+  await board.drag([g.cell(0, 1), g.cell(1, 1)]);
+  assert.deepEqual(await automatic(board), nought);
+  await board.drag([g.cell(0, 2), g.cell(1, 2)]);
+  assert.deepEqual(await automatic(board), sorted([...nought, v(0, 1)]));
+  assert.equal(await look(board, POST), "ok");
+  // A lake that is crossed twice: the rest of its shore.
+  await board.drag([g.cell(0, 3), g.cell(1, 3)]);
+  assert.deepEqual(await automatic(board), sorted([...nought, v(0, 1)]));
+  await board.drag([g.cell(3, 2), g.cell(3, 3)]);
+  assert.deepEqual(await automatic(board), sorted([...nought, v(0, 1), v(2, 2)]));
+  assert.equal(await look(board, LAKE), "");
+});
+
+check("assists: a lake crossed twice closes its shore, and a lake whose cells are joined its last inner side", async (session) => {
+  const board = await session.open("fixtures.html", { sample: "fx-lake-square" });
+  await board.sync();
+  const g = board.grid;
+  const [v, h] = [(r, c) => g.vSide(r, c), (r, c) => g.hSide(r, c)];
+  const shore = sorted([h(0, 1), h(0, 2), h(2, 1), h(2, 2), v(1, 0), v(2, 0), v(1, 2), v(2, 2)]);
+  assert.deepEqual(await automatic(board), []);
+
+  // Into the lake and out of it: the six other sides of the shore are closed.
+  await board.drag([g.cell(0, 1), g.cell(1, 1)]);
+  assert.deepEqual(await automatic(board), []);
+  await board.drag([g.cell(0, 2), g.cell(1, 2)]);
+  assert.deepEqual(await automatic(board), shore.filter((side) => side !== h(0, 1) && side !== h(0, 2)));
+
+  // A third crossing is one too many: the lake is red and closes nothing.
+  // What is left are the sides of the cell that has its two lines.
+  await board.drag([g.cell(1, 2), g.cell(1, 3)]);
+  assert.equal(await look(board, 0), "bad");
+  assert.deepEqual(await automatic(board), sorted([v(1, 1), h(1, 2)]));
+
+  // The four cells joined by three lines: the fourth inner side is closed,
+  // although the cells at its two ends have one line each.
+  await board.press("#reset");
+  await board.drag([g.cell(1, 1), g.cell(2, 1), g.cell(2, 2)]);
+  assert.equal((await board.derived()).auto[v(1, 1)], 0);
+  await board.drag([g.cell(2, 2), g.cell(1, 2)]);
+  assert.deepEqual(await automatic(board), sorted([v(1, 1), v(2, 0), v(2, 2), h(2, 1), h(2, 2)]));
+  assert.equal(await look(board, 0), "");
+  await board.shot("assist-auto-x-lake");
+  // Without the fourth cell joined, that side is open.
+  await board.press("#undo");
+  assert.equal((await board.derived()).auto[v(1, 1)], 0);
+});
+
+check("assists: the automatic x of a full clue can leave another clue too few sides, and that one turns red", async (session) => {
+  const board = await session.open("fixtures.html", { sample: "fx-counting" });
+  await board.sync();
+  const g = board.grid;
+  const [v, h] = [(r, c) => g.vSide(r, c), (r, c) => g.hSide(r, c)];
+  const [POST, , LINE_H] = [0, 1, 2];
+  const nought = [v(1, 0), v(1, 1), v(1, 2)];
+
+  // Two lines at the number 2 fill it. That closes the side east of the
+  // point, which the grid line with the 4 needs: three of its four sides are left.
+  await board.drag([g.cell(0, 2), g.cell(0, 1), g.cell(1, 1)]);
+  assert.deepEqual(await automatic(board), sorted([...nought, v(0, 0), h(0, 2)]));
+  let derived = await board.derived();
+  assert.deepEqual([derived.state[POST], derived.state[LINE_H], derived.tally[LINE_H]], ["ok", "bad", 1]);
+  assert.deepEqual([await look(board, POST), await look(board, LINE_H)], ["ok", "bad"]);
+  await board.shot("assist-auto-x-starves-a-clue");
+
+  // The red comes from the automatic x: without it the line count has room.
+  await board.press("#t-autox");
+  derived = await board.derived();
+  assert.deepEqual([derived.state[POST], derived.state[LINE_H]], ["ok", ""]);
+  assert.equal(await look(board, LINE_H), "live");
+  await board.press("#t-autox");
+  assert.equal(await look(board, LINE_H), "bad");
+
+  // With one of the two lines gone the number is open again, and so is the side.
+  await board.tap(h(0, 1));
+  assert.deepEqual(await automatic(board), nought);
+  assert.equal(await look(board, LINE_H), "");
+});
+
+check("assists: a hint never offers an x that is on the board as an automatic x", async (session) => {
+  const board = await session.open("fixtures.html", { sample: "fx-counting-traced", lang: "en" });
+  const sample = fixture(session, "fx-counting-traced");
+  await board.sync();
+  const g = board.grid;
+  const [v, h] = [(r, c) => g.vSide(r, c), (r, c) => g.hSide(r, c)];
+  const nought = [v(1, 0), v(1, 1), v(1, 2)];
+  const row = [h(0, 0), h(0, 1), h(0, 2), h(0, 3)];
+  const armed = async () => (await board.classes("#hint")).includes("armed");
+  assert.deepEqual(sample.steps[0].marks.map((mark) => mark[0]), nought);
+
+  // The first step of the trace crosses out the sides of the count of nought.
+  // They carry an automatic x already, so the first hint is the second step.
+  assert.deepEqual(await automatic(board), nought);
+  await board.press("#hint");
+  assert.deepEqual(await hinted(board), row);
+  assert.equal(await board.text("#message"), "Hint [all four]Press Hint again to put it on the board.");
+  await board.press("#hint");
+  assert.deepEqual(await board.sides(SEG), row);
+  // That fills the number at the grid point. The third step crosses out its
+  // other two sides, which is done: the hint goes on to the fourth.
+  assert.deepEqual(await automatic(board), sorted([...nought, v(0, 1)]));
+  await board.press("#hint");
+  assert.deepEqual(await hinted(board), sorted([v(0, 0), v(0, 2)]));
+  assert.equal((await board.run()).hints, 2);
+  await board.press("#hint");
+  assert.deepEqual(await board.sides(CROSS), [], "a hint put an x where an automatic one stood");
+
+  // Without the automatic marks the same steps are hints: each x has to be set.
+  await board.press("#reset");
+  await board.press("#t-autox");
+  await board.press("#hint");
+  assert.deepEqual(await hinted(board), nought);
+  assert.deepEqual(await board.numbers("#l-ghost .hint-cross"), nought);
+  assert.equal(await board.text("#message"), "Hint [nought]Press Hint again to put it on the board.");
+  // Switched on while the hint shows, the automatic marks take its place: nothing is left to show.
+  await board.press("#t-autox");
+  assert.deepEqual([await hinted(board), await armed()], [[], false]);
+  assert.deepEqual(await board.sides(CROSS), []);
+  // Switched off again, the hint is asked for anew and put on the board: three marks of the player's.
+  await board.press("#t-autox");
+  await board.press("#hint");
+  await board.press("#hint");
+  assert.deepEqual(await board.sides(CROSS), nought);
+  await board.press("#hint");
+  assert.deepEqual(await hinted(board), row);
+
+  // With the marks switched on again and three of the four lines drawn by
+  // hand, the hint is the fourth line; and with the number at the grid point
+  // full once more, the step after it is the fourth of the trace.
+  await board.press("#reset");
+  await board.press("#t-autox");
+  await board.drag([g.cell(0, 0), g.cell(1, 0)]);
+  await board.drag([g.cell(0, 1), g.cell(1, 1)]);
+  await board.drag([g.cell(0, 3), g.cell(1, 3)]);
+  await board.press("#hint");
+  assert.deepEqual(await hinted(board), [h(0, 2)]);
+  await board.press("#hint");
+  await board.press("#hint");
+  assert.deepEqual(await hinted(board), sorted([v(0, 0), v(0, 2)]));
 });
 
 /** The contrast ratio of two colours given as "rgb(r, g, b)" or "#rrggbb". */
@@ -328,25 +528,36 @@ check("assists: points known to be inside or outside can be shown", async (sessi
   const g = board.grid;
   assert.equal(await switchedOn(board, "t-points"), false, "points are on by default");
 
-  // A segment at the top frame: the point below it is inside.
+  // A segment at the top frame: the point below it is inside. An x carries a
+  // label along, an automatic one as well: the count of nought in the next
+  // row has one on each of its sides, so the point under the first is inside.
   await board.drag([g.cell(0, 0), g.cell(0, 1)]);
   assert.deepEqual(await points(board), {});
   await board.press("#t-points");
+  assert.deepEqual(await points(board), { [g.point(1, 1)]: "pt-in", [g.point(2, 1)]: "pt-in" });
+  // Without the automatic x the label goes no further, and with an x of the player's it does.
+  await board.press("#t-autox");
   assert.deepEqual(await points(board), { [g.point(1, 1)]: "pt-in" });
-
-  // An x carries a label along: inside stays inside, outside stays outside.
   await board.tap(g.vSide(1, 0));
+  assert.deepEqual(await points(board), { [g.point(1, 1)]: "pt-in", [g.point(2, 1)]: "pt-in" });
+  await board.press("#t-autox");
+
+  // Outside stays outside in the same way.
   await board.tap(g.vSide(0, 2));
   assert.deepEqual(await points(board), {
     [g.point(1, 1)]: "pt-in",
     [g.point(2, 1)]: "pt-in",
     [g.point(1, 3)]: "pt-out",
+    [g.point(2, 3)]: "pt-out",
   });
   // A point with a post gets a ring instead of a dot.
   await board.tap(g.vSide(0, 1));
   assert.equal((await points(board))[g.point(1, 2)], "pt-ring-out");
   const labels = (await board.derived()).label;
-  assert.deepEqual([labels[g.point(1, 1)], labels[g.point(1, 2)], labels[g.point(2, 2)], labels[g.point(0, 0)]], [1, 0, -1, 0]);
+  assert.deepEqual(
+    [g.point(1, 1), g.point(1, 2), g.point(2, 2), g.point(0, 0), g.point(3, 3)].map((point) => labels[point]),
+    [1, 0, 0, 0, -1],
+  );
   await board.shot("assist-points");
 
   // Remembered, and switched off again.
