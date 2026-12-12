@@ -82,30 +82,32 @@ fn what_if_note(proved: Mark, depth: u32) -> Text {
 }
 
 /// The sentence shown with a step: the explanation of its technique, or a
-/// more specific one where the kind of place says more.
+/// more specific one where the kind of place says more. A sentence uses the
+/// words of the rules: a lake is a tinted region there, 色のついた領域.
 fn note_of(step: &lab_rate::Step) -> Text {
     if let Some(depth) = step.depth {
         return what_if_note(step.marks[0].mark, depth);
     }
     match (step.technique, step.kind) {
         (Technique::Count, Some(SubKind::LakeOutline)) => Text {
-            en: "The loop crosses the outline of a lake exactly twice, once on the way in and \
-                 once on the way out: with both crossings known the rest of the outline gets a \
-                 cross, and when only two of its sides are left, both are lines."
+            en: "The loop crosses the outline of a tinted region exactly twice, once on the \
+                 way in and once on the way out: with both crossings known the rest of the \
+                 outline gets a cross, and when only two of its sides are left, both are lines."
                 .into(),
-            ja: "輪が湖の輪郭を横切るのは、入るときと出るときのちょうど2回です。2か所とも\
-                 決まれば輪郭の残りの辺は×、通れる辺が2本しか残っていなければその2本が線に\
-                 なります。"
+            ja: "輪が色のついた領域の輪郭を横切るのは、入るときと出るときのちょうど2回です。\
+                 2か所とも決まれば輪郭の残りの辺は×、通れる辺が2本しか残っていなければ\
+                 その2本が線になります。"
                 .into(),
         },
         (Technique::Count, Some(SubKind::LakeInterior)) => Text {
-            en: "A lake is passed in one go, so the sides between its cells carry one line \
-                 fewer than it has cells: once they are all there the other inner sides get a \
-                 cross, and when it needs every inner side it has left, they are all lines."
+            en: "A tinted region is passed in one go, so the sides between its cells carry one \
+                 line fewer than it has cells: once they are all there the other inner sides \
+                 get a cross, and when it needs every inner side it has left, they are all \
+                 lines."
                 .into(),
-            ja: "湖は一続きに通るので、湖の中のマスどうしの間の辺には「マス数より1本少ない」\
-                 線が入ります。その本数がそろえば残りの内側の辺は×、残りを全部使わないと\
-                 足りなければ全部が線になります。"
+            ja: "色のついた領域はひと筆で通り抜けるので、領域の中のマスどうしの間の辺には\
+                 「マス数より1本少ない」線が入ります。その本数がそろえば残りの内側の辺は×、\
+                 残りを全部使わないと足りなければ全部が線になります。"
                 .into(),
         },
         (technique, _) => technique.explanation().into(),
@@ -231,6 +233,57 @@ mod tests {
         }
         assert!(what_ifs > 0, "no what-if among the steps");
         assert!(focused > 0, "no step has anything to highlight");
+    }
+
+    #[test]
+    fn notes_use_the_words_of_the_rules() {
+        let note = |technique, kind| {
+            note_of(&lab_rate::Step {
+                technique,
+                kind,
+                marks: Vec::new(),
+                focus: lab_rate::Focus::default(),
+                depth: None,
+            })
+        };
+        // The rules call a lake a tinted region, in both languages.
+        let lake = [SubKind::LakeOutline, SubKind::LakeInterior];
+        for kind in lake {
+            let text = note(Technique::Count, Some(kind));
+            assert!(text.en.contains("tinted region"), "{}", text.en);
+            assert!(text.ja.contains("色のついた領域"), "{}", text.ja);
+        }
+        assert_ne!(
+            note(Technique::Count, Some(lake[0])),
+            note(Technique::Count, Some(lake[1]))
+        );
+        // Without a kind that says more, a step has the sentence of its technique.
+        assert_eq!(
+            note(Technique::Count, Some(SubKind::Post)),
+            Technique::Count.explanation().into()
+        );
+        // No sentence speaks of a lake, which the rules never mention, or
+        // calls a clue a hint: ヒント is the button that shows these sentences.
+        let mut notes: Vec<Text> = lake
+            .iter()
+            .map(|&kind| note(Technique::Count, Some(kind)))
+            .collect();
+        notes.extend(
+            lab_rate::LADDER
+                .iter()
+                .map(|entry| note(entry.technique, None)),
+        );
+        notes.push(what_if_note(Mark::Line, 0));
+        notes.push(what_if_note(Mark::Cross, 2));
+        for text in notes {
+            assert!(
+                !text.ja.contains("ヒント") && !text.ja.contains('湖'),
+                "{}",
+                text.ja
+            );
+            let en = text.en.to_lowercase();
+            assert!(!en.contains("hint") && !en.contains("lake"), "{}", text.en);
+        }
     }
 
     #[test]
