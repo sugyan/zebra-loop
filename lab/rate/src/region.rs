@@ -764,18 +764,56 @@ impl Regions {
         tally
     }
 
+    /// Solves the equations of the region of `cut` and sets what they force.
+    /// Returns whether a side was set.
+    fn apply_cut(
+        &mut self,
+        state: &mut State,
+        topo: &Topo,
+        cut: &[u16],
+    ) -> Result<bool, Contradiction> {
+        let Some(stamp) = self.split(state, topo, cut) else {
+            return Ok(false);
+        };
+        let verdict = infer(self.cut_tally(state, topo, cut, stamp), None)?;
+        let mut progress = false;
+        for &side in cut {
+            let mark = verdict.of(self.cut_side_is_dark(topo, side, stamp));
+            let side = usize::from(side);
+            if let (Some(mark), Mark::Unknown) = (mark, state.mark(side)) {
+                state.set(side, mark);
+                progress = true;
+            }
+        }
+        Ok(progress)
+    }
+
     /// Applies "colour-count" to every region once and sets what it proves.
     /// Returns whether a side was set.
     ///
-    /// The tallies of the rectangles and the cuts are those of the marks at
-    /// the start; what they prove still holds for the sides that are
-    /// `Unknown` when it is applied.
+    /// `two_ways_in` says that the cap has that technique too. It is then
+    /// the one that sets the sides of a 2-edge cut in a trace, whatever the
+    /// colours of the cut's region, and the same is done here. Without it a
+    /// trace comes to a 2-edge cut as to any other region, by its equations,
+    /// and ends where they have no solution; so they are solved here as
+    /// well, for the cuts that the marks at the start show.
+    ///
+    /// The tallies of the rectangles are those of the marks at the start;
+    /// what they prove still holds for the sides that are `Unknown` when it
+    /// is applied.
     pub fn apply_colour_count(
         &mut self,
         state: &mut State,
         topo: &Topo,
+        two_ways_in: bool,
     ) -> Result<bool, Contradiction> {
         let mut progress = false;
+        if !two_ways_in {
+            self.scan(state, topo)?;
+            for pair in self.open_pairs(state) {
+                progress |= self.apply_cut(state, topo, &pair)?;
+            }
+        }
         let mut set = |state: &mut State, side: SideId, mark: Option<Mark>| {
             if let (Some(mark), Mark::Unknown) = (mark, state.mark(side)) {
                 state.set(side, mark);
@@ -803,13 +841,15 @@ impl Regions {
         }
 
         self.scan(state, topo)?;
-        for at in 0..self.groups.len() {
-            let (start, end) = self.groups[at];
-            if end - start < 2 {
-                continue;
-            }
-            for edge in &self.edges[start..end] {
-                set(state, usize::from(edge[2]), Some(Mark::Line));
+        if two_ways_in {
+            for at in 0..self.groups.len() {
+                let (start, end) = self.groups[at];
+                if end - start < 2 {
+                    continue;
+                }
+                for edge in &self.edges[start..end] {
+                    set(state, usize::from(edge[2]), Some(Mark::Line));
+                }
             }
         }
         let mut cuts = Vec::new();
@@ -818,14 +858,7 @@ impl Regions {
             Ok(())
         })?;
         for cut in cuts {
-            let Some(stamp) = self.split(state, topo, &cut) else {
-                continue;
-            };
-            let verdict = infer(self.cut_tally(state, topo, &cut, stamp), None)?;
-            for side in cut {
-                let dark = self.cut_side_is_dark(topo, side, stamp);
-                set(state, usize::from(side), verdict.of(dark));
-            }
+            progress |= self.apply_cut(state, topo, &cut)?;
         }
         Ok(progress)
     }

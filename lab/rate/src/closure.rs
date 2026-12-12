@@ -205,9 +205,10 @@ impl Workspace {
         self.regions.apply_two_ways_in(&mut self.state, &self.topo)
     }
 
-    fn colour_count(&mut self) -> Result<bool, Contradiction> {
+    fn colour_count(&mut self, two_ways_in: bool) -> Result<bool, Contradiction> {
         self.ready_regions();
-        self.regions.apply_colour_count(&mut self.state, &self.topo)
+        self.regions
+            .apply_colour_count(&mut self.state, &self.topo, two_ways_in)
     }
 
     fn ready_regions(&mut self) {
@@ -238,7 +239,7 @@ impl Workspace {
             // The cheaper techniques get to act first after every change.
             let progress = self.windows(small)?
                 || (plan.two_ways_in && self.two_ways_in()?)
-                || (plan.colour_count && self.colour_count()?)
+                || (plan.colour_count && self.colour_count(plan.two_ways_in)?)
                 || self.windows(wide)?;
             if !progress {
                 return Ok(());

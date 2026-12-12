@@ -1388,6 +1388,113 @@ fn the_bulk_path_sees_the_contradictions_of_a_trace_under_any_cap() {
     }
 }
 
+/// A part of the board that only two sides join to the rest is entered by
+/// one of them and left by the other. Under a cap with "colour-count" and
+/// without "two-ways-in" a trace learns that from the colours of the part, as
+/// the answer of its equations, and ends in a contradiction where they have
+/// none. The bulk path has to solve them too before it draws the two lines.
+#[test]
+fn the_bulk_path_checks_the_colours_of_a_cut_of_two_sides() {
+    // A wall with one step parts a 10x10 board: on its left the columns 0-3
+    // of the rows 0-3 and the columns 0-5 of the rows below, as many dark as
+    // light cells. Both parts are wide, so the cell rules find little in
+    // them.
+    let n = 10;
+    let grid = Grid::new(n);
+    let wall: Vec<SideId> = (0..4)
+        .map(|r| grid.v_side(r, 3))
+        .chain([grid.h_side(3, 4), grid.h_side(3, 5)])
+        .chain((4..n).map(|r| grid.v_side(r, 5)))
+        .collect();
+    let is_left = |cell: CellId| {
+        let (r, c) = grid.cell_rc(cell);
+        c < if r < 4 { 4 } else { 6 }
+    };
+    let surplus: i32 = (0..n * n)
+        .filter(|&cell| is_left(cell))
+        .map(|cell| if grid.is_dark(cell) { 1 } else { -1 })
+        .sum();
+    assert_eq!(surplus, 0);
+    let opens_on_dark = |door: SideId| {
+        let (a, b) = grid.side_cells(door);
+        grid.is_dark(if is_left(a) { a } else { b })
+    };
+    let with_doors = |doors: [SideId; 2]| {
+        let mut puzzle = Puzzle::new(n, vec![false; n * n]);
+        for &side in &wall {
+            if !doors.contains(&side) {
+                puzzle.clues.push(Clue::Wall { side });
+            }
+        }
+        puzzle
+    };
+    // The clues are walls, so the solutions are the loops of the board that
+    // keep to them.
+    let none = vec![Mark::Unknown; grid.n_sides()];
+    let has_solution = |puzzle: &Puzzle| agreeing_solutions(puzzle, &none, 0).is_none();
+    let cells = Cap::through(Technique::TwoExits);
+    let without = [
+        cells.with(Technique::ColourCount),
+        Cap::through(Technique::BlockPatterns).with(Technique::ColourCount),
+        Cap::through(Technique::BlockPatterns)
+            .with(Technique::ColourCount)
+            .with(Technique::WidePatterns),
+    ];
+
+    // Two doors that open on dark cells of the left part ask for one more
+    // dark than light cell in it: no loop passes both.
+    let doors = [grid.v_side(3, 3), grid.v_side(7, 5)];
+    assert!(doors.iter().all(|&door| opens_on_dark(door)));
+    let puzzle = with_doors(doors);
+    assert!(!has_solution(&puzzle));
+    for cap in without {
+        assert_eq!(
+            trace(&puzzle, cap).outcome,
+            Outcome::Contradiction,
+            "{cap:?}"
+        );
+        assert_eq!(closure(&puzzle, cap), None, "{cap:?}");
+        assert!(!solvable(&puzzle, cap), "{cap:?}");
+    }
+
+    // A dark and a light cell at the doors fit the part: the lines are drawn.
+    let doors = [grid.v_side(3, 3), grid.v_side(8, 5)];
+    assert!(opens_on_dark(doors[0]) && !opens_on_dark(doors[1]));
+    let puzzle = with_doors(doors);
+    assert!(has_solution(&puzzle));
+    for cap in without {
+        let result = trace(&puzzle, cap);
+        assert_ne!(result.outcome, Outcome::Contradiction, "{cap:?}");
+        for door in doors {
+            assert_eq!(result.marks[door], Mark::Line, "{cap:?}");
+        }
+        assert_eq!(closure(&puzzle, cap), Some(result.marks), "{cap:?}");
+    }
+
+    // Wherever the two doors are, the bulk path ends as the trace does; so it
+    // does under the caps with "two-ways-in", which draws the lines without a
+    // look at the colours.
+    let with = [
+        cells.with(Technique::TwoWaysIn),
+        Cap::through(Technique::ColourCount),
+    ];
+    let mut refused = 0;
+    for (at, &first) in wall.iter().enumerate() {
+        for &second in &wall[at + 1..] {
+            let puzzle = with_doors([first, second]);
+            for cap in without.into_iter().chain(with) {
+                let result = trace(&puzzle, cap);
+                let stopped = result.outcome == Outcome::Contradiction;
+                refused += usize::from(stopped);
+                let end = (!stopped).then_some(result.marks);
+                assert_eq!(closure(&puzzle, cap), end, "{cap:?} {first} {second}");
+                assert_eq!(solvable(&puzzle, cap), result.solved, "{cap:?}");
+            }
+        }
+    }
+    assert!(refused > 0);
+}
+
 // ----- display strings -----
 
 /// The colours of a region fix a difference, not two numbers: the two middle
