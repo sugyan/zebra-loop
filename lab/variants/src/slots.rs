@@ -28,17 +28,21 @@ pub struct Slot {
 impl Slot {
     /// A slot whose clues weaken one another in the given order, followed by
     /// "no clue".
+    ///
+    /// # Panics
+    /// If there are more than 255 clues: every option needs a level of its own.
     pub fn chain(clues: impl IntoIterator<Item = Clue>) -> Slot {
+        let level = |index: usize| u8::try_from(index).expect("a slot has at most 255 clues");
         let mut options: Vec<SlotOption> = clues
             .into_iter()
             .enumerate()
             .map(|(i, clue)| SlotOption {
-                level: i as u8,
+                level: level(i),
                 clue: Some(clue),
             })
             .collect();
         options.push(SlotOption {
-            level: options.len() as u8,
+            level: level(options.len()),
             clue: None,
         });
         Slot { options }
@@ -48,7 +52,8 @@ impl Slot {
     /// of its own.
     ///
     /// # Panics
-    /// If the pairs are empty or their levels are not ascending.
+    /// If the pairs are empty, if their levels are not ascending, or if the
+    /// last level is 255, which leaves no level for "no clue".
     pub fn with_levels(clues: impl IntoIterator<Item = (u8, Clue)>) -> Slot {
         let mut options: Vec<SlotOption> = clues
             .into_iter()
@@ -64,7 +69,9 @@ impl Slot {
         );
         let last = options[options.len() - 1].level;
         options.push(SlotOption {
-            level: last + 1,
+            level: last
+                .checked_add(1)
+                .expect("the levels of clues are below 255"),
             clue: None,
         });
         Slot { options }
@@ -165,6 +172,29 @@ mod tests {
         let levels: Vec<u8> = slot.options.iter().map(|o| o.level).collect();
         assert_eq!(levels, [0, 1, 2]);
         assert!(slot.options[2].clue.is_none());
+    }
+
+    #[test]
+    fn no_clue_has_a_level_of_its_own_up_to_the_last_one() {
+        let slot = Slot::chain((0..255).map(wall));
+        let levels: Vec<u8> = slot.options.iter().map(|o| o.level).collect();
+        assert_eq!(levels, (0..=255).collect::<Vec<u8>>());
+        assert!(slot.options[255].clue.is_none());
+        let slot = Slot::with_levels([(7, wall(0)), (254, wall(1))]);
+        let levels: Vec<u8> = slot.options.iter().map(|o| o.level).collect();
+        assert_eq!(levels, [7, 254, 255]);
+    }
+
+    #[test]
+    #[should_panic(expected = "at most 255 clues")]
+    fn a_chain_of_256_clues_is_refused() {
+        Slot::chain((0..256).map(wall));
+    }
+
+    #[test]
+    #[should_panic(expected = "below 255")]
+    fn a_clue_on_level_255_is_refused() {
+        Slot::with_levels([(0, wall(0)), (255, wall(1))]);
     }
 
     #[test]
