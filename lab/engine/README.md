@@ -163,15 +163,16 @@ cargo test -p lab-engine --release --test timing -- --ignored --nocapture
 - `tests/rules.rs`: every rule on hand-built states, contradictions and round counts
   included.
 - `tests/exact.rs`: the solver against a brute-force enumeration of all loops, on
-  open and blocked boards and on hundreds of random puzzles of every clue kind,
-  satisfiable or not; on a 16×16 board against a known loop; and node for node
-  against a search written from its documentation, at every limit where the search
-  probes between its solutions.
+  open and blocked boards, on hundreds of random puzzles of every clue kind,
+  satisfiable or not, and on clues and boards that nobody would set; on a 16×16 board
+  against a known loop; and node for node against a search written from its
+  documentation, at every limit where the search probes between its solutions.
 - `tests/soundness.rs`: no rule set ever contradicts a solution or sets a mark a
   solution disagrees with; incremental propagation equals a rescan; rollback restores
-  everything a state shows.
+  everything a state shows, and a reset state is a new one.
 - `tests/agnostic.rs`: traces replayed against the definition of a step, and
-  `solvable_within` against traces at every bound.
+  `solvable_within` against traces at every bound, also for clues that hold in no
+  loop.
 - `tests/frontier_exact.rs`: the solver against the frontier method of `lab-frontier`
   on boards that no enumeration reaches: the numbers and the lists of loops of boards
   with walls and blocked cells, every clue kind sifted from those lists, boards that

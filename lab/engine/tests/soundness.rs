@@ -1,5 +1,6 @@
 //! Soundness of every rule set against brute force, the equivalence of
-//! incremental and from-scratch propagation, and exactness of rollback.
+//! incremental and from-scratch propagation, and exactness of rollback and
+//! of reset.
 
 mod common;
 
@@ -485,6 +486,89 @@ fn what_a_state_has_noted_equals_a_rescan() {
         }
     }
     assert!(agreed > 500 && refuted > 100, "{agreed} / {refuted}");
+}
+
+#[test]
+fn arbitrary_clues_mislead_no_rule_set() {
+    // Clues that hold in no loop and boards without loops: what a rule set
+    // derives holds in every solution there is, and it reports a
+    // contradiction only where there is none.
+    let mut rng = Rng64::new(309);
+    let (mut agreed, mut refuted) = (0, 0);
+    for (index, (puzzle, solutions)) in arbitrary_puzzles(&mut rng, 120, 10).iter().enumerate() {
+        let mut sets = vec![
+            Rules::BASIC,
+            Rules::FLOW,
+            Rules::ALL,
+            Rules::ALL | Rules::EXTRA,
+        ];
+        sets.extend((0..4).map(|_| random_rules(&mut rng)));
+        for rules in sets {
+            let context = format!("puzzle {index} {rules}: {puzzle:?}");
+            let mut state = State::new(puzzle);
+            match propagate(&mut state, rules) {
+                Ok(_) => {
+                    assert_agrees(&state, solutions, &context);
+                    agreed += 1;
+                }
+                Err(_) => {
+                    assert!(solutions.is_empty(), "{context}");
+                    refuted += 1;
+                }
+            }
+        }
+    }
+    assert!(agreed > 2000 && refuted > 2000, "{agreed} / {refuted}");
+}
+
+#[test]
+fn a_reset_state_is_a_new_state_whatever_happened_to_it() {
+    // One state goes from puzzle to puzzle, as the working state of the tiers
+    // does, and is left in a mess every time: with marks and relations that
+    // were never propagated, with contradictions, and in the middle of
+    // what-ifs.
+    let mut rng = Rng64::new(310);
+    let mut state = State::new(&board(2, &[]));
+    for round in 0..400 {
+        let n = 2 + rng.index(7);
+        let base = random_board(n, &mut rng);
+        let grid = base.grid();
+        let count = rng.index(8);
+        let clues = (0..count).map(|_| arbitrary_clue(grid, &mut rng)).collect();
+        let puzzle = with_clues(&base, clues);
+        state.reset(&puzzle);
+        let fresh = State::new(&puzzle);
+        assert_eq!(format!("{state:?}"), format!("{fresh:?}"), "round {round}");
+        assert_eq!(snapshot(&state), snapshot(&fresh), "round {round}");
+        let mut checkpoints = Vec::new();
+        for _ in 0..rng.index(12) {
+            match rng.below(6) {
+                0 => checkpoints.push(state.checkpoint()),
+                1 => {
+                    if let Some(checkpoint) = checkpoints.pop() {
+                        state.rollback(checkpoint);
+                    }
+                }
+                2 => {
+                    let (p, q) = (rng.index(grid.n_points()), rng.index(grid.n_points()));
+                    let _ = state.relate(p, q, rng.chance(1, 2));
+                }
+                3 => {
+                    let rounds = rng.below(4) as u32;
+                    propagate_rounds(&mut state, random_rules(&mut rng), rounds);
+                }
+                4 => {
+                    let _ = propagate(&mut state, random_rules(&mut rng));
+                }
+                _ => {
+                    if state.n_unknown() > 0 {
+                        let side = random_unknown(&state, &mut rng);
+                        state.set(side, random_mark(&mut rng));
+                    }
+                }
+            }
+        }
+    }
 }
 
 #[test]

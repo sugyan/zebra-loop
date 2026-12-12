@@ -18,13 +18,20 @@ fn assert_exact(puzzle: &Puzzle, all: &[Loop], context: &str) -> usize {
         .filter(|lp| lp.satisfies_all(puzzle))
         .cloned()
         .collect();
+    let nodes = assert_finds(puzzle, &expected, context);
+    assert!(nodes >= 1);
+    expected.len()
+}
+
+/// Asserts that the solver finds exactly the loops of `expected`, each once,
+/// and returns the number of nodes it took.
+fn assert_finds(puzzle: &Puzzle, expected: &[Loop], context: &str) -> u64 {
     let found = solve(puzzle, usize::MAX);
     assert_eq!(
         line_sets(&found.loops),
-        line_sets(&expected),
+        line_sets(expected),
         "{context}: {puzzle:?}"
     );
-    assert!(found.nodes >= 1);
     assert_eq!(is_unique(puzzle), expected.len() == 1, "{context}");
     // A limit returns a prefix of the full answer.
     for limit in [1, 2, 3] {
@@ -33,7 +40,7 @@ fn assert_exact(puzzle: &Puzzle, all: &[Loop], context: &str) -> usize {
         assert_eq!(some.loops, found.loops[..len], "{context}: limit {limit}");
         assert!(some.nodes <= found.nodes);
     }
-    expected.len()
+    found.nodes
 }
 
 #[test]
@@ -162,6 +169,33 @@ fn random_puzzles_on_blocked_boards() {
         let all = brute_force_loops(&base);
         random_puzzles(&base, &all, seed, rounds, max_clues);
     }
+}
+
+#[test]
+fn arbitrary_clues_on_arbitrary_boards() {
+    // Clues that hold in no loop, boards of one colour too many or in
+    // several pieces: whatever the puzzle, the solver finds its solutions,
+    // and where it settles a puzzle before the search there is none.
+    let mut rng = Rng64::new(81);
+    let (mut none, mut one, mut many, mut settled) = (0, 0, 0, 0);
+    for (index, (puzzle, solutions)) in arbitrary_puzzles(&mut rng, 150, 12).iter().enumerate() {
+        let context = format!("puzzle {index}");
+        let nodes = assert_finds(puzzle, solutions, &context);
+        match solve_random(puzzle, &mut rng) {
+            Some(lp) => assert!(solutions.contains(&lp), "{context}: {puzzle:?}"),
+            None => assert!(solutions.is_empty(), "{context}: {puzzle:?}"),
+        }
+        match solutions.len() {
+            0 => none += 1,
+            1 => one += 1,
+            _ => many += 1,
+        }
+        settled += usize::from(nodes == 0);
+    }
+    assert!(
+        none > 500 && one > 300 && many > 60 && settled > 300,
+        "{none} / {one} / {many}, {settled} settled before the search"
+    );
 }
 
 /// One kind of clue at a time, in bulk: the full clue set of a loop and

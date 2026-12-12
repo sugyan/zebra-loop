@@ -268,6 +268,115 @@ pub fn random_clues(lp: &Loop, rng: &mut Rng64, count: usize) -> Vec<Clue> {
     (0..count).map(|_| random_clue(lp, rng)).collect()
 }
 
+/// A clue of a random kind that need not hold in any loop: any side, point,
+/// cell or grid line with any number, counts that repeat sides, lakes that
+/// repeat cells, jump across the board or take in blocked cells.
+pub fn arbitrary_clue(grid: Grid, rng: &mut Rng64) -> Clue {
+    let n = grid.n();
+    match rng.below(10) {
+        0 => Clue::Wall {
+            side: rng.index(grid.n_sides()),
+        },
+        1 => Clue::Post {
+            point: rng.index(grid.n_points()),
+            n: rng.below(5) as u8,
+        },
+        2 | 3 => Clue::OneWay {
+            side: rng.index(grid.n_sides()),
+            forward: rng.chance(1, 2),
+        },
+        4 | 5 => Clue::Arrow {
+            cell: rng.index(grid.n_cells()),
+            dir: Dir::ALL[rng.index(4)],
+        },
+        6 => {
+            let len = rng.index(5);
+            Clue::Count {
+                sides: (0..len).map(|_| rng.index(grid.n_sides())).collect(),
+                n: rng.below(4) as u8,
+            }
+        }
+        7 => Clue::LineCount {
+            vertical: rng.chance(1, 2),
+            index: 1 + rng.index(n - 1),
+            n: rng.below(n as u64 + 1) as u8,
+        },
+        _ => {
+            let len = 1 + rng.index(grid.n_cells().min(6));
+            let mut cells = vec![rng.index(grid.n_cells())];
+            while cells.len() < len {
+                let from = cells[rng.index(cells.len())];
+                match grid.neighbor(from, Dir::ALL[rng.index(4)]) {
+                    Some(next) if rng.chance(9, 10) => {
+                        if !cells.contains(&next) || rng.chance(1, 10) {
+                            cells.push(next);
+                        }
+                    }
+                    _ => cells.push(rng.index(grid.n_cells())),
+                }
+            }
+            Clue::Lake { cells }
+        }
+    }
+}
+
+/// A board of size `n` with up to `n + 1` cells blocked at random. Many such
+/// boards have no loop.
+pub fn random_board(n: usize, rng: &mut Rng64) -> Puzzle {
+    let mut puzzle = Puzzle::new(n, vec![false; n * n]);
+    for _ in 0..rng.index(n + 2) {
+        puzzle.blocked[rng.index(n * n)] = true;
+    }
+    puzzle
+}
+
+/// Puzzles that nobody would set, each with all its solutions: `per_board`
+/// puzzles on each of `boards` random boards of sizes 2 to 5, most of which
+/// have loops. The clues are read off one loop of the board, if it has any,
+/// and half of the puzzles get one to four arbitrary clues on top.
+pub fn arbitrary_puzzles(
+    rng: &mut Rng64,
+    boards: usize,
+    per_board: usize,
+) -> Vec<(Puzzle, Vec<Loop>)> {
+    let mut puzzles = Vec::new();
+    for _ in 0..boards {
+        let n = 2 + rng.index(4);
+        let (base, all) = loop {
+            let base = random_board(n, rng);
+            let all = brute_force_loops(&base);
+            if !all.is_empty() || rng.chance(1, 8) {
+                break (base, all);
+            }
+        };
+        for _ in 0..per_board {
+            let mut clues = Vec::new();
+            if !all.is_empty() {
+                let source = &all[rng.index(all.len())];
+                let count = rng.index(3 * n + 1);
+                clues = random_clues(source, rng, count);
+            }
+            let arbitrary = match rng.below(8) {
+                0..=3 => 0,
+                4..=6 => 1,
+                _ => 1 + rng.index(4),
+            };
+            for _ in 0..arbitrary {
+                clues.push(arbitrary_clue(base.grid(), rng));
+            }
+            rng.shuffle(&mut clues);
+            let puzzle = with_clues(&base, clues);
+            let solutions = all
+                .iter()
+                .filter(|lp| lp.satisfies_all(&puzzle))
+                .cloned()
+                .collect();
+            puzzles.push((puzzle, solutions));
+        }
+    }
+    puzzles
+}
+
 /// The kinds of clue in [`clue_pools`], in its order.
 pub const CLUE_KINDS: [&str; 6] = [
     "walls",

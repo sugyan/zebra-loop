@@ -285,6 +285,22 @@ fn traces_follow_the_definition_and_solvable_within_agrees() {
 }
 
 #[test]
+fn arbitrary_clues_get_no_tier_they_do_not_deserve() {
+    // Clues that hold in no loop and boards without loops: a tier other than
+    // `XX` goes with exactly one solution, whatever the base and the bound.
+    let mut rng = Rng64::new(27);
+    let mut solved = 0;
+    for (index, (puzzle, solutions)) in arbitrary_puzzles(&mut rng, 80, 8).iter().enumerate() {
+        for base in BASES {
+            let context = format!("puzzle {index} {base}: {puzzle:?}");
+            let tier = check_puzzle(puzzle, base, solutions, &context);
+            solved += usize::from(tier != Tier::XX);
+        }
+    }
+    assert!(solved > 500, "only {solved} traces solved their puzzle");
+}
+
+#[test]
 fn stronger_bases_never_need_deeper_what_ifs() {
     // The presets are nested, and so are the tiers they give.
     let mut rng = Rng64::new(502);
