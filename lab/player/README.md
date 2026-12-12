@@ -98,9 +98,13 @@ orange disc for an ×. With it come the technique and the note of the step, and
 under the marks what the step looks at (its `focus`): cells are tinted, further
 sides traced, grid points ringed. Pressing Hint again puts the step on the
 board. Without a trace, or after its last step, a hint is one segment of the
-solution, and at the very end a segment that has to go: that one is drawn
-dotted, with a ring round it. **Solution** asks first, then shows the loop,
-stops the clock and marks the run as revealed.
+solution. A step builds on what is on the board, so while the board holds marks
+that contradict the solution, Hint shows no step: it marks them in red as Check
+does and says 「盤面にまちがった線や×が N か所あります（赤で表示）。先にそれを直しましょう。」 /
+"N marks on the board are wrong (shown in red). Fix them first." That uses up no
+hint. A hint on show goes away when Check or the question before the solution
+takes its place. **Solution** asks first, then shows the loop, stops the clock
+and marks the run as revealed.
 
 Under the buttons is the status line with the clock beside it. While there is
 nothing else to say, the line tells how to draw a line, how to set an × and how

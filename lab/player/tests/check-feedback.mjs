@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { buildPage } from "../build.mjs";
-import { CROSS, NONE, SEG, check } from "./harness.mjs";
+import { CROSS, SEG, check } from "./harness.mjs";
 import * as M from "./model.mjs";
 
 const demo = (session, id) => session.env.demo.samples.find((sample) => sample.id === id);
@@ -250,14 +250,14 @@ for (const device of ["phone", "desktop"]) {
     const [segment] = await seen("#l-loop line.seg");
     assert.equal(lines[0].width, segment.width, "the ghost of a line is not as wide as a line");
     assert.notEqual(lines[0].stroke, segment.stroke, "the ghost of a line has the colour of a line");
-    const width = segment.width;
 
-    // The next step wants a line where the player has an x and an x where the
-    // player has a line: every ghost lies over what is on the board.
+    // The next step is on show when the player sets an x where it wants a
+    // line and a line where it wants an x: the ghosts stay, and lie over
+    // what is on the board.
+    await board.press("#hint");
     await board.tap(v(3, 0));
     await board.drag(g.sideCells(h(2, 1)));
     assert.deepEqual([await board.sides(CROSS), (await board.marks())[h(2, 1)]], [[v(3, 0)], SEG]);
-    await board.press("#hint");
     assert.deepEqual(await board.numbers("#l-ghost .hint-line"), sorted([v(3, 0), h(2, 0)]));
     assert.deepEqual(await board.numbers("#l-ghost .hint-cross"), [h(2, 1)]);
     for (const ghost of await seen("#l-ghost .hint-line")) alongSegment(ghost, ghost.side, 0, `the ghost of the line over side ${ghost.side}`);
@@ -283,33 +283,6 @@ for (const device of ["phone", "desktop"]) {
     assert.equal(came.d, cross.d);
     assert.equal(await ghosts(), 0);
 
-    // A segment that has to go: a ring round it, and the segment itself dotted.
-    await board.choose("fx-plain");
-    const sample = fixture(session, "fx-plain");
-    const stray = v(1, 1);
-    assert.equal(sample.solution[stray], false);
-    await board.drag(g.sideCells(stray));
-    const cycle = M.cycle(sample.puzzle.n, sample.puzzle.blocked, sample.solution);
-    await board.drag([...cycle, cycle[0]]);
-    await board.press("#hint");
-    assert.equal(await board.text("#message"), "Hint The highlighted line is not in the solution.Press Hint again to put it on the board.");
-    const [ring] = await seen("#l-ghost .hint-remove");
-    assert.equal(await ghosts(), 1);
-    assert.equal(ring.side, stray);
-    assert.equal(ring.fill, "none", "the ring hides the segment it marks");
-    const around = Math.min(ring.right - ring.left, ring.bottom - ring.top);
-    assert.ok(around >= width + 6, `the ring is ${around} px wide round a segment of ${width} px`);
-    alongSegment(ring, stray, around / 2, "the ring");
-    const dotted = await board.page.$$eval("#l-loop line.seg", (nodes) =>
-      nodes.filter((node) => node.getAttribute("stroke-dasharray")).map((node) => [Number(node.getAttribute("data-side")), node.getAttribute("class")]),
-    );
-    // It is the third line at both of its cells, and red with their other lines.
-    assert.deepEqual(dotted, [[stray, "seg wrong going"]]);
-    await board.shot(`${device}-hint-remove`);
-    await board.press("#hint");
-    assert.equal((await board.marks())[stray], NONE);
-    assert.equal((await ghosts()) + (await board.count("#l-loop line.going")), 0);
-    assert.equal((await board.run()).complete, "solution");
   });
 }
 
@@ -353,7 +326,88 @@ check("feedback: hints alone lead to the solution, with and without a trace", as
   await finish(plain, 2 * plain.solution.filter(Boolean).length);
 });
 
-check("feedback: a hint takes a wrong segment away when nothing else is left to show", async (session) => {
+const WRONG = {
+  ja: (k) => `盤面にまちがった線や×が ${k} か所あります（赤で表示）。先にそれを直しましょう。`,
+  en: (k) => (k === 1 ? "1 mark on the board is wrong (shown in red). Fix it first." : `${k} marks on the board are wrong (shown in red). Fix them first.`),
+};
+
+for (const [device, lang] of [
+  ["phone", "ja"],
+  ["desktop", "en"],
+]) {
+  check(`feedback (${device}): Hint points at wrong marks first, as Check does, and uses up no hint for it`, async (session) => {
+    const board = await session.open("fixtures.html", { device, sample: "fx-traced", lang });
+    const sample = fixture(session, "fx-traced");
+    await board.sync();
+    const g = board.grid;
+    const [v, h] = [(r, c) => g.vSide(r, c), (r, c) => g.hSide(r, c)];
+    const armed = async () => (await board.classes("#hint")).includes("armed");
+    const other = lang === "ja" ? "en" : "ja";
+
+    // A right line, a line the loop does not have, an x on the loop and an x beside it.
+    const [rightLine, wrongLine, wrongX, rightX] = [h(0, 0), v(1, 1), v(0, 2), v(1, 0)];
+    assert.deepEqual([rightLine, wrongLine, wrongX, rightX].map((side) => sample.solution[side]), [true, false, true, false]);
+    await board.drag(g.sideCells(rightLine));
+    await board.drag(g.sideCells(wrongLine));
+    await board.tap(wrongX);
+    await board.tap(rightX);
+    const before = await board.marks();
+    assert.equal(await board.count("#board .bad"), 0);
+
+    // No step is shown on top of that: the two wrong marks are, as Check shows them.
+    await board.press("#hint");
+    assert.equal(await board.text("#message"), WRONG[lang](2));
+    assert.ok((await board.classes("#message")).includes("bad"));
+    assert.deepEqual(await board.numbers("#l-loop line.seg.bad"), [wrongLine]);
+    assert.deepEqual(await board.numbers("#l-x path.x.bad"), [wrongX]);
+    assert.equal(await board.count("#l-x circle.x-ring"), 1);
+    assert.deepEqual([await hinted(board), await armed()], [[], false]);
+    assert.deepEqual(await board.marks(), before);
+    assert.equal((await board.run()).hints, 0);
+    await board.shot(`${device}-hint-wrong-marks`);
+    // The same in the other language.
+    await board.press(`#lang button[data-lang="${other}"]`);
+    assert.equal(await board.text("#message"), WRONG[other](2));
+    await board.press(`#lang button[data-lang="${lang}"]`);
+
+    // Asked again, the page says the same again, and puts nothing on the board.
+    await board.press("#hint");
+    assert.equal(await board.text("#message"), WRONG[lang](2));
+    assert.deepEqual(await board.marks(), before);
+    assert.equal((await board.run()).hints, 0);
+
+    // One of them put right: the other is still in the way.
+    await board.tap(wrongLine);
+    assert.deepEqual([await board.numbers("#l-loop line.seg.bad"), await board.numbers("#l-x path.x.bad")], [[], [wrongX]]);
+    assert.notEqual(await board.text("#message"), WRONG[lang](2));
+    await board.press("#hint");
+    assert.equal(await board.text("#message"), WRONG[lang](1));
+    assert.deepEqual(await hinted(board), []);
+
+    // Both put right: the hint is the first step, less what is on the board.
+    await board.tap(wrongX);
+    assert.equal(await board.count("#board .bad"), 0);
+    await board.press("#hint");
+    assert.deepEqual(await hinted(board), [v(0, 0)]);
+    assert.deepEqual([await armed(), (await board.run()).hints], [true, 1]);
+    assert.equal(await board.count("#message.bad"), 0);
+
+    // A wrong line drawn while a hint is on show does not take the hint
+    // back: the second press puts it on the board. The next press is about
+    // the wrong line.
+    await board.drag(g.sideCells(wrongLine));
+    assert.deepEqual(await hinted(board), [v(0, 0)]);
+    await board.press("#hint");
+    assert.equal((await board.marks())[v(0, 0)], SEG);
+    assert.equal(await board.count("#board .bad"), 0);
+    await board.press("#hint");
+    assert.equal(await board.text("#message"), WRONG[lang](1));
+    assert.deepEqual(await board.numbers("#l-loop line.seg.bad"), [wrongLine]);
+    assert.equal((await board.run()).hints, 1);
+  });
+}
+
+check("feedback: with a line too many on the board, hints wait until it is taken away", async (session) => {
   const board = await session.open("fixtures.html", { sample: "fx-plain", lang: "en" });
   const sample = fixture(session, "fx-plain");
   await board.sync();
@@ -362,20 +416,65 @@ check("feedback: a hint takes a wrong segment away when nothing else is left to 
   assert.equal(sample.solution[stray], false);
   await board.drag(g.sideCells(stray));
 
-  let removal = 0;
+  // However often Hint is pressed, the board stays as it is.
+  const before = await board.marks();
+  for (let presses = 0; presses < 3; presses++) {
+    await board.press("#hint");
+    assert.equal(await board.text("#message"), WRONG.en(1));
+    assert.deepEqual(await board.marks(), before);
+  }
+  assert.equal((await board.run()).hints, 0);
+
+  // Without it, hints alone lead to the loop.
+  await board.tap(stray);
   for (let presses = 0; (await board.run()).complete === ""; presses++) {
     assert.ok(presses < 40, "the hints do not come to an end");
     await board.press("#hint");
-    if ((await board.text("#message")).includes("is not in the solution")) {
-      removal++;
-      assert.deepEqual(await hinted(board), [stray]);
-      assert.equal((await board.sides(SEG)).length, sample.solution.filter(Boolean).length + 1, "the removal came before the loop was drawn");
-    }
-    await board.press("#hint");
+    assert.equal(await board.count("#message.bad"), 0);
   }
-  assert.equal(removal, 1);
-  assert.equal((await board.marks())[stray], NONE);
   assert.equal((await board.run()).complete, "solution");
+
+  // The whole loop and one line too many: nothing is left to show but that line.
+  await board.press("#reset");
+  await board.drag(g.sideCells(stray));
+  const cycle = M.cycle(sample.puzzle.n, sample.puzzle.blocked, sample.solution);
+  await board.drag([...cycle, cycle[0]]);
+  assert.equal((await board.run()).complete, "");
+  await board.press("#hint");
+  assert.equal(await board.text("#message"), WRONG.en(1));
+  assert.deepEqual(await board.numbers("#l-loop line.seg.bad"), [stray]);
+  assert.deepEqual(await hinted(board), []);
+  await board.tap(stray);
+  assert.equal((await board.run()).complete, "solution");
+});
+
+check("feedback: Check and the question before the solution take the place of a hint on show", async (session) => {
+  const board = await session.open("fixtures.html", { sample: "fx-traced", lang: "en" });
+  await board.sync();
+  const armed = async () => (await board.classes("#hint")).includes("armed");
+  const empty = await board.marks();
+
+  await board.press("#hint");
+  assert.deepEqual([(await hinted(board)).length, await armed()], [2, true]);
+  await board.press("#check");
+  assert.deepEqual([await hinted(board), await armed()], [[], false]);
+  assert.equal(await board.text("#message"), "No segment or × on the board contradicts the solution.");
+
+  // The question: the hint is gone at once, and does not come back with "No".
+  await board.press("#hint");
+  assert.equal((await hinted(board)).length, 2);
+  await board.press("#solution");
+  assert.match(await board.text("#message"), /^Show the solution\?/);
+  assert.deepEqual([await hinted(board), await armed()], [[], false]);
+  assert.equal(await board.count("#l-hint *"), 0);
+  await board.press("#confirm-no");
+  assert.deepEqual([await hinted(board), await armed()], [[], false]);
+  assert.deepEqual(await board.marks(), empty);
+  // The next press of Hint shows the step again; it does not put it on the board.
+  await board.press("#hint");
+  assert.equal((await hinted(board)).length, 2);
+  assert.deepEqual(await board.marks(), empty);
+  assert.equal((await board.run()).hints, 3);
 });
 
 check("feedback: Solution asks first, then shows the loop, stops the timer and flags the run", async (session) => {
