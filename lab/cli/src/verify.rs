@@ -525,6 +525,7 @@ mod tests {
                 rung: 0,
                 tag: "6-easy",
                 label: "6×6 Easy",
+                stream: 0,
             },
             Entry {
                 n: 6,
@@ -532,6 +533,7 @@ mod tests {
                 rung: 1,
                 tag: "6-medium",
                 label: "6×6 Medium",
+                stream: 1,
             },
         ];
         file_of(&VariantId::ALL, &plan)
@@ -546,6 +548,7 @@ mod tests {
             rung: 3,
             tag: "6-expert",
             label: "6×6 Expert",
+            stream: 0,
         }];
         file_of(&[VariantId::Posts, VariantId::Fords], &plan)
     }

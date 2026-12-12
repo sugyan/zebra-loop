@@ -24,6 +24,10 @@ pub struct Entry {
     /// The last part of the sample id.
     pub tag: &'static str,
     pub label: &'static str,
+    /// Tells the boards of the entries apart in the seeds. It belongs to the
+    /// entry, not to its place in the plan, so that an entry keeps its puzzle
+    /// when others are added or the order changes.
+    pub stream: u64,
 }
 
 /// The samples of every variant.
@@ -34,6 +38,7 @@ pub const PLAN: [Entry; 7] = [
         rung: 0,
         tag: "6-tutorial",
         label: "6×6 Tutorial",
+        stream: 0,
     },
     Entry {
         n: 8,
@@ -41,6 +46,7 @@ pub const PLAN: [Entry; 7] = [
         rung: 0,
         tag: "8-easy",
         label: "8×8 Easy",
+        stream: 1,
     },
     Entry {
         n: 8,
@@ -48,6 +54,7 @@ pub const PLAN: [Entry; 7] = [
         rung: 1,
         tag: "8-medium",
         label: "8×8 Medium",
+        stream: 2,
     },
     Entry {
         n: 8,
@@ -55,6 +62,7 @@ pub const PLAN: [Entry; 7] = [
         rung: 2,
         tag: "8-hard",
         label: "8×8 Hard",
+        stream: 3,
     },
     Entry {
         n: 10,
@@ -62,6 +70,7 @@ pub const PLAN: [Entry; 7] = [
         rung: 2,
         tag: "10-hard",
         label: "10×10 Hard",
+        stream: 4,
     },
     Entry {
         n: 8,
@@ -69,6 +78,7 @@ pub const PLAN: [Entry; 7] = [
         rung: 1,
         tag: "8-medium-blocks",
         label: "8×8 Medium, 2 blocks",
+        stream: 5,
     },
     Entry {
         n: 8,
@@ -76,6 +86,7 @@ pub const PLAN: [Entry; 7] = [
         rung: 3,
         tag: "8-expert",
         label: "8×8 Expert",
+        stream: 6,
     },
 ];
 
@@ -191,13 +202,11 @@ struct Candidate {
 /// puzzles of exactly the wanted tier, the median by the number of steps above
 /// the basic rung and then of clues. `None` if no board yields the tier.
 ///
-/// `position` is the entry's place in the plan; it tells the boards of the
-/// entries apart. `taken` lists the solutions of the variant's samples so far:
-/// a board with one of them is passed over, because a solved sample would give
-/// the new one away.
+/// `taken` lists the solutions of the variant's samples so far: a board with
+/// one of them is passed over, because a solved sample would give the new one
+/// away.
 pub fn find(
     variant: VariantId,
-    position: usize,
     entry: &Entry,
     search: &Search,
     taken: &[Vec<bool>],
@@ -208,7 +217,14 @@ pub fn find(
     let mut caps = Scale::Named.caps(variant);
     let mut found: Vec<Candidate> = Vec::new();
     for index in 0..search.boards {
-        let seed = sample_board_seed(search.seed, variant, position, entry.n, entry.holes, index);
+        let seed = sample_board_seed(
+            search.seed,
+            variant,
+            entry.stream,
+            entry.n,
+            entry.holes,
+            index,
+        );
         let lp = board(seed, entry.n, entry.holes)?;
         if taken.contains(&lp.lines) {
             continue;
@@ -273,8 +289,8 @@ pub fn sample_file(
     let mut missing = Vec::new();
     for &variant in variants {
         let mut taken: Vec<Vec<bool>> = Vec::new();
-        for (position, entry) in plan.iter().enumerate() {
-            match find(variant, position, entry, search, &taken) {
+        for entry in plan {
+            match find(variant, entry, search, &taken) {
                 Some(sample) => {
                     taken.push(sample.solution.clone());
                     samples.push(sample);
@@ -331,19 +347,20 @@ mod tests {
         rung: 0,
         tag: "6-easy",
         label: "6×6 Easy",
+        stream: 0,
     };
 
     #[test]
     fn the_samples_of_a_variant_have_different_solutions() {
-        // One board per sample: without separate boards every sample of a size
-        // would be cut from the same one.
+        // One board per sample: without streams of their own all samples of
+        // a size would be cut from the same one.
         let search = Search {
             seed: 3,
             boards: 1,
             attempts: 1,
             candidates: 1,
         };
-        let plan = [EASY, EASY, EASY, EASY];
+        let plan: Vec<Entry> = (0..4).map(|stream| Entry { stream, ..EASY }).collect();
         let (file, missing) = sample_file(&VariantId::ALL, &plan, &search);
         assert!(missing.is_empty(), "{missing:?}");
         assert_eq!(file.samples.len(), 20);
@@ -351,6 +368,45 @@ mod tests {
             for b in &file.samples[..i] {
                 assert_ne!(a.solution, b.solution, "{} and {}", a.id, b.id);
             }
+        }
+        // Entries with one stream draw the same boards, and a board is not
+        // used twice.
+        let (file, missing) = sample_file(&[VariantId::Walls], &[EASY, EASY], &search);
+        assert_eq!((file.samples.len(), missing.len()), (1, 1));
+    }
+
+    #[test]
+    fn an_entry_keeps_its_puzzle_wherever_it_stands_in_the_plan() {
+        let search = Search {
+            seed: 3,
+            boards: 20,
+            attempts: 2,
+            candidates: 2,
+        };
+        let other = Entry {
+            n: 8,
+            tag: "8-easy",
+            label: "8×8 Easy",
+            stream: 1,
+            ..EASY
+        };
+        let (alone, _) = sample_file(&[VariantId::Posts], &[EASY], &search);
+        let (second, _) = sample_file(&[VariantId::Posts], &[other, EASY], &search);
+        assert_eq!(alone.samples.len(), 1);
+        assert_eq!(second.samples.len(), 2);
+        assert_eq!(alone.samples[0], second.samples[1]);
+    }
+
+    #[test]
+    fn the_entries_of_the_plan_have_their_own_ids_and_boards() {
+        for (i, entry) in PLAN.iter().enumerate() {
+            for earlier in &PLAN[..i] {
+                assert_ne!(entry.tag, earlier.tag);
+                assert_ne!(entry.stream, earlier.stream, "{}", entry.tag);
+            }
+            // The open cells of a board with a loop are even in number.
+            assert_eq!((entry.n * entry.n - entry.holes) % 2, 0, "{}", entry.tag);
+            assert!(entry.rung < RUNGS.len());
         }
     }
 
@@ -362,14 +418,14 @@ mod tests {
             attempts: 1,
             candidates: 1,
         };
-        let first = find(VariantId::Walls, 0, &EASY, &search, &[]).expect("a sample");
+        let first = find(VariantId::Walls, &EASY, &search, &[]).expect("a sample");
         assert_eq!(first.meta.board, 0);
         let taken = [first.solution.clone()];
-        let second = find(VariantId::Walls, 0, &EASY, &search, &taken).expect("a sample");
+        let second = find(VariantId::Walls, &EASY, &search, &taken).expect("a sample");
         assert_eq!(second.meta.board, 1);
         assert_ne!(second.solution, first.solution);
         // With both boards taken there is nothing left.
         let taken = [first.solution, second.solution];
-        assert!(find(VariantId::Walls, 0, &EASY, &search, &taken).is_none());
+        assert!(find(VariantId::Walls, &EASY, &search, &taken).is_none());
     }
 }

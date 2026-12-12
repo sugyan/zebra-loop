@@ -26,20 +26,20 @@ pub fn sample_series(variant: VariantId) -> u64 {
         .expect("a known variant") as u64
 }
 
-/// The seed of board number `index` for one sample of a variant: `entry` is
-/// the sample's position in the plan. Every sample draws its own boards, so
+/// The seed of board number `index` for one sample of a variant: `stream`
+/// tells the samples of the plan apart. Every sample draws its own boards, so
 /// that two samples of one size do not end up with the same solution.
 pub fn sample_board_seed(
     master: u64,
     variant: VariantId,
-    entry: usize,
+    stream: u64,
     n: usize,
     holes: usize,
     index: u64,
 ) -> u64 {
     sub_seed(
         board_seed(master, sample_series(variant), n, holes, index),
-        entry as u64,
+        stream,
     )
 }
 
@@ -79,7 +79,7 @@ mod tests {
     #[test]
     fn samples_of_one_size_draw_different_boards() {
         let seeds: Vec<u64> = (0..4)
-            .map(|entry| sample_board_seed(1, VariantId::Posts, entry, 8, 0, 0))
+            .map(|stream| sample_board_seed(1, VariantId::Posts, stream, 8, 0, 0))
             .collect();
         for (i, a) in seeds.iter().enumerate() {
             assert!(!seeds[..i].contains(a));
