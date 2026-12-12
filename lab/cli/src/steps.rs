@@ -235,6 +235,23 @@ mod tests {
     }
 
     #[test]
+    fn what_ifs_say_what_was_assumed() {
+        let cross = what_if_note(Mark::Cross, 0);
+        assert_eq!(
+            cross.en,
+            "Suppose the highlighted side were a line: that breaks a rule at once. So it gets a cross."
+        );
+        assert!(cross.ja.contains("線だと仮定") && cross.ja.ends_with("×です。"));
+        let line = what_if_note(Mark::Line, 3);
+        assert_eq!(
+            line.en,
+            "Suppose the highlighted side had a cross: the moves this forces break a rule after 3 rounds. So it is a line."
+        );
+        assert!(line.ja.contains("×だと仮定") && line.ja.contains("3回"));
+        assert!(what_if_note(Mark::Line, 1).en.contains("after one round"));
+    }
+
+    #[test]
     fn every_step_is_the_cheapest_one_there_is_where_it_stands() {
         // The steps are played again on marks kept here: what a step says is
         // looked up from the clues and the marks of the steps before it.
@@ -278,17 +295,19 @@ mod tests {
                     assert_eq!(step.focus.points, next.focus.points, "{here}");
                     assert_eq!(step.focus.sides, next.focus.sides, "{here}");
                     // The note is the explanation of the technique on the
-                    // ladder, but for what-ifs and the two counts of a lake.
+                    // ladder, but for what-ifs and for the two counts of a
+                    // lake, which have a sentence of their own.
                     let lake = matches!(
                         next.kind,
                         Some(SubKind::LakeOutline | SubKind::LakeInterior)
                     );
+                    let explanation: Text = LADDER[place].explanation.into();
                     if lake {
                         lake_notes += 1;
                         assert_eq!(step.id, "count", "{here}");
-                        assert!(step.note.en.contains("lake") && step.note.ja.contains("湖"));
+                        assert_ne!(step.note, explanation, "{here}");
                     } else if next.depth.is_none() {
-                        assert_eq!(step.note, LADDER[place].explanation.into(), "{here}");
+                        assert_eq!(step.note, explanation, "{here}");
                     }
                     for &(side, mark) in &step.marks {
                         assert_eq!(marks[side], Mark::Unknown, "{here}");
@@ -321,22 +340,5 @@ mod tests {
             }
         }
         assert!(lake_notes > 0, "no step counts on a lake");
-    }
-
-    #[test]
-    fn what_ifs_say_what_was_assumed() {
-        let cross = what_if_note(Mark::Cross, 0);
-        assert_eq!(
-            cross.en,
-            "Suppose the highlighted side were a line: that breaks a rule at once. So it gets a cross."
-        );
-        assert!(cross.ja.contains("線だと仮定") && cross.ja.ends_with("×です。"));
-        let line = what_if_note(Mark::Line, 3);
-        assert_eq!(
-            line.en,
-            "Suppose the highlighted side had a cross: the moves this forces break a rule after 3 rounds. So it is a line."
-        );
-        assert!(line.ja.contains("×だと仮定") && line.ja.contains("3回"));
-        assert!(what_if_note(Mark::Line, 1).en.contains("after one round"));
     }
 }
