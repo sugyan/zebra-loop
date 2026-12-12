@@ -30,9 +30,6 @@ usage:
       still checked. Only a file of the version that lab samples writes is
       checked.
 
-  A value may follow its option after a space or an equals sign. Everything
-  after a lone -- is taken as a file name.
-
   lab study [--seed N] [--sizes LIST] [--holes LIST] [--boards N]
             [--variants LIST] [--scale NAME] [--tiers LIST] [--attempts N]
             [--threads N] [--out FILE]
@@ -49,6 +46,11 @@ usage:
   lab report FILE... [--out FILE]
       Turns the lines of one or more runs of lab study into Markdown tables.
       The runs must not share a board: the lines of two seeds do not mix.
+
+  A value may follow its option after a space or an equals sign. Everything
+  after a lone -- is taken as a file name. The exit status is 2 if a command
+  cannot do its work: for a wrong command line, for a file that cannot be
+  read or written and for a file that is not what the command takes.
 ";
 
 /// Why a command did not run to its end. Both end with status 2.
