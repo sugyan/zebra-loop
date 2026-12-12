@@ -7,7 +7,7 @@
       "rules": {
         "en": [
           "Draw one closed loop that passes through every open cell exactly once, moving up, down, left or right.",
-          "The loop never enters a dark cell and never crosses a wall (thick bar)."
+          "The loop never enters a black cell and never crosses a wall (thick bar)."
         ],
         "ja": [
           "すべての白マスをちょうど1回ずつ通る1つの輪っかを、タテヨコに線を引いて作ります。",
@@ -21,7 +21,7 @@
       "rules": {
         "en": [
           "Draw one closed loop that passes through every open cell exactly once, moving up, down, left or right.",
-          "The loop never enters a dark cell and never crosses a wall (thick bar).",
+          "The loop never enters a black cell and never crosses a wall (thick bar).",
           "A number on a grid point tells how many of the sides meeting at that point the loop crosses."
         ],
         "ja": [
@@ -37,7 +37,7 @@
       "rules": {
         "en": [
           "Draw one closed loop that passes through every open cell exactly once, moving up, down, left or right.",
-          "The loop never enters a dark cell and never crosses a wall (thick bar).",
+          "The loop never enters a black cell and never crosses a wall (thick bar).",
           "A ledge (a bar with teeth) can be crossed only towards its toothed face, or not at all.",
           "The loop runs clockwise: its inside is on the right-hand side of travel."
         ],
@@ -55,7 +55,7 @@
       "rules": {
         "en": [
           "Draw one closed loop that passes through every open cell exactly once, moving up, down, left or right.",
-          "The loop never enters a dark cell and never crosses a wall (thick bar).",
+          "The loop never enters a black cell and never crosses a wall (thick bar).",
           "The loop leaves an arrow cell through the side the arrow points at.",
           "The loop runs clockwise: its inside is on the right-hand side of travel."
         ],
@@ -73,7 +73,7 @@
       "rules": {
         "en": [
           "Draw one closed loop that passes through every open cell exactly once, moving up, down, left or right.",
-          "The loop never enters a dark cell and never crosses a wall (thick bar).",
+          "The loop never enters a black cell and never crosses a wall (thick bar).",
           "A number outside the board tells how many times the loop crosses that grid line."
         ],
         "ja": [
@@ -89,7 +89,7 @@
       "rules": {
         "en": [
           "Draw one closed loop that passes through every open cell exactly once, moving up, down, left or right.",
-          "The loop never enters a dark cell and never crosses a wall (thick bar).",
+          "The loop never enters a black cell and never crosses a wall (thick bar).",
           "A number beside a dashed bar tells how many of the sides under the bar the loop crosses."
         ],
         "ja": [
@@ -105,7 +105,7 @@
       "rules": {
         "en": [
           "Draw one closed loop that passes through every open cell exactly once, moving up, down, left or right.",
-          "The loop never enters a dark cell and never crosses a wall (thick bar).",
+          "The loop never enters a black cell and never crosses a wall (thick bar).",
           "The loop enters each tinted lake once, passes through all of its cells and leaves once."
         ],
         "ja": [
@@ -121,7 +121,7 @@
       "rules": {
         "en": [
           "Draw one closed loop that passes through every open cell exactly once, moving up, down, left or right.",
-          "The loop never enters a dark cell and never crosses a wall (thick bar).",
+          "The loop never enters a black cell and never crosses a wall (thick bar).",
           "A number on a grid point tells how many of the sides meeting at that point the loop crosses.",
           "A ledge (a bar with teeth) can be crossed only towards its toothed face, or not at all.",
           "The loop leaves an arrow cell through the side the arrow points at.",
