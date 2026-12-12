@@ -174,6 +174,22 @@ export function fixtures() {
       ...Array.from({ length: WIDE - 1 }, (_, k) => ({ kind: "line-count", vertical: false, index: k + 1, n: 2 })),
     ]),
 
+    // More lakes than the page has looks for them, each of one cell, which
+    // holds for any loop. The first twelve surround the cell (3,3): four touch
+    // it at a corner, four along a side, four lie one cell further out. The
+    // thirteenth lake is that cell, so only the looks of the last four keep
+    // clear of it; four more lakes fill the corners of the block.
+    (() => {
+      const g8 = new Grid(8);
+      const around = [
+        [2, 2], [2, 4], [4, 2], [4, 4],
+        [2, 3], [4, 3], [3, 2], [3, 4],
+        [1, 3], [5, 3], [3, 1], [3, 5],
+      ];
+      const cells = [...around, [3, 3], [2, 1], [2, 5], [4, 1], [4, 5]];
+      return sample("fx-lakes", "fx-counting", snake(8), cells.map(([r, c]) => ({ kind: "lake", cells: [g8.cell(r, c)] })));
+    })(),
+
     // Optional fields left out: no label, no steps, no meta, no clue list.
     (() => {
       const { n, blocked, lines } = fromAscii(COMB);

@@ -432,6 +432,29 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
             <rect width="8" height="8" fill="#fbe6d6"/>
             <path d="M-2 6L2 10M0 0L8 8M6 -2L10 2" stroke="#edc7aa" stroke-width="1.3"/>
           </pattern>
+          <pattern id="lake-6" width="8" height="8" patternUnits="userSpaceOnUse">
+            <rect width="8" height="8" fill="#fbdfe9"/>
+          </pattern>
+          <pattern id="lake-7" width="8" height="8" patternUnits="userSpaceOnUse">
+            <rect width="8" height="8" fill="#d6efee"/>
+            <path d="M0 4H8M4 0V8" stroke="#a9d7d4" stroke-width="1.2"/>
+          </pattern>
+          <pattern id="lake-8" width="10" height="10" patternUnits="userSpaceOnUse">
+            <rect width="10" height="10" fill="#eaf1cc"/>
+            <circle cx="5" cy="5" r="2.4" fill="none" stroke="#c2cf88" stroke-width="1.2"/>
+          </pattern>
+          <pattern id="lake-9" width="8" height="8" patternUnits="userSpaceOnUse">
+            <rect width="8" height="8" fill="#e1e3f9"/>
+            <path d="M0 6L2 2L4 6L6 2L8 6" fill="none" stroke="#bcc1ee" stroke-width="1.2"/>
+          </pattern>
+          <pattern id="lake-10" width="8" height="8" patternUnits="userSpaceOnUse">
+            <rect width="8" height="8" fill="#f0e6da"/>
+            <path d="M0 2H8M0 6H8M2 2V6M6 6V10M6 -2V2" stroke="#d8c6ae" stroke-width="1.2"/>
+          </pattern>
+          <pattern id="lake-11" width="8" height="8" patternUnits="userSpaceOnUse">
+            <rect width="8" height="8" fill="#fbe1dd"/>
+            <path d="M4 2V6M2 4H6" stroke="#e8b0a8" stroke-width="1.3"/>
+          </pattern>
         </defs>
       </svg>
     </div>
@@ -1099,15 +1122,24 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     });
     p.hasFlow = p.oneWays.length + p.arrows.length > 0;
 
-    // Neighbouring lakes get different tints.
-    p.lakes.forEach((lake, k) => {
-      const taken = new Set();
-      for (const other of p.lakes.slice(0, k)) {
-        if (lake.outline.some((s) => other.member[g.sideA[s]] || other.member[g.sideB[s]])) taken.add(other.style);
+    // Every lake gets a look of its own while there are looks left. After
+    // that a lake takes the look whose nearest lake of the same look is the
+    // farthest away, so that lakes which touch or lie close look different.
+    // The distance of two lakes is the smallest number of king's moves
+    // between their cells: 1 where they touch, be it at a corner.
+    const apart = (a, b) => {
+      let least = Infinity;
+      for (const x of a.cells) {
+        for (const y of b.cells) {
+          least = Math.min(least, Math.max(Math.abs(g.cellR(x) - g.cellR(y)), Math.abs(g.cellC(x) - g.cellC(y))));
+        }
       }
-      let style = k % LAKE_LINES.length;
-      for (let tries = 0; tries < LAKE_LINES.length && taken.has(style); tries++) style = (style + 1) % LAKE_LINES.length;
-      lake.style = style;
+      return least;
+    };
+    p.lakes.forEach((lake, k) => {
+      const nearest = LAKE_LINES.map(() => Infinity);
+      for (const other of p.lakes.slice(0, k)) nearest[other.style] = Math.min(nearest[other.style], apart(lake, other));
+      lake.style = nearest.indexOf(Math.max(...nearest));
     });
     return p;
   }
@@ -1579,7 +1611,12 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   // markup of every layer; the board on the page is one user of it.
   // ------------------------------------------------------------------------
 
-  const LAKE_LINES = ["#6ea3d2", "#bfa244", "#62aa7b", "#a386c5", "#8d96a4", "#d58a5e"];
+  // The colour of a lake's outline, per look. A look is a tint with a pattern
+  // (the <pattern> lake-<k> of the board) and this outline.
+  const LAKE_LINES = [
+    "#6ea3d2", "#bfa244", "#62aa7b", "#a386c5", "#8d96a4", "#d58a5e",
+    "#d27f9f", "#4fa7a4", "#98aa4c", "#7d85cf", "#ad8d68", "#d5796c",
+  ];
 
   // The layers of a board, bottom to top.
   const LAYERS = ["bg", "grid", "blocked", "lakes", "hint", "points", "bars", "frame", "x", "loop", "arrows", "labels"];

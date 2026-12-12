@@ -105,8 +105,10 @@ On the board:
   line under the board says how to read them (「2/4 ＝ 4回のうち、いま2回」 /
   "2/4 = two of four crossings drawn");
 - a **count** is a dashed bar over its sides with the number beside it;
-- a **lake** is a tinted group of cells with an inset outline; lakes differ in
-  pattern as well as in colour;
+- a **lake** is a tinted group of cells with an inset outline. Every lake of a
+  board has a look of its own, a tint with a pattern, as long as the twelve
+  looks last; a board with more lakes uses a look again where the nearest lake
+  of that look is farthest away;
 - arrows round the frame show that the loop runs clockwise whenever there is a
   one-way side or an arrow; such a board has a wider margin round its frame, and
   the arrows stand in the middle of it, clear of the frame and of the edge.

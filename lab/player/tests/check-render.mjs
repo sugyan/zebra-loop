@@ -502,11 +502,8 @@ check("render: an arrow is a given piece of the loop from its cell to the next, 
   }
 });
 
-check("render: neighbouring lakes get different tints, each with an inset outline", async (session) => {
-  const board = await session.open("demo.html", { sample: "demo-lakes-10" });
-  await board.sync();
-  const sample = byId(session.env.demo, "demo-lakes-10");
-  const g = board.grid;
+/** What the page shows for the lakes of a sample: per lake its fill and outline, and the patterns there are. */
+async function lakeLooks(board, sample) {
   const lakes = sample.puzzle.clues.flatMap((clue, i) => (clue.kind === "lake" ? [{ clue: i, cells: clue.cells }] : []));
   const seen = await board.page.evaluate(() => ({
     fills: [...document.querySelectorAll('#l-bg rect[fill^="url(#lake-"]')].map((node) => node.getAttribute("fill")),
@@ -515,52 +512,110 @@ check("render: neighbouring lakes get different tints, each with an inset outlin
       const r = path.getBoundingClientRect();
       return {
         clue: Number(node.dataset.clue),
+        stroke: getComputedStyle(path).stroke,
         width: parseFloat(getComputedStyle(path).strokeWidth),
         box: { left: r.left, top: r.top, right: r.right, bottom: r.bottom },
       };
     }),
-    patterns: document.querySelectorAll('#board pattern[id^="lake-"]').length,
+    patterns: [...document.querySelectorAll('#board pattern[id^="lake-"]')].map((node) => ({
+      id: node.id,
+      tint: node.querySelector("rect").getAttribute("fill"),
+      drawing: node.innerHTML.replace(/\s+/g, " ").trim(),
+    })),
   }));
-
-  // One tint per lake.
+  // One fill per lake, on each of its cells.
   let at = 0;
   for (const lake of lakes) {
     const own = seen.fills.slice(at, at + lake.cells.length);
     at += lake.cells.length;
     assert.equal(new Set(own).size, 1, `lake ${lake.clue} has cells of different tints`);
     lake.fill = own[0];
-    assert.match(lake.fill, /^url\(#lake-\d\)$/);
+    assert.match(lake.fill, /^url\(#lake-\d+\)$/);
+    assert.ok(seen.patterns.some((pattern) => lake.fill === `url(#${pattern.id})`), `lake ${lake.clue} is filled with a pattern that is not there`);
+    lake.outline = seen.outlines.find((outline) => outline.clue === lake.clue);
   }
   assert.equal(at, seen.fills.length);
-  assert.ok(new Set(lakes.map((lake) => lake.fill)).size >= Math.min(lakes.length, 4), "too few different tints");
-  assert.ok(seen.patterns >= new Set(lakes.map((lake) => lake.fill)).size);
+  return { lakes, patterns: seen.patterns };
+}
 
-  // Lakes that share a side differ.
-  const owner = new Map();
-  lakes.forEach((lake, k) => lake.cells.forEach((cell) => owner.set(cell, k)));
-  for (let s = 0; s < g.nSides; s++) {
-    const [a, b] = g.sideCells(s).map((cell) => owner.get(cell));
-    if (a !== undefined && b !== undefined && a !== b) {
-      assert.notEqual(lakes[a].fill, lakes[b].fill, `the lakes of clues ${lakes[a].clue} and ${lakes[b].clue} touch and look the same`);
+/** The smallest number of king's moves between the cells of two lakes: 1 where they touch. */
+function lakesApart(g, a, b) {
+  let least = Infinity;
+  for (const x of a.cells) {
+    for (const y of b.cells) {
+      const [[xr, xc], [yr, yc]] = [g.cellRC(x), g.cellRC(y)];
+      least = Math.min(least, Math.max(Math.abs(xr - yr), Math.abs(xc - yc)));
     }
   }
+  return least;
+}
+
+check("render: every lake of a board has a look of its own, with an inset outline", async (session) => {
+  const board = await session.open("demo.html", { sample: "demo-lakes-10" });
+  await board.sync();
+  const g = board.grid;
+  const { lakes, patterns } = await lakeLooks(board, byId(session.env.demo, "demo-lakes-10"));
+
+  // No two patterns are the same drawing, and there are enough for the nine
+  // lakes of the largest boards that `lab samples` writes.
+  assert.ok(patterns.length >= 9, `${patterns.length} patterns`);
+  assert.equal(new Set(patterns.map((pattern) => pattern.drawing)).size, patterns.length, "two patterns are the same drawing");
+  // A look is a tint with a pattern: where two share a tint, the pattern differs anyway.
+  const plain = patterns.filter((pattern) => !/<(path|circle)/.test(pattern.drawing));
+  assert.equal(new Set(plain.map((pattern) => pattern.tint)).size, plain.length, "two plain tints are the same");
+
+  // Seven lakes, seven looks: fill and outline.
+  assert.equal(lakes.length, 7);
+  assert.equal(new Set(lakes.map((lake) => lake.fill)).size, lakes.length, "two lakes of the board look the same");
+  assert.equal(new Set(lakes.map((lake) => lake.outline.stroke)).size, lakes.length, "two lakes of the board have the same outline");
 
   // The outline is thin and runs inside the lake's cells.
   for (const lake of lakes) {
-    const outline = seen.outlines.find((o) => o.clue === lake.clue);
-    assert.ok(outline.width <= 2.5, `lake ${lake.clue}: outline ${outline.width} px`);
+    assert.ok(lake.outline.width <= 2.5, `lake ${lake.clue}: outline ${lake.outline.width} px`);
     const rows = lake.cells.map((cell) => g.cellRC(cell)[0]);
     const cols = lake.cells.map((cell) => g.cellRC(cell)[1]);
     const { left, top, cell } = board.view;
     const inset = 1.5;
     assert.ok(
-      outline.box.left >= left + Math.min(...cols) * cell + inset &&
-        outline.box.top >= top + Math.min(...rows) * cell + inset &&
-        outline.box.right <= left + (Math.max(...cols) + 1) * cell - inset &&
-        outline.box.bottom <= top + (Math.max(...rows) + 1) * cell - inset,
+      lake.outline.box.left >= left + Math.min(...cols) * cell + inset &&
+        lake.outline.box.top >= top + Math.min(...rows) * cell + inset &&
+        lake.outline.box.right <= left + (Math.max(...cols) + 1) * cell - inset &&
+        lake.outline.box.bottom <= top + (Math.max(...rows) + 1) * cell - inset,
       `lake ${lake.clue}: the outline is not inset`,
     );
   }
+  await board.shot("lakes-demo-10");
+
+  // The other boards with lakes: a look each as well.
+  for (const sample of session.env.demo.samples) {
+    if (sample.id === "demo-lakes-10" || !sample.puzzle.clues.some((clue) => clue.kind === "lake")) continue;
+    await board.choose(sample.id);
+    const other = await lakeLooks(board, sample);
+    assert.equal(new Set(other.lakes.map((lake) => lake.fill)).size, other.lakes.length, `${sample.id}: two lakes look the same`);
+  }
+});
+
+check("render: with more lakes than looks, lakes that touch never look the same", async (session) => {
+  const board = await session.open("fixtures.html", { device: "phone", sample: "fx-lakes" });
+  await board.sync();
+  const g = board.grid;
+  const { lakes, patterns } = await lakeLooks(board, byId(session.env.fixtures, "fx-lakes"));
+  assert.ok(lakes.length > patterns.length, `${lakes.length} lakes for ${patterns.length} patterns`);
+  // Every look is in use before one is used twice.
+  assert.equal(new Set(lakes.map((lake) => lake.fill)).size, patterns.length);
+  assert.equal(new Set(lakes.slice(0, patterns.length).map((lake) => lake.fill)).size, patterns.length);
+  // The same look twice: never on lakes that touch, be it at a corner.
+  let shared = 0;
+  for (const a of lakes) {
+    for (const b of lakes) {
+      if (a.clue >= b.clue || a.fill !== b.fill) continue;
+      shared++;
+      assert.equal(a.outline.stroke, b.outline.stroke);
+      assert.ok(lakesApart(g, a, b) >= 2, `the lakes of clues ${a.clue} and ${b.clue} touch and look the same`);
+    }
+  }
+  assert.ok(shared >= lakes.length - patterns.length);
+  await board.shot("phone-lakes-many");
 });
 
 check("layout: the header wraps on a phone and cuts no name", async (session) => {
