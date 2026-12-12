@@ -23,7 +23,7 @@
   --done: #a9b0bc;
   --hint: #f2a007;
   --x: #4a5361;
-  --x-auto: #b3bac5;
+  --x-auto: #858d9b;
   --count: #7440a8;
   --inside: #0e8f83;
   --outside: #5f6b7a;
@@ -1983,7 +1983,8 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
         }
       }
 
-      // x marks: the user's, and lighter automatic ones.
+      // x marks: the user's, and lighter automatic ones. Each lies on a light
+      // casing, which keeps it clear of tints, outlines and bars under it.
       const a = l.xR;
       const xW = clamp(cs * 0.045, 1.4, 2.4);
       let x = "";
@@ -1994,7 +1995,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
         const my = sideMidY(s);
         const path = `M${q(mx - a)} ${q(my - a)}L${q(mx + a)} ${q(my + a)}M${q(mx - a)} ${q(my + a)}L${q(mx + a)} ${q(my - a)}`;
         const flagged = user && play.flagged.has(s);
-        if (user) x += `<path class="x-case" stroke-width="${q(xW + 2.4)}" d="${path}"/>`;
+        x += `<path class="x-case" stroke-width="${q(xW + 2.4)}" d="${path}"/>`;
         x += `<path class="x${user ? "" : " auto"}${flagged ? " bad" : ""}" data-side="${s}" stroke-width="${q(xW)}" d="${path}"/>`;
         if (flagged) x += `<circle class="x-ring" cx="${q(mx)}" cy="${q(my)}" r="${q(a * 2.1)}" stroke-width="1.5"/>`;
       }

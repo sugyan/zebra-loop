@@ -62,6 +62,77 @@ check("assists: automatic x marks surround a cell with two segments and are neve
   assert.equal(await board.count("#l-x path.x"), 0);
 });
 
+/** The contrast ratio of two colours given as "rgb(r, g, b)" or "#rrggbb". */
+function contrast(a, b) {
+  const luminance = (colour) => {
+    const parts = colour.startsWith("#") ? colour.match(/[0-9a-f]{2}/gi).map((part) => parseInt(part, 16)) : colour.match(/\d+/g).map(Number);
+    const [r, g, bl] = parts.map((part) => {
+      const c = part / 255;
+      return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+  };
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+check("assists: an automatic x stays clear on tinted cells, outlines and ledges", async (session) => {
+  const board = await session.open("demo.html", { device: "phone", sample: "demo-mixed-10" });
+  const sample = demo(session, "demo-mixed-10");
+  const { n, blocked, clues } = sample.puzzle;
+  await board.sync();
+  const g = board.grid;
+  const cycle = M.cycle(n, blocked, sample.solution);
+  await board.drag(cycle.slice(0, Math.round(cycle.length * 0.7)));
+
+  const seen = await board.page.evaluate(() => {
+    const marks = [...document.querySelectorAll("#l-x path.x.auto")].map((node) => {
+      const under = node.previousElementSibling;
+      return {
+        side: Number(node.dataset.side),
+        stroke: getComputedStyle(node).stroke,
+        width: parseFloat(getComputedStyle(node).strokeWidth),
+        halo: under && under.getAttribute("class") === "x-case" && under.getAttribute("d") === node.getAttribute("d") ? getComputedStyle(under) : null,
+      };
+    });
+    return {
+      marks: marks.map((mark) => ({
+        ...mark,
+        halo: mark.halo && { stroke: mark.halo.stroke, width: parseFloat(mark.halo.strokeWidth), opacity: Number(mark.halo.strokeOpacity) },
+      })),
+      tints: [...document.querySelectorAll('#board pattern[id^="lake-"] rect:first-child')].map((node) => node.getAttribute("fill")),
+    };
+  });
+  assert.ok(seen.marks.length >= 20, `only ${seen.marks.length} automatic marks to look at`);
+
+  // Some of them lie where they used to drown: on the shore of a lake and on a ledge.
+  const lakeCell = new Set(clues.flatMap((clue) => (clue.kind === "lake" ? clue.cells : [])));
+  const ledges = new Set(clues.flatMap((clue) => (clue.kind === "one-way" ? [clue.side] : [])));
+  const sides = seen.marks.map((mark) => mark.side);
+  assert.ok(sides.some((side) => g.sideCells(side).some((cell) => lakeCell.has(cell))), "no automatic mark at a lake");
+  assert.ok(sides.some((side) => ledges.has(side)), "no automatic mark on a ledge");
+
+  for (const mark of seen.marks) {
+    const what = `the automatic x on side ${mark.side}`;
+    // A white halo, wider than the mark by a pixel or more on each side.
+    assert.ok(mark.halo, `${what} has no halo`);
+    assert.equal(mark.halo.stroke, "rgb(255, 255, 255)", what);
+    assert.ok(mark.halo.opacity >= 0.85 && mark.halo.width >= mark.width + 2, `${what}: halo of ${mark.halo.width} px round ${mark.width} px`);
+    // Dark enough for white and for every tint of a lake.
+    assert.ok(contrast(mark.stroke, "#ffffff") >= 3, `${what}: ${contrast(mark.stroke, "#ffffff").toFixed(2)} to 1 against white`);
+    for (const tint of seen.tints) {
+      assert.ok(contrast(mark.stroke, tint) >= 2.5, `${what}: ${contrast(mark.stroke, tint).toFixed(2)} to 1 against the tint ${tint}`);
+    }
+  }
+  await board.shot("phone-auto-x-on-tints");
+
+  // A mark of the player's is still the darker one.
+  const auto = seen.marks[0];
+  await board.tap(auto.side);
+  const own = await board.page.$eval(`#l-x path.x:not(.auto)[data-side="${auto.side}"]`, (node) => getComputedStyle(node).stroke);
+  assert.ok(contrast(own, "#ffffff") >= contrast(auto.stroke, "#ffffff") + 2, `own ${own}, automatic ${auto.stroke}`);
+});
+
 check("assists: flow chevrons appear where the direction of travel is known", async (session) => {
   const board = await session.open("fixtures.html", { sample: "fx-one-way" });
   await board.sync();
@@ -426,12 +497,8 @@ check("assists: the hollow marker is dark, and markers lie under the walls", asy
 
   // A white dot with a ring that stands out from the white of the board (4.5 to 1 or more).
   assert.equal(seen.fill, "rgb(255, 255, 255)");
-  const [r, gr, b] = seen.stroke.match(/\d+/g).map((part) => {
-    const c = Number(part) / 255;
-    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  });
-  const contrast = 1.05 / (0.2126 * r + 0.7152 * gr + 0.0722 * b + 0.05);
-  assert.ok(contrast >= 4.5, `the ring of the hollow marker has a contrast of ${contrast.toFixed(2)} to 1 against white`);
+  const ratio = contrast(seen.stroke, "#ffffff");
+  assert.ok(ratio >= 4.5, `the ring of the hollow marker has a contrast of ${ratio.toFixed(2)} to 1 against white`);
   assert.ok(seen.strokeWidth >= 1.4, `the ring is ${seen.strokeWidth} px thick`);
   await board.shot("assist-points-under-wall");
 });
