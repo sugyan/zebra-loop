@@ -37,7 +37,7 @@ one language only, and a sample may name a variant that is not declared (it then
 has no rule text). A rule or tip without text is left out, a rule with a
 condition the page does not know is always shown, and both are listed at the
 bottom of the page as well. A stored solution that does not satisfy its own
-puzzle is pointed out in the small print next to the sample's id.
+puzzle is pointed out in red under the controls.
 
 ## Playing
 
@@ -123,6 +123,10 @@ the board and never look at the solution:
 - **Points** (off): shows those labels, a filled dot for inside and a ring for
   outside. Points on the frame are always outside and stay unmarked.
 
+The id of the sample and its `meta` are lab data: they sit at the bottom of the
+page in a folded block, 「この問題のデータ（開発用）」 or "About this puzzle (lab
+data)".
+
 A language chosen with the switch, the assists and the variant whose rules are
 folded away are remembered in `localStorage` (key `loop-player:prefs`) where the
 browser allows it.
@@ -201,7 +205,7 @@ The page reads version 2, shown here, and version 1 (below). Ids follow
           "focus": { "cells": [9], "points": [], "sides": [] }   // optional: what the step looks at
         }
       ],
-      "meta": { "tier": "local", "board": 1 }   // free-form, shown as small print
+      "meta": { "tier": "local", "board": 1 }   // free-form, shown with the lab data
     }
   ]
 }

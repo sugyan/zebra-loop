@@ -550,6 +550,44 @@ check("selectors: the label of a puzzle follows the page language", async (sessi
   assert.deepEqual(await listed(loose), fallbacks);
 });
 
+for (const device of ["phone", "desktop"]) {
+  check(`small print (${device}): the lab data of a puzzle is folded away behind a labelled summary`, async (session) => {
+    const board = await session.open("demo.html", { device, sample: "demo-walls-6" });
+    const page = board.page;
+    const summary = page.locator("#data summary");
+    const line = page.locator("#meta");
+
+    // Folded: the label shows, the line with id, tier and seed does not.
+    assert.equal(await page.locator("#data").evaluate((node) => node.tagName), "DETAILS");
+    assert.equal(await page.locator("#data").evaluate((node) => node.open), false);
+    assert.equal((await summary.textContent()).trim(), "この問題のデータ（開発用）");
+    assert.ok(await summary.isVisible());
+    assert.equal(await line.isVisible(), false, "the lab data shows without being asked for");
+    const visible = await page.evaluate(() => document.getElementById("app").innerText);
+    assert.ok(!/tier|seed|demo-walls-6/.test(visible), "lab data is among the visible text of the page");
+    await board.shot(`data-folded-${device}`);
+
+    // Unfolded: the same line as before, below its label and inside the screen.
+    await board.press("#data summary");
+    assert.ok(await line.isVisible());
+    assert.equal((await line.textContent()).trim(), "demo-walls-6 · tier: demo · seed: 11");
+    const [label, text] = [await summary.boundingBox(), await line.boundingBox()];
+    assert.ok(text.y >= label.y + label.height - 1, "the line is not below its label");
+    assert.ok(text.x >= 0 && text.x + text.width <= page.viewportSize().width, "the line leaves the screen");
+    assert.ok(label.height >= 24, `the summary is ${label.height} px high`);
+    await board.shot(`data-open-${device}`);
+
+    // It follows the puzzle and the language, and stays as the reader left it.
+    await board.choose("demo-walls-10");
+    assert.ok((await line.textContent()).startsWith("demo-walls-10"));
+    assert.ok(await line.isVisible());
+    await board.press('#lang button[data-lang="en"]');
+    assert.equal((await summary.textContent()).trim(), "About this puzzle (lab data)");
+    await board.press("#data summary");
+    assert.equal(await line.isVisible(), false);
+  });
+}
+
 check("preferences: toggles, language and the folded rules are remembered", async (session) => {
   const board = await session.open("demo.html", { device: "phone", sample: "demo-one-way-6" });
   const page = board.page;

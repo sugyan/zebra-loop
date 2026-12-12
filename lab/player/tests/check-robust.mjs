@@ -212,12 +212,17 @@ check("robust: a stored solution that breaks the rules is pointed out", async (s
     ],
   };
   const board = await session.open(builtPage(env, "faulty.html", doc), { lang: "en" });
-  const warning = () => board.page.locator("#meta .warn");
+  // The warning is in the open, not in the folded lab data.
+  const warning = () => board.page.locator("#fault");
+  assert.ok(await warning().isVisible());
+  assert.equal(await board.page.locator("#data").evaluate((node) => node.open), false);
   assert.equal(await warning().textContent(), `Warning: the stored solution of this sample does not satisfy the rules (side ${crossed} crosses a wall)`);
+  assert.equal(await warning().evaluate((node) => getComputedStyle(node).color), "rgb(215, 48, 31)");
   await board.choose("no-loop");
   assert.match(await warning().textContent(), /Warning: .*\(cell 0 has 0 crossed sides\)/);
   await board.choose("fine");
-  assert.equal(await warning().count(), 0);
+  assert.ok(await warning().isHidden());
+  assert.equal(await warning().textContent(), "");
 
   // Such a sample still shows what it has.
   await board.choose("wall-on-loop");
