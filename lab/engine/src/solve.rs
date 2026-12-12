@@ -241,11 +241,22 @@ fn unknown_sides_of(state: &State, cell: usize) -> impl Iterator<Item = SideId> 
 /// Finds one solution of `puzzle` with a randomised search, or `None` if the
 /// puzzle has no solution.
 ///
-/// The search is the one of [`solve`], except that it branches on a random
-/// `Unknown` side of a random cell among those with the fewest `Unknown` sides
-/// and tries the two marks in random order. It restarts with fresh random
-/// choices whenever an attempt exceeds its node budget; the budgets follow the
-/// Luby sequence, so an unsatisfiable puzzle is eventually searched to the end.
+/// The search propagates every node as [`solve`] does and never probes. It
+/// branches on a random `Unknown` side of a random cell among those with the
+/// fewest `Unknown` sides and tries the two marks in random order. It restarts
+/// with fresh random choices whenever an attempt exceeds its node budget; the
+/// budgets follow the Luby sequence.
+///
+/// Random choices are a poor way to find out that there is no solution: they
+/// take thousands of times as many nodes as the fixed order of [`solve`], or
+/// more. So the search of [`solve`] takes turns with the random attempts. A
+/// turn has a budget of propagations (a random attempt makes one per node)
+/// that doubles from turn to turn, and it waits until the random attempts
+/// have made as many. If a turn gets through the whole puzzle without a
+/// solution, the answer is `None`. If it comes upon a solution, there is no
+/// further turn; that solution is not returned, so the result is always one
+/// of a random attempt. A turn may well run out of budget on a puzzle that
+/// has solutions; the random attempts go on and find one.
 ///
 /// The result depends only on the puzzle and on the state of `rng`. It is a
 /// way to obtain varied solved boards from clue-free puzzles, not a uniform
@@ -263,13 +274,29 @@ pub fn solve_random(puzzle: &Puzzle, rng: &mut Rng64) -> Option<Loop> {
     }
     let root = state.checkpoint();
     let unit = 4 * state.n_open() as u64 + 16;
+    // The nodes the random attempts were allowed so far, and the budget of the
+    // next turn of the search of `solve`; `None` once that search has come
+    // upon a solution.
+    let mut spent = 0u64;
+    let mut turn = Some(unit);
     for attempt in 1u64.. {
-        let mut budget = unit.saturating_mul(luby(attempt));
+        if let Some(nodes) = turn.filter(|&nodes| spent >= nodes) {
+            let mut budget = nodes;
+            turn = match ordered_search(&mut state, &mut 0, &mut budget) {
+                Walk::Found(_) => None,
+                Walk::Exhausted => return None,
+                Walk::Cut => Some(nodes.saturating_mul(2)),
+            };
+            state.rollback(root);
+        }
+        let allowed = unit.saturating_mul(luby(attempt));
+        let mut budget = allowed;
         match random_search(&mut state, rng, &mut budget) {
             Walk::Found(lp) => return Some(lp),
             Walk::Exhausted => return None,
             Walk::Cut => state.rollback(root),
         }
+        spent = spent.saturating_add(allowed);
     }
     unreachable!("the attempt counter does not run out")
 }
@@ -294,6 +321,45 @@ enum Walk {
     Exhausted,
     /// The node budget ran out.
     Cut,
+}
+
+/// The search of [`solve`] for a first solution, probing included, with a
+/// budget of propagations: a node costs one, and a probe one for either mark
+/// of every `Unknown` side, which is what a probe that derives nothing takes.
+/// `barren` counts the dead ends so far.
+fn ordered_search(state: &mut State, barren: &mut u32, budget: &mut u64) -> Walk {
+    if *budget == 0 {
+        return Walk::Cut;
+    }
+    *budget -= 1;
+    let mut alive = propagate(state, Rules::ALL).is_ok();
+    if alive && *barren >= PATIENCE {
+        *budget = budget.saturating_sub(2 * state.n_unknown() as u64);
+        alive = probe(state).is_ok();
+    }
+    if !alive {
+        *barren = barren.saturating_add(1);
+        return Walk::Exhausted;
+    }
+    let Some(side) = branch_side(state) else {
+        return match state.to_loop() {
+            Some(lp) => Walk::Found(lp),
+            None => {
+                *barren = barren.saturating_add(1);
+                Walk::Exhausted
+            }
+        };
+    };
+    for mark in [Mark::Line, Mark::Cross] {
+        let checkpoint = state.checkpoint();
+        state.set(side, mark);
+        let walk = ordered_search(state, barren, budget);
+        if !matches!(walk, Walk::Exhausted) {
+            return walk;
+        }
+        state.rollback(checkpoint);
+    }
+    Walk::Exhausted
 }
 
 fn random_search(state: &mut State, rng: &mut Rng64, budget: &mut u64) -> Walk {
@@ -553,6 +619,130 @@ mod tests {
         assert_eq!(two.loops, all.loops[..2]);
         assert!(two.nodes < all.nodes);
         assert!(!is_unique(&puzzle));
+    }
+
+    /// The open board of size `n` with these cells blocked.
+    fn board_without(n: usize, cells: &[usize]) -> Puzzle {
+        let mut puzzle = Puzzle::new(n, vec![false; n * n]);
+        for &cell in cells {
+            puzzle.blocked[cell] = true;
+        }
+        puzzle
+    }
+
+    /// Two 14x14 boards without a loop that are not settled before the
+    /// search. The search of `solve` gets through the first in 17 nodes and
+    /// through the second in 633, thanks to probing: without it, it was still
+    /// busy after 20 seconds.
+    fn boards_without_loops() -> [Puzzle; 2] {
+        [
+            board_without(14, &[29, 35, 37, 48, 49, 51, 83, 167]),
+            board_without(14, &[17, 78, 124, 129, 132, 143, 147, 150, 155, 188]),
+        ]
+    }
+
+    /// A 12x12 board with 240 090 031 960 loops on which the search of
+    /// `solve` goes wrong within its first seven choices and does not find
+    /// that out: it was still without a solution after nine minutes.
+    fn a_board_that_misleads_the_fixed_order() -> Puzzle {
+        board_without(12, &[13, 18, 40, 41, 54, 79, 116, 137])
+    }
+
+    /// The random attempts on their own: the loop they find, and how many
+    /// attempts it took.
+    fn attempts_alone(puzzle: &Puzzle, rng: &mut Rng64) -> (Loop, u64) {
+        let mut state = State::new(puzzle);
+        propagate(&mut state, Rules::ALL).expect("the puzzle has solutions");
+        let root = state.checkpoint();
+        let unit = 4 * state.n_open() as u64 + 16;
+        for attempt in 1u64.. {
+            let mut budget = unit * luby(attempt);
+            if let Walk::Found(lp) = random_search(&mut state, rng, &mut budget) {
+                return (lp, attempt);
+            }
+            state.rollback(root);
+        }
+        unreachable!("the attempt counter does not run out")
+    }
+
+    #[test]
+    fn random_search_notices_a_board_without_loops() {
+        // Random choices alone were given up after 20 seconds on either
+        // board, with any seed that was tried.
+        let [quick, probed] = boards_without_loops();
+        for puzzle in [&quick, &probed] {
+            let found = solve(puzzle, usize::MAX);
+            assert!(found.loops.is_empty());
+            assert!(found.nodes > 1);
+            for seed in 0..5 {
+                assert_eq!(solve_random(puzzle, &mut Rng64::new(seed)), None);
+            }
+        }
+        assert!(solve(&probed, usize::MAX).nodes > u64::from(PATIENCE));
+    }
+
+    #[test]
+    fn the_turns_of_the_fixed_order_leave_the_random_attempts_alone() {
+        // On the last board the turns run out of budget every time.
+        let misleading = a_board_that_misleads_the_fixed_order();
+        let mut state = State::new(&misleading);
+        let walk = ordered_search(&mut state, &mut 0, &mut 50_000);
+        assert!(matches!(walk, Walk::Cut));
+        let boards = [
+            Puzzle::new(6, vec![false; 36]),
+            wall_line(8, &[3, 4]),
+            Puzzle::new(16, vec![false; 256]),
+            misleading,
+        ];
+        let mut with_turns = 0;
+        for puzzle in &boards {
+            for seed in 0..10 {
+                let (mut rng, mut twin) = (Rng64::new(seed), Rng64::new(seed));
+                let lp = solve_random(puzzle, &mut rng).expect("the board has loops");
+                assert!(lp.satisfies_all(puzzle));
+                let (alone, attempts) = attempts_alone(puzzle, &mut twin);
+                assert_eq!(lp, alone);
+                assert_eq!(rng.next_u64(), twin.next_u64());
+                // A turn comes before every attempt but the first.
+                with_turns += usize::from(attempts > 1);
+            }
+        }
+        assert!(with_turns >= 5, "only {with_turns} searches had a turn");
+    }
+
+    #[test]
+    fn a_turn_of_the_fixed_order_is_the_search_of_solve() {
+        // With all the budget it can use, a turn ends where `solve` finds its
+        // first solution, or where `solve` ends without one. The line count
+        // makes the search probe before its first solution.
+        let mut counted = Puzzle::new(8, vec![false; 64]);
+        counted.clues.push(Clue::LineCount {
+            vertical: true,
+            index: 4,
+            n: 2,
+        });
+        let [quick, probed] = boards_without_loops();
+        let puzzles = [
+            Puzzle::new(4, vec![false; 16]),
+            Puzzle::new(6, vec![false; 36]),
+            wall_line(8, &[3, 4]),
+            counted,
+            quick,
+            probed,
+        ];
+        let mut probing = 0;
+        for puzzle in &puzzles {
+            let expected = solve(puzzle, 1);
+            probing += usize::from(expected.nodes > u64::from(PATIENCE));
+            let mut state = State::new(puzzle);
+            let mut budget = u64::MAX;
+            match ordered_search(&mut state, &mut 0, &mut budget) {
+                Walk::Found(lp) => assert_eq!(expected.loops, [lp]),
+                Walk::Exhausted => assert!(expected.loops.is_empty()),
+                Walk::Cut => panic!("the budget does not run out"),
+            }
+        }
+        assert_eq!(probing, 2);
     }
 
     #[test]

@@ -84,8 +84,10 @@ included.
 at every node; a leaf counts if `Loop::new` and `Loop::satisfies_all` accept it. It
 branches on the lowest `Unknown` side of the lowest cell with the fewest `Unknown`
 sides, `Line` first, so results and node counts are reproducible. `is_unique` asks
-for two solutions. `solve_random` makes the same search with random choices and
-restarts; it is a source of varied solved boards, not a uniform sampler.
+for two solutions. `solve_random` searches with random choices and restarts; it is a
+source of varied solved boards, not a uniform sampler. Random choices take very long
+to find out that a puzzle has no solution, so the search of `solve` takes turns with
+them on a budget that doubles, and answers `None` once it is through the puzzle.
 
 Propagation is local, so a wrong choice can leave one part of the board without a
 solution while the search goes through everything the rest of the board allows. One
