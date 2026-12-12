@@ -251,6 +251,41 @@ for (const device of ["desktop", "phone"]) {
 }
 
 for (const device of ["desktop", "phone"]) {
+  check(`render (${device}): one line under the board says how to read a line count`, async (session) => {
+    const board = await session.open("demo.html", { device, sample: "demo-line-counts-6" });
+    const page = board.page;
+    const note = page.locator("#board-note");
+    const placed = async (where) => {
+      const [svg, box] = [await page.locator("#board").boundingBox(), await note.boundingBox()];
+      assert.ok(box.y >= svg.y + svg.height - 1 && box.y <= svg.y + svg.height + 12, `${where}: the note is not directly under the board`);
+      assert.ok(box.x >= 0 && box.x + box.width <= page.viewportSize().width, `${where}: the note leaves the screen`);
+      assert.ok(box.height <= 24, `${where}: the note takes ${box.height} px, more than one line`);
+      // It reads like the labels in the margin: a small tally, a bold target.
+      const look = await note.evaluate((node) => {
+        const size = (selector) => parseFloat(getComputedStyle(node.querySelector(selector)).fontSize);
+        return { tally: size(".t"), target: size(".n"), weight: getComputedStyle(node.querySelector(".n")).fontWeight };
+      });
+      assert.ok(look.tally < look.target && Number(look.weight) >= 600, `${where}: ${JSON.stringify(look)}`);
+    };
+
+    assert.equal((await note.textContent()).trim(), "2/4 ＝ 4回のうち、いま2回");
+    await placed("demo-line-counts-6");
+    await board.shot(`${device}-line-count-note`);
+    await board.press('#lang button[data-lang="en"]');
+    assert.equal((await note.textContent()).trim(), "2/4 = two of four crossings drawn");
+    await placed("demo-line-counts-6 in English");
+
+    // Every puzzle with a line count has the note, and no other puzzle.
+    for (const sample of session.env.demo.samples) {
+      await board.choose(sample.id);
+      const wanted = sample.puzzle.clues.some((clue) => clue.kind === "line-count");
+      assert.equal(await note.isVisible(), wanted, sample.id);
+      if (wanted) await placed(sample.id);
+    }
+  });
+}
+
+for (const device of ["desktop", "phone"]) {
   check(`render (${device}): crowded line counts above the board alternate between two rows`, async (session) => {
     const board = await session.open("fixtures.html", { device, sample: "fx-wide" });
     const { clues } = byId(session.env.fixtures, "fx-wide").puzzle;

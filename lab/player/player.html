@@ -192,6 +192,11 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 @keyframes hint-pulse { 50% { fill-opacity: 0.16; } }
 @media (prefers-reduced-motion: reduce) { #board .hint { animation: none; } }
 
+/* Under the board: how to read a line count in the margin. */
+#board-note { margin: 2px 10px 0; font-size: 12px; line-height: 18px; text-align: center; color: var(--soft); }
+#board-note .t, #board-note .s { font-size: 11px; color: var(--faint); }
+#board-note .n { font-size: 13px; font-weight: 700; color: var(--text); }
+
 /* Controls. */
 .controls { display: flex; gap: 6px; padding: 6px 8px 0; }
 .controls button {
@@ -397,6 +402,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
         <g id="l-labels"></g>
       </svg>
     </div>
+    <p id="board-note" hidden></p>
   </div>
   <div id="side">
     <div class="controls" id="actions">
@@ -484,6 +490,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       hintsUsed: (k) => `ヒント ${k} 回`,
       resetDone: "盤面をリセットしました。「戻す」で取り消せます。",
       timer: "経過時間",
+      lineCountNote: " ＝ 4回のうち、いま2回",
       data: "この問題のデータ（開発用）",
       skipped: (k) => `読み込めなかったサンプル：${k} 件`,
       badSolution: "注意：このサンプルの解答データはルールを満たしていません",
@@ -536,6 +543,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       hintsUsed: (k) => (k === 1 ? "1 hint" : `${k} hints`),
       resetDone: "Board reset. Undo brings it back.",
       timer: "Elapsed time",
+      lineCountNote: " = two of four crossings drawn",
       data: "About this puzzle (lab data)",
       skipped: (k) => (k === 1 ? "1 sample could not be loaded" : `${k} samples could not be loaded`),
       badSolution: "Warning: the stored solution of this sample does not satisfy the rules",
@@ -1561,8 +1569,9 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       if (window.innerWidth >= 700) {
         // With room to spare, keep the whole page in view as long as the cells stay usable.
         const wrap = el.wrap.getBoundingClientRect();
+        // What stands under the board: its own column beside the controls, or the rest of the page.
         const beside = window.matchMedia("(min-width: 980px)").matches;
-        const below = beside ? 0 : el.app.getBoundingClientRect().bottom - wrap.bottom;
+        const below = (beside ? el.main : el.app).getBoundingClientRect().bottom - wrap.bottom;
         const fit = Math.floor((window.innerHeight - (wrap.top + window.scrollY) - below - top - gutter - 10) / n);
         cs = Math.min(cs, Math.max(fit, Math.min(cs, 40)));
       }
@@ -2152,6 +2161,12 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     el.rulesToggle.setAttribute("aria-expanded", String(open));
     el.rules.hidden = empty || !open;
 
+    // Line counts stand in the margin as "drawn/wanted"; one line says how to read that.
+    el.boardNote.hidden = P.lineV.length + P.lineH.length === 0;
+    const sample = document.createElement("span");
+    sample.innerHTML = '<span class="t">2</span><span class="s">/</span><span class="n">4</span>';
+    el.boardNote.replaceChildren(sample, t("lineCountNote"));
+
     // A stored solution that breaks the rules is said in the open; the sample's
     // id and its free-form meta are lab data and stay folded away.
     el.fault.hidden = !P.sample.fault;
@@ -2376,8 +2391,10 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       rulesTitle: id("rules-title"),
       ruleList: id("rule-list"),
       tipList: id("tip-list"),
+      main: id("main"),
       wrap: id("board-wrap"),
       svg: id("board"),
+      boardNote: id("board-note"),
       undo: id("undo"),
       redo: id("redo"),
       reset: id("reset"),

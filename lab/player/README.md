@@ -99,7 +99,9 @@ On the board:
   arrives at, so it can only be crossed towards the teeth;
 - an **arrow** is a stub from the cell centre towards the side the loop leaves by;
 - a **line count** sits in the margin as `drawn/wanted`, centred on its grid
-  line; numbers above the board that would touch take turns on two rows;
+  line; numbers above the board that would touch take turns on two rows, and a
+  line under the board says how to read them (「2/4 ＝ 4回のうち、いま2回」 /
+  "2/4 = two of four crossings drawn");
 - a **count** is a dashed bar over its sides with the number beside it;
 - a **lake** is a tinted group of cells with an inset outline; lakes differ in
   pattern as well as in colour;
