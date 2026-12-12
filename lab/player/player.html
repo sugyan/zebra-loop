@@ -837,7 +837,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     return {
       id: raw.id,
       variant: typeof raw.variant === "string" && raw.variant ? raw.variant : "",
-      label: typeof raw.label === "string" && raw.label ? raw.label : raw.id,
+      label: bilingual(raw.label, raw.id),
       puzzle: { n, blocked: puzzle.blocked, clues },
       solution: raw.solution,
       steps,
@@ -857,8 +857,9 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       throw fatal("fatalJson", String(err && err.message ? err.message : err));
     }
     if (!isObject(doc) || !Array.isArray(doc.samples)) throw fatal("fatalShape", '"samples" must be a list');
-    // Version 2 gives the rules as entries with conditions and adds tips. The
-    // shapes are told apart field by field, whatever the version says.
+    // Version 2 gives the rules as entries with conditions, adds tips and has
+    // labels in two languages. The shapes are told apart field by field,
+    // whatever the version says.
     if (doc.version !== undefined && doc.version !== 1 && doc.version !== 2) {
       throw fatal("fatalShape", `unsupported "version": ${JSON.stringify(doc.version)} (this page reads versions 1 and 2)`);
     }
@@ -2068,7 +2069,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       for (const sample of variant.samples) {
         const item = document.createElement("option");
         item.value = sample.id;
-        item.textContent = sample.label;
+        item.textContent = sample.label[lang];
         group.append(item);
       }
       el.puzzle.append(group);

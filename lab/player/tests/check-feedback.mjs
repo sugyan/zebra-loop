@@ -2,6 +2,9 @@
 // remembered preferences.
 
 import assert from "node:assert/strict";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { buildPage } from "../build.mjs";
 import { CROSS, NONE, SEG, check } from "./harness.mjs";
 import * as M from "./model.mjs";
 
@@ -437,6 +440,46 @@ check("selectors: variants, puzzles grouped by variant, and the fragment of the 
 
   const unknown = await session.open("demo.html", { sample: "no-such-sample" });
   assert.equal(await unknown.page.evaluate(() => window.loopPlayer.sample()), doc.samples[0].id);
+});
+
+check("selectors: the label of a puzzle follows the page language", async (session) => {
+  const { env } = session;
+  const listed = async (board) =>
+    Object.fromEntries(await board.page.$$eval("#puzzle option", (nodes) => nodes.map((node) => [node.value, node.textContent])));
+
+  // The fixtures have labels in two languages; a sample without label is listed by its id.
+  const board = await session.open("fixtures.html", { device: "phone" });
+  const wanted = (lang) => Object.fromEntries(env.fixtures.samples.map((sample) => [sample.id, sample.label ? sample.label[lang] : sample.id]));
+  assert.deepEqual(await listed(board), wanted("ja"));
+  assert.equal(await board.text('#puzzle option[value="fx-walls"]'), "4×4 fx-walls（試験用）");
+  assert.equal(await board.text('#puzzle option[value="fx-loose"]'), "fx-loose");
+  await board.press('#lang button[data-lang="en"]');
+  assert.deepEqual(await listed(board), wanted("en"));
+  assert.equal(await board.text('#puzzle option[value="fx-walls"]'), "4×4 fx-walls");
+  await board.choose("fx-walls");
+  assert.equal(await board.text("#puzzle option:checked"), "4×4 fx-walls");
+  await board.press('#lang button[data-lang="ja"]');
+  assert.equal(await board.text("#puzzle option:checked"), "4×4 fx-walls（試験用）");
+  await session.close();
+
+  // A label as plain text, in one language only, or unusable.
+  const plain = env.fixtures.samples[0];
+  const doc = {
+    version: 2,
+    samples: [
+      { ...plain, id: "text", label: "Plain text" },
+      { ...plain, id: "ja-only", label: { ja: "日本語だけ" } },
+      { ...plain, id: "en-only", label: { en: "English only" } },
+      { ...plain, id: "empty", label: { en: "", ja: "" } },
+      { ...plain, id: "odd", label: 7 },
+    ],
+  };
+  writeFileSync(join(env.outDir, "labels.html"), buildPage(env.template, doc));
+  const loose = await session.open("labels.html");
+  const fallbacks = { text: "Plain text", "ja-only": "日本語だけ", "en-only": "English only", empty: "empty", odd: "odd" };
+  assert.deepEqual(await listed(loose), fallbacks);
+  await loose.press('#lang button[data-lang="en"]');
+  assert.deepEqual(await listed(loose), fallbacks);
 });
 
 check("preferences: toggles, language and the folded rules are remembered", async (session) => {

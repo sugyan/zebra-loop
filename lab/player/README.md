@@ -32,12 +32,12 @@ changes the fragment of the open page; the address follows the puzzle selector.
 The page checks the samples when it loads. A sample it cannot use is left out and
 listed at the bottom of the page with the reason; if nothing is usable, the page
 says why instead of staying blank. `steps`, `meta`, `label` and `puzzle.clues` may
-be missing, a variant may have its name, rules and tips in one language only, and
-a sample may name a variant that is not declared (it then has no rule text). A
-rule or tip without text is left out, a rule with a condition the page does not
-know is always shown, and both are listed at the bottom of the page as well. A
-stored solution that does not satisfy its own puzzle is pointed out in the small
-print next to the sample's id.
+be missing, a variant may have its name, rules and tips and a sample its label in
+one language only, and a sample may name a variant that is not declared (it then
+has no rule text). A rule or tip without text is left out, a rule with a
+condition the page does not know is always shown, and both are listed at the
+bottom of the page as well. A stored solution that does not satisfy its own
+puzzle is pointed out in the small print next to the sample's id.
 
 ## Playing
 
@@ -46,7 +46,8 @@ The page shows the rule sentences of the current variant (Japanese by default,
 A rule sentence can carry a condition and then shows only for a puzzle that meets
 it, so the rules never speak of walls, black cells or arrows on a board that has
 none. The tips of the variant stand under the rules in a lighter colour, each
-behind 「コツ：」 or "Tip:", and fold away with them.
+behind 「コツ：」 or "Tip:", and fold away with them. The puzzle selector lists
+the puzzles by their label in the language of the page.
 
 On a phone the board takes the full width of the screen. In a wider window it is
 at most about 640 px wide with cells of at most 80 px, so a 6×6 board is 480 px
@@ -162,7 +163,7 @@ The page reads version 2, shown here, and version 1 (below). Ids follow
     {
       "id": "posts-8-medium-01",
       "variant": "posts",
-      "label": "8×8 Medium",
+      "label": { "en": "8×8 Medium", "ja": "8×8 ふつう" },   // shown in the puzzle selector
       "puzzle": {                          // serde form of lab_core::Puzzle
         "n": 8,
         "blocked": [false, true, "..."],   // per cell
@@ -202,7 +203,8 @@ The conditions of a rule (`when`), which the page works out from the puzzle:
 | `arrows` | an `arrow` clue |
 
 Version 1 is the older shape, without conditions and tips: the rules of a variant
-are one list of sentences per language, `"rules": { "en": ["..."], "ja": ["..."] }`.
+are one list of sentences per language, `"rules": { "en": ["..."], "ja": ["..."] }`,
+and a label is plain text, `"label": "8×8 Medium"`, shown in both languages.
 The page tells the two shapes apart field by field, whatever `version` says; a
 file without `version` is read as well, any other version is refused.
 

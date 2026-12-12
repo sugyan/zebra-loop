@@ -44,12 +44,14 @@ const BASE = [
 
 function sample(id, variant, art, clues, extra = {}) {
   const { n, blocked, lines } = fromAscii(art);
-  return { id, variant, label: `${n}×${n} ${id}`, puzzle: { n, blocked, clues }, solution: lines, ...extra };
+  const label = text(`${n}×${n} ${id}`, `${n}×${n} ${id}（試験用）`);
+  return { id, variant, label, puzzle: { n, blocked, clues }, solution: lines, ...extra };
 }
 
 /**
  * The fixtures as a samples document of version 2: rules as entries with
- * conditions, and tips. (The demo samples are a document of version 1.)
+ * conditions, tips, and labels in two languages. (The demo samples are a
+ * document of version 1.)
  */
 export function fixtures() {
   const variants = [
