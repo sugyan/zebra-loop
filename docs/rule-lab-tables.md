@@ -17,11 +17,11 @@ Time to make one hard puzzle in milliseconds, all attempts together: median and 
 
 | variant | 6×6 | 6×6, 2 blocked cells | 8×8 | 8×8, 2 blocked cells | 10×10 | 10×10, 2 blocked cells | 12×12 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| walls | 2.5 / 8.2 | 1.3 / 5.5 | 9.2 / 36.8 | 6.3 / 17.1 | 23.7 / 37.2 | 22.0 / 82.5 | 58.8 / 74.5 |
-| posts | 3.3 / 11.4 | 2.3 / 5.4 | 9.5 / 45.7 | 8.8 / 35.0 | 26.3 / 60.8 | 26.1 / 80.5 | 107.0 / 235.5 |
-| oneway | 5.2 / 9.0 | 2.8 / 6.8 | 14.4 / 158.7 | 15.6 / 53.6 | 32.2 / 133.0 | 35.3 / 197.8 | 101.6 / 191.1 |
-| fords | 3.3 / 7.9 | 2.0 / 6.7 | 8.5 / 48.6 | 7.7 / 43.7 | 23.0 / 49.2 | 21.7 / 75.9 | 63.3 / 128.1 |
-| lakes | 3.1 / 6.1 | 1.9 / 5.4 | 10.9 / 31.3 | 9.0 / 45.6 | 29.9 / 145.5 | 28.0 / 91.2 | 50.8 / 148.7 |
+| walls | 2.1 / 3.5 | 1.1 / 2.3 | 7.7 / 16.3 | 5.1 / 8.0 | 19.9 / 30.3 | 15.7 / 26.4 | 45.6 / 63.6 |
+| posts | 2.6 / 9.1 | 2.0 / 4.6 | 7.8 / 25.3 | 6.8 / 43.3 | 21.7 / 49.8 | 18.2 / 46.9 | 76.1 / 127.7 |
+| oneway | 4.4 / 7.0 | 2.4 / 10.1 | 11.2 / 39.1 | 12.6 / 29.3 | 26.6 / 102.4 | 24.5 / 76.2 | 74.1 / 144.2 |
+| fords | 2.8 / 6.5 | 1.7 / 4.5 | 6.9 / 19.2 | 6.1 / 18.2 | 18.7 / 40.4 | 14.9 / 41.1 | 50.6 / 73.4 |
+| lakes | 2.6 / 4.9 | 1.7 / 5.0 | 9.0 / 15.1 | 7.2 / 26.9 | 25.4 / 42.6 | 21.0 / 36.6 | 38.8 / 74.5 |
 
 ## 6×6
 
@@ -140,32 +140,32 @@ Time to make one puzzle in milliseconds, all attempts together, whether or not t
 
 | variant | tier | median | 90% | slowest | attempts |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| walls | easy | 0.1 | 0.1 | 0.3 | 1.00 |
-| walls | medium | 0.9 | 2.1 | 3.5 | 1.90 |
-| walls | hard | 2.5 | 3.3 | 8.2 | 3.99 |
-| walls | expert | 2.5 | 3.3 | 4.3 | 4.00 |
-| walls | minimal | 1.7 | 1.9 | 6.7 | 4.00 |
-| posts | easy | 0.3 | 0.4 | 0.7 | 1.00 |
-| posts | medium | 1.2 | 2.0 | 3.7 | 1.01 |
-| posts | hard | 3.3 | 5.5 | 11.4 | 2.10 |
-| posts | expert | 5.0 | 7.2 | 10.8 | 2.92 |
-| posts | minimal | 5.2 | 6.4 | 12.5 | 3.70 |
-| oneway | easy | 0.4 | 0.5 | 1.9 | 1.00 |
-| oneway | medium | 1.7 | 2.9 | 7.8 | 1.00 |
-| oneway | hard | 5.2 | 7.1 | 9.0 | 3.15 |
-| oneway | expert | 6.3 | 8.0 | 10.1 | 3.88 |
-| oneway | minimal | 4.5 | 5.5 | 7.4 | 3.81 |
-| oneway-tutorial | easy | 0.8 | 0.8 | 2.8 | 1.00 |
-| fords | easy | 0.2 | 0.2 | 0.6 | 1.00 |
-| fords | medium | 1.4 | 2.7 | 4.6 | 1.72 |
-| fords | hard | 3.3 | 5.0 | 7.9 | 2.88 |
-| fords | expert | 3.7 | 5.6 | 9.8 | 2.93 |
-| fords | minimal | 3.0 | 3.9 | 8.9 | 3.60 |
-| lakes | easy | 0.3 | 0.3 | 0.6 | 1.00 |
-| lakes | medium | 0.8 | 1.2 | 2.7 | 1.00 |
-| lakes | hard | 3.1 | 4.3 | 6.1 | 3.48 |
-| lakes | expert | 3.4 | 4.3 | 7.2 | 3.96 |
-| lakes | minimal | 3.2 | 3.8 | 5.6 | 4.00 |
+| walls | easy | 0.1 | 0.1 | 0.2 | 1.00 |
+| walls | medium | 0.8 | 1.8 | 2.7 | 1.90 |
+| walls | hard | 2.1 | 2.6 | 3.5 | 3.99 |
+| walls | expert | 2.1 | 2.7 | 3.7 | 4.00 |
+| walls | minimal | 1.5 | 1.6 | 7.0 | 4.00 |
+| posts | easy | 0.3 | 0.3 | 0.5 | 1.00 |
+| posts | medium | 1.0 | 1.6 | 5.0 | 1.01 |
+| posts | hard | 2.6 | 4.8 | 9.1 | 2.10 |
+| posts | expert | 4.2 | 5.9 | 8.7 | 2.92 |
+| posts | minimal | 4.4 | 5.3 | 7.3 | 3.70 |
+| oneway | easy | 0.4 | 0.4 | 0.6 | 1.00 |
+| oneway | medium | 1.4 | 2.3 | 3.7 | 1.00 |
+| oneway | hard | 4.4 | 5.8 | 7.0 | 3.15 |
+| oneway | expert | 5.2 | 6.7 | 7.9 | 3.88 |
+| oneway | minimal | 3.9 | 4.6 | 6.5 | 3.81 |
+| oneway-tutorial | easy | 0.6 | 0.7 | 1.1 | 1.00 |
+| fords | easy | 0.2 | 0.2 | 0.3 | 1.00 |
+| fords | medium | 1.1 | 2.3 | 3.7 | 1.72 |
+| fords | hard | 2.8 | 4.2 | 6.5 | 2.88 |
+| fords | expert | 3.1 | 4.8 | 8.1 | 2.93 |
+| fords | minimal | 2.6 | 3.3 | 6.2 | 3.60 |
+| lakes | easy | 0.2 | 0.3 | 0.4 | 1.00 |
+| lakes | medium | 0.7 | 1.0 | 1.7 | 1.00 |
+| lakes | hard | 2.6 | 3.4 | 4.9 | 3.48 |
+| lakes | expert | 2.8 | 3.6 | 5.4 | 3.96 |
+| lakes | minimal | 2.7 | 3.1 | 4.3 | 4.00 |
 
 ## 6×6, 2 blocked cells
 
@@ -275,31 +275,31 @@ Time to make one puzzle in milliseconds, all attempts together, whether or not t
 | variant | tier | median | 90% | slowest | attempts |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | walls | easy | 0.1 | 0.1 | 0.2 | 1.00 |
-| walls | medium | 0.9 | 1.4 | 2.1 | 2.90 |
-| walls | hard | 1.3 | 1.8 | 5.5 | 4.00 |
-| walls | expert | 1.3 | 1.8 | 4.9 | 4.00 |
-| walls | minimal | 1.2 | 1.4 | 3.4 | 4.00 |
-| posts | easy | 0.2 | 0.3 | 0.5 | 1.00 |
-| posts | medium | 0.7 | 1.3 | 2.3 | 1.16 |
-| posts | hard | 2.3 | 3.7 | 5.4 | 3.18 |
-| posts | expert | 2.8 | 4.2 | 6.2 | 3.71 |
-| posts | minimal | 3.2 | 3.9 | 9.6 | 3.94 |
-| oneway | easy | 0.3 | 0.4 | 0.9 | 1.00 |
-| oneway | medium | 0.7 | 1.2 | 3.7 | 1.06 |
-| oneway | hard | 2.8 | 3.9 | 6.8 | 3.91 |
-| oneway | expert | 2.9 | 4.1 | 7.5 | 4.00 |
-| oneway | minimal | 2.7 | 3.4 | 11.6 | 3.98 |
-| oneway-tutorial | easy | 0.6 | 0.7 | 3.2 | 1.00 |
-| fords | easy | 0.2 | 0.2 | 0.3 | 1.00 |
-| fords | medium | 1.0 | 1.9 | 2.5 | 2.19 |
-| fords | hard | 2.0 | 3.3 | 6.7 | 3.48 |
-| fords | expert | 2.2 | 3.5 | 6.5 | 3.65 |
-| fords | minimal | 2.2 | 3.0 | 5.0 | 3.98 |
-| lakes | easy | 0.2 | 0.2 | 2.5 | 1.00 |
-| lakes | medium | 0.5 | 1.0 | 1.9 | 1.26 |
-| lakes | hard | 1.9 | 2.5 | 5.4 | 3.81 |
-| lakes | expert | 2.0 | 2.6 | 10.6 | 3.99 |
-| lakes | minimal | 2.2 | 2.7 | 4.9 | 4.00 |
+| walls | medium | 0.8 | 1.2 | 1.9 | 2.90 |
+| walls | hard | 1.1 | 1.6 | 2.3 | 4.00 |
+| walls | expert | 1.1 | 1.6 | 3.1 | 4.00 |
+| walls | minimal | 1.1 | 1.3 | 3.2 | 4.00 |
+| posts | easy | 0.2 | 0.2 | 0.5 | 1.00 |
+| posts | medium | 0.6 | 1.1 | 3.6 | 1.16 |
+| posts | hard | 2.0 | 3.1 | 4.6 | 3.18 |
+| posts | expert | 2.4 | 3.6 | 14.6 | 3.71 |
+| posts | minimal | 2.8 | 3.4 | 6.6 | 3.94 |
+| oneway | easy | 0.3 | 0.3 | 0.5 | 1.00 |
+| oneway | medium | 0.6 | 1.0 | 1.9 | 1.06 |
+| oneway | hard | 2.4 | 3.4 | 10.1 | 3.91 |
+| oneway | expert | 2.5 | 3.4 | 5.4 | 4.00 |
+| oneway | minimal | 2.4 | 2.9 | 6.0 | 3.98 |
+| oneway-tutorial | easy | 0.5 | 0.6 | 2.4 | 1.00 |
+| fords | easy | 0.1 | 0.2 | 0.7 | 1.00 |
+| fords | medium | 0.9 | 1.6 | 3.3 | 2.19 |
+| fords | hard | 1.7 | 2.7 | 4.5 | 3.48 |
+| fords | expert | 1.9 | 3.1 | 5.6 | 3.65 |
+| fords | minimal | 2.0 | 2.8 | 4.8 | 3.98 |
+| lakes | easy | 0.2 | 0.2 | 2.4 | 1.00 |
+| lakes | medium | 0.4 | 0.8 | 1.6 | 1.26 |
+| lakes | hard | 1.7 | 2.2 | 5.0 | 3.81 |
+| lakes | expert | 1.7 | 2.2 | 3.1 | 3.99 |
+| lakes | minimal | 2.0 | 2.3 | 3.5 | 4.00 |
 
 ## 8×8
 
@@ -421,32 +421,32 @@ Time to make one puzzle in milliseconds, all attempts together, whether or not t
 
 | variant | tier | median | 90% | slowest | attempts |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| walls | easy | 0.3 | 0.4 | 8.7 | 1.00 |
-| walls | medium | 2.3 | 4.5 | 12.0 | 1.18 |
-| walls | hard | 9.2 | 13.4 | 36.8 | 3.94 |
-| walls | expert | 9.3 | 13.3 | 35.0 | 3.99 |
-| walls | minimal | 5.7 | 7.3 | 14.6 | 4.00 |
-| posts | easy | 1.1 | 1.2 | 5.2 | 1.00 |
-| posts | medium | 5.8 | 11.0 | 25.0 | 1.00 |
-| posts | hard | 9.5 | 20.9 | 45.7 | 1.40 |
-| posts | expert | 15.2 | 27.5 | 81.2 | 2.08 |
-| posts | minimal | 20.2 | 34.7 | 93.3 | 2.92 |
-| oneway | easy | 1.5 | 1.7 | 5.8 | 1.00 |
-| oneway | medium | 10.0 | 17.4 | 60.8 | 1.00 |
-| oneway | hard | 14.4 | 33.5 | 158.7 | 1.96 |
-| oneway | expert | 27.7 | 43.4 | 119.6 | 3.25 |
-| oneway | minimal | 19.9 | 36.5 | 125.8 | 3.35 |
-| oneway-tutorial | easy | 2.5 | 2.9 | 11.3 | 1.00 |
-| fords | easy | 0.6 | 0.7 | 8.8 | 1.00 |
-| fords | medium | 3.8 | 7.8 | 16.5 | 1.08 |
-| fords | hard | 8.5 | 17.7 | 48.6 | 1.71 |
-| fords | expert | 10.1 | 19.3 | 44.1 | 1.72 |
-| fords | minimal | 6.8 | 13.4 | 32.2 | 2.03 |
-| lakes | easy | 0.9 | 1.1 | 10.0 | 1.00 |
-| lakes | medium | 3.2 | 5.2 | 14.6 | 1.00 |
-| lakes | hard | 10.9 | 16.5 | 31.3 | 3.04 |
-| lakes | expert | 12.2 | 17.0 | 41.8 | 3.81 |
-| lakes | minimal | 11.7 | 16.9 | 29.5 | 3.95 |
+| walls | easy | 0.3 | 0.3 | 0.4 | 1.00 |
+| walls | medium | 1.9 | 3.4 | 7.0 | 1.18 |
+| walls | hard | 7.7 | 9.9 | 16.3 | 3.94 |
+| walls | expert | 7.8 | 9.8 | 12.2 | 3.99 |
+| walls | minimal | 5.0 | 5.5 | 6.6 | 4.00 |
+| posts | easy | 0.9 | 1.0 | 1.0 | 1.00 |
+| posts | medium | 4.7 | 7.9 | 12.0 | 1.00 |
+| posts | hard | 7.8 | 14.5 | 25.3 | 1.40 |
+| posts | expert | 12.2 | 22.5 | 31.7 | 2.08 |
+| posts | minimal | 16.5 | 25.8 | 47.9 | 2.92 |
+| oneway | easy | 1.3 | 1.4 | 1.7 | 1.00 |
+| oneway | medium | 7.9 | 13.0 | 39.0 | 1.00 |
+| oneway | hard | 11.2 | 24.7 | 39.1 | 1.96 |
+| oneway | expert | 23.2 | 30.7 | 41.4 | 3.25 |
+| oneway | minimal | 17.1 | 26.3 | 59.0 | 3.35 |
+| oneway-tutorial | easy | 2.1 | 2.2 | 3.8 | 1.00 |
+| fords | easy | 0.5 | 0.5 | 1.0 | 1.00 |
+| fords | medium | 3.2 | 5.8 | 17.0 | 1.08 |
+| fords | hard | 6.9 | 12.5 | 19.2 | 1.71 |
+| fords | expert | 8.3 | 14.4 | 21.7 | 1.72 |
+| fords | minimal | 5.4 | 10.7 | 27.9 | 2.03 |
+| lakes | easy | 0.8 | 0.9 | 1.4 | 1.00 |
+| lakes | medium | 2.7 | 3.9 | 6.5 | 1.00 |
+| lakes | hard | 9.0 | 12.5 | 15.1 | 3.04 |
+| lakes | expert | 10.2 | 13.0 | 15.8 | 3.81 |
+| lakes | minimal | 10.1 | 11.3 | 13.8 | 3.95 |
 
 ## 8×8, 2 blocked cells
 
@@ -562,32 +562,32 @@ Time to make one puzzle in milliseconds, all attempts together, whether or not t
 
 | variant | tier | median | 90% | slowest | attempts |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| walls | easy | 0.3 | 0.4 | 4.3 | 1.00 |
-| walls | medium | 1.6 | 4.5 | 9.8 | 1.42 |
-| walls | hard | 6.3 | 8.4 | 17.1 | 3.98 |
-| walls | expert | 6.4 | 9.1 | 19.4 | 4.00 |
-| walls | minimal | 4.8 | 6.8 | 13.0 | 4.00 |
-| posts | easy | 0.9 | 1.1 | 4.9 | 1.00 |
-| posts | medium | 4.1 | 7.3 | 15.4 | 1.00 |
-| posts | hard | 8.8 | 15.5 | 35.0 | 1.87 |
-| posts | expert | 13.7 | 23.1 | 46.3 | 2.70 |
-| posts | minimal | 15.4 | 24.7 | 54.7 | 3.55 |
-| oneway | easy | 1.3 | 1.5 | 6.7 | 1.00 |
-| oneway | medium | 5.4 | 9.9 | 21.4 | 1.00 |
-| oneway | hard | 15.6 | 24.7 | 53.6 | 3.02 |
-| oneway | expert | 18.8 | 31.9 | 72.3 | 3.87 |
-| oneway | minimal | 15.5 | 26.7 | 68.0 | 3.88 |
-| oneway-tutorial | easy | 2.3 | 2.6 | 14.3 | 1.00 |
-| fords | easy | 0.5 | 0.6 | 4.6 | 1.00 |
-| fords | medium | 3.3 | 6.8 | 16.2 | 1.11 |
-| fords | hard | 7.7 | 15.1 | 43.7 | 1.97 |
-| fords | expert | 8.8 | 17.1 | 47.5 | 2.14 |
-| fords | minimal | 8.0 | 12.0 | 37.9 | 2.78 |
-| lakes | easy | 0.8 | 0.9 | 4.9 | 1.00 |
-| lakes | medium | 2.3 | 3.4 | 11.5 | 1.00 |
-| lakes | hard | 9.0 | 13.8 | 45.6 | 3.56 |
-| lakes | expert | 9.3 | 13.8 | 24.9 | 3.98 |
-| lakes | minimal | 9.4 | 11.8 | 24.0 | 4.00 |
+| walls | easy | 0.2 | 0.3 | 0.5 | 1.00 |
+| walls | medium | 1.3 | 3.1 | 6.4 | 1.42 |
+| walls | hard | 5.1 | 6.6 | 8.0 | 3.98 |
+| walls | expert | 5.1 | 6.6 | 9.2 | 4.00 |
+| walls | minimal | 4.1 | 4.5 | 10.2 | 4.00 |
+| posts | easy | 0.8 | 0.8 | 0.9 | 1.00 |
+| posts | medium | 3.2 | 5.1 | 17.5 | 1.00 |
+| posts | hard | 6.8 | 12.3 | 43.3 | 1.87 |
+| posts | expert | 11.3 | 16.5 | 24.7 | 2.70 |
+| posts | minimal | 12.9 | 17.5 | 30.0 | 3.55 |
+| oneway | easy | 1.1 | 1.2 | 2.2 | 1.00 |
+| oneway | medium | 4.4 | 7.4 | 13.0 | 1.00 |
+| oneway | hard | 12.6 | 18.7 | 29.3 | 3.02 |
+| oneway | expert | 14.9 | 21.7 | 30.2 | 3.87 |
+| oneway | minimal | 12.6 | 18.0 | 27.5 | 3.88 |
+| oneway-tutorial | easy | 1.9 | 2.0 | 2.3 | 1.00 |
+| fords | easy | 0.5 | 0.5 | 0.5 | 1.00 |
+| fords | medium | 2.5 | 5.0 | 8.3 | 1.11 |
+| fords | hard | 6.1 | 11.3 | 18.2 | 1.97 |
+| fords | expert | 7.1 | 12.8 | 17.3 | 2.14 |
+| fords | minimal | 6.5 | 9.4 | 15.8 | 2.78 |
+| lakes | easy | 0.7 | 0.8 | 1.5 | 1.00 |
+| lakes | medium | 1.9 | 2.8 | 6.4 | 1.00 |
+| lakes | hard | 7.2 | 9.4 | 26.9 | 3.56 |
+| lakes | expert | 7.5 | 9.6 | 18.3 | 3.98 |
+| lakes | minimal | 7.9 | 9.0 | 11.1 | 4.00 |
 
 ## 10×10
 
@@ -712,32 +712,32 @@ Time to make one puzzle in milliseconds, all attempts together, whether or not t
 
 | variant | tier | median | 90% | slowest | attempts |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| walls | easy | 0.8 | 1.0 | 1.7 | 1.00 |
-| walls | medium | 5.6 | 8.2 | 20.3 | 1.01 |
-| walls | hard | 23.7 | 30.7 | 37.2 | 3.73 |
-| walls | expert | 25.7 | 31.5 | 35.0 | 3.87 |
-| walls | minimal | 16.0 | 19.3 | 33.4 | 3.96 |
-| posts | easy | 2.8 | 3.2 | 11.5 | 1.00 |
-| posts | medium | 17.9 | 27.4 | 48.9 | 1.00 |
-| posts | hard | 26.3 | 41.6 | 60.8 | 1.09 |
-| posts | expert | 32.3 | 69.6 | 101.5 | 1.49 |
-| posts | minimal | 68.8 | 135.9 | 180.6 | 2.46 |
-| oneway | easy | 4.2 | 4.8 | 7.0 | 1.00 |
-| oneway | medium | 36.3 | 51.9 | 71.1 | 1.00 |
-| oneway | hard | 32.2 | 63.4 | 133.0 | 1.36 |
-| oneway | expert | 77.5 | 108.5 | 154.9 | 2.65 |
-| oneway | minimal | 76.5 | 171.5 | 228.8 | 2.60 |
-| oneway-tutorial | easy | 6.3 | 7.0 | 14.4 | 1.00 |
-| fords | easy | 1.3 | 1.5 | 4.7 | 1.00 |
-| fords | medium | 15.5 | 25.2 | 37.3 | 1.00 |
-| fords | hard | 23.0 | 38.2 | 49.2 | 1.14 |
-| fords | expert | 28.6 | 47.4 | 65.1 | 1.11 |
-| fords | minimal | 21.5 | 81.6 | 552.8 | 1.13 |
-| lakes | easy | 2.5 | 2.9 | 5.7 | 1.00 |
-| lakes | medium | 9.9 | 12.5 | 18.5 | 1.00 |
-| lakes | hard | 29.9 | 43.8 | 145.5 | 2.85 |
-| lakes | expert | 35.0 | 44.4 | 67.8 | 3.78 |
-| lakes | minimal | 34.4 | 42.3 | 64.6 | 3.93 |
+| walls | easy | 0.7 | 0.8 | 0.9 | 1.00 |
+| walls | medium | 4.7 | 6.9 | 13.3 | 1.01 |
+| walls | hard | 19.9 | 25.3 | 30.3 | 3.73 |
+| walls | expert | 21.5 | 26.0 | 34.2 | 3.87 |
+| walls | minimal | 13.6 | 15.9 | 27.5 | 3.96 |
+| posts | easy | 2.4 | 2.6 | 6.9 | 1.00 |
+| posts | medium | 15.0 | 21.9 | 40.8 | 1.00 |
+| posts | hard | 21.7 | 34.5 | 49.8 | 1.09 |
+| posts | expert | 27.7 | 56.1 | 93.2 | 1.49 |
+| posts | minimal | 56.4 | 108.6 | 135.7 | 2.46 |
+| oneway | easy | 3.5 | 3.7 | 10.5 | 1.00 |
+| oneway | medium | 30.8 | 42.8 | 55.0 | 1.00 |
+| oneway | hard | 26.6 | 50.3 | 102.4 | 1.36 |
+| oneway | expert | 62.3 | 93.8 | 109.6 | 2.65 |
+| oneway | minimal | 66.1 | 137.0 | 192.1 | 2.60 |
+| oneway-tutorial | easy | 5.4 | 5.6 | 6.1 | 1.00 |
+| fords | easy | 1.1 | 1.2 | 1.4 | 1.00 |
+| fords | medium | 13.1 | 20.3 | 27.2 | 1.00 |
+| fords | hard | 18.7 | 31.1 | 40.4 | 1.14 |
+| fords | expert | 23.8 | 38.1 | 52.6 | 1.11 |
+| fords | minimal | 17.1 | 65.8 | 432.0 | 1.13 |
+| lakes | easy | 2.1 | 2.3 | 2.6 | 1.00 |
+| lakes | medium | 7.8 | 9.9 | 15.9 | 1.00 |
+| lakes | hard | 25.4 | 34.0 | 42.6 | 2.85 |
+| lakes | expert | 28.9 | 35.4 | 45.7 | 3.78 |
+| lakes | minimal | 29.4 | 38.4 | 56.1 | 3.93 |
 
 ## 10×10, 2 blocked cells
 
@@ -862,32 +862,32 @@ Time to make one puzzle in milliseconds, all attempts together, whether or not t
 
 | variant | tier | median | 90% | slowest | attempts |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| walls | easy | 0.8 | 0.8 | 6.9 | 1.00 |
-| walls | medium | 4.7 | 9.0 | 23.6 | 1.00 |
-| walls | hard | 22.0 | 38.9 | 82.5 | 3.85 |
-| walls | expert | 20.8 | 40.7 | 82.4 | 3.91 |
-| walls | minimal | 14.8 | 30.0 | 47.8 | 3.99 |
-| posts | easy | 2.6 | 6.5 | 10.6 | 1.00 |
-| posts | medium | 19.1 | 36.6 | 59.4 | 1.00 |
-| posts | hard | 26.1 | 53.5 | 80.5 | 1.19 |
-| posts | expert | 38.1 | 88.1 | 188.3 | 1.81 |
-| posts | minimal | 58.7 | 141.6 | 194.6 | 2.54 |
-| oneway | easy | 3.8 | 7.9 | 12.0 | 1.00 |
-| oneway | medium | 28.9 | 53.0 | 87.0 | 1.00 |
-| oneway | hard | 35.3 | 83.9 | 197.8 | 1.71 |
-| oneway | expert | 81.6 | 143.0 | 225.7 | 3.18 |
-| oneway | minimal | 75.8 | 163.3 | 324.1 | 3.20 |
-| oneway-tutorial | easy | 6.1 | 16.6 | 22.8 | 1.00 |
-| fords | easy | 1.3 | 2.5 | 9.4 | 1.00 |
-| fords | medium | 13.8 | 30.7 | 76.5 | 1.00 |
-| fords | hard | 21.7 | 50.8 | 75.9 | 1.15 |
-| fords | expert | 26.4 | 56.9 | 136.9 | 1.12 |
-| fords | minimal | 19.5 | 83.7 | 732.2 | 1.17 |
-| lakes | easy | 2.5 | 4.1 | 12.3 | 1.00 |
-| lakes | medium | 8.8 | 16.7 | 39.9 | 1.00 |
-| lakes | hard | 28.0 | 46.5 | 91.2 | 2.91 |
-| lakes | expert | 30.3 | 55.9 | 115.4 | 3.74 |
-| lakes | minimal | 32.2 | 63.2 | 101.8 | 3.94 |
+| walls | easy | 0.6 | 0.7 | 0.9 | 1.00 |
+| walls | medium | 3.2 | 5.3 | 8.6 | 1.00 |
+| walls | hard | 15.7 | 20.9 | 26.4 | 3.85 |
+| walls | expert | 16.3 | 20.2 | 21.7 | 3.91 |
+| walls | minimal | 12.0 | 13.9 | 17.3 | 3.99 |
+| posts | easy | 2.1 | 2.2 | 2.8 | 1.00 |
+| posts | medium | 12.8 | 21.4 | 36.6 | 1.00 |
+| posts | hard | 18.2 | 31.9 | 46.9 | 1.19 |
+| posts | expert | 23.0 | 49.9 | 72.9 | 1.81 |
+| posts | minimal | 42.1 | 81.0 | 136.4 | 2.54 |
+| oneway | easy | 3.2 | 3.3 | 3.8 | 1.00 |
+| oneway | medium | 20.9 | 29.4 | 40.1 | 1.00 |
+| oneway | hard | 24.5 | 57.0 | 76.2 | 1.71 |
+| oneway | expert | 57.4 | 77.7 | 97.3 | 3.18 |
+| oneway | minimal | 54.7 | 102.6 | 175.1 | 3.20 |
+| oneway-tutorial | easy | 5.0 | 5.2 | 5.9 | 1.00 |
+| fords | easy | 1.1 | 1.1 | 1.7 | 1.00 |
+| fords | medium | 10.0 | 16.9 | 30.2 | 1.00 |
+| fords | hard | 14.9 | 25.1 | 41.1 | 1.15 |
+| fords | expert | 17.3 | 32.8 | 62.6 | 1.12 |
+| fords | minimal | 13.7 | 47.4 | 346.4 | 1.17 |
+| lakes | easy | 2.0 | 2.2 | 3.1 | 1.00 |
+| lakes | medium | 6.7 | 8.4 | 14.0 | 1.00 |
+| lakes | hard | 21.0 | 28.1 | 36.6 | 2.91 |
+| lakes | expert | 24.1 | 29.8 | 48.4 | 3.74 |
+| lakes | minimal | 25.3 | 30.1 | 42.0 | 3.94 |
 
 ## 12×12
 
@@ -1009,32 +1009,32 @@ Time to make one puzzle in milliseconds, all attempts together, whether or not t
 
 | variant | tier | median | 90% | slowest | attempts |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| walls | easy | 2.0 | 2.3 | 2.8 | 1.00 |
-| walls | medium | 15.8 | 21.4 | 23.7 | 1.00 |
-| walls | hard | 58.8 | 72.5 | 74.5 | 3.30 |
-| walls | expert | 75.6 | 80.0 | 107.9 | 3.80 |
-| walls | minimal | 42.4 | 89.1 | 95.8 | 3.80 |
-| posts | easy | 6.1 | 9.8 | 15.0 | 1.00 |
-| posts | medium | 65.7 | 124.3 | 175.9 | 1.00 |
-| posts | hard | 107.0 | 148.7 | 235.5 | 1.00 |
-| posts | expert | 96.5 | 160.6 | 164.2 | 1.10 |
-| posts | minimal | 142.2 | 460.7 | 769.3 | 1.30 |
-| oneway | easy | 9.5 | 11.1 | 14.0 | 1.00 |
-| oneway | medium | 107.6 | 133.1 | 149.1 | 1.00 |
-| oneway | hard | 101.6 | 178.7 | 191.1 | 1.10 |
-| oneway | expert | 132.8 | 407.5 | 488.3 | 2.20 |
-| oneway | minimal | 257.7 | 836.2 | 2550.4 | 1.90 |
-| oneway-tutorial | easy | 13.9 | 22.6 | 33.8 | 1.00 |
-| fords | easy | 2.7 | 3.0 | 4.4 | 1.00 |
-| fords | medium | 38.4 | 69.6 | 107.3 | 1.00 |
-| fords | hard | 63.3 | 84.0 | 128.1 | 1.00 |
-| fords | expert | 74.4 | 114.4 | 120.2 | 1.00 |
-| fords | minimal | 290.0 | 7891.4 | 9042.4 | 1.00 |
-| lakes | easy | 6.5 | 8.7 | 9.6 | 1.00 |
-| lakes | medium | 28.1 | 49.1 | 53.0 | 1.00 |
-| lakes | hard | 50.8 | 87.3 | 148.7 | 2.30 |
-| lakes | expert | 75.8 | 101.0 | 137.5 | 3.10 |
-| lakes | minimal | 89.7 | 111.2 | 214.2 | 4.00 |
+| walls | easy | 1.5 | 1.9 | 2.0 | 1.00 |
+| walls | medium | 13.4 | 17.5 | 19.0 | 1.00 |
+| walls | hard | 45.6 | 57.0 | 63.6 | 3.30 |
+| walls | expert | 46.6 | 62.5 | 64.0 | 3.80 |
+| walls | minimal | 34.3 | 46.6 | 53.9 | 3.80 |
+| posts | easy | 5.0 | 5.3 | 5.4 | 1.00 |
+| posts | medium | 45.1 | 62.5 | 91.0 | 1.00 |
+| posts | hard | 76.1 | 87.3 | 127.7 | 1.00 |
+| posts | expert | 60.9 | 91.8 | 123.0 | 1.10 |
+| posts | minimal | 101.0 | 290.3 | 438.4 | 1.30 |
+| oneway | easy | 7.7 | 8.0 | 8.0 | 1.00 |
+| oneway | medium | 92.1 | 104.1 | 116.4 | 1.00 |
+| oneway | hard | 74.1 | 92.9 | 144.2 | 1.10 |
+| oneway | expert | 110.7 | 199.2 | 267.1 | 2.20 |
+| oneway | minimal | 214.1 | 754.8 | 1634.3 | 1.90 |
+| oneway-tutorial | easy | 11.6 | 11.9 | 11.9 | 1.00 |
+| fords | easy | 2.2 | 2.4 | 2.4 | 1.00 |
+| fords | medium | 32.0 | 43.7 | 50.3 | 1.00 |
+| fords | hard | 50.6 | 61.9 | 73.4 | 1.00 |
+| fords | expert | 57.0 | 86.4 | 95.1 | 1.00 |
+| fords | minimal | 266.7 | 6205.2 | 6856.6 | 1.00 |
+| lakes | easy | 5.5 | 5.8 | 6.0 | 1.00 |
+| lakes | medium | 20.0 | 23.0 | 32.3 | 1.00 |
+| lakes | hard | 38.8 | 70.7 | 74.5 | 2.30 |
+| lakes | expert | 65.8 | 76.3 | 82.1 | 3.10 |
+| lakes | minimal | 77.6 | 84.1 | 92.1 | 4.00 |
 
 # Tiers of the named scale
 
@@ -1055,11 +1055,11 @@ Time to make one regions puzzle in milliseconds, all attempts together: median a
 
 | variant | 6×6 | 6×6, 2 blocked cells | 8×8 | 8×8, 2 blocked cells | 10×10 | 10×10, 2 blocked cells | 12×12 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| walls | 2.4 / 14.1 | 1.5 / 9.6 | 6.4 / 24.7 | 6.6 / 26.4 | 29.3 / 134.2 | 47.5 / 128.1 | 89.3 / 250.7 |
-| posts | 4.6 / 18.3 | 3.1 / 15.7 | 10.2 / 37.9 | 10.0 / 42.3 | 74.2 / 215.1 | 80.3 / 303.4 | 325.7 / 596.2 |
-| oneway | 7.9 / 36.4 | 3.8 / 18.0 | 29.5 / 118.3 | 24.8 / 95.8 | 153.0 / 705.3 | 144.8 / 554.2 | 600.6 / 930.1 |
-| fords | 2.0 / 11.8 | 2.0 / 14.1 | 5.7 / 24.3 | 4.4 / 25.5 | 49.7 / 137.1 | 59.3 / 179.2 | 183.1 / 337.7 |
-| lakes | 1.2 / 9.3 | 0.8 / 8.8 | 5.0 / 22.9 | 3.9 / 12.5 | 43.8 / 109.9 | 48.5 / 105.0 | 137.7 / 243.4 |
+| walls | 2.0 / 3.3 | 1.3 / 1.9 | 4.9 / 10.6 | 5.3 / 9.3 | 11.6 / 27.1 | 10.9 / 22.8 | 18.8 / 55.0 |
+| posts | 3.6 / 5.9 | 2.4 / 4.8 | 7.9 / 22.5 | 7.7 / 19.0 | 23.2 / 60.5 | 18.9 / 50.2 | 65.8 / 99.6 |
+| oneway | 6.4 / 9.2 | 3.0 / 6.6 | 21.9 / 50.4 | 19.0 / 34.5 | 45.2 / 147.8 | 35.1 / 116.3 | 116.3 / 218.7 |
+| fords | 1.6 / 4.1 | 1.5 / 4.6 | 4.7 / 9.8 | 3.4 / 8.2 | 15.9 / 31.4 | 14.0 / 27.1 | 53.9 / 62.9 |
+| lakes | 1.0 / 2.1 | 0.7 / 2.1 | 4.1 / 6.7 | 3.2 / 5.4 | 14.6 / 22.1 | 11.7 / 22.1 | 35.7 / 48.8 |
 
 ## 6×6
 
@@ -1181,32 +1181,32 @@ Time to make one puzzle in milliseconds, all attempts together, whether or not t
 
 | variant | tier | median | 90% | slowest | attempts |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| walls | basic | 0.1 | 0.1 | 8.1 | 1.00 |
-| walls | local | 0.7 | 1.9 | 9.5 | 2.29 |
-| walls | regions | 2.4 | 6.4 | 14.1 | 3.35 |
-| walls | what-if-1 | 4.8 | 9.2 | 17.4 | 4.00 |
-| walls | what-if-2 | 5.1 | 10.0 | 22.4 | 4.00 |
-| posts | basic | 0.3 | 0.4 | 4.5 | 1.00 |
-| posts | local | 1.1 | 4.7 | 5.6 | 1.02 |
-| posts | regions | 4.6 | 10.1 | 18.3 | 2.63 |
-| posts | what-if-1 | 8.2 | 16.8 | 31.5 | 3.26 |
-| posts | what-if-2 | 8.6 | 18.3 | 35.5 | 2.50 |
-| oneway | basic | 0.4 | 0.5 | 6.0 | 1.00 |
-| oneway | local | 1.4 | 4.9 | 17.4 | 1.00 |
-| oneway | regions | 7.9 | 17.2 | 36.4 | 3.50 |
-| oneway | what-if-1 | 12.2 | 23.2 | 44.6 | 3.85 |
-| oneway | what-if-2 | 13.3 | 24.5 | 43.6 | 3.92 |
-| oneway-tutorial | basic | 0.8 | 0.9 | 6.2 | 1.00 |
-| fords | basic | 0.2 | 0.2 | 4.3 | 1.00 |
-| fords | local | 2.1 | 6.0 | 14.4 | 3.33 |
-| fords | regions | 2.0 | 6.3 | 11.8 | 2.14 |
-| fords | what-if-1 | 6.3 | 13.8 | 23.0 | 3.00 |
-| fords | what-if-2 | 7.2 | 15.6 | 36.8 | 2.78 |
-| lakes | basic | 0.3 | 0.3 | 12.4 | 1.00 |
-| lakes | local | 0.7 | 2.2 | 12.6 | 1.62 |
-| lakes | regions | 1.2 | 4.9 | 9.3 | 1.05 |
-| lakes | what-if-1 | 5.7 | 12.7 | 19.1 | 2.86 |
-| lakes | what-if-2 | 7.5 | 15.5 | 37.5 | 3.72 |
+| walls | basic | 0.1 | 0.1 | 0.1 | 1.00 |
+| walls | local | 0.6 | 1.2 | 3.7 | 2.29 |
+| walls | regions | 2.0 | 2.3 | 3.3 | 3.35 |
+| walls | what-if-1 | 3.7 | 4.3 | 8.7 | 4.00 |
+| walls | what-if-2 | 3.9 | 4.7 | 5.5 | 4.00 |
+| posts | basic | 0.3 | 0.3 | 0.4 | 1.00 |
+| posts | local | 0.9 | 1.1 | 2.2 | 1.02 |
+| posts | regions | 3.6 | 4.9 | 5.9 | 2.63 |
+| posts | what-if-1 | 6.3 | 8.2 | 13.2 | 3.26 |
+| posts | what-if-2 | 6.1 | 10.1 | 18.9 | 2.50 |
+| oneway | basic | 0.4 | 0.4 | 0.6 | 1.00 |
+| oneway | local | 1.2 | 1.7 | 2.2 | 1.00 |
+| oneway | regions | 6.4 | 8.1 | 9.2 | 3.50 |
+| oneway | what-if-1 | 9.3 | 11.1 | 15.4 | 3.85 |
+| oneway | what-if-2 | 10.1 | 12.5 | 15.9 | 3.92 |
+| oneway-tutorial | basic | 0.7 | 0.7 | 1.3 | 1.00 |
+| fords | basic | 0.2 | 0.2 | 0.4 | 1.00 |
+| fords | local | 1.8 | 1.9 | 2.3 | 3.33 |
+| fords | regions | 1.6 | 2.9 | 4.1 | 2.14 |
+| fords | what-if-1 | 4.4 | 6.4 | 8.5 | 3.00 |
+| fords | what-if-2 | 5.0 | 7.9 | 12.4 | 2.78 |
+| lakes | basic | 0.2 | 0.3 | 1.9 | 1.00 |
+| lakes | local | 0.6 | 1.6 | 2.1 | 1.62 |
+| lakes | regions | 1.0 | 1.3 | 2.1 | 1.05 |
+| lakes | what-if-1 | 4.3 | 5.9 | 7.7 | 2.86 |
+| lakes | what-if-2 | 5.8 | 7.4 | 13.3 | 3.72 |
 
 ## 6×6, 2 blocked cells
 
@@ -1317,32 +1317,32 @@ Time to make one puzzle in milliseconds, all attempts together, whether or not t
 
 | variant | tier | median | 90% | slowest | attempts |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| walls | basic | 0.1 | 0.1 | 0.2 | 1.00 |
-| walls | local | 0.9 | 4.0 | 13.0 | 3.15 |
-| walls | regions | 1.5 | 5.2 | 9.6 | 3.71 |
-| walls | what-if-1 | 2.5 | 6.6 | 14.3 | 4.00 |
-| walls | what-if-2 | 2.6 | 6.8 | 16.1 | 4.00 |
-| posts | basic | 0.2 | 0.3 | 5.5 | 1.00 |
-| posts | local | 0.7 | 1.2 | 13.1 | 1.09 |
-| posts | regions | 3.1 | 8.0 | 15.7 | 3.27 |
-| posts | what-if-1 | 4.8 | 9.9 | 29.2 | 3.63 |
-| posts | what-if-2 | 5.4 | 13.0 | 25.9 | 3.44 |
-| oneway | basic | 0.3 | 0.4 | 4.4 | 1.00 |
-| oneway | local | 0.7 | 1.6 | 9.0 | 1.04 |
-| oneway | regions | 3.8 | 8.7 | 18.0 | 3.88 |
-| oneway | what-if-1 | 5.8 | 13.4 | 18.6 | 4.00 |
-| oneway | what-if-2 | 5.9 | 14.2 | 27.5 | 4.00 |
-| oneway-tutorial | basic | 0.6 | 0.7 | 8.7 | 1.00 |
-| fords | basic | 0.2 | 0.2 | 7.0 | 1.00 |
-| fords | local | 1.6 | 5.6 | 9.9 | 3.11 |
-| fords | regions | 2.0 | 5.4 | 14.1 | 2.62 |
-| fords | what-if-1 | 4.1 | 9.3 | 25.7 | 3.53 |
-| fords | what-if-2 | 4.5 | 10.7 | 22.3 | 3.55 |
-| lakes | basic | 0.2 | 0.3 | 8.2 | 1.00 |
-| lakes | local | 0.9 | 1.9 | 9.7 | 2.23 |
-| lakes | regions | 0.8 | 2.1 | 8.8 | 1.50 |
-| lakes | what-if-1 | 3.7 | 8.2 | 18.6 | 3.56 |
-| lakes | what-if-2 | 4.2 | 8.6 | 17.7 | 3.88 |
+| walls | basic | 0.1 | 0.1 | 0.1 | 1.00 |
+| walls | local | 0.8 | 0.9 | 1.2 | 3.15 |
+| walls | regions | 1.3 | 1.5 | 1.9 | 3.71 |
+| walls | what-if-1 | 2.0 | 2.6 | 4.4 | 4.00 |
+| walls | what-if-2 | 2.0 | 2.7 | 3.5 | 4.00 |
+| posts | basic | 0.2 | 0.2 | 0.4 | 1.00 |
+| posts | local | 0.6 | 0.8 | 1.7 | 1.09 |
+| posts | regions | 2.4 | 3.4 | 4.8 | 3.27 |
+| posts | what-if-1 | 3.4 | 4.9 | 6.4 | 3.63 |
+| posts | what-if-2 | 3.6 | 6.1 | 10.7 | 3.44 |
+| oneway | basic | 0.3 | 0.3 | 0.4 | 1.00 |
+| oneway | local | 0.6 | 0.9 | 1.3 | 1.04 |
+| oneway | regions | 3.0 | 4.4 | 6.6 | 3.88 |
+| oneway | what-if-1 | 4.0 | 5.6 | 8.5 | 4.00 |
+| oneway | what-if-2 | 4.1 | 6.1 | 10.5 | 4.00 |
+| oneway-tutorial | basic | 0.5 | 0.6 | 2.8 | 1.00 |
+| fords | basic | 0.1 | 0.2 | 0.2 | 1.00 |
+| fords | local | 1.3 | 1.5 | 2.4 | 3.11 |
+| fords | regions | 1.5 | 2.2 | 4.6 | 2.62 |
+| fords | what-if-1 | 2.9 | 4.5 | 7.8 | 3.53 |
+| fords | what-if-2 | 3.3 | 5.1 | 8.9 | 3.55 |
+| lakes | basic | 0.2 | 0.2 | 0.3 | 1.00 |
+| lakes | local | 0.7 | 1.4 | 1.7 | 2.23 |
+| lakes | regions | 0.7 | 1.5 | 2.1 | 1.50 |
+| lakes | what-if-1 | 2.8 | 3.8 | 5.1 | 3.56 |
+| lakes | what-if-2 | 3.1 | 4.2 | 9.9 | 3.88 |
 
 ## 8×8
 
@@ -1467,32 +1467,32 @@ Time to make one puzzle in milliseconds, all attempts together, whether or not t
 
 | variant | tier | median | 90% | slowest | attempts |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| walls | basic | 0.3 | 0.4 | 0.9 | 1.00 |
-| walls | local | 1.4 | 3.4 | 9.4 | 1.27 |
-| walls | regions | 6.4 | 11.6 | 24.7 | 2.48 |
-| walls | what-if-1 | 16.8 | 23.9 | 46.3 | 3.92 |
-| walls | what-if-2 | 18.1 | 28.1 | 49.9 | 3.99 |
-| posts | basic | 1.1 | 1.2 | 5.1 | 1.00 |
-| posts | local | 4.4 | 6.0 | 13.2 | 1.00 |
-| posts | regions | 10.2 | 20.4 | 37.9 | 1.51 |
-| posts | what-if-1 | 26.5 | 51.6 | 107.2 | 2.43 |
-| posts | what-if-2 | 28.3 | 53.2 | 113.9 | 1.68 |
-| oneway | basic | 1.5 | 1.7 | 10.6 | 1.00 |
-| oneway | local | 8.3 | 13.6 | 26.8 | 1.00 |
-| oneway | regions | 29.5 | 49.8 | 118.3 | 2.37 |
-| oneway | what-if-1 | 54.9 | 89.3 | 144.0 | 3.48 |
-| oneway | what-if-2 | 57.9 | 92.5 | 151.9 | 3.40 |
-| oneway-tutorial | basic | 2.5 | 2.9 | 10.4 | 1.00 |
-| fords | basic | 0.6 | 0.7 | 4.7 | 1.00 |
-| fords | local | 3.4 | 7.4 | 22.9 | 2.06 |
-| fords | regions | 5.7 | 9.3 | 24.3 | 1.12 |
-| fords | what-if-1 | 19.3 | 36.8 | 79.3 | 2.31 |
-| fords | what-if-2 | 20.6 | 40.0 | 96.3 | 1.71 |
-| lakes | basic | 0.9 | 1.1 | 5.2 | 1.00 |
-| lakes | local | 2.3 | 4.5 | 14.9 | 1.25 |
-| lakes | regions | 5.0 | 7.2 | 22.9 | 1.00 |
-| lakes | what-if-1 | 16.0 | 30.8 | 65.6 | 2.09 |
-| lakes | what-if-2 | 29.9 | 49.8 | 102.2 | 3.33 |
+| walls | basic | 0.3 | 0.3 | 0.4 | 1.00 |
+| walls | local | 1.1 | 2.1 | 3.3 | 1.27 |
+| walls | regions | 4.9 | 8.4 | 10.6 | 2.48 |
+| walls | what-if-1 | 14.0 | 16.4 | 21.5 | 3.92 |
+| walls | what-if-2 | 15.2 | 18.9 | 25.9 | 3.99 |
+| posts | basic | 0.9 | 1.0 | 1.5 | 1.00 |
+| posts | local | 3.6 | 4.3 | 5.7 | 1.00 |
+| posts | regions | 7.9 | 16.8 | 22.5 | 1.51 |
+| posts | what-if-1 | 21.9 | 35.3 | 45.4 | 2.43 |
+| posts | what-if-2 | 23.0 | 37.4 | 60.3 | 1.68 |
+| oneway | basic | 1.3 | 1.4 | 2.1 | 1.00 |
+| oneway | local | 7.1 | 8.7 | 13.8 | 1.00 |
+| oneway | regions | 21.9 | 36.7 | 50.4 | 2.37 |
+| oneway | what-if-1 | 44.6 | 56.7 | 69.5 | 3.48 |
+| oneway | what-if-2 | 47.1 | 62.2 | 79.0 | 3.40 |
+| oneway-tutorial | basic | 2.1 | 2.2 | 3.9 | 1.00 |
+| fords | basic | 0.5 | 0.5 | 0.8 | 1.00 |
+| fords | local | 2.8 | 5.9 | 6.2 | 2.06 |
+| fords | regions | 4.7 | 6.8 | 9.8 | 1.12 |
+| fords | what-if-1 | 15.6 | 25.4 | 50.9 | 2.31 |
+| fords | what-if-2 | 16.6 | 31.4 | 51.7 | 1.71 |
+| lakes | basic | 0.8 | 0.9 | 1.0 | 1.00 |
+| lakes | local | 1.9 | 3.5 | 7.4 | 1.25 |
+| lakes | regions | 4.1 | 5.5 | 6.7 | 1.00 |
+| lakes | what-if-1 | 12.6 | 23.4 | 37.9 | 2.09 |
+| lakes | what-if-2 | 24.4 | 35.1 | 61.0 | 3.33 |
 
 ## 8×8, 2 blocked cells
 
@@ -1614,32 +1614,32 @@ Time to make one puzzle in milliseconds, all attempts together, whether or not t
 
 | variant | tier | median | 90% | slowest | attempts |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| walls | basic | 0.3 | 0.3 | 4.3 | 1.00 |
-| walls | local | 1.2 | 4.5 | 11.1 | 1.60 |
-| walls | regions | 6.6 | 12.6 | 26.4 | 2.97 |
-| walls | what-if-1 | 11.8 | 22.9 | 46.8 | 3.97 |
-| walls | what-if-2 | 12.4 | 24.7 | 38.9 | 4.00 |
-| posts | basic | 0.9 | 1.1 | 6.0 | 1.00 |
-| posts | local | 3.5 | 7.2 | 20.3 | 1.00 |
-| posts | regions | 10.0 | 19.8 | 42.3 | 1.94 |
-| posts | what-if-1 | 21.6 | 42.2 | 65.8 | 2.78 |
-| posts | what-if-2 | 23.2 | 43.7 | 122.0 | 2.23 |
-| oneway | basic | 1.3 | 1.7 | 9.4 | 1.00 |
-| oneway | local | 5.5 | 10.0 | 23.7 | 1.00 |
-| oneway | regions | 24.8 | 45.0 | 95.8 | 3.12 |
-| oneway | what-if-1 | 34.4 | 56.9 | 124.3 | 3.75 |
-| oneway | what-if-2 | 36.1 | 67.9 | 124.1 | 3.86 |
-| oneway-tutorial | basic | 2.3 | 2.7 | 11.0 | 1.00 |
-| fords | basic | 0.5 | 0.6 | 4.6 | 1.00 |
-| fords | local | 3.1 | 7.4 | 18.2 | 2.06 |
-| fords | regions | 4.4 | 8.9 | 25.5 | 1.18 |
-| fords | what-if-1 | 16.8 | 30.9 | 86.5 | 2.44 |
-| fords | what-if-2 | 18.5 | 40.4 | 102.7 | 2.14 |
-| lakes | basic | 0.8 | 0.9 | 4.9 | 1.00 |
-| lakes | local | 1.9 | 5.6 | 15.3 | 1.20 |
-| lakes | regions | 3.9 | 7.6 | 12.5 | 1.01 |
-| lakes | what-if-1 | 15.2 | 27.3 | 56.7 | 2.65 |
-| lakes | what-if-2 | 23.4 | 42.8 | 84.8 | 3.69 |
+| walls | basic | 0.3 | 0.3 | 0.7 | 1.00 |
+| walls | local | 1.0 | 2.8 | 3.6 | 1.60 |
+| walls | regions | 5.3 | 6.7 | 9.3 | 2.97 |
+| walls | what-if-1 | 9.2 | 11.5 | 18.3 | 3.97 |
+| walls | what-if-2 | 10.0 | 12.8 | 17.4 | 4.00 |
+| posts | basic | 0.8 | 0.8 | 1.1 | 1.00 |
+| posts | local | 2.8 | 3.3 | 5.3 | 1.00 |
+| posts | regions | 7.7 | 13.2 | 19.0 | 1.94 |
+| posts | what-if-1 | 15.9 | 24.8 | 36.6 | 2.78 |
+| posts | what-if-2 | 16.9 | 30.2 | 55.5 | 2.23 |
+| oneway | basic | 1.1 | 1.2 | 1.5 | 1.00 |
+| oneway | local | 4.4 | 6.1 | 7.2 | 1.00 |
+| oneway | regions | 19.0 | 26.6 | 34.5 | 3.12 |
+| oneway | what-if-1 | 27.5 | 35.4 | 50.5 | 3.75 |
+| oneway | what-if-2 | 29.0 | 38.1 | 59.9 | 3.86 |
+| oneway-tutorial | basic | 1.9 | 2.0 | 2.3 | 1.00 |
+| fords | basic | 0.4 | 0.5 | 0.6 | 1.00 |
+| fords | local | 2.1 | 5.1 | 5.7 | 2.06 |
+| fords | regions | 3.4 | 5.3 | 8.2 | 1.18 |
+| fords | what-if-1 | 12.6 | 20.2 | 33.9 | 2.44 |
+| fords | what-if-2 | 14.2 | 25.8 | 41.8 | 2.14 |
+| lakes | basic | 0.7 | 0.8 | 1.1 | 1.00 |
+| lakes | local | 1.5 | 2.9 | 4.9 | 1.20 |
+| lakes | regions | 3.2 | 4.0 | 5.4 | 1.01 |
+| lakes | what-if-1 | 12.3 | 17.8 | 23.8 | 2.65 |
+| lakes | what-if-2 | 17.6 | 25.9 | 35.0 | 3.69 |
 
 ## 10×10
 
@@ -1764,32 +1764,32 @@ Time to make one puzzle in milliseconds, all attempts together, whether or not t
 
 | variant | tier | median | 90% | slowest | attempts |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| walls | basic | 0.8 | 5.8 | 13.0 | 1.00 |
-| walls | local | 8.1 | 15.7 | 40.8 | 1.04 |
-| walls | regions | 29.3 | 74.8 | 134.2 | 1.93 |
-| walls | what-if-1 | 110.4 | 171.7 | 257.5 | 3.78 |
-| walls | what-if-2 | 136.3 | 196.1 | 270.6 | 3.92 |
-| posts | basic | 6.9 | 14.4 | 22.9 | 1.00 |
-| posts | local | 33.8 | 51.2 | 63.6 | 1.00 |
-| posts | regions | 74.2 | 139.8 | 215.1 | 1.23 |
-| posts | what-if-1 | 194.2 | 344.7 | 609.5 | 2.08 |
-| posts | what-if-2 | 190.9 | 430.4 | 855.8 | 1.24 |
-| oneway | basic | 12.0 | 16.4 | 32.5 | 1.00 |
-| oneway | local | 77.4 | 117.1 | 157.4 | 1.00 |
-| oneway | regions | 153.0 | 315.8 | 705.3 | 1.57 |
-| oneway | what-if-1 | 430.0 | 738.3 | 947.3 | 3.03 |
-| oneway | what-if-2 | 441.7 | 791.8 | 1013.4 | 2.98 |
-| oneway-tutorial | basic | 17.3 | 30.7 | 36.5 | 1.00 |
-| fords | basic | 1.4 | 9.2 | 17.5 | 1.00 |
-| fords | local | 17.8 | 35.2 | 80.4 | 1.43 |
-| fords | regions | 49.7 | 85.0 | 137.1 | 1.00 |
-| fords | what-if-1 | 133.6 | 259.4 | 442.6 | 1.64 |
-| fords | what-if-2 | 160.2 | 348.4 | 622.3 | 1.23 |
-| lakes | basic | 6.7 | 14.7 | 22.7 | 1.00 |
-| lakes | local | 16.4 | 31.1 | 49.2 | 1.11 |
-| lakes | regions | 43.8 | 78.4 | 109.9 | 1.00 |
-| lakes | what-if-1 | 96.2 | 253.8 | 344.2 | 1.51 |
-| lakes | what-if-2 | 238.4 | 470.8 | 650.7 | 3.17 |
+| walls | basic | 0.7 | 0.8 | 1.3 | 1.00 |
+| walls | local | 3.0 | 3.6 | 8.7 | 1.04 |
+| walls | regions | 11.6 | 22.5 | 27.1 | 1.93 |
+| walls | what-if-1 | 38.1 | 44.9 | 58.1 | 3.78 |
+| walls | what-if-2 | 42.4 | 55.3 | 72.7 | 3.92 |
+| posts | basic | 2.4 | 2.4 | 3.1 | 1.00 |
+| posts | local | 10.8 | 12.8 | 14.4 | 1.00 |
+| posts | regions | 23.2 | 41.8 | 60.5 | 1.23 |
+| posts | what-if-1 | 60.6 | 98.7 | 129.0 | 2.08 |
+| posts | what-if-2 | 64.1 | 108.1 | 229.7 | 1.24 |
+| oneway | basic | 3.5 | 3.7 | 8.9 | 1.00 |
+| oneway | local | 25.3 | 29.9 | 33.4 | 1.00 |
+| oneway | regions | 45.2 | 99.5 | 147.8 | 1.57 |
+| oneway | what-if-1 | 140.6 | 184.0 | 246.3 | 3.03 |
+| oneway | what-if-2 | 150.5 | 205.2 | 270.7 | 2.98 |
+| oneway-tutorial | basic | 5.4 | 5.7 | 7.3 | 1.00 |
+| fords | basic | 1.1 | 1.2 | 1.5 | 1.00 |
+| fords | local | 4.4 | 8.4 | 16.0 | 1.43 |
+| fords | regions | 15.9 | 21.3 | 31.4 | 1.00 |
+| fords | what-if-1 | 40.8 | 74.8 | 133.0 | 1.64 |
+| fords | what-if-2 | 51.7 | 97.7 | 124.2 | 1.23 |
+| lakes | basic | 2.1 | 2.3 | 4.8 | 1.00 |
+| lakes | local | 5.1 | 6.3 | 13.5 | 1.11 |
+| lakes | regions | 14.6 | 18.5 | 22.1 | 1.00 |
+| lakes | what-if-1 | 29.1 | 67.4 | 91.6 | 1.51 |
+| lakes | what-if-2 | 84.7 | 122.3 | 162.0 | 3.17 |
 
 ## 10×10, 2 blocked cells
 
@@ -1911,32 +1911,32 @@ Time to make one puzzle in milliseconds, all attempts together, whether or not t
 
 | variant | tier | median | 90% | slowest | attempts |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| walls | basic | 0.8 | 12.7 | 16.9 | 1.00 |
-| walls | local | 12.5 | 20.2 | 77.2 | 1.10 |
-| walls | regions | 47.5 | 82.1 | 128.1 | 2.11 |
-| walls | what-if-1 | 125.4 | 185.9 | 244.9 | 3.72 |
-| walls | what-if-2 | 134.1 | 196.6 | 305.6 | 4.00 |
-| posts | basic | 10.3 | 15.8 | 22.8 | 1.00 |
-| posts | local | 44.5 | 61.0 | 80.2 | 1.00 |
-| posts | regions | 80.3 | 161.7 | 303.4 | 1.25 |
-| posts | what-if-1 | 181.8 | 372.7 | 711.8 | 2.02 |
-| posts | what-if-2 | 203.2 | 399.6 | 601.4 | 1.35 |
-| oneway | basic | 14.1 | 19.9 | 28.0 | 1.00 |
-| oneway | local | 86.1 | 135.1 | 164.1 | 1.00 |
-| oneway | regions | 144.8 | 376.0 | 554.2 | 1.66 |
-| oneway | what-if-1 | 463.3 | 677.7 | 957.1 | 3.29 |
-| oneway | what-if-2 | 505.5 | 701.7 | 914.5 | 3.43 |
-| oneway-tutorial | basic | 21.6 | 34.3 | 54.2 | 1.00 |
-| fords | basic | 1.3 | 13.3 | 25.3 | 1.00 |
-| fords | local | 17.9 | 35.9 | 55.1 | 1.32 |
-| fords | regions | 59.3 | 95.6 | 179.2 | 1.00 |
-| fords | what-if-1 | 128.7 | 301.4 | 460.9 | 1.64 |
-| fords | what-if-2 | 165.6 | 332.2 | 532.0 | 1.27 |
-| lakes | basic | 7.5 | 15.1 | 22.7 | 1.00 |
-| lakes | local | 18.7 | 35.4 | 58.8 | 1.05 |
-| lakes | regions | 48.5 | 76.3 | 105.0 | 1.00 |
-| lakes | what-if-1 | 111.7 | 259.9 | 504.2 | 1.73 |
-| lakes | what-if-2 | 272.2 | 406.7 | 663.8 | 3.38 |
+| walls | basic | 0.7 | 0.7 | 0.8 | 1.00 |
+| walls | local | 2.7 | 3.3 | 10.3 | 1.10 |
+| walls | regions | 10.9 | 18.9 | 22.8 | 2.11 |
+| walls | what-if-1 | 30.4 | 36.7 | 40.1 | 3.72 |
+| walls | what-if-2 | 33.0 | 38.6 | 55.1 | 4.00 |
+| posts | basic | 2.1 | 2.2 | 2.5 | 1.00 |
+| posts | local | 9.8 | 11.1 | 12.9 | 1.00 |
+| posts | regions | 18.9 | 33.7 | 50.2 | 1.25 |
+| posts | what-if-1 | 44.6 | 85.4 | 103.9 | 2.02 |
+| posts | what-if-2 | 50.7 | 85.6 | 144.2 | 1.35 |
+| oneway | basic | 3.2 | 3.3 | 5.1 | 1.00 |
+| oneway | local | 19.6 | 24.1 | 27.8 | 1.00 |
+| oneway | regions | 35.1 | 80.5 | 116.3 | 1.66 |
+| oneway | what-if-1 | 113.4 | 147.6 | 190.7 | 3.29 |
+| oneway | what-if-2 | 120.0 | 144.8 | 178.1 | 3.43 |
+| oneway-tutorial | basic | 5.1 | 5.2 | 6.7 | 1.00 |
+| fords | basic | 1.1 | 1.1 | 2.1 | 1.00 |
+| fords | local | 4.0 | 7.6 | 13.5 | 1.32 |
+| fords | regions | 14.0 | 18.7 | 27.1 | 1.00 |
+| fords | what-if-1 | 31.4 | 66.1 | 82.0 | 1.64 |
+| fords | what-if-2 | 42.7 | 77.7 | 134.1 | 1.27 |
+| lakes | basic | 2.0 | 2.1 | 2.5 | 1.00 |
+| lakes | local | 4.8 | 5.6 | 12.5 | 1.05 |
+| lakes | regions | 11.7 | 14.0 | 22.1 | 1.00 |
+| lakes | what-if-1 | 27.9 | 59.1 | 76.9 | 1.73 |
+| lakes | what-if-2 | 66.0 | 90.2 | 120.0 | 3.38 |
 
 ## 12×12
 
@@ -2058,30 +2058,30 @@ Time to make one puzzle in milliseconds, all attempts together, whether or not t
 
 | variant | tier | median | 90% | slowest | attempts |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| walls | basic | 1.8 | 9.9 | 10.4 | 1.00 |
-| walls | local | 27.0 | 38.8 | 40.8 | 1.00 |
-| walls | regions | 89.3 | 238.5 | 250.7 | 1.60 |
-| walls | what-if-1 | 319.6 | 465.2 | 555.6 | 3.30 |
-| walls | what-if-2 | 524.8 | 644.1 | 745.3 | 4.00 |
-| posts | basic | 21.7 | 32.0 | 42.0 | 1.00 |
-| posts | local | 144.9 | 172.0 | 181.4 | 1.00 |
-| posts | regions | 325.7 | 492.8 | 596.2 | 1.00 |
-| posts | what-if-1 | 446.4 | 596.0 | 640.0 | 1.20 |
-| posts | what-if-2 | 944.9 | 1763.2 | 2016.0 | 1.00 |
-| oneway | basic | 35.4 | 42.0 | 42.1 | 1.00 |
-| oneway | local | 310.2 | 425.7 | 438.8 | 1.00 |
-| oneway | regions | 600.6 | 774.7 | 930.1 | 1.20 |
-| oneway | what-if-1 | 1075.8 | 2481.0 | 2542.4 | 2.20 |
-| oneway | what-if-2 | 1326.5 | 2804.6 | 2827.5 | 3.00 |
-| oneway-tutorial | basic | 48.8 | 62.6 | 78.6 | 1.00 |
-| fords | basic | 14.4 | 18.6 | 18.6 | 1.00 |
-| fords | local | 46.9 | 58.7 | 60.8 | 1.00 |
-| fords | regions | 183.1 | 317.4 | 337.7 | 1.00 |
-| fords | what-if-1 | 368.0 | 533.9 | 609.4 | 1.20 |
-| fords | what-if-2 | 624.5 | 832.6 | 1031.6 | 1.10 |
-| lakes | basic | 16.1 | 35.2 | 45.9 | 1.00 |
-| lakes | local | 51.4 | 68.6 | 69.9 | 1.00 |
-| lakes | regions | 137.7 | 217.2 | 243.4 | 1.00 |
-| lakes | what-if-1 | 275.6 | 472.6 | 621.1 | 1.50 |
-| lakes | what-if-2 | 715.8 | 1161.1 | 2213.9 | 2.60 |
+| walls | basic | 1.5 | 1.9 | 2.0 | 1.00 |
+| walls | local | 7.0 | 8.7 | 9.5 | 1.00 |
+| walls | regions | 18.8 | 42.4 | 55.0 | 1.60 |
+| walls | what-if-1 | 87.4 | 107.6 | 112.8 | 3.30 |
+| walls | what-if-2 | 103.3 | 123.0 | 138.6 | 4.00 |
+| posts | basic | 5.1 | 5.5 | 7.3 | 1.00 |
+| posts | local | 25.4 | 30.5 | 32.1 | 1.00 |
+| posts | regions | 65.8 | 74.0 | 99.6 | 1.00 |
+| posts | what-if-1 | 90.5 | 145.2 | 157.7 | 1.20 |
+| posts | what-if-2 | 217.4 | 300.8 | 321.2 | 1.00 |
+| oneway | basic | 7.7 | 7.9 | 9.3 | 1.00 |
+| oneway | local | 65.5 | 70.2 | 71.0 | 1.00 |
+| oneway | regions | 116.3 | 168.3 | 218.7 | 1.20 |
+| oneway | what-if-1 | 234.7 | 427.5 | 467.6 | 2.20 |
+| oneway | what-if-2 | 454.0 | 542.5 | 624.3 | 3.00 |
+| oneway-tutorial | basic | 11.8 | 12.1 | 14.2 | 1.00 |
+| fords | basic | 2.2 | 2.3 | 2.3 | 1.00 |
+| fords | local | 9.3 | 10.7 | 11.7 | 1.00 |
+| fords | regions | 53.9 | 62.2 | 62.9 | 1.00 |
+| fords | what-if-1 | 83.8 | 155.9 | 171.5 | 1.20 |
+| fords | what-if-2 | 162.3 | 227.1 | 318.8 | 1.10 |
+| lakes | basic | 5.7 | 6.0 | 6.8 | 1.00 |
+| lakes | local | 12.7 | 14.2 | 15.8 | 1.00 |
+| lakes | regions | 35.7 | 48.6 | 48.8 | 1.00 |
+| lakes | what-if-1 | 83.2 | 153.2 | 157.2 | 1.50 |
+| lakes | what-if-2 | 185.3 | 262.4 | 370.7 | 2.60 |
 

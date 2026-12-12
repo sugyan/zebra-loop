@@ -171,7 +171,9 @@ under their ids.
 **Boards.** All candidates are measured on the same solved boards: loops drawn
 uniformly at random from all loops of a board. There are 200 boards each of 6×6
 and 8×8 and 100 of 10×10, both without blocked cells and with two of them, and 10
-open boards of 12×12, mainly for the times.
+open boards of 12×12, mainly for the times. With blocked cells the draw has two
+stages: first the two cells, every pair that leaves a board with a loop being
+equally likely, then a loop of that board.
 
 **Puzzles.** For a board, a candidate and a tier, the generator reads every clue
 the candidate allows off the solution and then removes or weakens clues in random
@@ -346,22 +348,24 @@ Median clues of a puzzle of the *regions* rung:
 
 ### 5.5 Time
 
-Milliseconds to make one puzzle, all attempts together, on one core of a shared
-machine: median / slowest.
+Milliseconds to make one puzzle, all attempts together, on one core of a
+four-core machine whose other cores are busy with the same study: median /
+slowest.
 
 | Candidate | 8×8 regions | 10×10 regions | 12×12 regions | 10×10 what-if-2 |
 |---|---:|---:|---:|---:|
-| Walls only | 6 / 25 | 29 / 134 | 89 / 251 | 136 / 271 |
-| Corner numbers | 10 / 38 | 74 / 215 | 326 / 596 | 191 / 856 |
-| One-way | 30 / 118 | 153 / 705 | 601 / 930 | 442 / 1013 |
-| Line counts | 6 / 24 | 50 / 137 | 183 / 338 | 160 / 622 |
-| Lakes | 5 / 23 | 44 / 110 | 138 / 243 | 238 / 651 |
+| Walls only | 5 / 11 | 12 / 27 | 19 / 55 | 42 / 73 |
+| Corner numbers | 8 / 23 | 23 / 61 | 66 / 100 | 64 / 230 |
+| One-way | 22 / 50 | 45 / 148 | 116 / 219 | 151 / 271 |
+| Line counts | 5 / 10 | 16 / 31 | 54 / 63 | 52 / 124 |
+| Lakes | 4 / 7 | 15 / 22 | 36 / 49 | 85 / 162 |
 
 A solved board comes on top: about 4 ms at 10×10, 60 ms at 12×12, 0.7 s at 14×14
 (and 240 MB), which makes 12×12 the practical limit in a browser. The whole
-study, 52,520 puzzles, runs in six minutes on four cores. One search of the exact
-solver took minutes on rare 12×12 one-way puzzles until it learned to probe; that
-is fixed.
+study, 52,520 puzzles, runs in under three minutes on four cores. The slowest
+puzzle of the named scale took 0.27 s at 10×10 and 0.62 s at 12×12, both one-way
+puzzles of the *what-if-2* rung. One search of the exact solver took minutes on
+rare 12×12 one-way puzzles until it learned to probe; that is fixed.
 
 ### 5.6 The criteria set before measuring
 
@@ -372,7 +376,7 @@ is fixed.
 | At least 80% of the hard puzzles are solved by named techniques and assumptions of at most two rounds | 100%, by construction: the *what-if-2* rung contains the agnostic hard tier (checked in the tests of `lab/rate`). The share solved without any assumption is in 5.3. |
 | One-way: puzzles whose ledges could all be walls are rare beyond the first tier | 0% from the second tier on. |
 | Line counts: at most 5 walls at 8×8 | 3. |
-| A puzzle takes much less than a second | Yes up to 10×10 for every tier a product would offer. One-way is the slowest and reaches a second in the worst case of the what-if rungs at 10×10 and at 12×12. |
+| A puzzle takes much less than a second | Yes. One-way is the slowest: at the *regions* rung a median of 45 ms at 10×10 and 116 ms at 12×12, and 0.27 s and 0.62 s in the worst case of the what-if rungs. |
 
 ### 5.7 Other findings
 
@@ -408,7 +412,7 @@ is fixed.
 ```sh
 lab() { cargo run --release -p lab-cli -- "$@"; }
 
-# The measurements and the tables of section 5 (about six minutes on four cores)
+# The measurements and the tables of section 5 (about three minutes on four cores)
 for scale in agnostic named; do
   lab study --scale $scale --sizes 6,8 --holes 0,2 --boards 200 --out rows-$scale-6-8.jsonl
   lab study --scale $scale --sizes 10 --holes 0,2 --boards 100 --out rows-$scale-10.jsonl
