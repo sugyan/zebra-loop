@@ -2,7 +2,7 @@
 // the live state of the clues. All of them are bookkeeping on what is drawn.
 
 import assert from "node:assert/strict";
-import { CROSS, check } from "./harness.mjs";
+import { CROSS, SEG, check } from "./harness.mjs";
 import * as M from "./model.mjs";
 
 const demo = (session, id) => session.env.demo.samples.find((sample) => sample.id === id);
@@ -177,7 +177,7 @@ for (const [id, device] of [
   check(`assists (${device}): the chevrons on ${id} agree with the clockwise loop`, async (session) => {
     const board = await session.open("demo.html", { device, sample: id });
     const sample = demo(session, id);
-    const { n, blocked } = sample.puzzle;
+    const { n, blocked, clues } = sample.puzzle;
     await board.sync();
     const g = board.grid;
     const forward = M.forwardSides(n, sample.solution);
@@ -193,13 +193,17 @@ for (const [id, device] of [
     assert.equal(await board.count("#l-loop line.seg.wrong"), 0);
     await board.shot(`${device}-flow-${id}`);
 
-    // The whole loop: every segment has its chevron.
+    // The whole loop: every segment that was drawn has its chevron. The
+    // segment of an arrow has none; the arrow says which way it runs.
     await board.drag([...cycle.slice(part.length - 1), cycle[0]]);
     seen = await flows(board);
-    const lines = sample.solution.flatMap((on, side) => (on ? [side] : []));
+    const given = M.givenSides(n, blocked, clues);
+    const lines = sample.solution.flatMap((on, side) => (on && !given.includes(side) ? [side] : []));
     assert.deepEqual(sorted(Object.keys(seen).map(Number)), lines);
     for (const side of lines) assert.equal(seen[side], direction(side), `side ${side}`);
-    assert.equal(await board.count("#l-loop line.seg.wrong"), 0);
+    const flow = (await board.derived()).flow;
+    for (const side of given) assert.equal(flow[side], forward[side] ? 1 : 2, `the segment of the arrow on side ${side}`);
+    assert.equal(await board.count("#l-loop line.seg.wrong, #l-arrows g.arrow.bad"), 0);
   });
 }
 
@@ -232,34 +236,90 @@ check("assists: a segment against a one-way side turns red", async (session) => 
   assert.deepEqual(await wrong(), []);
 });
 
-check("assists: a segment that leaves an arrow cell the wrong way turns red", async (session) => {
+check("assists: a line that goes against an arrow turns red, and so does an arrow the lines go against", async (session) => {
   const board = await session.open("fixtures.html", { sample: "fx-arrows" });
   await board.sync();
   const g = board.grid;
   const [v, h] = [(r, c) => g.vSide(r, c), (r, c) => g.hSide(r, c)];
   const wrong = () => board.numbers("#l-loop line.seg.wrong");
+  const redArrows = () => board.numbers("#l-arrows g.arrow.bad");
 
-  // The arrow of (0,1) points south. Entering from the west and leaving south is fine.
-  await board.drag([g.cell(0, 0), g.cell(0, 1), g.cell(1, 1)]);
-  assert.deepEqual(await wrong(), []);
-  assert.deepEqual(await flows(board), { [v(0, 0)]: "E", [h(0, 1)]: "S" });
+  // The segments of the four arrows are on the board. Which way each runs
+  // is known, and nothing is wrong with them.
+  assert.deepEqual(await board.sides(SEG), sorted([v(2, 1), v(3, 2), h(0, 1), h(0, 2)]));
+  const start = await board.derived();
+  assert.deepEqual([start.flow[h(0, 1)], start.flow[h(0, 2)], start.flow[v(2, 1)], start.flow[v(3, 2)]], [1, 2, 1, 2]);
+  assert.deepEqual([await wrong(), await redArrows(), await flows(board)], [[], [], {}]);
 
-  // Leaving it eastward is not.
+  // The arrow of (0,1) points south. Coming into its cell from the west is fine.
+  await board.drag([g.cell(0, 0), g.cell(0, 1)]);
+  assert.deepEqual([await wrong(), await redArrows()], [[], []]);
+  assert.deepEqual(await flows(board), { [v(0, 0)]: "E" });
+
+  // Leaving the cell by another side is not. Along the frame a line runs east,
+  // so this one leaves (0,1) eastward: it is red. With it, the loop would run
+  // up the arrow of (0,1) and against the arrow that comes up into (0,2), and
+  // those two are red as well.
   await board.press("#undo");
   await board.drag([g.cell(0, 1), g.cell(0, 2)]);
   assert.deepEqual(await wrong(), [v(0, 1)]);
-  await board.press("#reset");
+  assert.deepEqual(await redArrows(), sorted([h(0, 1), h(0, 2)]));
+  const [arrowInk, lineInk, plain] = await board.page.evaluate(
+    ([bad, good]) => [
+      getComputedStyle(document.querySelector(`#l-arrows g.arrow[data-side="${bad}"] .arrow-line`)).stroke,
+      getComputedStyle(document.querySelector("#l-loop line.seg.wrong")).stroke,
+      getComputedStyle(document.querySelector(`#l-arrows g.arrow[data-side="${good}"] .arrow-line`)).stroke,
+    ],
+    [h(0, 1), v(2, 1)],
+  );
+  assert.equal(arrowInk, lineInk, "a red arrow and a red line differ in colour");
+  assert.notEqual(arrowInk, plain);
+  await board.shot("assist-wrong-way-arrows");
 
-  // Two arrows whose segments contradict each other, with nothing else known:
-  // (2,1) leaves east, (1,2) leaves north, and a segment joins their end points.
-  await board.press("#t-autox");
-  await board.drag([g.cell(2, 1), g.cell(2, 2)]);
-  await board.drag([g.cell(1, 2), g.cell(0, 2)]);
-  assert.deepEqual(await wrong(), []);
-  assert.deepEqual(await flows(board), { [v(2, 1)]: "E", [h(0, 2)]: "N" });
+  // The red belongs to the flow assist, for arrows as for lines.
+  await board.press("#t-flow");
+  assert.deepEqual([await wrong(), await redArrows()], [[], []]);
+  await board.press("#t-flow");
+  assert.deepEqual(await redArrows(), sorted([h(0, 1), h(0, 2)]));
+  await board.press("#reset");
+  assert.deepEqual([await wrong(), await redArrows()], [[], []]);
+
+  // Arrows that a line sets against each other, with nothing else known: the
+  // arrows of (0,1) and (1,2) run down and up, that of (2,1) runs east below
+  // them, and a line that joins (1,1) and (1,2) would make a loop that turns
+  // both ways. No line of the player's can be blamed; the arrows show it.
   await board.drag([g.cell(1, 1), g.cell(1, 2)]);
-  assert.deepEqual(await wrong(), sorted([v(2, 1), h(0, 2)]));
+  assert.deepEqual(await wrong(), []);
+  assert.deepEqual(await redArrows(), sorted([v(2, 1), h(0, 1), h(0, 2)]));
   assert.deepEqual(await flows(board), {});
+  await board.press("#undo");
+  assert.deepEqual(await redArrows(), []);
+});
+
+check("assists: what an arrow says about the direction is certain, a line on a ledge is judged by it", async (session) => {
+  const board = await session.open("fixtures.html", { sample: "fx-arrow-ledge" });
+  await board.sync();
+  const g = board.grid;
+  const [v, h] = [(r, c) => g.vSide(r, c), (r, c) => g.hSide(r, c)];
+  const ledge = v(1, 1);
+
+  // Away from the frame nothing but the arrow says how its surroundings lie:
+  // the arrow runs east, so the point above its side is outside the loop. A
+  // line over the ledge above ends at that point and runs west, against the
+  // ledge. The line is red; the arrow is right and stays as it is.
+  await board.drag([g.cell(1, 1), g.cell(1, 2)]);
+  assert.deepEqual(await board.numbers("#l-loop line.seg.wrong"), [ledge]);
+  assert.deepEqual(await board.numbers("#l-arrows g.arrow.bad"), []);
+  assert.deepEqual(await flows(board), { [ledge]: "W" });
+  const derived = await board.derived();
+  assert.deepEqual([derived.wrong[ledge], derived.wrong[v(2, 1)], derived.flow[v(2, 1)]], [1, 0, 1]);
+  assert.deepEqual([derived.label[g.point(2, 2)], derived.label[g.point(3, 2)], derived.label[g.point(1, 2)]], [0, 1, 1]);
+
+  // A line beside the arrow that agrees with it shows its direction.
+  await board.press("#undo");
+  await board.drag([g.cell(1, 1), g.cell(2, 1)]);
+  assert.deepEqual(await flows(board), { [h(1, 1)]: "S" });
+  assert.equal(await board.count("#l-loop line.seg.wrong, #l-arrows g.arrow.bad"), 0);
 });
 
 check("assists: points known to be inside or outside can be shown", async (session) => {

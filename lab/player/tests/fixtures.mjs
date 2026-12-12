@@ -157,6 +157,44 @@ export function fixtures() {
       { kind: "arrow", cell: g.cell(2, 1), dir: "E" },
     ]),
 
+    // An arrow, and a ledge on a side the loop does not cross. The arrow
+    // says which way the lines round it run, so a line over that ledge runs
+    // against it.
+    sample("fx-arrow-ledge", "fx-one-way", COMB, [
+      { kind: "arrow", cell: g.cell(2, 1), dir: "E" },
+      { kind: "one-way", side: v(1, 1), forward: true },
+    ]),
+
+    // Arrows with a trace that names their sides as lines, in a step of
+    // their own and beside another side.
+    sample(
+      "fx-arrows-traced",
+      "fx-one-way",
+      COMB,
+      [
+        { kind: "arrow", cell: g.cell(0, 1), dir: "S" },
+        { kind: "arrow", cell: g.cell(2, 1), dir: "E" },
+      ],
+      {
+        steps: [
+          { technique: "arrow", marks: [[h(0, 1), "line"]] },
+          { technique: "arrow", marks: [[h(0, 1), "line"], [v(0, 0), "line"]] },
+          { technique: "arrow", marks: [[v(2, 1), "line"], [h(1, 1), "line"]] },
+        ],
+      },
+    ),
+
+    // An arrow whose side belongs to a number at a grid point, to a grid line
+    // with a count, to a count that it fills alone, and to a lake as its one
+    // inner side.
+    sample("fx-arrow-counting", "fx-counting", COMB, [
+      { kind: "arrow", cell: g.cell(2, 1), dir: "E" },
+      { kind: "post", point: g.point(2, 2), n: 3 },
+      { kind: "line-count", vertical: true, index: 2, n: 2 },
+      { kind: "count", sides: [v(2, 1), h(2, 1)], n: 1 },
+      { kind: "lake", cells: [g.cell(2, 1), g.cell(2, 2)] },
+    ]),
+
     sample("fx-counting", "fx-counting", COMB, [
       { kind: "post", point: g.point(1, 2), n: 2 },
       { kind: "line-count", vertical: true, index: 2, n: 2 },

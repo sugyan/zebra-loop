@@ -5,10 +5,11 @@ import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { buildPage } from "../build.mjs";
-import { check } from "./harness.mjs";
+import { SEG, check } from "./harness.mjs";
 import * as M from "./model.mjs";
 
 const byId = (doc, id) => doc.samples.find((sample) => sample.id === id);
+const sorted = (list) => [...list].sort((a, b) => a - b);
 
 /** Geometry and text of everything that belongs to a clue, plus the page around it. */
 function readBoard(board) {
@@ -91,6 +92,7 @@ for (const device of ["desktop", "phone"]) {
       const where = `${sample.id} on ${device}`;
       const seen = await readBoard(board);
       const view = board.view;
+      const given = M.givenSides(n, blocked, clues);
 
       assert.equal(seen.blocked, blocked.filter(Boolean).length, `${where}: blocked cells`);
       assert.equal(seen.gridLines, 2 * (n - 1), `${where}: grid lines`);
@@ -117,7 +119,9 @@ for (const device of ["desktop", "phone"]) {
           assert.ok(nodes[0].box.width >= 10, `${what}: disc of ${nodes[0].box.width} px`);
         }
         if (clue.kind === "line-count") {
-          assert.equal(nodes[0].text, `0/${clue.n}`, what);
+          // The tally starts with the given segments that cross the line.
+          const start = board.grid.lineSides(clue.vertical, clue.index).filter((side) => given.includes(side)).length;
+          assert.equal(nodes[0].text, `${start}/${clue.n}`, what);
           assert.ok(nodes[0].font >= 11, `${what}: number of ${nodes[0].font} px`);
         }
         if (clue.kind === "arrow") {
@@ -476,24 +480,32 @@ check("render: an arrow is a given piece of the loop from its cell to the next, 
       assert.equal(arrow.headFill, arrow.colour, what);
     }
 
-    // It is told apart from a line of the player's by its colour, and lies over
-    // such a line: a segment drawn on the same side is under the arrow.
-    const first = clues.find((clue) => clue.kind === "arrow");
-    const side = g.cellSide(first.cell, first.dir);
-    await board.drag([first.cell, g.neighbor(first.cell, first.dir)]);
-    const drawn = await board.page.evaluate((s) => {
-      const seg = document.querySelector(`#l-loop line.seg[data-side="${s}"]`);
-      return {
-        ink: seg ? getComputedStyle(seg).stroke : null,
-        layers: [...document.querySelectorAll("#board > g")].map((node) => node.id),
-      };
-    }, side);
-    const stack = await board.stackAt(...board.center(first.cell).map((v, k) => (v + board.mid(side)[k]) / 2));
-    assert.ok(drawn.ink, `${id}: no segment could be drawn on the side of an arrow`);
-    for (const arrow of arrows) assert.notEqual(arrow.colour, drawn.ink, `${id}: an arrow has the colour of the player's lines`);
+    // The arrow is the segment of its side: the side holds a segment before
+    // anything is drawn, and the loop layer draws none there.
+    const { n, blocked } = byId(doc, id).puzzle;
+    const given = M.givenSides(n, blocked, clues);
+    assert.deepEqual(sorted(arrows.map((arrow) => arrow.side)), given, id);
+    assert.deepEqual(await board.sides(SEG), given, `${id}: the board does not start with the segments of its arrows`);
+    assert.deepEqual(await board.page.evaluate(() => window.loopPlayer.given().flatMap((on, side) => (on ? [side] : []))), given, id);
+    assert.equal(await board.count("#l-loop line.seg"), 0, `${id}: the loop layer draws the segment of an arrow`);
+
+    // A stroke into the cell of an arrow and on along the arrow draws the one
+    // side that was empty. That line is told from the arrow by its colour, and
+    // its end lies under the arrow.
+    const cycle = M.cycle(n, blocked, byId(doc, id).solution);
+    const before = (cell) => cycle[(cycle.indexOf(cell) + cycle.length - 1) % cycle.length];
+    const first = clues.find((clue) => clue.kind === "arrow" && !given.includes(g.sideBetween(before(clue.cell), clue.cell)));
+    const entry = g.sideBetween(before(first.cell), first.cell);
+    await board.drag([before(first.cell), first.cell, g.neighbor(first.cell, first.dir)]);
+    assert.deepEqual(await board.sides(SEG), sorted([...given, entry]), id);
+    assert.deepEqual(await board.numbers("#l-loop line.seg"), [entry], id);
+    const ink = await board.page.$eval("#l-loop line.seg", (node) => getComputedStyle(node).stroke);
+    for (const arrow of arrows) assert.notEqual(arrow.colour, ink, `${id}: an arrow has the colour of the player's lines`);
+    const stack = await board.stackAt(...board.center(first.cell));
     const [over, under] = [stack.indexOf("arrow-line"), stack.indexOf("seg")];
-    assert.ok(over >= 0 && under >= 0 && over < under, `${id}: on the shaft of an arrow: ${stack.join(", ")}`);
-    assert.ok(drawn.layers.indexOf("l-arrows") > drawn.layers.indexOf("l-loop"));
+    assert.ok(over >= 0 && under >= 0 && over < under, `${id}: where a line meets an arrow: ${stack.join(", ")}`);
+    const layers = await board.page.$$eval("#board > g", (nodes) => nodes.map((node) => node.id));
+    assert.ok(layers.indexOf("l-arrows") > layers.indexOf("l-loop"));
     await board.shot(`${device}-arrows-${id}`);
     await session.close();
   }

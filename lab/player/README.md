@@ -117,7 +117,11 @@ On the board:
   arrives at, so it can only be crossed towards the teeth;
 - an **arrow** is a given piece of the loop: a dark segment from the centre of
   its cell to the centre of the cell it points at, as wide as the loop, with an
-  arrowhead on the side it crosses. It lies over the lines of the player;
+  arrowhead on the side it crosses. That segment is on the board from the start
+  and counts as a line everywhere: for the finished loop, the automatic ×, the
+  numbers, the direction of travel, Check and Hint. It cannot be erased or
+  crossed out, a stroke may run along it, Reset leaves it, and a hint never
+  offers it;
 - a **line count** sits in the margin as `drawn/wanted`, centred on its grid
   line; numbers above the board that would touch take turns on two rows, and a
   line under the board says how to read them (「2/4 ＝ 4回のうち、いま2回」 /
@@ -151,7 +155,10 @@ legend under the switches says how to read what it shows.
   segment. A segment on a one-way side or on an arrow's side fixes both of its
   ends, because the inside is on the right-hand side of travel. A segment that
   crosses a one-way side against its direction, or leaves an arrow cell by
-  another side, is drawn in red.
+  another side, is drawn in red. What an arrow says is taken as certain, so a
+  line that disagrees with an arrow is the one in red; an arrow turns red
+  itself where the lines on the board would have it travelled backwards, or
+  set it against another arrow.
 - 「内側・外側を表示」 / **Show inside/outside** (off): shows those labels, a filled
   dot for inside and a white dot with a dark ring for outside, drawn under the
   walls. Points on the frame are always outside and stay unmarked.

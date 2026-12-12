@@ -1102,6 +1102,9 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       wall: new Uint8Array(g.nSides),
       // A dead side can never carry a segment: it has a wall or touches a blocked cell.
       dead: new Uint8Array(g.nSides),
+      // A given side carries a segment from the start, which nothing takes
+      // away: the side an arrow crosses.
+      given: new Uint8Array(g.nSides),
       // "Exactly n of these sides are crossed", one or two per counting clue.
       exact: [],
       // Direction requirements of one-way sides and arrows.
@@ -1176,6 +1179,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       }
     });
     p.hasFlow = p.oneWays.length + p.arrows.length > 0;
+    for (const arrow of p.arrows) if (arrow.side >= 0 && !p.dead[arrow.side]) p.given[arrow.side] = 1;
 
     // Every lake gets a look of its own while there are looks left. After
     // that a lake takes the look whose nearest lake of the same look is the
@@ -1277,7 +1281,8 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 
   function newPlay() {
     return {
-      marks: new Uint8Array(P.g.nSides), // per side: NONE, SEG or CROSS
+      // Per side: NONE, SEG or CROSS. A given side holds SEG, always.
+      marks: Uint8Array.from(P.given, (on) => (on ? SEG : NONE)),
       undo: [],
       redo: [],
       flagged: new Set(), // marks that Check found to contradict the solution
@@ -1409,14 +1414,19 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       claims.get(root).push([d.side, claim]);
     }
     for (const [root, list] of claims) {
-      if (rootLabel.has(root)) {
-        for (const [side, claim] of list) if (claim !== rootLabel.get(root)) out.wrong[side] = 1;
-      } else if (list.every(([, claim]) => claim === list[0][1])) {
-        rootLabel.set(root, list[0][1]);
-      } else {
-        // They contradict each other and nothing says which one is right.
-        for (const [side] of list) out.wrong[side] = 1;
+      if (!rootLabel.has(root)) {
+        // Nothing else says how this group lies. The given segments do, and
+        // without one the others; those that speak have to agree.
+        const given = list.filter(([side]) => p.given[side] === 1);
+        const basis = given.length ? given : list;
+        if (basis.every(([, claim]) => claim === basis[0][1])) {
+          rootLabel.set(root, basis[0][1]);
+        } else {
+          for (const [side] of basis) out.wrong[side] = 1;
+          continue;
+        }
       }
+      for (const [side, claim] of list) if (claim !== rootLabel.get(root)) out.wrong[side] = 1;
     }
     for (let p = 0; p < g.nPoints; p++) {
       const root = find(p);
@@ -1475,7 +1485,8 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     return puzzleFault(P, Array.from(m, (v) => v === SEG)) === "" ? "other" : "";
   }
 
-  const contradicts = (s) => (S.marks[s] === SEG && !P.solution[s]) || (S.marks[s] === CROSS && P.solution[s]);
+  /** Whether the mark of the player on side `s` goes against the stored solution. A given is no mark of the player. */
+  const contradicts = (s) => !P.given[s] && ((S.marks[s] === SEG && !P.solution[s]) || (S.marks[s] === CROSS && P.solution[s]));
 
   /** Whether a trace mark is already visible on the board. */
   function onBoard([side, kind]) {
@@ -1522,9 +1533,12 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     render();
   }
 
-  /** One user action that sets some sides: an undo step, the timer, a redraw. */
+  /**
+   * One user action that sets some sides: an undo step, the timer, a redraw.
+   * Dead sides and given sides stay as they are.
+   */
   function act(changes, note) {
-    const real = changes.filter(([s, before, after]) => before !== after && !P.dead[s]);
+    const real = changes.filter(([s, before, after]) => before !== after && !P.dead[s] && !P.given[s]);
     if (real.length === 0) return false;
     for (const [s, , after] of real) S.marks[s] = after;
     record(real);
@@ -1566,7 +1580,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   function reset() {
     settleStroke();
     const changes = [];
-    for (let s = 0; s < S.marks.length; s++) if (S.marks[s] !== NONE) changes.push([s, S.marks[s], NONE]);
+    for (let s = 0; s < S.marks.length; s++) if (S.marks[s] !== NONE && !P.given[s]) changes.push([s, S.marks[s], NONE]);
     const fresh = !S.run.running && !S.run.finished && S.run.banked === 0 && S.run.hints === 0;
     if (changes.length === 0 && fresh) return;
     const run = { ...S.run, banked: elapsed() };
@@ -1591,7 +1605,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   /** The next thing a hint would show, or null. */
   function nextHint() {
     for (const step of P.steps) {
-      const marks = step.marks.filter((mark) => !P.dead[mark[0]] && !onBoard(mark));
+      const marks = step.marks.filter((mark) => !P.dead[mark[0]] && !P.given[mark[0]] && !onBoard(mark));
       if (marks.length) return { kind: "step", technique: step.technique, note: step.note, marks, focus: step.focus };
     }
     // No trace, or the trace is used up: one correct segment, preferably one
@@ -1615,7 +1629,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     }
     if (missing >= 0) return { kind: "segment", technique: "", note: "", marks: [[missing, "line"]] };
     for (let s = 0; s < g.nSides; s++) {
-      if (S.marks[s] === SEG && !P.solution[s]) return { kind: "remove", technique: "", note: "", marks: [[s, "none"]] };
+      if (contradicts(s) && S.marks[s] === SEG) return { kind: "remove", technique: "", note: "", marks: [[s, "none"]] };
     }
     return null;
   }
@@ -1650,7 +1664,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     settleStroke();
     const changes = [];
     for (let s = 0; s < S.marks.length; s++) {
-      const want = P.solution[s] ? SEG : S.marks[s] === CROSS ? CROSS : NONE;
+      const want = P.solution[s] || P.given[s] ? SEG : S.marks[s] === CROSS ? CROSS : NONE;
       if (S.marks[s] !== want) changes.push([s, S.marks[s], want]);
     }
     stopTimer();
@@ -1998,9 +2012,9 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 
       // Arrows: a given piece of the loop, from the centre of its cell to the
       // centre of the cell it points at, as wide as the loop and with a head
-      // on the side it crosses. It lies over the loop, so a segment on the
-      // same side is under it. An arrow that points off the board ends at
-      // the frame.
+      // on the side it crosses. It is the segment of that side: the loop
+      // layer, which lies under it, leaves a given side out. An arrow that
+      // points off the board ends at the frame.
       const headL = l.loopW * 0.85; // half the length of a head
       const headW = l.loopW * 1.05; // half its width
       const arrows = p.arrows
@@ -2132,14 +2146,15 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       const fa = l.loopW * 0.2;
       const fb = l.loopW * 0.3;
       for (let s = 0; s < g.nSides; s++) {
-        if (m[s] !== SEG) continue;
+        // The segment of a given side is drawn with its arrow.
+        if (m[s] !== SEG || p.given[s]) continue;
         const x1 = cellX(g.sideA[s]);
         const y1 = cellY(g.sideA[s]);
         const x2 = cellX(g.sideB[s]);
         const y2 = cellY(g.sideB[s]);
         casing += line("seg-case", x1, y1, x2, y2);
         const flagged = play.flagged.has(s);
-        const wrong = play.flow && d.wrong[s] === 1;
+        const wrong = warned(d, s, play.flow);
         const leaving = going.has(s);
         const cls = `seg${flagged ? " bad" : ""}${wrong ? " wrong" : ""}${leaving ? " going" : ""}`;
         // A segment that a hint takes away is a row of dots.
@@ -2182,6 +2197,12 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     return { fixed, moving };
   }
 
+  /**
+   * Whether the line on side `s` shows in the warning colour: with the
+   * direction on show (`flow`), a line that goes the wrong way.
+   */
+  const warned = (d, s, flow) => flow && d.wrong[s] === 1;
+
   /** How a clue is drawn for the state the bookkeeping gives it: "bad", "ok", "live" or "". */
   function clueLook(clue, state, tally) {
     if (clue.kind === "arrow" || clue.kind === "lake") return state === "bad" ? "bad" : "";
@@ -2209,6 +2230,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 
   /** Marks, loop, assists and clue states of the board on the page. */
   function renderBoard() {
+    const flow = prefs.flow && P.hasFlow;
     const art = painted.moving({
       marks: S.marks,
       derived: D,
@@ -2216,13 +2238,15 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       hint: S.hint,
       // A finished board shows the loop alone.
       bare: S.complete !== "",
-      flow: prefs.flow && P.hasFlow,
+      flow,
       points: prefs.points,
     });
     for (const [name, markup] of Object.entries(art)) layer[name].innerHTML = markup;
 
+    // An arrow is a line of the loop as well, and warns as a line does.
+    const warning = new Set(P.arrows.filter((arrow) => P.given[arrow.side] === 1 && warned(D, arrow.side, flow)).map((arrow) => arrow.clue));
     P.clues.forEach((clue, i) => {
-      const look = clueLook(clue, D.state[i], D.tally[i]);
+      const look = warning.has(i) ? "bad" : clueLook(clue, D.state[i], D.tally[i]);
       for (const [node, base] of clueNodes[i]) node.setAttribute("class", look ? `${base} ${look}` : base);
       if (tallyNodes[i]) tallyNodes[i].textContent = String(D.tally[i]);
     });
@@ -2499,7 +2523,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     const done = S.complete !== "";
     el.undo.disabled = S.undo.length === 0;
     el.redo.disabled = S.redo.length === 0;
-    el.reset.disabled = S.undo.length === 0 && !S.marks.some((v) => v !== NONE);
+    el.reset.disabled = S.undo.length === 0 && !S.marks.some((v, s) => v !== NONE && !P.given[s]);
     el.check.disabled = done;
     el.hint.disabled = done;
     el.solution.disabled = done;
@@ -2749,7 +2773,8 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     const was = stroke.before.has(s) ? stroke.before.get(s) : S.marks[s];
     if (was === SEG && stroke.mode !== "draw") {
       stroke.mode = "erase";
-      return strokeSet(s, NONE);
+      // A given segment is retraced like any other, and stays.
+      return P.given[s] ? false : strokeSet(s, NONE);
     }
     let changed = false;
     if (stroke.mode === "erase") {
@@ -3011,6 +3036,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       samples: () => DATA.samples.map((s) => s.id),
       variants: () => DATA.variants.map((v) => ({ id: v.id, samples: v.samples.map((s) => s.id) })),
       marks: () => Array.from(S.marks),
+      given: () => Array.from(P.given),
       view: () => {
         const rect = el.svg.getBoundingClientRect();
         const k = rect.width > 0 ? rect.width / L.width : 1;

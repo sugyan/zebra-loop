@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { check } from "./harness.mjs";
+import * as M from "./model.mjs";
 
 const demo = (session, id) => session.env.demo.samples.find((sample) => sample.id === id);
 const language = (board, lang) => board.press(`#lang button[data-lang="${lang}"]`);
@@ -251,7 +252,8 @@ check("figures: each shows its rule at work on a tiny puzzle, drawn like the boa
   // The same shapes and colours as on the board: a line, a wall and a
   // number look in a figure as they do there, a kept clue included.
   const sample = demo(session, "demo-mixed-6");
-  const lineOn = sample.solution.indexOf(true);
+  const given = M.givenSides(sample.puzzle.n, sample.puzzle.blocked, sample.puzzle.clues);
+  const lineOn = sample.solution.findIndex((on, side) => on && !given.includes(side));
   await board.sync();
   await board.drag(board.grid.sideCells(lineOn));
   const onBoard = await board.page.evaluate(() => {

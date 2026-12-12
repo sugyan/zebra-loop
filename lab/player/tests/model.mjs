@@ -270,6 +270,24 @@ export function cycle(n, blocked, lines) {
   }
 }
 
+/**
+ * The sides that hold a segment before anything is drawn, sorted: the side
+ * every arrow crosses, unless it is off the board, has a wall or touches a
+ * blocked cell.
+ */
+export function givenSides(n, blocked, clues) {
+  const g = new Grid(n);
+  const walls = new Set(clues.filter((clue) => clue.kind === "wall").map((clue) => clue.side));
+  const sides = new Set();
+  for (const clue of clues) {
+    if (clue.kind !== "arrow") continue;
+    const side = g.cellSide(clue.cell, clue.dir);
+    if (side === null || walls.has(side) || g.sideCells(side).some((cell) => blocked[cell])) continue;
+    sides.add(side);
+  }
+  return [...sides].sort((a, b) => a - b);
+}
+
 /** [outline, inner] sides of a group of cells. */
 export function lakeSides(g, cells) {
   const member = new Array(g.nCells).fill(false);

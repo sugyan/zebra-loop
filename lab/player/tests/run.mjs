@@ -23,6 +23,7 @@ import { Session, checks, loadPlaywright } from "./harness.mjs";
 import "./check-data.mjs";
 import "./check-render.mjs";
 import "./check-input.mjs";
+import "./check-givens.mjs";
 import "./check-assists.mjs";
 import "./check-feedback.mjs";
 import "./check-rules.mjs";

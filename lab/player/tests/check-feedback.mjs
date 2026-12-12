@@ -17,12 +17,15 @@ const switchedOn = (board, selector) => board.page.locator(selector).isChecked()
 // The sides a hint on show is about: it draws a ghost of every mark it will put there.
 const hinted = (board) => board.numbers("#l-ghost .hint");
 
-/** Sides that can carry a mark, split by whether the solution crosses them. */
+/** Sides that can carry a mark of the player's, split by whether the solution crosses them. */
 function playable(sample) {
   const { n, blocked, clues } = sample.puzzle;
   const g = new M.Grid(n);
   const walls = new Set(clues.filter((clue) => clue.kind === "wall").map((clue) => clue.side));
-  const open = [...Array(g.nSides).keys()].filter((s) => !walls.has(s) && g.sideCells(s).every((cell) => !blocked[cell]));
+  const given = M.givenSides(n, blocked, clues);
+  const open = [...Array(g.nSides).keys()].filter(
+    (s) => !walls.has(s) && !given.includes(s) && g.sideCells(s).every((cell) => !blocked[cell]),
+  );
   return { g, on: open.filter((s) => sample.solution[s]), off: open.filter((s) => !sample.solution[s]) };
 }
 
