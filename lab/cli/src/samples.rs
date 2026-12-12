@@ -764,6 +764,188 @@ mod tests {
         assert!(with_early_loop > 0, "no candidate has an early-loop step");
     }
 
+    /// A 6×6 entry of the second tier on boards of its own.
+    const MEDIUM: Entry = Entry {
+        holes: 2,
+        level: Level::Medium,
+        tag: "6-medium",
+        stream: 4,
+        ..EASY
+    };
+
+    #[test]
+    fn only_the_first_puzzles_of_one_way_have_its_tutorial_profile() {
+        for variant in VariantId::ALL {
+            for level in Level::ALL {
+                let first = matches!(level, Level::Tutorial | Level::Easy);
+                let profile = if variant == VariantId::OneWay && first {
+                    OneWayProfile::Tutorial
+                } else {
+                    OneWayProfile::Standard
+                };
+                let expected = Options {
+                    oneway_profile: profile,
+                    ..Options::default()
+                };
+                let entry = Entry { level, ..EASY };
+                assert_eq!(
+                    options_for(variant, &entry),
+                    expected,
+                    "{variant} {level:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_sample_is_made_again_from_the_seed_and_the_number_of_its_board() {
+        let search = Search {
+            seed: 3,
+            boards: 30,
+            attempts: 2,
+            candidates: 3,
+        };
+        for variant in VariantId::ALL {
+            for entry in [EASY, MEDIUM] {
+                let sample = find(variant, &entry, &search, &[]).expect("a sample");
+                // The board: of the seed, the variant, the stream of the
+                // entry, its size and its blocked cells.
+                let number = sample.meta.board;
+                let seed =
+                    sample_board_seed(3, variant, entry.stream, entry.n, entry.holes, number);
+                let lp = board(seed, entry.n, entry.holes).expect("a board");
+                assert_eq!(sample.solution, lp.lines, "{}", sample.id);
+                let holes = sample.puzzle.blocked.iter().filter(|&&b| b).count();
+                assert_eq!(holes, entry.holes, "{}", sample.id);
+                // The puzzle: thinned for the tier of the entry with a seed
+                // of that tier, in the profile of the entry.
+                let tutorial = variant == VariantId::OneWay && entry.level == Level::Easy;
+                let opts = Options {
+                    oneway_profile: if tutorial {
+                        OneWayProfile::Tutorial
+                    } else {
+                        OneWayProfile::Standard
+                    },
+                    ..Options::default()
+                };
+                let tier = entry.level.rung();
+                let mut caps = Scale::Named.caps(variant);
+                let thinning = thin_seed(seed, variant, tier);
+                let made = thin_to(variant, &lp, &opts, &mut caps, tier, thinning, 2);
+                assert!(made.exact, "{}", sample.id);
+                assert_eq!(sample.puzzle, made.puzzle, "{}", sample.id);
+                assert_eq!(sample.meta.tier, ["basic", "local"][tier]);
+            }
+        }
+    }
+
+    #[test]
+    fn another_seed_gives_other_samples_and_the_same_seed_the_same() {
+        let search = Search {
+            seed: 3,
+            boards: 20,
+            attempts: 2,
+            candidates: 2,
+        };
+        let other = Search { seed: 4, ..search };
+        for variant in VariantId::ALL {
+            let sample = find(variant, &EASY, &search, &[]).expect("a sample");
+            let again = find(variant, &EASY, &search, &[]).expect("a sample");
+            assert_eq!(sample, again, "{variant}");
+            let another = find(variant, &EASY, &other, &[]).expect("a sample");
+            assert_ne!(sample.solution, another.solution, "{variant}");
+        }
+    }
+
+    #[test]
+    fn the_sample_is_the_typical_one_of_its_candidates() {
+        let search = Search {
+            seed: 3,
+            boards: 30,
+            attempts: 2,
+            candidates: 5,
+        };
+        let basic = RUNGS[0].cap;
+        let mut not_the_first = 0;
+        let mut with_effort = 0;
+        for variant in VariantId::ALL {
+            for entry in [EASY, MEDIUM] {
+                let found = candidates(variant, &entry, &search, &[]);
+                // No more candidates than asked for: every board gives an
+                // easy puzzle, so those are the first five boards.
+                assert!(found.len() <= 5, "{variant}");
+                if entry.level == Level::Easy {
+                    let boards: Vec<u64> = found.iter().map(|c| c.rank.board).collect();
+                    assert_eq!(boards, [0, 1, 2, 3, 4], "{variant}");
+                }
+                // What a candidate is ranked by, counted on the steps of its
+                // sample: the steps above the basic rung, the clues, the board.
+                let mut order = Vec::new();
+                for candidate in &found {
+                    let (steps, _) = steps(&candidate.puzzle);
+                    let above = |step: &&Step| {
+                        let technique = Technique::from_id(step.id).expect("on the ladder");
+                        !basic.contains(technique)
+                    };
+                    let effort = steps.iter().filter(above).count();
+                    assert_eq!(candidate.rank.effort, effort, "{variant}");
+                    assert_eq!(effort == 0, entry.level == Level::Easy, "{variant}");
+                    assert_eq!(candidate.rank.clues, candidate.puzzle.clues.len());
+                    order.push((effort, candidate.rank.clues, candidate.rank.board));
+                    with_effort += usize::from(effort > 1);
+                }
+                assert!(order.windows(2).all(|pair| pair[0].2 < pair[1].2));
+                // The middle one, or the lower of the two in the middle.
+                order.sort_unstable();
+                let typical = order[(order.len() - 1) / 2].2;
+                let chosen = found
+                    .iter()
+                    .find(|candidate| candidate.rank.board == typical)
+                    .expect("a candidate");
+                let sample = find(variant, &entry, &search, &[]).expect("a sample");
+                assert_eq!(sample.meta.board, typical, "{}", sample.id);
+                assert_eq!(sample.puzzle, chosen.puzzle, "{}", sample.id);
+                assert_eq!(sample.solution, chosen.lp.lines, "{}", sample.id);
+                not_the_first += usize::from(typical != found[0].rank.board);
+            }
+        }
+        assert!(
+            not_the_first > 0,
+            "the typical candidate is the first everywhere"
+        );
+        assert!(
+            with_effort > 0,
+            "no candidate takes two steps above the basic rung"
+        );
+    }
+
+    #[test]
+    fn more_attempts_find_a_puzzle_on_more_boards() {
+        let hard = Entry {
+            level: Level::Hard,
+            tag: "6-hard",
+            ..EASY
+        };
+        let boards_with = |variant: VariantId, attempts: u32| -> Vec<u64> {
+            let search = Search {
+                seed: 3,
+                boards: 12,
+                attempts,
+                candidates: 12,
+            };
+            let found = candidates(variant, &hard, &search, &[]);
+            found.iter().map(|candidate| candidate.rank.board).collect()
+        };
+        let mut more = 0;
+        for variant in VariantId::ALL {
+            let (once, often) = (boards_with(variant, 1), boards_with(variant, 6));
+            // The first attempt is the same, so its boards stay.
+            assert!(once.iter().all(|board| often.contains(board)), "{variant}");
+            more += often.len() - once.len();
+        }
+        assert!(more > 0, "six attempts find no more than one");
+    }
+
     #[test]
     fn a_board_that_is_taken_is_passed_over() {
         let search = Search {
