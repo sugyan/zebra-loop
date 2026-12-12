@@ -289,6 +289,53 @@ check("kept: the time on the clock is written down when the page is hidden and w
   assert.equal((await board.run()).running, true);
 });
 
+check("kept: a system clock that is set back takes no board away and leaves a time on the clock", async (session) => {
+  const board = await session.open("fixtures.html", { sample: "fx-plain" });
+  await board.sync();
+  const g = board.grid;
+  const kept = async () => JSON.parse(await stored(board, "fx-plain")).ms;
+  const setBack = (ms) =>
+    board.page.evaluate((by) => {
+      const now = Date.now.bind(Date);
+      Date.now = () => now() - by;
+    }, ms);
+
+  await board.drag(g.sideCells(g.vSide(0, 0)));
+  await sleep(600);
+  // By less than the puzzle has been played: the clock loses that much.
+  await setBack(200);
+  await board.tap(g.vSide(1, 1));
+  assert.ok((await kept()) >= 300, `${await kept()} ms are written down`);
+
+  // By an hour: the time is not below zero, on the clock and in what is written down.
+  await setBack(3_600_000);
+  await board.tap(g.vSide(2, 1));
+  const marks = await board.marks();
+  assert.equal(await kept(), 0);
+  // The clock is drawn four times a second.
+  await sleep(300);
+  assert.equal(await board.text("#timer"), "0:00");
+  let run = await board.run();
+  assert.deepEqual([run.running, run.elapsed], [true, 0]);
+  // Nor is it when the clock is stopped, here by leaving the puzzle.
+  await board.choose("fx-traced");
+  await board.choose("fx-plain");
+  run = await board.run();
+  assert.deepEqual([run.running, run.elapsed], [false, 0]);
+  assert.equal(await kept(), 0);
+
+  // What was written down is an entry that a reload takes: the board is back.
+  await reload(board);
+  assert.deepEqual(await board.marks(), marks);
+  assert.deepEqual(await board.sides(CROSS), sorted([g.vSide(1, 1), g.vSide(2, 1)]));
+  assert.equal(await board.text("#timer"), "0:00");
+  // The next move starts the clock, and it runs forward.
+  await board.tap(g.vSide(3, 1));
+  await sleep(300);
+  run = await board.run();
+  assert.ok(run.running && run.elapsed >= 300, `the clock stands at ${run.elapsed} ms`);
+});
+
 check("kept: what became of a puzzle is kept: solved by the player, or its solution shown", async (session) => {
   const board = await session.open("fixtures.html", { sample: "fx-plain", lang: "en" });
   const plain = fixture(session, "fx-plain");

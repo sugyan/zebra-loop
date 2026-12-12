@@ -1425,7 +1425,11 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   // ----- timer -----
 
   let ticker = 0;
-  const elapsed = () => S.run.banked + (S.run.running ? Date.now() - S.run.since : 0);
+  // The time of the stretch that is running. Where the clock of the system
+  // was set back to before its start, the stretch counts for nothing, not for
+  // less: the time on the clock is never below zero.
+  const stretch = () => Math.max(0, Date.now() - S.run.since);
+  const elapsed = () => S.run.banked + (S.run.running ? stretch() : 0);
 
   function startTimer() {
     const run = S.run;
@@ -1439,7 +1443,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   function stopTimer() {
     const run = S.run;
     if (run.running) {
-      run.banked += Date.now() - run.since;
+      run.banked += stretch();
       run.running = false;
     }
     clearInterval(ticker);

@@ -111,7 +111,10 @@ nothing else to say, the line tells how to draw a line, how to set an × and how
 to erase. The clock starts with the first mark and stops when the loop is
 complete; the line then says that the puzzle is solved, and the time shows once,
 on the clock. A loop that differs from the stored solution but satisfies every
-clue counts as solved too, and the page says so.
+clue counts as solved too, and the page says so. The clock follows the clock of
+the system and goes on while the page is in the background. Should the system's
+clock be set back, the stretch that is being played counts for less or for
+nothing, never for less than nothing: the time on the page is not negative.
 
 On the board:
 
