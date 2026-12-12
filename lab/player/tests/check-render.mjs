@@ -328,33 +328,88 @@ for (const device of ["desktop", "phone"]) {
   });
 }
 
-check("render: an arrow is a stub from the cell centre towards its side", async (session) => {
+check("render: an arrow is a given piece of the loop from its cell to the next, with a head", async (session) => {
   for (const [file, id, device] of [
     ["fixtures.html", "fx-arrows", "desktop"],
     ["demo.html", "demo-arrows-10", "phone"],
   ]) {
     const board = await session.open(file, { sample: id, device });
     await board.sync();
-    const seen = await readBoard(board);
+    const g = board.grid;
     const doc = file === "demo.html" ? session.env.demo : session.env.fixtures;
-    const { cell } = board.view;
-    byId(doc, id).puzzle.clues.forEach((clue, i) => {
-      if (clue.kind !== "arrow") return;
-      const { box } = seen.clues[i][0];
-      const [cx, cy] = board.center(clue.cell);
-      const [dx, dy] = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] }[clue.dir];
-      const offX = (box.left + box.right) / 2 - cx;
-      const offY = (box.top + box.bottom) / 2 - cy;
-      const what = `${id}: arrow ${i}`;
-      assert.ok(offX * dx + offY * dy >= cell * 0.1, `${what} does not lean towards ${clue.dir}`);
-      assert.ok(Math.abs(offX * dy - offY * dx) <= 1, `${what} is off the axis of its cell`);
-      const along = dx !== 0 ? box.width : box.height;
-      const across = dx !== 0 ? box.height : box.width;
-      assert.ok(along >= cell * 0.3 && along <= cell * 0.5, `${what}: ${along} px long in a ${cell} px cell`);
-      assert.ok(across >= cell * 0.2 && across <= cell * 0.36, `${what}: head ${across} px wide`);
-      // It stays inside its cell, short of the side it points at.
-      assert.ok(Math.abs(offX) + box.width / 2 < cell / 2 && Math.abs(offY) + box.height / 2 < cell / 2, `${what} leaves its cell`);
+    const { cell, loop } = board.view;
+    const arrows = await board.page.$$eval("#l-arrows g.arrow", (nodes) =>
+      nodes.map((node) => {
+        const box = (child) => {
+          const r = node.querySelector(child).getBoundingClientRect();
+          return { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+        };
+        const shaft = getComputedStyle(node.querySelector(".arrow-line"));
+        return {
+          clue: Number(node.dataset.clue),
+          side: Number(node.dataset.side),
+          line: box(".arrow-line"),
+          head: box(".arrow-head"),
+          tip: node.querySelector(".arrow-head").getAttribute("d").match(/^M([-\d.]+) ([-\d.]+)/).slice(1).map(Number),
+          colour: shaft.stroke,
+          width: parseFloat(shaft.strokeWidth),
+          cap: shaft.strokeLinecap,
+          headFill: getComputedStyle(node.querySelector(".arrow-head")).fill,
+        };
+      }),
+    );
+    const clues = byId(doc, id).puzzle.clues;
+    assert.equal(arrows.length, clues.filter((clue) => clue.kind === "arrow").length, id);
+    const origin = await board.page.evaluate(() => {
+      const r = document.getElementById("board").getBoundingClientRect();
+      return [r.left, r.top];
     });
+    const near = (a, b, slack = 1) => Math.abs(a - b) <= slack;
+    for (const arrow of arrows) {
+      const clue = clues[arrow.clue];
+      const what = `${id}: arrow ${arrow.clue}`;
+      const [dx, dy] = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] }[clue.dir];
+      const from = board.center(clue.cell);
+      const to = board.center(g.neighbor(clue.cell, clue.dir));
+      // The shaft runs from the centre of its cell to the centre of the next, as wide as the loop.
+      const mid = [(arrow.line.left + arrow.line.right) / 2, (arrow.line.top + arrow.line.bottom) / 2];
+      assert.ok(near(mid[0], (from[0] + to[0]) / 2) && near(mid[1], (from[1] + to[1]) / 2), `${what}: the shaft is not between the two cell centres`);
+      const along = dx !== 0 ? arrow.line.right - arrow.line.left : arrow.line.bottom - arrow.line.top;
+      assert.ok(along >= cell - 0.5 && along <= cell + loop + 0.5, `${what}: a shaft of ${along} px in cells of ${cell} px`);
+      assert.ok(near(arrow.width, loop, 0.1) && arrow.cap === "round", `${what}: shaft ${arrow.width} px wide, loop ${loop} px`);
+      // The head sits on the side the arrow crosses, is wider than the shaft and points along it.
+      assert.equal(arrow.side, g.cellSide(clue.cell, clue.dir), what);
+      const [sx, sy] = board.mid(arrow.side);
+      assert.ok(near((arrow.head.left + arrow.head.right) / 2, sx) && near((arrow.head.top + arrow.head.bottom) / 2, sy), `${what}: the head is not on its side`);
+      const across = dx !== 0 ? arrow.head.bottom - arrow.head.top : arrow.head.right - arrow.head.left;
+      assert.ok(across >= loop * 1.6 && across <= cell * 0.5, `${what}: a head ${across} px wide on a shaft of ${loop} px`);
+      const tip = [origin[0] + arrow.tip[0], origin[1] + arrow.tip[1]];
+      assert.ok((tip[0] - sx) * dx + (tip[1] - sy) * dy >= loop * 0.6, `${what}: the head does not point ${clue.dir}`);
+      assert.equal(arrow.headFill, arrow.colour, what);
+    }
+
+    // It is told apart from a line of the player's by its colour, and lies over
+    // such a line: a segment drawn on the same side is under the arrow.
+    const first = clues.find((clue) => clue.kind === "arrow");
+    const side = g.cellSide(first.cell, first.dir);
+    await board.drag([first.cell, g.neighbor(first.cell, first.dir)]);
+    const drawn = await board.page.evaluate(
+      ([s, x, y]) => {
+        const seg = document.querySelector(`#l-loop line.seg[data-side="${s}"]`);
+        return {
+          ink: seg ? getComputedStyle(seg).stroke : null,
+          stack: document.elementsFromPoint(x, y).map((node) => node.getAttribute("class")),
+          layers: [...document.querySelectorAll("#board > g")].map((node) => node.id),
+        };
+      },
+      [side, ...board.center(first.cell).map((v, k) => (v + board.mid(side)[k]) / 2)],
+    );
+    assert.ok(drawn.ink, `${id}: no segment could be drawn on the side of an arrow`);
+    for (const arrow of arrows) assert.notEqual(arrow.colour, drawn.ink, `${id}: an arrow has the colour of the player's lines`);
+    const [over, under] = [drawn.stack.indexOf("arrow-line"), drawn.stack.indexOf("seg")];
+    assert.ok(over >= 0 && under >= 0 && over < under, `${id}: on the shaft of an arrow: ${drawn.stack.join(", ")}`);
+    assert.ok(drawn.layers.indexOf("l-arrows") > drawn.layers.indexOf("l-loop"));
+    await board.shot(`${device}-arrows-${id}`);
     await session.close();
   }
 });

@@ -17,6 +17,7 @@
   --frame: #252a34;
   --ledge: #66717f;
   --ink: #2160d4;
+  --given: #16306a;
   --ink-solved: #16864a;
   --bad: #d7301f;
   --done: #a9b0bc;
@@ -170,8 +171,11 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .board .lc.ok tspan { fill: var(--done); }
 .board .lc.bad tspan { fill: var(--bad); }
 .board .lc.bad .t { font-weight: 700; }
-.board .arrow { fill: var(--frame); stroke: #fff; paint-order: stroke; stroke-linejoin: round; }
-.board .arrow.bad { fill: var(--bad); }
+.board .arrow-case { stroke: #fff; stroke-opacity: 0.85; stroke-linecap: round; }
+.board .arrow-line { stroke: var(--given); stroke-linecap: round; }
+.board .arrow-head { fill: var(--given); stroke: #fff; paint-order: stroke; stroke-linejoin: round; }
+.board .arrow.bad .arrow-line { stroke: var(--bad); }
+.board .arrow.bad .arrow-head { fill: var(--bad); }
 .board .seg-case { stroke: #fff; stroke-opacity: 0.85; stroke-linecap: round; fill: none; }
 .board .seg { stroke: var(--ink); stroke-linecap: round; fill: none; }
 .board .seg.bad, .board .seg.wrong { stroke: var(--bad); }
@@ -1883,24 +1887,28 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
         }
       }
 
-      // Arrows: a short stub from the cell centre with a head, drawn over the loop.
-      const halo = clamp(cs * 0.03, 1, 1.8);
+      // Arrows: a given piece of the loop, from the centre of its cell to the
+      // centre of the cell it points at, as wide as the loop and with a head
+      // on the side it crosses. It lies over the loop, so a segment on the
+      // same side is under it. An arrow that points off the board ends at
+      // the frame.
+      const headL = l.loopW * 0.85; // half the length of a head
+      const headW = l.loopW * 1.05; // half its width
       const arrows = p.arrows
         .map((ar) => {
           const cx = cellX(ar.cell);
           const cy = cellY(ar.cell);
           const dx = DC[ar.dir];
           const dy = DR[ar.dir];
-          const [px, py] = [-dy, dx];
-          const a0 = -cs * 0.03;
-          const a1 = cs * 0.19;
-          const a2 = cs * 0.37;
-          const sw = clamp(cs * 0.04, 1.3, 2.6);
-          const hw = cs * 0.125;
-          const at = (along, across) => `${q(cx + dx * along + px * across)} ${q(cy + dy * along + py * across)}`;
+          const reach = ar.side >= 0 ? cs : cs / 2;
+          const at = (along, across) => `${q(cx + dx * along - dy * across)} ${q(cy + dy * along + dx * across)}`;
+          const ends = [cx, cy, cx + dx * reach, cy + dy * reach];
           return (
-            `<path class="clue arrow" data-clue="${ar.clue}" stroke-width="${q(halo)}" d="M${at(a0, sw)}L${at(a1, sw)}L${at(a1, hw)}` +
-            `L${at(a2, 0)}L${at(a1, -hw)}L${at(a1, -sw)}L${at(a0, -sw)}Z"/>`
+            `<g class="clue arrow" data-clue="${ar.clue}" data-side="${ar.side}">` +
+            line("arrow-case", ...ends, ` stroke-width="${q(l.loopW + 2.5)}"`) +
+            line("arrow-line", ...ends, ` stroke-width="${q(l.loopW)}"`) +
+            `<path class="arrow-head" stroke-width="${q(clamp(cs * 0.03, 1, 1.8))}" ` +
+            `d="M${at(reach / 2 + headL, 0)}L${at(reach / 2 - headL, headW)}L${at(reach / 2 - headL, -headW)}Z"/></g>`
           );
         })
         .join("");

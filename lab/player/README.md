@@ -97,7 +97,9 @@ On the board:
 - a **post** is a disc with its number on a grid point;
 - a **one-way side** is a ledge: a lighter bar with teeth on the face the loop
   arrives at, so it can only be crossed towards the teeth;
-- an **arrow** is a stub from the cell centre towards the side the loop leaves by;
+- an **arrow** is a given piece of the loop: a dark segment from the centre of
+  its cell to the centre of the cell it points at, as wide as the loop, with an
+  arrowhead on the side it crosses. It lies over the lines of the player;
 - a **line count** sits in the margin as `drawn/wanted`, centred on its grid
   line; numbers above the board that would touch take turns on two rows, and a
   line under the board says how to read them (「2/4 ＝ 4回のうち、いま2回」 /

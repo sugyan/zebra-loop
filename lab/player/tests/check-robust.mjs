@@ -208,6 +208,7 @@ check("robust: a stored solution that breaks the rules is pointed out", async (s
     samples: [
       { ...good, id: "wall-on-loop", puzzle: { ...good.puzzle, clues: [{ kind: "wall", side: crossed }] } },
       { ...good, id: "no-loop", solution: good.solution.map(() => false) },
+      { ...good, id: "arrow-off", puzzle: { ...good.puzzle, clues: [{ kind: "arrow", cell: 0, dir: "N" }] } },
       { ...good, id: "fine" },
     ],
   };
@@ -223,6 +224,17 @@ check("robust: a stored solution that breaks the rules is pointed out", async (s
   await board.choose("fine");
   assert.ok(await warning().isHidden());
   assert.equal(await warning().textContent(), "");
+
+  // An arrow that points off the board cannot hold; it is drawn up to the frame.
+  await board.choose("arrow-off");
+  assert.match(await warning().textContent(), /Warning: .*\(clue 0 \(arrow\) does not hold\)/);
+  const stub = await board.page.$eval("#l-arrows g.arrow .arrow-line", (node) => {
+    const r = node.getBoundingClientRect();
+    return [r.left, r.top, r.right, r.bottom];
+  });
+  const [x, y] = board.center(0);
+  const expected = [x, board.view.top, x, y];
+  stub.forEach((value, k) => assert.ok(Math.abs(value - expected[k]) <= 1, `the arrow off the board is at ${stub}, not at ${expected}`));
 
   // Such a sample still shows what it has.
   await board.choose("wall-on-loop");
