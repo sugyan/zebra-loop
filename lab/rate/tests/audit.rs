@@ -1630,9 +1630,10 @@ fn flow_is_explained_with_its_ledges() {
 /// "inside-outside" reads the same marks off its labels as "flow", the cross
 /// on a one-way side included. Here the upper end point of the side is known
 /// to be outside only through the wall that joins it to the frame, so "flow"
-/// has nothing to say and "inside-outside" has to explain the cross.
+/// has no step for the side and "inside-outside" has one, which points at the
+/// two end points of the side and at its clue.
 #[test]
-fn inside_outside_is_explained_with_its_ledges() {
+fn inside_outside_bars_a_ledge_that_flow_cannot_judge() {
     let n = 4;
     let grid = Grid::new(n);
     let wall = grid.v_side(0, 1);
@@ -1669,18 +1670,12 @@ fn inside_outside_is_explained_with_its_ledges() {
     assert_eq!(step.kind, Some(SubKind::OneWay));
     assert_eq!(step.marks.len(), 1);
     assert_eq!(step.marks[0].mark, Mark::Cross);
-    let text = Technique::InsideOutside.explanation();
-    assert!(
-        text.en
-            .contains("a ledge that could only be crossed the wrong way gets a cross"),
-        "{}",
-        text.en
-    );
-    assert!(
-        text.ja.contains("逆向きにしか通れない段差は×"),
-        "{}",
-        text.ja
-    );
+    let (upper, lower) = (grid.side_left_point(side), grid.side_right_point(side));
+    assert!(upper < lower);
+    assert_eq!(step.focus.points, [upper, lower]);
+    assert_eq!(step.focus.sides, [side]);
+    assert_eq!(step.focus.clues, [1]);
+    assert!(step.focus.cells.is_empty());
 }
 
 /// Ids, serialized names and the words of the Japanese strings: one word per

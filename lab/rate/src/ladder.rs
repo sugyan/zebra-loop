@@ -299,8 +299,8 @@ pub const LADDER: [Entry; Technique::COUNT] = [
             ja: "内側と外側",
         },
         explanation: Text {
-            en: "Grid points joined by a side with a cross lie on the same side of the loop, and the frame is outside: a side between two points on the same side gets a cross, a side between an inside point and an outside point is a line, and a ledge that could only be crossed the wrong way gets a cross.",
-            ja: "×の辺でつながった交点どうしは輪の同じ側にあり、外枠は外側なので、同じ側の交点にはさまれた辺は×、内側と外側の交点にはさまれた辺は線になり、逆向きにしか通れない段差は×になります。",
+            en: "Grid points joined by a side with a cross lie on the same side of the loop, and the frame is outside: a side between two points on the same side gets a cross, a side between an inside point and an outside point is a line.",
+            ja: "×の辺でつながった交点どうしは輪の同じ側にあり、外枠は外側なので、同じ側の交点にはさまれた辺は×、内側と外側の交点にはさまれた辺は線になります。",
         },
     },
     Entry {
