@@ -105,7 +105,9 @@
 //! plus the number of triangles of the dual, only cuts with an unknown side
 //! are examined, and the region of a cut is found by a flood from both sides
 //! in lockstep, at a cost proportional to the smaller side; the two sides of
-//! a cut give the same equations.
+//! a cut give the same equations. That supposes a board with as many dark as
+//! light open cells: any other board has no loop, and "colour-count" reports
+//! it as a contradiction before it looks at a region.
 //!
 //! **What-if** (14 to 17). Assume one mark on one unknown side and propagate
 //! the base rule set `Rules::ALL | Rules::JUNCTION` of the engine in

@@ -1495,6 +1495,69 @@ fn the_bulk_path_checks_the_colours_of_a_cut_of_two_sides() {
     assert!(refused > 0);
 }
 
+/// A loop alternates between dark and light cells all the way round, so a
+/// board with more open cells of one colour has none. "colour-count" says so
+/// before it looks at a region: on such a board the two sides of a cut do
+/// not agree about the colours, and a trace and the bulk path, which meet
+/// the cuts in a different order, would not always end alike.
+#[test]
+fn colour_count_refuses_a_board_with_more_cells_of_one_colour() {
+    let cells = Cap::through(Technique::TwoExits);
+    let coloured = [
+        cells.with(Technique::ColourCount),
+        Cap::through(Technique::BlockPatterns).with(Technique::ColourCount),
+        Cap::through(Technique::ColourCount),
+        Cap::FULL,
+    ];
+    let refused = |puzzle: &Puzzle| {
+        for cap in coloured {
+            assert_eq!(
+                trace(puzzle, cap).outcome,
+                Outcome::Contradiction,
+                "{cap:?}"
+            );
+            assert_eq!(closure(puzzle, cap), None, "{cap:?}");
+            assert!(!solvable(puzzle, cap), "{cap:?}");
+        }
+        assert_eq!(rating(puzzle), None);
+    };
+
+    // An open 7x7 board has 25 dark and 24 light cells. The other techniques
+    // draw its four corners and stop.
+    let n = 7;
+    let puzzle = Puzzle::new(n, vec![false; n * n]);
+    let none = vec![Mark::Unknown; puzzle.grid().n_sides()];
+    let loops = agreeing_solutions(&puzzle, &none, 0).map(|loops| loops.len());
+    assert_eq!(loops, Some(0));
+    assert!(all_steps(&puzzle, &none, Technique::ColourCount).is_err());
+    refused(&puzzle);
+    let cap = Cap::through(Technique::TwoWaysIn);
+    let result = trace(&puzzle, cap);
+    assert_eq!(result.outcome, Outcome::Stuck);
+    assert_eq!(closure(&puzzle, cap), Some(result.marks));
+
+    // An 11x11 board, parted by a wall with two doors into 60 and 61 cells:
+    // here a trace found the colours wrong at a cut of three sides with a
+    // door among them, where the bulk path, having drawn the door first,
+    // examined another cut in its stead and found nothing.
+    let n = 11;
+    let grid = Grid::new(n);
+    let is_inside = |cell: CellId| {
+        let (r, c) = grid.cell_rc(cell);
+        r >= 4 && c >= 4 || r >= 1 && c >= 7
+    };
+    assert_eq!((0..n * n).filter(|&cell| is_inside(cell)).count(), 61);
+    let doors = [grid.h_side(0, 10), grid.v_side(8, 3)];
+    let mut puzzle = Puzzle::new(n, vec![false; n * n]);
+    for side in 0..grid.n_sides() {
+        let (a, b) = grid.side_cells(side);
+        if is_inside(a) != is_inside(b) && !doors.contains(&side) {
+            puzzle.clues.push(Clue::Wall { side });
+        }
+    }
+    refused(&puzzle);
+}
+
 // ----- display strings -----
 
 /// The colours of a region fix a difference, not two numbers: the two middle

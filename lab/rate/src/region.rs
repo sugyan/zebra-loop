@@ -30,10 +30,12 @@
 //! their number is known. [`infer`] solves these equations for the unknown
 //! boundary sides of each colour.
 //!
-//! The two sides of a cut give the same equations as long as the board has as
-//! many dark as light open cells, and a board that has not is contradictory;
-//! so one side of every cut is examined, the smaller one, which a flood in
-//! lockstep from both sides finds at a cost proportional to its own size.
+//! The loop alternates between dark and light cells all the way round, so a
+//! board with more open cells of one colour has no loop, which "colour-count"
+//! says before it looks at a region. On every other board the two sides of a
+//! cut give the same equations; so one side of every cut is examined, the
+//! smaller one, which a flood in lockstep from both sides finds at a cost
+//! proportional to its own size.
 
 use lab_core::{CellId, Clue, SideId};
 use lab_engine::{Contradiction, Mark, State};
@@ -156,6 +158,8 @@ pub(crate) struct Regions {
     /// cell.
     colour: Vec<i8>,
     n_open: usize,
+    /// Dark open cells minus light open cells of the whole board.
+    surplus: i32,
     /// Per horizontal and per vertical grid line `1..n`: the sum of the line
     /// counts on it, if it has one.
     h_total: Vec<Option<i32>>,
@@ -211,6 +215,7 @@ impl Regions {
             }
         }));
         self.n_open = state.n_open();
+        self.surplus = self.colour.iter().map(|&colour| i32::from(colour)).sum();
         self.h_total.clear();
         self.h_total.resize(n + 1, None);
         self.v_total.clear();
@@ -580,6 +585,16 @@ impl Regions {
 
     // ----- colour-count -----
 
+    /// The equation of the whole board: no line leaves it, so it has as many
+    /// dark as light open cells or no loop.
+    fn check_board(&self) -> Result<(), Contradiction> {
+        if self.surplus == 0 {
+            Ok(())
+        } else {
+            Err(Contradiction)
+        }
+    }
+
     /// The prefix sums over the board that give the tally of a rectangle in
     /// constant time.
     fn sum_up(&mut self, state: &State) {
@@ -807,6 +822,7 @@ impl Regions {
         topo: &Topo,
         two_ways_in: bool,
     ) -> Result<bool, Contradiction> {
+        self.check_board()?;
         let mut progress = false;
         if !two_ways_in {
             self.scan(state, topo)?;
@@ -876,6 +892,7 @@ impl Regions {
         all: bool,
         out: &mut Vec<Step>,
     ) -> Result<(), Contradiction> {
+        self.check_board()?;
         let n = self.n;
         let mut candidates: Vec<Candidate> = Vec::new();
         let marks_of = |sides: &[(SideId, bool)], verdict: Verdict| -> Vec<Deduction> {
