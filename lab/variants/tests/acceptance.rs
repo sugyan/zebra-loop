@@ -1162,50 +1162,105 @@ fn the_tier_of_a_tutorial_puzzle_is_measured_with_its_crossings() {
     assert_eq!((made.tier, made.exact, made.attempts), (tier, false, 1));
 }
 
+/// Checks [`show_crossings`] on one puzzle of the one-way variant for several
+/// counts, and returns the number of crossed sides that are free for a mark:
+/// no clue on them yet and no fixed direction.
+fn check_shown_crossings(lp: &Loop, before: &Puzzle) -> usize {
+    let grid = lp.grid();
+    let outside = joined_to_the_frame(lp);
+    let taken: Vec<usize> = before.clues.iter().map(|c| clue_side(grid, c)).collect();
+    let free: Vec<usize> = (0..grid.n_sides())
+        .filter(|&side| {
+            let (p, q) = grid.side_points(side);
+            lp.lines[side] && !outside[p] && !outside[q] && !taken.contains(&side)
+        })
+        .collect();
+    for count in [0, 1, 3, 1000] {
+        let mut puzzle = before.clone();
+        let added = show_crossings(&mut puzzle, lp, count, &mut Rng64::new(3));
+        // Every free crossed side is taken before the function gives up.
+        assert_eq!(added, count.min(free.len()));
+        assert_eq!(puzzle.clues.len(), before.clues.len() + added);
+        assert_eq!(puzzle.clues[..before.clues.len()], before.clues[..]);
+        assert!(lp.satisfies_all(&puzzle));
+        // The new marks are on free sides, one each, in the order of the
+        // sides.
+        let marked: Vec<usize> = puzzle.clues[before.clues.len()..]
+            .iter()
+            .map(|clue| match clue {
+                Clue::OneWay { side, .. } => *side,
+                other => panic!("not a one-way mark: {other:?}"),
+            })
+            .collect();
+        assert!(marked.iter().all(|side| free.contains(side)), "{marked:?}");
+        assert!(marked.windows(2).all(|w| w[0] < w[1]), "{marked:?}");
+        let mut again = before.clone();
+        show_crossings(&mut again, lp, count, &mut Rng64::new(3));
+        assert_eq!(puzzle, again, "not deterministic");
+    }
+    // A single mark goes to a side drawn at random.
+    if free.len() >= 6 {
+        let mut drawn: Vec<usize> = (0..40)
+            .map(|seed| {
+                let mut puzzle = before.clone();
+                show_crossings(&mut puzzle, lp, 1, &mut Rng64::new(seed));
+                clue_side(grid, puzzle.clues.last().expect("a mark"))
+            })
+            .collect();
+        drawn.sort_unstable();
+        drawn.dedup();
+        assert!(drawn.len() >= 4, "{drawn:?} of {free:?}");
+    }
+    free.len()
+}
+
 #[test]
 fn shown_crossings_are_true_and_sit_on_free_sides() {
+    let tutorial = Options {
+        oneway_profile: OneWayProfile::Tutorial,
+        ..Options::default()
+    };
+    // Crossed sides that an arrow, and nothing but the arrow, keeps a mark off.
+    let mut kept_off_by_an_arrow = 0;
     for lp in boards(&[(6, 0), (6, 2), (8, 2)], 3) {
         let grid = lp.grid();
-        let anchored = anchored_points(&lp);
-        let (mut d, order) = draft_of(VariantId::OneWay, &lp, &Options::default(), 17);
-        let mut cap = Tier::Medium.cap(VariantId::OneWay);
-        reduce(&mut d, &order, cap.as_mut());
-        let before = d.puzzle();
-        let taken: Vec<usize> = before.clues.iter().map(|c| clue_side(grid, c)).collect();
-        for count in [0, 1, 3, 1000] {
-            let mut puzzle = before.clone();
-            let added = show_crossings(&mut puzzle, &lp, count, &mut Rng64::new(3));
-            assert_eq!(puzzle.clues.len(), before.clues.len() + added);
-            assert_eq!(puzzle.clues[..before.clues.len()], before.clues[..]);
-            assert!(lp.satisfies_all(&puzzle));
-            let mut sides = Vec::new();
-            for clue in &puzzle.clues[before.clues.len()..] {
-                let Clue::OneWay { side, .. } = clue else {
-                    panic!("not a one-way mark: {clue:?}");
-                };
-                let (p, q) = grid.side_points(*side);
-                assert!(lp.lines[*side], "side {side} is not crossed");
-                assert!(
-                    !anchored[p] && !anchored[q],
-                    "side {side} has a fixed direction"
-                );
-                assert!(!taken.contains(side), "side {side} had a clue");
-                assert!(!sides.contains(side), "side {side} twice");
-                sides.push(*side);
-            }
-            // Every free crossed side is taken before the function gives up.
-            let free = (0..grid.n_sides())
-                .filter(|&side| {
-                    let (p, q) = grid.side_points(side);
-                    lp.lines[side] && !anchored[p] && !anchored[q] && !taken.contains(&side)
-                })
-                .count();
-            assert_eq!(added, count.min(free));
-            let mut again = before.clone();
-            show_crossings(&mut again, &lp, count, &mut Rng64::new(3));
-            assert_eq!(puzzle, again, "not deterministic");
-        }
+        let variant = VariantId::OneWay;
+        // Walls and one-way marks: a thinned puzzle of the standard profile.
+        let (mut d, order) = draft_of(variant, &lp, &Options::default(), 17);
+        reduce(&mut d, &order, Tier::Medium.cap(variant).as_mut());
+        assert!(check_shown_crossings(&lp, &d.puzzle()) > 0);
+        // Arrows as well: a thinned puzzle of the tutorial profile.
+        let (mut d, order) = draft_of(variant, &lp, &tutorial, 17);
+        reduce(&mut d, &order, Tier::Easy.cap(variant).as_mut());
+        let thinned = d.puzzle();
+        check_shown_crossings(&lp, &thinned);
+        // An arrow on every other crossed side and no other clue.
+        let (full, _) = draft_of(variant, &lp, &tutorial, 17);
+        let mut arrows = full.puzzle();
+        arrows
+            .clues
+            .retain(|clue| matches!(clue, Clue::Arrow { .. }));
+        assert_eq!(arrows.clues.len(), lp.n_open());
+        let mut every_other = arrows.clone();
+        every_other.clues = arrows.clues.iter().step_by(2).cloned().collect();
+        let free = check_shown_crossings(&lp, &every_other);
+        // With an arrow on every crossed side no side is free.
+        assert_eq!(check_shown_crossings(&lp, &arrows), 0);
+        let mut bare = arrows.clone();
+        bare.clues.clear();
+        let without_arrows = check_shown_crossings(&lp, &bare);
+        assert!(free > 0 && free < without_arrows);
+        kept_off_by_an_arrow += without_arrows - free;
+        // In the thinned tutorial puzzle, too, arrows sit on sides that would
+        // otherwise be free.
+        let outside = joined_to_the_frame(&lp);
+        let on_free_sides = thinned.clues.iter().filter(|clue| {
+            let (p, q) = grid.side_points(clue_side(grid, clue));
+            matches!(clue, Clue::Arrow { .. }) && !outside[p] && !outside[q]
+        });
+        kept_off_by_an_arrow += on_free_sides.count();
     }
+    assert!(kept_off_by_an_arrow > 0);
 }
 
 #[test]

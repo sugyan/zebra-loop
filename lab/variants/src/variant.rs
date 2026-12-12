@@ -296,7 +296,8 @@ pub fn draft(
 
 /// Adds one-way marks to up to `count` sides the loop crosses and returns how
 /// many it added. The sides are drawn at random from those that carry no clue
-/// yet and whose direction is not fixed in advance (see [`anchored_points`]).
+/// yet and whose direction is not fixed in advance (see [`anchored_points`]);
+/// their marks are appended in the order of the sides.
 ///
 /// The marks are true, so the puzzle keeps its solution and gets no harder.
 /// They may well be redundant: a first puzzle shows them so that the solver
