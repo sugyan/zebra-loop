@@ -261,6 +261,87 @@ check("play: what a stroke erased is gone while it only retraces, and back the m
   assert.deepEqual(await board.marks(), before);
 });
 
+check("play: Undo or Reset in the middle of a stroke settles what the stroke has done so far, and the stroke goes on", async (session) => {
+  const board = await session.open("fixtures.html", { sample: "fx-plain" });
+  await board.sync();
+  const g = board.grid;
+  const v = (r, c) => g.vSide(r, c);
+  const segments = () => board.sides(SEG);
+  const to = (r, c) => board.page.mouse.move(...board.center(g.cell(r, c)), { steps: 2 });
+  const history = async () => [await board.page.locator("#undo").isDisabled(), await board.page.locator("#redo").isDisabled()];
+
+  await board.drag([g.cell(1, 0), g.cell(1, 1), g.cell(1, 2)]);
+  const line = [v(1, 0), v(1, 1)];
+
+  // The stroke has erased the line when the key is pressed: the line is back,
+  // as after any erasing stroke that is undone.
+  await board.page.mouse.move(...board.center(g.cell(1, 0)));
+  await board.page.mouse.down();
+  await to(1, 1);
+  await to(1, 2);
+  assert.deepEqual(await segments(), []);
+  await board.page.keyboard.press("Control+z");
+  assert.deepEqual(await segments(), line);
+  assert.deepEqual(await history(), [false, false]);
+  // It goes on and steps over a side without a line: it draws there, and
+  // has nothing of its own left to bring back.
+  await to(1, 3);
+  assert.deepEqual(await segments(), [...line, v(1, 2)]);
+  await board.page.mouse.up();
+  assert.deepEqual(await segments(), [...line, v(1, 2)]);
+  // The rest of the stroke is a step of its own, and the erasing that was
+  // undone cannot be done again after it.
+  assert.deepEqual(await history(), [false, true]);
+  await board.press("#undo");
+  assert.deepEqual(await segments(), line);
+  await board.press("#undo");
+  assert.deepEqual(await segments(), []);
+  assert.deepEqual(await history(), [true, false]);
+  await board.press("#redo");
+  await board.press("#redo");
+  assert.deepEqual(await segments(), [...line, v(1, 2)]);
+
+  // The same with a stroke that draws: what it has drawn so far goes, and it draws on.
+  await board.press("#reset");
+  await board.page.mouse.move(...board.center(g.cell(3, 0)));
+  await board.page.mouse.down();
+  await to(3, 1);
+  await to(3, 2);
+  assert.deepEqual(await segments(), [v(3, 0), v(3, 1)]);
+  await board.page.keyboard.press("Control+z");
+  assert.deepEqual(await segments(), []);
+  await to(3, 3);
+  await board.page.mouse.up();
+  assert.deepEqual(await segments(), [v(3, 2)]);
+  await board.press("#undo");
+  assert.deepEqual(await segments(), []);
+  // The step under it is the Reset: undone, the first line and its end are back.
+  await board.press("#undo");
+  assert.deepEqual(await segments(), [...line, v(1, 2)]);
+
+  // Reset, as a second finger can tap it while the first is on the board:
+  // the stroke has erased one segment by then. The board is empty, and when
+  // the stroke steps on over the sides that Reset has cleared it draws there;
+  // the segment it had erased is not its own to bring back any more.
+  await board.page.mouse.move(...board.center(g.cell(1, 0)));
+  await board.page.mouse.down();
+  await to(1, 1);
+  assert.deepEqual(await segments(), [v(1, 1), v(1, 2)]);
+  await board.page.evaluate(() => document.getElementById("reset").click());
+  assert.deepEqual(await segments(), []);
+  await to(1, 2);
+  await to(1, 3);
+  await board.page.mouse.up();
+  assert.deepEqual(await segments(), [v(1, 1), v(1, 2)]);
+  // Three steps: what the stroke drew, the Reset, what the stroke had erased.
+  await board.press("#undo");
+  assert.deepEqual(await segments(), []);
+  await board.press("#undo");
+  assert.deepEqual(await segments(), [v(1, 1), v(1, 2)]);
+  await board.press("#undo");
+  assert.deepEqual(await segments(), [...line, v(1, 2)]);
+});
+
 check("play: walls and blocked cells refuse the stroke and take no x", async (session) => {
   const board = await session.open("fixtures.html", { sample: "fx-walls" });
   await board.sync();
