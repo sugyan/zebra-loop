@@ -214,7 +214,12 @@ puzzle is on screen and goes on with the next move. Where `localStorage` is
 usable, the marks, the time, the hints and what became of the run (solved, or
 the solution shown) are also written there, one entry per puzzle
 (`loop-player:board:<sample id>`), with every move and when the page is hidden
-or goes, and they come back after a reload; the undo history does not. An entry
+or goes, and they come back after a reload; the undo history does not. All that
+the page works out from the marks comes back with them: the automatic ×, the
+red of a broken rule or of a clue, the chains in colours (worked out anew, so
+a chain may have another of the colours than before). What was only said or
+shown does not come back: a message, the marks that Check found, a hint on
+show. An entry
 carries a fingerprint of its puzzle (size, blocked cells and clues), and marks
 only come back to the puzzle they were made on: a rebuilt page that has another
 puzzle under an old id starts that puzzle empty, and leaves the old entry alone

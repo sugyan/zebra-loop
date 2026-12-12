@@ -16,6 +16,7 @@ const disabled = (board, id) => board.page.locator(`#${id}`).isDisabled();
 const hinted = (board) => board.numbers("#l-ghost .hint");
 const current = (board) => board.page.evaluate(() => window.loopPlayer.sample());
 const IDLE = "ドラッグで線を引きます。辺をタップ（クリック）すると×。もう一度なぞるかタップすると消えます。";
+const WARNING = "rgb(215, 48, 31)";
 
 /** The entry that storage holds for a puzzle, as text, or null. */
 const KEY = (id) => `loop-player:board:${id}`;
@@ -164,6 +165,93 @@ for (const device of ["desktop", "phone"]) {
     assert.equal((await board.run()).hints, 2);
   });
 }
+
+check("kept: a reload brings back all that the page works out from the marks, and forgets what Check had found", async (session) => {
+  // An arrow with a number at a grid point, two counts and a lake round it.
+  const sample = fixture(session, "fx-arrow-counting");
+  const board = await session.open("fixtures.html", { sample: sample.id });
+  await board.sync();
+  const g = board.grid;
+  const [v, h] = [(r, c) => g.vSide(r, c), (r, c) => g.hSide(r, c)];
+  const state = async (kind, n) => (await board.derived()).state[sample.puzzle.clues.findIndex((clue) => clue.kind === kind && clue.n === n)];
+  await board.press("#t-chains");
+
+  // A ring of four cells that begins and ends on the arrow, a line far from
+  // it, and an x of the player on a side of the solution.
+  const ring = [h(2, 2), v(3, 1), h(2, 1)];
+  await board.drag([g.cell(2, 2), g.cell(3, 2), g.cell(3, 1), g.cell(2, 1)]);
+  await board.drag(g.sideCells(v(0, 2)));
+  await board.tap(v(0, 0));
+  const marks = await board.marks();
+  assert.deepEqual(await board.sides(SEG), sorted([v(2, 1), v(0, 2), ...ring]));
+
+  /** All that is on the board without being a mark. */
+  const look = async () => ({
+    derived: await board.derived(),
+    redLines: await board.numbers("#l-loop line.seg.wrong"),
+    redArrows: await board.numbers("#l-arrows g.arrow.bad"),
+    crossed: await board.numbers("#l-x path.x.auto"),
+    own: await board.numbers("#l-x path.x:not(.auto)"),
+    found: [await board.numbers("#l-loop line.seg.bad"), await board.numbers("#l-x path.x.bad")],
+  });
+  /** The colours on the board: red for the ring, the colour of its chain for the far line. */
+  const colours = async () => {
+    const [ink, chains] = await board.page.evaluate(() => [
+      Object.fromEntries([...document.querySelectorAll("#l-loop line.seg")].map((node) => [node.getAttribute("data-side"), getComputedStyle(node).stroke])),
+      window.loopPlayer.chains(),
+    ]);
+    const rgb = (hex) => `rgb(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)).join(", ")})`;
+    for (const side of ring) assert.equal(ink[side], WARNING, `the line on side ${side} of the ring`);
+    assert.notEqual(chains.colour[v(0, 2)], chains.colour[v(2, 1)], "two chains, two colours");
+    assert.equal(ink[v(0, 2)], rgb(chains.colours[chains.colour[v(0, 2)]]));
+    assert.equal(await board.page.$eval(`#l-arrows g.arrow[data-side="${v(2, 1)}"] .arrow-line`, (node) => getComputedStyle(node).stroke), WARNING);
+  };
+  const before = await look();
+  // The ring is red, arrow included, and so is the count that it fills twice
+  // over. The grid line with two crossings is full and crosses out its other
+  // two sides; with those and the shore of the lake closed, the number at the
+  // grid point cannot be reached any more. The far line has the colour of a
+  // chain, and what is red has not.
+  assert.deepEqual(before.redLines, sorted(ring));
+  assert.deepEqual(before.redArrows, [v(2, 1)]);
+  assert.deepEqual(sorted([...before.redLines, ...before.redArrows]), M.brokenSides(4, sample.puzzle.blocked, marks.map((mark) => mark === SEG)));
+  for (const side of [v(0, 1), v(1, 1)]) assert.ok(before.crossed.includes(side), `side ${side} of the full grid line is crossed out`);
+  assert.deepEqual([await state("line-count", 2), await state("count", 1), await state("post", 3)], ["ok", "bad", "bad"]);
+  assert.deepEqual(before.own, [v(0, 0)]);
+  assert.deepEqual(before.found, [[], []]);
+  await colours();
+
+  // Check finds the two lines and the x that contradict the solution.
+  await board.press("#check");
+  const found = [sorted([h(2, 1), h(2, 2)]), [v(0, 0)]];
+  assert.deepEqual((await look()).found, found);
+
+  // The page anew: the same marks, and the same again of everything that
+  // follows from them. What Check had found is not on it, nor is the message.
+  await reload(board);
+  assert.deepEqual(await board.marks(), marks);
+  assert.deepEqual(await look(), before);
+  assert.equal(await board.text("#message"), IDLE);
+  assert.equal(await board.page.locator("#t-chains").isChecked(), true);
+  await colours();
+  await board.shot("kept-looks-after-reload");
+
+  // A hint finds the wrong marks again before it shows a step, and is not counted.
+  await board.press("#hint");
+  assert.equal(await board.text("#message"), "盤面にまちがった線や×が 3 か所あります（赤で表示）。先にそれを直しましょう。");
+  assert.deepEqual((await look()).found, found);
+  assert.equal(await hinted(board).then((list) => list.length), 0);
+  assert.equal((await board.run()).hints, 0);
+
+  // Reset leaves the arrow alone on the restored board, and Undo brings all of it back.
+  await board.press("#reset");
+  assert.deepEqual(await board.sides(SEG), [v(2, 1)]);
+  const cleared = await look();
+  assert.deepEqual([cleared.redLines, cleared.redArrows, cleared.own], [[], [], []]);
+  await board.press("#undo");
+  assert.deepEqual(await board.marks(), marks);
+  assert.deepEqual(await look(), before);
+});
 
 check("kept: the time on the clock is written down when the page is hidden and when it goes", async (session) => {
   const board = await session.open("fixtures.html", { sample: "fx-plain" });
