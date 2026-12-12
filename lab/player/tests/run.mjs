@@ -26,6 +26,7 @@ import "./check-input.mjs";
 import "./check-assists.mjs";
 import "./check-feedback.mjs";
 import "./check-rules.mjs";
+import "./check-figures.mjs";
 import "./check-robust.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));

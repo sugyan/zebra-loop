@@ -56,9 +56,23 @@ only, by their label in the language of the page.
 A rule sentence can carry a condition and then shows only for a puzzle that meets
 it, so the rules never speak of walls, black cells or arrows on a board that has
 none. The tips of the variant stand under the rules in a lighter colour, each
-behind 「コツ：」 or "Tip:". The **Rules** button folds rules and tips away and
-brings them back. Folded away, they stay so for the other puzzles of the variant
-and across a reload; they show again whenever the variant changes.
+behind 「コツ：」 or "Tip:".
+
+Example figures go with the sentences: tiny boards with a loop on them, drawn by
+the painter of the board, so a figure looks like the board it explains. The first
+shows the base rule as the puzzle has it (with a wall, round black cells, with
+the clockwise arrows of a puzzle with a direction); then every kind of clue on
+the board brings its own: a corner number of 3, two of 2 and one of 1; a ledge
+crossed the allowed way (✓) and the other way (✗, in the warning colour); two
+neighbouring lines that run in opposite directions; a grid line with its count;
+a region passed in one go (✓) and one entered twice (✗). Each figure has its
+meaning as a title and label in the language of the page. Where the window has
+room for both, the figures stand beside the sentences and cost no height; on a
+phone they stand under them in a row that wraps.
+
+The **Rules** button folds rules, tips and figures away and brings them back.
+Folded away, they stay so for the other puzzles of the variant and across a
+reload; they show again whenever the variant changes.
 
 On a phone the board takes the full width of the screen. In a wider window it is
 at most about 640 px wide with cells of at most 80 px, so a 6×6 board is 480 px

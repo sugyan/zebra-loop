@@ -733,18 +733,24 @@ check("layout: a 375 px wide phone screen", async (session) => {
 });
 
 check("layout: a desktop window shows board and controls together", async (session) => {
-  for (const [width, height] of [
-    [1280, 860],
-    [1024, 768],
+  // A board with one kind of clue, as the puzzles of a variant are, fits a
+  // small desktop window whole, rules and figures included. The board with
+  // every kind of clue at once has three rows of figures; it fits a larger
+  // window, and in the small one it must only keep its two columns.
+  for (const [id, width, height, whole] of [
+    ["demo-mixed-10", 1280, 860, true],
+    ["demo-one-way-10", 1024, 768, true],
+    ["demo-posts-10", 1024, 768, true],
+    ["demo-mixed-10", 1024, 768, false],
   ]) {
-    const board = await session.open("demo.html", { sample: "demo-mixed-10", viewport: { width, height } });
+    const board = await session.open("demo.html", { sample: id, viewport: { width, height } });
     await board.sync();
     const seen = await readBoard(board);
-    const where = `${width}x${height}`;
+    const where = `${id} in ${width}x${height}`;
     assert.ok(10 * board.view.cell <= 640.5, `${where}: board of ${10 * board.view.cell} px`);
     assert.ok(board.view.cell >= 40, `${where}: cells of ${board.view.cell} px`);
     assert.ok(seen.scrollWidth <= width, `${where}: the page scrolls sideways`);
-    assert.ok(seen.scrollHeight <= height, `${where}: the page is ${seen.scrollHeight} px high`);
+    if (whole) assert.ok(seen.scrollHeight <= height, `${where}: the page is ${seen.scrollHeight} px high`);
     const actions = await board.page.locator("#actions").boundingBox();
     assert.ok(actions.x >= seen.svg.right, `${where}: the controls are not beside the board`);
     await session.close();
