@@ -35,7 +35,11 @@ async function expectSolved(board, sample) {
   assert.ok((await board.classes("#board")).includes("solved"), `${where} the board does not look solved`);
   assert.ok((await board.classes("#timer")).includes("done"), `${where} the timer does not look stopped`);
   assert.ok((await board.classes("#message")).includes("solved"), `${where} no solved message`);
-  assert.match(await board.text("#message"), /^クリア！ \d+:\d\d/, where);
+  // The time shows once: on the clock, not in the message as well.
+  assert.match(await board.text("#message"), /^クリア！/, where);
+  assert.match(await board.text("#timer"), /^\d+:\d\d$/, where);
+  const times = (await board.page.evaluate(() => document.getElementById("app").innerText)).match(/\d+:\d\d/g);
+  assert.equal(times.length, 1, `${where} the page shows a time ${times.length} times`);
 }
 
 check("play (desktop): one mouse stroke along the solution solves every demo sample", async (session) => {
@@ -321,7 +325,10 @@ check("play: the timer starts with the first move and stops when the puzzle is s
   await sleep(1200);
   assert.equal((await board.run()).elapsed, run.elapsed, "the timer went on after the puzzle was solved");
   assert.equal(await board.text("#timer"), shown);
-  assert.ok((await board.text("#message")).includes(shown), "the solved message does not show the time");
+  assert.equal(await board.text("#message"), "クリア！", "the solved message says more than that the puzzle is solved");
+  // The clock stands beside the message, in the same row.
+  const [message, timer] = [await board.page.locator("#message").boundingBox(), await board.page.locator("#timer").boundingBox()];
+  assert.ok(timer.x >= message.x + message.width - 1 && timer.y < message.y + message.height && timer.y + timer.height > message.y, "the clock is not beside the message");
 
   // A solved board is finished: it takes no more input.
   const marks = await board.marks();
@@ -348,6 +355,7 @@ check("play: another loop that satisfies every clue counts as solved", async (se
   await board.drag([...cycle, cycle[0]]);
   const run = await board.run();
   assert.deepEqual([run.complete, run.finished], ["other", "solved"]);
-  assert.match(await board.text("#message"), /^Solved! \d+:\d\d/);
+  assert.match(await board.text("#message"), /^Solved!/);
+  assert.doesNotMatch(await board.text("#message"), /\d:\d\d/);
   assert.match(await board.text("#message"), /differs from the stored solution/);
 });

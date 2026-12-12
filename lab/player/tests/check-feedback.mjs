@@ -200,7 +200,7 @@ check("feedback: hints alone lead to the solution, with and without a trace", as
     assert.deepEqual([run.complete, run.finished], ["solution", "solved"], sample.id);
     assert.deepEqual(await board.sides(SEG), sample.solution.flatMap((on, s) => (on ? [s] : [])), sample.id);
     assert.equal((run.hints - shownBefore) * 2, presses, `${sample.id}: every hint was shown, then applied`);
-    assert.match(await board.text("#message"), /^クリア！ \d+:\d\d.*ヒント \d+ 回/, sample.id);
+    assert.match(await board.text("#message"), /^クリア！.*ヒント \d+ 回/, sample.id);
   };
 
   // With a trace: one press shows a step, the next applies it.
@@ -332,7 +332,7 @@ check("language: Japanese in a Japanese browser, English on request, remembered"
   assert.deepEqual(await rules(), variant.rules.ja);
   assert.deepEqual(await labels(), ["戻す", "進む", "リセット", "チェック", "ヒント", "解答", "自動×", "向き", "内外"]);
   assert.equal(await board.text("#rules-title"), "ルール");
-  assert.equal(await board.text("#message"), "ドラッグで線を引き、辺をタップ（クリック）で×をつけます。");
+  assert.equal(await board.text("#message"), "ドラッグで線を引きます。辺をタップ（クリック）すると×。もう一度なぞるかタップすると消えます。");
   assert.equal(await page.title(), "ループパズル 試遊ページ");
   assert.equal(await board.text("#variant option:checked"), variant.name.ja);
 
@@ -362,7 +362,7 @@ check("language: Japanese in a Japanese browser, English on request, remembered"
   await page.reload();
   assert.equal(await page.getAttribute("html", "lang"), "en");
   assert.deepEqual(await rules(), variant.rules.en);
-  assert.equal(await board.text("#message"), "Drag across cells to draw; tap or click a side for ×.");
+  assert.equal(await board.text("#message"), "Drag to draw a line; tap (click) a side for ×. Drag or tap again to erase.");
   await board.press('#lang button[data-lang="ja"]');
   assert.deepEqual(await rules(), variant.rules.ja);
 });

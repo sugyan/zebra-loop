@@ -208,7 +208,6 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .controls button:disabled { color: #b7bdc7; background: #fafafa; }
 .controls button:active:not(:disabled) { background: #eceef2; }
 .controls .gap { flex: 0 0 4px; }
-.controls .spring { flex: 1 1 0; }
 #hint.armed { border-color: var(--hint); box-shadow: inset 0 0 0 1px var(--hint); }
 .toggles button {
   flex: 0 1 auto;
@@ -235,8 +234,9 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   box-shadow: inset 0 0 0 2px #eef4ff;
 }
 
-/* Status line and small print. */
-#message { min-height: 40px; padding: 7px 10px 0; font-size: 13px; color: var(--soft); overflow-wrap: anywhere; }
+/* Status: what the page has to say, and the clock beside it. */
+#status { display: flex; align-items: flex-start; gap: 12px; min-height: 46px; padding: 7px 10px 0; }
+#message { flex: 1 1 auto; min-width: 0; font-size: 13px; color: var(--soft); overflow-wrap: anywhere; }
 #message strong { color: var(--text); }
 #message .sub { display: block; color: var(--faint); font-size: 12px; }
 #message.solved strong {
@@ -260,10 +260,10 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 #message .ask button.primary { border-color: var(--frame); background: var(--frame); color: #fff; }
 #timer {
   flex: none;
-  align-self: center;
   padding: 0 2px;
   font-size: 16px;
   font-weight: 600;
+  line-height: 20px;
   font-variant-numeric: tabular-nums;
   color: var(--text);
 }
@@ -328,8 +328,8 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   #side { grid-column: 2; }
   #actions { display: grid; grid-template-columns: repeat(3, 1fr); padding: 0; }
   #actions .gap { display: none; }
+  #status { padding: 10px 2px 0; min-height: 60px; }
   #toggles { padding: 8px 0 0; }
-  #message { padding: 10px 2px 0; min-height: 60px; }
   #fault { padding: 4px 2px 0; }
   #data { margin: 8px 2px 0; }
   #skipped { margin: 2px 2px 0; }
@@ -408,14 +408,15 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       <button type="button" id="hint"></button>
       <button type="button" id="solution"></button>
     </div>
+    <div id="status">
+      <div id="message" role="status" aria-live="polite"></div>
+      <div id="timer" class="idle">0:00</div>
+    </div>
     <div class="controls toggles" id="toggles">
       <button type="button" id="t-autox" aria-pressed="false"></button>
       <button type="button" id="t-flow" aria-pressed="false"></button>
       <button type="button" id="t-points" aria-pressed="false"></button>
-      <span class="spring"></span>
-      <div id="timer" class="idle">0:00</div>
     </div>
-    <div id="message" role="status" aria-live="polite"></div>
     <div id="fault" hidden></div>
     <details id="data">
       <summary></summary>
@@ -464,7 +465,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       autoXTitle: "線が2本通ったマスの残りの辺に、薄い×を自動で表示します",
       flowTitle: "進む向きが決まった線に矢羽を表示します",
       pointsTitle: "輪の内側・外側とわかった格子点に印をつけます",
-      idle: "ドラッグで線を引き、辺をタップ（クリック）で×をつけます。",
+      idle: "ドラッグで線を引きます。辺をタップ（クリック）すると×。もう一度なぞるかタップすると消えます。",
       checkNone: "いまある線と×に、解答と食い違うものはありません。",
       checkSome: (k) => `解答と食い違う線・×が ${k} か所あります（赤で表示）。`,
       hintStep: (tech) => (tech ? `ヒント［${tech}］` : "ヒント"),
@@ -477,7 +478,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       show: "表示する",
       cancel: "やめる",
       revealed: "解答を表示しました。",
-      solved: (time) => `クリア！ ${time}`,
+      solved: "クリア！",
       solvedOther: "用意された解答とは別の輪ですが、すべてのルールを満たしています。",
       solvedAfterReveal: "完成（解答を表示したあと）",
       hintsUsed: (k) => `ヒント ${k} 回`,
@@ -513,7 +514,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       autoXTitle: "Show light × marks on the remaining sides of a cell that already has two segments",
       flowTitle: "Show chevrons on segments whose direction of travel is known",
       pointsTitle: "Mark the grid points known to be inside or outside the loop",
-      idle: "Drag across cells to draw; tap or click a side for ×.",
+      idle: "Drag to draw a line; tap (click) a side for ×. Drag or tap again to erase.",
       checkNone: "No segment or × on the board contradicts the solution.",
       checkSome: (k) =>
         k === 1
@@ -529,7 +530,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       show: "Show",
       cancel: "Cancel",
       revealed: "Solution shown.",
-      solved: (time) => `Solved! ${time}`,
+      solved: "Solved!",
       solvedOther: "This loop differs from the stored solution, but it satisfies every clue.",
       solvedAfterReveal: "Complete (after the solution was shown)",
       hintsUsed: (k) => (k === 1 ? "1 hint" : `${k} hints`),
@@ -2043,8 +2044,9 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
         const last = S.undo[S.undo.length - 1];
         add("strong", last && last.reveal ? t("revealed") : t("solvedAfterReveal"));
       } else {
+        // The time is on the clock beside this line and is not said twice.
         box.className = "solved";
-        add("strong", t("solved", clock(S.run.banked)));
+        add("strong", t("solved"));
         const extra = [];
         if (S.run.hints > 0) extra.push(t("hintsUsed", S.run.hints));
         if (S.complete === "other") extra.push(t("solvedOther"));

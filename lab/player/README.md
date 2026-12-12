@@ -84,9 +84,12 @@ on the board. Without a trace, or after its last step, a hint is one segment of
 the solution, and at the very end a segment that has to go. **Solution** asks first, then shows the loop,
 stops the clock and marks the run as revealed.
 
-The clock starts with the first mark and stops when the loop is complete. A loop
-that differs from the stored solution but satisfies every clue counts as solved
-too, and the page says so.
+Under the buttons is the status line with the clock beside it. While there is
+nothing else to say, the line tells how to draw a line, how to set an × and how
+to erase. The clock starts with the first mark and stops when the loop is
+complete; the line then says that the puzzle is solved, and the time shows once,
+on the clock. A loop that differs from the stored solution but satisfies every
+clue counts as solved too, and the page says so.
 
 On the board:
 
