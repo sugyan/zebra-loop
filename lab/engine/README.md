@@ -164,9 +164,24 @@ cargo test -p lab-engine --release --test timing -- --ignored --nocapture
   included.
 - `tests/exact.rs`: the solver against a brute-force enumeration of all loops, on
   open and blocked boards and on hundreds of random puzzles of every clue kind,
-  satisfiable or not; and on a 16×16 board against a known loop.
+  satisfiable or not; on a 16×16 board against a known loop; and node for node
+  against a search written from its documentation, at every limit where the search
+  probes between its solutions.
 - `tests/soundness.rs`: no rule set ever contradicts a solution or sets a mark a
   solution disagrees with; incremental propagation equals a rescan; rollback restores
   everything a state shows.
 - `tests/agnostic.rs`: traces replayed against the definition of a step, and
   `solvable_within` against traces at every bound.
+- `tests/frontier_exact.rs`: the solver against the frontier method of `lab-frontier`
+  on boards that no enumeration reaches: the numbers and the lists of loops of boards
+  with walls and blocked cells, every clue kind sifted from those lists, boards that
+  are cut in two, sizes up to 16×16.
+- `tests/frontier_boards.rs`: propagation, the solver and the tiers on solved boards
+  that `lab-frontier` draws uniformly, dressed with clues of every kind: nothing may
+  contradict the board the clues were read from.
+- `tests/timing.rs`: the measurements of the Cost section, run on request, and their
+  pipeline on a small board in every test run.
+
+`tests/common/mod.rs` holds what these files share: the brute-force enumeration, the
+clues that can be read off a solved board, and a snapshot of everything a state
+shows.
