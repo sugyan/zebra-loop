@@ -22,7 +22,7 @@ segments is full, no early small loop, junctions, a region needs two entrances,
 a boundary is crossed an even number of times, checkerboard counting), and a
 wall set thinned down to bare uniqueness is mostly solved by the first three
 plus a handful of harder spots. Difficulty then comes from the size of the board
-rather than from the reasoning.
+and the number of blocked cells rather than from the reasoning.
 
 The lab therefore looks for an addition to the base rule that
 
@@ -37,17 +37,19 @@ names of existing products.
 
 ## 2. Candidates
 
-All candidates share the base rule:
+All candidates share the base rule. As the sample page states it for a board
+with black cells and walls:
 
 > Draw one closed loop that passes through every cell except the black ones
-> exactly once, moving up, down, left or right. The loop cannot cross a wall
-> (thick line).
+> exactly once. The line runs from the centre of a cell to the centre of a
+> neighbouring cell (up, down, left or right) and never enters a black cell.
+> The loop cannot cross a wall (thick line).
 
 | Id | Working title | Added rule | Clues on the board |
 |---|---|---|---|
 | `walls` | Walls only (control) | none | walls |
 | `posts` | Corner numbers | A number on a grid point tells how many of the four sides meeting there the loop crosses. Points without a number can be anything. | numbers on grid points, a few walls |
-| `oneway` | One-way | The loop is one-way and runs clockwise. A ledge may be crossed only towards its teeth, or not at all. For first puzzles: an arrow in a cell says that the loop leaves the cell in that direction. | ledges on sides, a few walls, arrows in easy puzzles |
+| `oneway` | One-way | The loop is one-way and runs clockwise. A ledge may be crossed only towards its teeth, or not at all. For first puzzles: an arrow is a piece of the loop that is already drawn; the loop runs along it in the direction of the arrow. | ledges on sides, a few walls, in first puzzles sometimes arrows |
 | `fords` | Line counts | A number outside the grid tells how many times the loop crosses that grid line. Lines without a number can be anything. | numbers in the margin, a few walls |
 | `lakes` | Lakes | A tinted region is passed in one go: the loop enters it once, visits all of its cells and leaves it once. | tinted regions, a few walls |
 
@@ -57,9 +59,11 @@ The exact sentences shown to a player, in English and Japanese, are in
 Two candidates changed after the desk review:
 
 - **One-way.** A one-way side drawn as an arrow reads as "the loop goes here",
-  which is false for most of them. It is drawn as a ledge instead: a bar with
-  teeth on the downstream face, a barrier that can be passed one way. Small
-  chevrons on the frame recall the clockwise direction.
+  which is false wherever the loop does not cross the side. In the measured
+  puzzles the loop leaves nine in ten one-way sides uncrossed at the first tier,
+  and about half above it. The side is drawn as a ledge instead: a bar with
+  teeth on the downstream face, a barrier that can be passed one way. Arrows in
+  a margin round the frame show the clockwise direction.
 - **Lakes.** Regions that partition the board make a different, known puzzle,
   and regions whose shape allows a single path give their inside away. Lakes are
   therefore disjoint stretches of the solved loop that cover only part of the
@@ -68,12 +72,13 @@ Two candidates changed after the desk review:
 
 ## 3. Desk study
 
-Twenty candidate rule sets from five angles (an existing genre moved onto this
-board, casual players, a generator's needs, technique variety, theme) reduced to
-nine families of mechanics. Each family was checked against the 1072 loops of
-the open 6×6 board by exhaustive enumeration: worked examples, claimed
-techniques, and how often a clue set determines the loop. No unsound technique
-turned up; candidates fell on depth, clarity or generation.
+Twenty candidate rule sets, three each from five angles (an existing genre moved
+onto this board, casual players, a generator's needs, technique variety, theme)
+and five brought in at the start, were reduced to nine families of mechanics.
+Each family was checked against the 1072 loops of the open 6×6 board by
+exhaustive enumeration: worked examples, claimed techniques, and how often a
+clue set determines the loop. No unsound technique turned up; candidates fell on
+depth, clarity or generation.
 
 Findings that shaped the lab:
 
@@ -94,10 +99,14 @@ Findings that shaped the lab:
    unique are not worth publishing.
 4. **Solved boards can be sampled uniformly, and solutions counted exactly.** A
    row-by-row count over frontier states handles all loops of a 12×12 board
-   (about 1.08 × 10^18) in a fraction of a second.
+   (about 1.08 × 10^18): in 1.5 s of Python at the desk, in about 30 ms in
+   `lab/frontier`.
 
-Desk scores (1 to 5, rounded means of three independent reviews; 5 is best, for
-cost 5 is cheapest):
+Desk scores (1 to 5; 5 is best, for cost 5 is cheapest). Three independent
+reviewers each scored their own field: one clarity, one depth, one generation,
+originality and cost. Clarity, depth and generation are rounded means of that
+reviewer's marks, originality and cost are single marks, and the row of the
+control is an estimate without a review:
 
 | Candidate | Clarity | Depth | Generation | Originality | Cost |
 |---|---:|---:|---:|---:|---:|
@@ -108,7 +117,10 @@ cost 5 is cheapest):
 | Walls only | 5 | 2 | 5 | 1 | 5 |
 
 The clarity of one-way and the generation score of lakes already assume the two
-changes of section 2; before them both would have failed.
+changes of section 2; before them the marks were 2 and 2.7, and both would have
+failed. For line counts, generation and cost are the marks of a variant with
+counts on stretches of a line; numbers in the margin for whole lines, the
+variant of section 2, got 3 and 5.
 
 What the desk study expected of each candidate, and what could sink it:
 
@@ -137,29 +149,41 @@ What the desk study expected of each candidate, and what could sink it:
   partition. Risks: the techniques are the base techniques made local; medium
   depth.
 
+Of these the ladder of section 5 names tallying (*count reached*), the direction
+of travel, inside and outside, the corner check and colour counting; neighbouring
+numbers fall under *wide patterns*, the other patterns round a number under
+*block patterns*, and the rest has no technique of its own.
+
 ## 4. Rejected and parked ideas
 
 - **Marks for corners of land** (a cell symbol counts how many of its corners are
-  inside the loop): the deepest and fairest idea on paper, rejected for clarity.
+  inside the loop): a deep idea and the fairest on paper (every sampled puzzle
+  fell to assumptions of at most four rounds), rejected for clarity.
   Telling the kinds of symbol apart rests on an inside and an outside that the
   player cannot see without extra marking from the first puzzle on. Parked as a
   possible later mode.
-- **Straight and turn marks in cells:** rules about single cells, with no middle
-  ground: puzzles are either immediate or need unbounded look-ahead.
+- **Straight and turn marks in cells:** rules about single cells, with no
+  technique between them and look-ahead: 16 of 36 sampled 8×8 puzzles thinned to
+  bare uniqueness needed unbounded or nested look-ahead.
 - **Regions as a full partition of the board:** an existing genre; merging
   regions is not a monotone way to weaken a clue set; shallow.
 - **Hidden blocked cells with counts per row and column:** the counts say nothing
   local, solving leans on look-ahead, a third kind of input is needed, and random
   layouts of blocked cells rarely admit a loop at all.
-- **Lengths of straight runs, numbers for reach, lists in the margin:** placement
-  logic only; never unique without walls.
+- **Lengths of straight runs, as numbers in cells or as lists in the margin:**
+  placement logic only. The numbers cannot do without walls as a second kind of
+  clue (with every number shown, 80 of the 1072 loops of 6×6 stay ambiguous);
+  the lists fixed the loop without walls on every board tried, but are coarse
+  (2n lists per board, each a large block of information). Parked as a possible
+  separate mode.
 - **Inside/outside dots:** a dot is a stronger clue than a wall, so puzzles get
   shallower, not deeper.
 - **Numbered waypoints:** too close to an existing product.
 - **One blocked cell per row and column:** impossible for half of the board
   sizes by parity.
 - **A limit on the length of straight runs:** hardly any loop complies.
-- **Rectangular boards:** not needed.
+- **Rectangular boards:** not examined; square boards were a premise set before
+  the desk study (section 1).
 
 ## 5. Measurements
 
@@ -177,12 +201,19 @@ stages: first the two cells, every pair that leaves a board with a loop being
 equally likely, then a loop of that board.
 
 **Puzzles.** For a board, a candidate and a tier, the generator reads every clue
-the candidate allows off the solution and then removes or weakens clues in random
-order for as long as the puzzle stays solvable within the tier. It keeps the
-result if no lower tier solves it; otherwise it starts again with another order,
-at most four times. "A board gives a tier" means that one of these attempts ended
-in a puzzle that needs exactly that tier. All 52,520 puzzles of the two runs have
-exactly one solution, checked by search one by one.
+the candidate allows off the solution and then removes or weakens clues one at a
+time for as long as the puzzle stays solvable within the tier: first the walls,
+then the candidate's own clues (for one-way the sides the loop does not cross
+before the crossed ones), in random order within each group. It keeps the result
+if no lower tier solves it; otherwise it starts again from a fresh full set and
+another order, four attempts in all. "A board gives a tier" means that one of
+these attempts ended in a puzzle that needs exactly that tier. If none did, the
+puzzle of the highest tier reached stays in the rows (17,756 of the 52,520:
+none at the first tier, 57% to 77% of the puzzles at the two top tiers of each
+scale). One-way gets one more first-tier puzzle per board, made with the
+*tutorial* profile of 5.4 (`oneway-tutorial` in the tables), which makes 26
+puzzles per board and scale. All 52,520 puzzles of the two runs have exactly one
+solution, checked by search one by one.
 
 **Two scales.** "Solvable within a tier" is defined twice.
 
@@ -193,24 +224,28 @@ exactly one solution, checked by search one by one.
   assumptions that are refuted within one, two and four rounds of forced moves;
   *minimal* is thinned to bare uniqueness. The scale treats all candidates alike
   and was fixed before any technique was written.
-- The *named* scale is the ladder of the 17 techniques of `lab/rate`, taken in
-  five rungs. *basic*: a cell with two lines is full, a cell with two exits uses
-  both, no early loop, a clue that has reached its count, and for one-way puzzles
-  the direction of travel. *local*: the ways through one cell, inside and outside,
-  and whatever follows from the corners of one cell or of a 2×2 block. *regions*:
-  a part of the board needs two ways in, colour counting, 2×3 blocks.
-  *what-if-1* and *what-if-2*: everything below plus assumptions refuted within
-  one and two rounds. This is the kind of scale a product rates, generates and
-  explains with.
+- The *named* scale is built on the ladder of `lab/rate`, whose first 15
+  techniques (of 17) are taken in five rungs. *basic*: a cell with two lines is
+  full, a cell with two exits uses both, no early loop, a clue that has reached
+  its count, and for one-way puzzles the direction of travel. *local*: the ways
+  through one cell, inside and outside, and whatever follows from the corners of
+  one cell or of a 2×2 block. *regions*: a part of the board needs two ways in,
+  colour counting, 2×3 blocks. *what-if-1* and *what-if-2*: everything below
+  plus assumptions refuted within one and two rounds. Assumptions of four rounds
+  and deeper lie above the top rung and appear only in the full trace described
+  next. This is the kind of scale a product rates, generates and explains with.
 
-Every puzzle of both runs is also solved once with the full ladder, cheapest
-technique first, which gives the steps and techniques quoted below. The four basic
-techniques and the direction of travel are not counted as steps.
+Every puzzle of both runs is also run once through the full ladder, cheapest
+technique first, which gives the steps and techniques quoted below. The ladder
+solves all but 379 puzzles, all of the tier *minimal*: no single assumption
+solves them. The four basic techniques and the direction of travel are not
+counted as steps.
 
 ### 5.2 Range of difficulty from one board
 
 Share of the boards that give a puzzle of exactly each of the first three tiers.
-"+2" stands for two blocked cells.
+"+2" stands for two blocked cells. Shares are rounded as `lab report` prints
+them: an exact half goes to the even number (0.5% reads 0%, 88.5% reads 88%).
 
 Agnostic scale (easy, medium and hard):
 
@@ -244,23 +279,28 @@ on the open 10×10 boards:
 | Lakes | 100% | 100% | 100% | 86% | 34% | 95% | 46% |
 
 - The first tier never fails, for any candidate or board.
-- Larger boards give more. At 6×6 only corner numbers (agnostic scale) and lakes
-  (named scale) pass 70%; from 8×8 on most candidates do.
+- Larger boards give more. At 6×6 only corner numbers on boards without blocked
+  cells (agnostic scale) and lakes (named scale) pass 70%; from 8×8 on most
+  candidates do, except on the agnostic scale at 8×8 with blocked cells, where
+  only corner numbers and line counts pass.
 - Blocked cells make puzzles easier: two of them take one-way at 8×8 from 88% to
-  46% on the agnostic scale and from 79% to 52% on the named one.
+  46% on the agnostic scale and from 79% to 52% on the named one. Only one share
+  in the two tables rises with them: one-way at 10×10 on the named scale, 93% to
+  96%.
 - The control is shallow on the agnostic scale and looks better on the named one.
   The reason is in 5.3: its *regions* puzzles need the techniques of that rung,
   but only a handful of steps.
-- The scales disagree most about lakes. Lake puzzles are solved by colour
-  counting, which the agnostic scale can only see as assumptions.
+- Among the candidates the scales disagree most about lakes (the control differs
+  as much: 4% against 76% at 8×8). Lake puzzles are solved by colour counting,
+  which the agnostic scale can only see as assumptions.
 - Above the *regions* rung, corner numbers and line counts keep giving puzzles on
   most boards, lakes mostly at *what-if-1* only, one-way on a third to a half of
   the boards, and the control hardly at all.
 
 ### 5.3 What solving takes
 
-Puzzles of the named scale: steps after the basic techniques and different
-techniques among them (medians).
+Puzzles of the named scale on boards without blocked cells: steps after the
+basic techniques and different techniques among them (medians).
 
 | Candidate | 8×8 local | 8×8 regions | 8×8 what-if-1 | 10×10 local | 10×10 regions | 10×10 what-if-1 |
 |---|---:|---:|---:|---:|---:|---:|
@@ -271,8 +311,9 @@ techniques among them (medians).
 | Lakes | 3 / 2 | 9 / 3 | 13 / 4 | 4 / 2 | 16 / 4 | 21 / 5 |
 
 Which techniques those steps are: mean steps per puzzle of the *regions* rung at
-8×8 (a dot: none at all; one-way also has 5.0 steps of direction of travel, which
-belong to the basic rung).
+8×8 without blocked cells (a dot: none at all; one-way also has 5.0 steps of
+direction of travel, which belong to the basic rung; halves are rounded as in
+5.2, so 0.15 reads 0.1).
 
 | Candidate | Ways through a cell | Inside and outside | Cell patterns | Block patterns | Two ways in | Colour count | Wide patterns |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -283,10 +324,11 @@ belong to the basic rung).
 | Lakes | 2.9 | 0.1 | · | 1.1 | 0.1 | 4.7 | 0.2 |
 
 - **Corner numbers** are solved around the numbers: more than half of the steps
-  are patterns of a 2×2 block with its number in the middle. The ladder files all of
-  them under one technique, so the count of different techniques understates the
-  variety a player meets (a 3 in the open, a 1 at the border, two numbers side by
-  side, and so on).
+  are patterns of a 2×2 block with its number in the middle. The ladder files all
+  of them under one technique, so the count of different techniques understates
+  the variety a player meets (a 3 in the open, a 1 at the border, and so on). Two
+  numbers side by side are a different technique, *wide patterns* (2×3 blocks;
+  1.0 step per puzzle, six in ten of them with two numbers in the block).
 - **One-way** has the most even profile: direction of travel, the corners of a
   cell, the ways through a cell and 2×2 blocks each give three to five steps.
   Already its *local* puzzles take 13 steps.
@@ -294,7 +336,9 @@ belong to the basic rung).
   is nearly empty (one and three steps at 8×8), so a second tier has little to
   set it apart from the first, and what the *regions* rung adds is colour
   counting (4.3 and 4.7 steps per puzzle).
-- **Walls only** needs few steps on every rung.
+- **Walls only** needs few steps where it gives puzzles: 3 to 9 up to the
+  *what-if-1* rung, and at *regions* and *what-if-1* no more than any candidate.
+  Its rare *what-if-2* puzzles take 16 to 17.
 - The corner check produced one step in all 52,520 puzzles.
 
 The agnostic tiers seen through the ladder (8×8, open boards): share of the
@@ -310,16 +354,19 @@ that solves them.
 | Lakes | 52% | 20% | regions 19, what-if-1 21, what-if-2 55 |
 
 So most of what the agnostic scale calls medium is plain technique work (for
-lakes, half of it), while most of the hard puzzles of corner numbers, line counts
-and lakes are trial and error in the terms of the ladder. The reverse also happens: the named techniques solve puzzles on which
-single assumptions of the agnostic scale fail (of the 191 *regions* puzzles of
-corner numbers at 8×8, 89 need assumptions of two or more rounds on the agnostic
-scale). The two scales measure different things; a product should be built on the
-named one, where a tier is a promise about the techniques a player needs.
+lakes, half of it), while most of the hard puzzles of corner numbers, line
+counts and lakes are trial and error in the terms of the ladder. The reverse
+also happens: the named techniques solve, without any assumption, puzzles for
+which the agnostic scale needs deep assumptions (of the 191 *regions* puzzles of
+corner numbers at 8×8, 89 need two or more rounds) or finds no single assumption
+at all (54 of the 14,369 puzzles of the first three rungs, 33 of them line
+counts and 20 one-way). The two scales measure different things; a product
+should be built on the named one, where a tier is a promise about the techniques
+a player needs.
 
 ### 5.4 Clues
 
-Median clues of a puzzle of the *regions* rung:
+Median clues of a puzzle of the *regions* rung, on boards without blocked cells:
 
 | Candidate | 8×8 | 10×10 |
 |---|---|---|
@@ -329,29 +376,39 @@ Median clues of a puzzle of the *regions* rung:
 | Line counts | 3 walls, 9 counts | 8 walls, 13 counts |
 | Lakes | 2 walls, 5 lakes of 36 cells together | 3 walls, 9 lakes of 60 cells together |
 
-- **The number of clues is no lever**, as the desk study said: corner numbers at
-  8×8 have 16 numbers at the first tier and 12 to 13 at every other one, on both
-  scales.
+- **The number of clues is hardly a lever**, as the desk study said. At 8×8
+  without blocked cells corner numbers have 16 numbers at the first tier and 12
+  to 13 at every other one, on both scales; line counts stay at 12 to 13 clues
+  and the control at 14 to 16 walls; one-way has 17 clues at the first tier and
+  19 to 21 above it, where ledges stand in for walls (7 walls, then 2 to 3). The
+  exception is lakes: 11 clues at the first tier and 5 to 6 above it on the
+  agnostic scale, and 11, 10, 7, 6, 6 up the rungs of the named one. The walls
+  go (6 at the first tier, 1 to 2 from the third on); the lakes stay.
 - Corner numbers hardly need walls: 97% of their puzzles have none, the others
-  one to three.
+  one to three. The thinning tries the walls first, while every number is still
+  on the board.
 - Line counts need more walls as the board grows, because the 2(n − 1) lines of a
-  board cannot hold the loop on their own: 3 walls at 8×8, 8 to 9 at 10×10.
+  board cannot hold the loop on their own: at the third tier 3 walls at 8×8 and
+  8 to 9 at 10×10 (3 to 4 and 7 to 11 over all tiers).
 - Clues that settle a side all by themselves are rare: the median is one or none
   per puzzle in most groups and never more than two.
-- **One-way puzzles of the first tier are often not one-way puzzles.** In about a
-  quarter of them at 8×8 without blocked cells (seven in ten at 6×6, one in ten at
-  10×10, and more with blocked cells) the loop crosses no ledge, so every ledge
-  could as well be a wall. From the second tier on this is rare, 6 of 3,965
-  puzzles and all of them on 6×6 boards with two blocked cells; about half of the
-  ledges of such a puzzle are crossed. A first puzzle therefore needs the
-  *tutorial* profile, which shows two crossed ledges and a few arrows: with it the
-  loop always crosses a ledge.
+- **One-way puzzles of the first tier are often not one-way puzzles.** In about
+  a quarter of them at 8×8 without blocked cells (seven in ten at 6×6, one in
+  ten at 10×10; with two blocked cells more at 6×6 and 8×8, 85% and 40% to 52%,
+  but not at 10×10, 6% to 8%) the loop crosses no ledge, so every ledge could as
+  well be a wall. From the second tier on this is rare, 6 of 3,965 puzzles and
+  all of them on 6×6 boards with two blocked cells; above the first tier about
+  half of the ledges of a puzzle are crossed. A first puzzle therefore needs the
+  *tutorial* profile, which shows two crossed ledges and keeps the arrows the
+  thinning cannot remove (none on half of the 6×6 boards without blocked cells
+  and on three quarters of those with two; a median of two at 8×8 and four at
+  10×10, one fewer with blocked cells): with it the loop always crosses a ledge.
 
 ### 5.5 Time
 
-Milliseconds to make one puzzle, all attempts together, on one core of a
-four-core machine whose other cores are busy with the same study: median /
-slowest.
+Milliseconds to make one puzzle on a board without blocked cells, all attempts
+together, on one core of a four-core machine whose other cores are busy with the
+same study: median / slowest.
 
 | Candidate | 8×8 regions | 10×10 regions | 12×12 regions | 10×10 what-if-2 |
 |---|---:|---:|---:|---:|
@@ -361,33 +418,37 @@ slowest.
 | Line counts | 5 / 10 | 16 / 31 | 54 / 63 | 52 / 124 |
 | Lakes | 4 / 7 | 15 / 22 | 36 / 49 | 85 / 162 |
 
-A solved board comes on top: about 4 ms at 10×10, 60 ms at 12×12, 0.7 s at 14×14
-(and 240 MB), which makes 12×12 the practical limit in a browser. The whole
-study, 52,520 puzzles, runs in under three minutes on four cores. The slowest
-puzzle of the named scale took 0.27 s at 10×10 and 0.62 s at 12×12, both one-way
-puzzles of the *what-if-2* rung. One search of the exact solver took minutes on
-rare 12×12 one-way puzzles until it learned to probe; that is fixed.
+A solved board comes on top: about 4 ms at 10×10, 55 ms at 12×12, 0.7 s at 14×14
+(and 240 MB), which suggests 12×12 as the practical limit in a browser; nothing
+was measured in one. The whole study, 52,520 puzzles, ran in under three minutes
+on four otherwise idle cores. The slowest puzzle of the named scale took 0.27 s
+at 10×10 and 0.62 s at 12×12, both in making a one-way puzzle for the
+*what-if-2* rung. The exact search took minutes on one 12×12 one-way puzzle
+until it learned to probe; that is fixed.
 
 ### 5.6 The criteria set before measuring
 
 | Criterion | Result |
 |---|---|
 | Three tiers from one board on at least 70% of the boards | Agnostic scale: corner numbers from 8×8, also at 6×6 without blocked cells; line counts from 8×8; one-way at 8×8 without blocked cells and from 10×10; lakes only at 12×12 (8 of 10 boards); the control never. Named scale: lakes always; corner numbers and line counts from 8×8; one-way and the control at 8×8 without blocked cells and from 10×10. |
-| Medium tier: a median of 8 steps after the basic ones, of 4 techniques | Agnostic medium at 8×8: lakes 11 / 4 pass; corner numbers 8.5 / 3 and one-way 13 / 3 have the steps but one technique too few; line counts 7 / 3 and the control 4 / 2 fail. At 10×10 all four candidates pass (15 / 4, 23 / 4, 12 / 4, 20 / 5); the control has 8 / 3. On the named scale corner numbers and one-way pass at the *regions* rung of 8×8 (10 / 4, 14 / 4). |
+| Medium tier: a median of 8 steps after the basic ones, of 4 techniques | Agnostic medium at 8×8 without blocked cells: lakes 11 / 4 pass; corner numbers 8.5 / 3 and one-way 13 / 3 have the steps but one technique too few; line counts 7 / 3 and the control 4 / 2 fail. With two blocked cells no candidate passes at 8×8 (corner numbers 8 / 3, one-way 10 / 3, line counts 6 / 2, lakes 8 / 3). At 10×10 all four candidates pass, with and without blocked cells (15 / 4, 23 / 4, 12 / 4, 20 / 5 without); the control has 8 / 3. On the named scale the second rung, *local*, fails for every candidate at 8×8 (7 / 2, 13 / 3, 1 / 1, 3 / 2) and passes only for one-way at 10×10 (22 / 4); one rung higher, at *regions*, corner numbers and one-way pass at 8×8 (10 / 4, 14 / 4). |
 | At least 80% of the hard puzzles are solved by named techniques and assumptions of at most two rounds | 100%, by construction: the *what-if-2* rung contains the agnostic hard tier (checked in the tests of `lab/rate`). The share solved without any assumption is in 5.3. |
-| One-way: puzzles whose ledges could all be walls are rare beyond the first tier | 0% from the second tier on. |
-| Line counts: at most 5 walls at 8×8 | 3. |
-| A puzzle takes much less than a second | Yes. One-way is the slowest: at the *regions* rung a median of 45 ms at 10×10 and 116 ms at 12×12, and 0.27 s and 0.62 s in the worst case of the what-if rungs. |
+| One-way: puzzles whose ledges could all be walls are rare beyond the first tier | 6 of 3,965 puzzles from the second tier on (0.15%), all at 6×6 with two blocked cells. |
+| Line counts: at most 5 walls at 8×8 | A median of 3 to 4 at every tier without blocked cells, of 1 to 3 with two. |
+| A puzzle takes much less than a second | Yes on the named scale and for every capped tier of the agnostic one. One-way is the slowest there: at the *regions* rung a median of 45 ms at 10×10 and 116 ms at 12×12, and 0.27 s and 0.62 s in the worst case of the what-if rungs. No for thinning to bare uniqueness at 12×12: up to 6.9 s for line counts (median 0.27 s, two of ten boards above 6 s) and 1.6 s for one-way. |
 
 ### 5.7 Other findings
 
 - **Thinning one clue set down the tiers does not work.** A puzzle that is minimal
   for one tier is usually minimal for the next. On 40 boards of 8×8, going on
   from the puzzle of the tier below gave a hard puzzle of its own (agnostic
-  scale) on 35% of the boards for corner numbers, 23% for line counts, 12% for
-  lakes, at most 3% for one-way and never for the control. Starting every tier
-  from all clues, as the study does, gave 99%, 95%, 48%, 88% and 4% on its 200
-  boards. A generator makes each difficulty from scratch.
+  scale) on 14 boards for corner numbers, 9 for line counts, 5 for lakes and
+  none for one-way (one at most with other removal orders) and the control.
+  Starting the tier from all clues gave one at the first attempt on 38, 25, 8,
+  13 and 0 of the same boards (example `direct`). The study, which makes up to
+  four attempts, gets one on 198, 190, 95, 177 and 8 of its 200 open 8×8 boards
+  (145, 117, 46, 102 and 3 at the first attempt). A generator makes each
+  difficulty from scratch.
 - **The natural tiers of a product are the rungs:** easy = *basic*, medium =
   *local*, hard = *regions*, and one or two tiers of what-ifs above for the
   candidates that have them.
@@ -413,7 +474,7 @@ rare 12×12 one-way puzzles until it learned to probe; that is fixed.
 ```sh
 lab() { cargo run --release -p lab-cli -- "$@"; }
 
-# The measurements and the tables of section 5 (about three minutes on four cores)
+# The measurements and the tables of section 5 (about three minutes on four idle cores)
 for scale in agnostic named; do
   lab study --scale $scale --sizes 6,8 --holes 0,2 --boards 200 --out rows-$scale-6-8.jsonl
   lab study --scale $scale --sizes 10 --holes 0,2 --boards 100 --out rows-$scale-10.jsonl
@@ -421,8 +482,9 @@ for scale in agnostic named; do
 done
 lab report rows-agnostic-*.jsonl rows-named-*.jsonl --out docs/rule-lab-tables.md
 
-# Thinning one clue set down the tiers (5.7)
+# Thinning one clue set down the tiers, and each tier from all clues (5.7)
 cargo run --release -p lab-variants --example measure -- 8 40
+cargo run --release -p lab-variants --example direct -- 8 40
 
 # The sample page: eight puzzles per candidate, checked from scratch
 lab samples --out samples.json
