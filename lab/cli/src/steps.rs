@@ -110,6 +110,20 @@ fn note_of(step: &lab_rate::Step) -> Text {
                  残りを全部使わないと足りなければ全部が線になります。"
                 .into(),
         },
+        // "flow" says this of a ledge in its own explanation.
+        (Technique::InsideOutside | Technique::CornerAudit, Some(SubKind::OneWay)) => Text {
+            en: "The loop runs clockwise, so wherever it crosses a side it has its inside on the \
+                 right and its outside on the left. Crossing this ledge the allowed way would \
+                 need the grid point on the right to be inside and the one on the left to be \
+                 outside, and one of the two is already known to be the other way round: the \
+                 loop does not cross this ledge."
+                .into(),
+            ja: "輪は時計回りなので、辺を越えるときはいつも、進む向きの右側が輪の内側、左側が\
+                 外側です。この段差を越えられる向きで越えるには、右側の交点が内側、左側の交点が\
+                 外側でなければなりませんが、どちらかがすでに逆だと分かっています。\
+                 なので、この段差は越えません（×）。"
+                .into(),
+        },
         (technique, _) => technique.explanation().into(),
     }
 }
@@ -258,6 +272,16 @@ mod tests {
             note(Technique::Count, Some(lake[0])),
             note(Technique::Count, Some(lake[1]))
         );
+        // A ledge that could only be crossed the wrong way has a sentence of its
+        // own where the explanation of the technique does not speak of ledges.
+        let barred = [Technique::InsideOutside, Technique::CornerAudit]
+            .map(|technique| note(technique, Some(SubKind::OneWay)));
+        assert!(barred[0].en.contains("ledge") && barred[0].ja.contains("段差"));
+        assert_eq!(barred[0], barred[1]);
+        assert_ne!(barred[0], Technique::InsideOutside.explanation().into());
+        let flow = note(Technique::Flow, Some(SubKind::OneWay));
+        assert_eq!(flow, Technique::Flow.explanation().into());
+        assert!(flow.en.contains("ledge") && flow.ja.contains("段差"));
         // Without a kind that says more, a step has the sentence of its technique.
         assert_eq!(
             note(Technique::Count, Some(SubKind::Post)),
@@ -276,6 +300,7 @@ mod tests {
         );
         notes.push(what_if_note(Mark::Line, 0));
         notes.push(what_if_note(Mark::Cross, 2));
+        notes.push(barred[0].clone());
         for text in notes {
             assert!(
                 !text.ja.contains("ヒント") && !text.ja.contains('湖'),
@@ -348,8 +373,10 @@ mod tests {
                     assert_eq!(step.focus.points, next.focus.points, "{here}");
                     assert_eq!(step.focus.sides, next.focus.sides, "{here}");
                     // The note is the explanation of the technique on the
-                    // ladder, but for what-ifs and for the two counts of a
-                    // lake, which have a sentence of their own.
+                    // ladder, but for what-ifs, for the two counts of a lake
+                    // and for a ledge that a technique other than "flow"
+                    // finds crossable the wrong way only, which have a
+                    // sentence of their own.
                     let lake = matches!(
                         next.kind,
                         Some(SubKind::LakeOutline | SubKind::LakeInterior)
@@ -358,6 +385,9 @@ mod tests {
                     if lake {
                         lake_notes += 1;
                         assert_eq!(step.id, "count", "{here}");
+                        assert_ne!(step.note, explanation, "{here}");
+                    } else if next.kind == Some(SubKind::OneWay) && step.id != "flow" {
+                        assert_eq!(variant, VariantId::OneWay, "{here}");
                         assert_ne!(step.note, explanation, "{here}");
                     } else if next.depth.is_none() {
                         assert_eq!(step.note, explanation, "{here}");
