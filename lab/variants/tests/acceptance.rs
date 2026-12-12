@@ -1,14 +1,14 @@
 //! Acceptance tests: drafts, monotone options, reduction and chains for every
 //! variant, on boards sampled with the frontier method.
 
-use lab_core::{CellId, Clue, Grid, Loop, Puzzle, Rng64, sub_seed};
+use lab_core::{CellId, Clue, Dir, Grid, Loop, Puzzle, Rng64, sub_seed};
 use lab_engine::agnostic::solvable_within;
 use lab_engine::{Rules, is_unique};
 use lab_frontier::{Board, LoopTable, sample_board};
 use lab_variants::{
-    Cap, Draft, LakeOptions, OneWayOrder, OneWayProfile, Options, PostBias, TUTORIAL_CROSSINGS,
-    Tier, VariantId, anchored_points, cap_unique, chain, clue_stats, cut_lakes, draft, reduce,
-    show_crossings, stroke_count, thin_to,
+    Cap, Draft, LakeOptions, OneWayOrder, OneWayProfile, Options, PostBias, Slot,
+    TUTORIAL_CROSSINGS, Tier, VariantId, anchored_points, cap_unique, chain, clue_stats, cut_lakes,
+    draft, reduce, show_crossings, stroke_count, thin_to,
 };
 
 /// Every variant with every setting of its knobs.
@@ -89,6 +89,11 @@ fn draft_of(variant: VariantId, lp: &Loop, opts: &Options, seed: u64) -> (Draft,
     draft(variant, lp, opts, &mut Rng64::new(seed))
 }
 
+/// The clues of a slot, strongest first.
+fn clues_of(slot: &Slot) -> Vec<Clue> {
+    slot.options.iter().filter_map(|o| o.clue.clone()).collect()
+}
+
 /// The side a wall, a one-way mark or an arrow sits on.
 fn clue_side(grid: Grid, clue: &Clue) -> usize {
     match clue {
@@ -96,6 +101,12 @@ fn clue_side(grid: Grid, clue: &Clue) -> usize {
         Clue::Arrow { cell, dir } => grid.cell_side(*cell, *dir).expect("an arrow across a side"),
         other => panic!("no side: {other:?}"),
     }
+}
+
+/// Whether both cells of a side are open.
+fn is_open_side(lp: &Loop, side: usize) -> bool {
+    let (a, b) = lp.grid().side_cells(side);
+    !lp.blocked[a] && !lp.blocked[b]
 }
 
 /// Per point: true if it lies on the frame or is joined to it through corners
@@ -212,6 +223,216 @@ fn drafts_of_tiny_boards_are_sound() {
             }
         }
     }
+}
+
+/// The slots a full draft of the walls, posts or line-count variant must have,
+/// each as its clues from strong to weak, counted off the board.
+fn census(variant: VariantId, lp: &Loop) -> Vec<Vec<Clue>> {
+    let grid = lp.grid();
+    let n = lp.n;
+    let crossed = |among: &dyn Fn(usize) -> bool| {
+        let sides = (0..grid.n_sides()).filter(|&side| lp.lines[side] && among(side));
+        sides.count() as u8
+    };
+    let mut slots: Vec<Vec<Clue>> = (0..grid.n_sides())
+        .filter(|&side| is_open_side(lp, side) && !lp.lines[side])
+        .map(|side| vec![Clue::Wall { side }])
+        .collect();
+    match variant {
+        VariantId::Walls => {}
+        VariantId::Posts => {
+            // A number on every point in the middle of four open cells.
+            for pr in 1..n {
+                for pc in 1..n {
+                    let around = [(pr - 1, pc - 1), (pr - 1, pc), (pr, pc - 1), (pr, pc)];
+                    if around.iter().any(|&(r, c)| lp.blocked[grid.cell(r, c)]) {
+                        continue;
+                    }
+                    let point = grid.point(pr, pc);
+                    let n = crossed(&|side| {
+                        let (p, q) = grid.side_points(side);
+                        p == point || q == point
+                    });
+                    slots.push(vec![Clue::Post { point, n }]);
+                }
+            }
+        }
+        VariantId::Fords => {
+            // A count for every grid line between two columns or two rows.
+            for vertical in [true, false] {
+                for index in 1..n {
+                    let n = crossed(&|side| {
+                        let (v, r, c) = grid.side_rc(side);
+                        v == vertical && (if v { c } else { r }) + 1 == index
+                    });
+                    slots.push(vec![Clue::LineCount { vertical, index, n }]);
+                }
+            }
+        }
+        VariantId::OneWay | VariantId::Lakes => panic!("no census for {variant}"),
+    }
+    slots
+}
+
+/// Slots as sorted texts, to compare two lists of them whatever their order.
+fn sorted(slots: &[Vec<Clue>]) -> Vec<String> {
+    let mut texts: Vec<String> = slots.iter().map(|clues| format!("{clues:?}")).collect();
+    texts.sort();
+    texts
+}
+
+/// What a one-way draft offers on its sides, counted over several boards.
+#[derive(Default)]
+struct OneWayCount {
+    /// Uncrossed sides without a fixed direction, and how many of them offer
+    /// a one-way mark.
+    free: usize,
+    marked: usize,
+    /// Marks on uncrossed sides by the direction that is tried first.
+    forward_first: usize,
+    backward_first: usize,
+}
+
+/// Checks the slots of a one-way draft side by side: an arrow on every
+/// crossed side in the tutorial profile, the mark of the loop's direction on
+/// every crossed side whose direction is not fixed, and on an uncrossed side a
+/// wall, a mark in a random direction (tutorial) or a wall that may weaken to
+/// a mark of either direction.
+fn check_one_way_slots(lp: &Loop, opts: &Options, d: &Draft, count: &mut OneWayCount) {
+    let grid = lp.grid();
+    let outside = joined_to_the_frame(lp);
+    let tutorial = opts.oneway_profile == OneWayProfile::Tutorial;
+    let mut by_side: Vec<Vec<usize>> = vec![Vec::new(); grid.n_sides()];
+    for (number, slot) in d.slots.iter().enumerate() {
+        by_side[clue_side(grid, &clues_of(slot)[0])].push(number);
+    }
+    for (side, numbers) in by_side.iter().enumerate() {
+        let on = || format!("side {side} of\n{}", lp.to_ascii());
+        let got: Vec<Vec<Clue>> = numbers.iter().map(|&i| clues_of(&d.slots[i])).collect();
+        if !is_open_side(lp, side) {
+            assert!(got.is_empty(), "{}", on());
+            continue;
+        }
+        let (p, q) = grid.side_points(side);
+        let fixed = outside[p] || outside[q];
+        let wall = Clue::Wall { side };
+        let [forward, backward] = [true, false].map(|forward| Clue::OneWay { side, forward });
+        if lp.lines[side] {
+            // Of the two arrows across the side and of the two marks on it,
+            // the loop follows one each.
+            let (first, second) = grid.side_cells(side);
+            let ahead = if grid.is_v_side(side) { Dir::E } else { Dir::S };
+            let arrows = [(first, ahead), (second, ahead.opposite())];
+            let mut arrows = arrows.map(|(cell, dir)| Clue::Arrow { cell, dir }).to_vec();
+            arrows.retain(|arrow| lp.satisfies(arrow));
+            let mut marks = vec![forward, backward];
+            marks.retain(|mark| lp.satisfies(mark));
+            assert_eq!((arrows.len(), marks.len()), (1, 1), "{}", on());
+            let mut expected = Vec::new();
+            if tutorial {
+                expected.push(arrows);
+            }
+            if !fixed {
+                expected.push(marks);
+            }
+            assert_eq!(got, expected, "{}", on());
+            continue;
+        }
+        assert_eq!(got.len(), 1, "{}", on());
+        let got = &got[0];
+        let either = [forward.clone(), backward.clone()];
+        if fixed {
+            assert_eq!(*got, [wall], "{}", on());
+            continue;
+        }
+        let first_mark = if tutorial {
+            assert!(got.len() == 1 && either.contains(&got[0]), "{}", on());
+            &got[0]
+        } else {
+            count.free += 1;
+            if *got == [wall.clone()] {
+                continue;
+            }
+            // A wall, then the two marks as alternatives of one level.
+            let levels: Vec<u8> = d.slots[numbers[0]]
+                .options
+                .iter()
+                .map(|o| o.level)
+                .collect();
+            assert_eq!(levels, [0, 1, 1, 2], "{}", on());
+            assert!(
+                *got == [wall.clone(), forward.clone(), backward.clone()]
+                    || *got == [wall, backward, forward.clone()],
+                "{}",
+                on()
+            );
+            count.marked += 1;
+            &got[1]
+        };
+        count.forward_first += usize::from(*first_mark == forward);
+        count.backward_first += usize::from(*first_mark != forward);
+    }
+}
+
+#[test]
+fn a_full_draft_offers_every_clue_of_its_variant() {
+    let sampled = boards(&[(6, 0), (6, 2), (8, 0), (8, 2)], 3);
+    let (mut lake_cells, mut open_cells) = (0, 0);
+    for (variant, opts, name) in configs() {
+        let mut count = OneWayCount::default();
+        for lp in sampled.iter().chain(&tiny_boards()) {
+            let (d, _) = draft_of(variant, lp, &opts, 13);
+            assert_eq!(d.choice, vec![0; d.slots.len()], "{name}");
+            let slots: Vec<Vec<Clue>> = d.slots.iter().map(clues_of).collect();
+            let on = || format!("{name} on\n{}", lp.to_ascii());
+            match variant {
+                VariantId::Walls | VariantId::Posts | VariantId::Fords => {
+                    assert_eq!(sorted(&slots), sorted(&census(variant, lp)), "{}", on());
+                }
+                VariantId::Lakes => {
+                    // The walls, and lakes as cut_lakes makes them.
+                    let is_lake = |clues: &Vec<Clue>| matches!(clues[..], [Clue::Lake { .. }]);
+                    let (lakes, walls): (Vec<_>, Vec<_>) = slots.into_iter().partition(is_lake);
+                    let all_walls = census(VariantId::Walls, lp);
+                    assert_eq!(sorted(&walls), sorted(&all_walls), "{}", on());
+                    if lp.n >= 6 {
+                        assert!(!lakes.is_empty(), "{}", on());
+                        open_cells += lp.n_open();
+                        for lake in &lakes {
+                            let [Clue::Lake { cells }] = &lake[..] else {
+                                unreachable!()
+                            };
+                            lake_cells += cells.len();
+                        }
+                    }
+                }
+                VariantId::OneWay => check_one_way_slots(lp, &opts, &d, &mut count),
+            }
+        }
+        if variant == VariantId::OneWay {
+            // Uncrossed sides offer a mark as often as the options say, and
+            // either direction comes first about as often as the other.
+            let tutorial = opts.oneway_profile == OneWayProfile::Tutorial;
+            if !tutorial {
+                let percent = count.marked * 100 / count.free;
+                let expected = usize::from(opts.dead_percent);
+                assert!(percent.abs_diff(expected) <= 10, "{name}: {percent}%");
+                assert!(expected != 100 || count.marked == count.free, "{name}");
+            }
+            if tutorial || opts.dead_percent > 0 {
+                let (forward, backward) = (count.forward_first, count.backward_first);
+                assert!(
+                    forward * 2 > backward && backward * 2 > forward,
+                    "{name}: {forward} forward, {backward} backward"
+                );
+            }
+        }
+    }
+    // As a draft's lakes are meant to: most of the cells of the boards.
+    assert!(
+        lake_cells * 2 > open_cells,
+        "{lake_cells} of {open_cells} cells"
+    );
 }
 
 #[test]
