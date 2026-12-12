@@ -1066,33 +1066,100 @@ fn stroke_count_matches_brute_force() {
     assert_eq!((checked, with_several), (713, 49));
 }
 
+/// One attempt of [`thin_to`] as its documentation has it: the puzzle and its
+/// real tier.
+fn attempt(
+    variant: VariantId,
+    lp: &Loop,
+    opts: &Options,
+    target: usize,
+    seed: u64,
+    number: u32,
+) -> (Puzzle, usize) {
+    let mut rng = Rng64::new(sub_seed(seed, u64::from(number)));
+    let (mut d, order) = draft(variant, lp, opts, &mut rng);
+    reduce(&mut d, &order, Tier::ALL[target].cap(variant).as_mut());
+    let mut puzzle = d.puzzle();
+    if variant == VariantId::OneWay && opts.oneway_profile == OneWayProfile::Tutorial {
+        show_crossings(&mut puzzle, lp, TUTORIAL_CROSSINGS, &mut rng);
+    }
+    let tier = (0..=target).find(|&tier| within(tier, variant, &puzzle));
+    (puzzle, tier.expect("solved within the target"))
+}
+
 #[test]
-fn thin_to_reports_the_real_tier() {
-    let mut exact_hard = 0;
+fn thin_to_makes_the_attempts_it_documents() {
+    let max_attempts = 3;
+    // Cases in which a retry gave the target, in which the attempts differ in
+    // tier, and in which the best of them is not the last.
+    let (mut retried, mut uneven, mut early_best) = (0, 0, 0);
+    let mut exact = [0; Tier::ALL.len()];
     for (b, lp) in boards(&[(6, 0), (8, 0), (8, 2)], 3).iter().enumerate() {
         for (variant, opts, name) in configs() {
-            for target in 0..Tier::ALL.len() {
+            for (target, exact) in exact.iter_mut().enumerate() {
                 let mut caps = tier_caps(variant);
                 let seed = 100 + b as u64;
-                let made = thin_to(variant, lp, &opts, &mut caps, target, seed, 3);
+                let made = thin_to(variant, lp, &opts, &mut caps, target, seed, max_attempts);
                 assert!(lp.satisfies_all(&made.puzzle), "{name}");
                 assert!(is_unique(&made.puzzle), "{name}");
-                assert!((1..=3).contains(&made.attempts), "{name}");
-                assert!(made.tier <= target, "{name}");
-                assert_eq!(made.exact, made.tier == target, "{name}");
-                // The real tier is the strictest cap that accepts the puzzle.
-                let mut check = tier_caps(variant);
-                for (t, cap) in check.iter_mut().enumerate().take(target + 1) {
-                    assert_eq!(cap(&made.puzzle), t >= made.tier, "{name}: cap {t}");
+                // The real tier is the first one within which the puzzle is
+                // solved.
+                for tier in 0..Tier::ALL.len() {
+                    let solved = within(tier, variant, &made.puzzle);
+                    assert_eq!(solved, tier >= made.tier, "{name}: tier {tier}");
                 }
-                assert!(made.exact || made.attempts == 3, "{name}: gave up early");
-                let again = thin_to(variant, lp, &opts, &mut tier_caps(variant), target, seed, 3);
-                assert_eq!(made.puzzle, again.puzzle, "{name}: not deterministic");
-                exact_hard += usize::from(made.exact && target == 2);
+                assert_eq!(made.exact, made.tier == target, "{name}");
+                // Attempt by attempt: the first one of the target's tier ends
+                // the search, otherwise the first of the highest tier wins.
+                let mut attempts = Vec::new();
+                for number in 0..max_attempts {
+                    attempts.push(attempt(variant, lp, &opts, target, seed, number));
+                    if attempts[attempts.len() - 1].1 == target {
+                        break;
+                    }
+                }
+                let highest = attempts.iter().map(|a| a.1).max().expect("an attempt");
+                let best = attempts.iter().position(|a| a.1 == highest);
+                let (puzzle, tier) = &attempts[best.expect("the highest tier")];
+                assert_eq!(made.puzzle, *puzzle, "{name}: target {target}");
+                assert_eq!(made.tier, *tier, "{name}: target {target}");
+                assert_eq!(made.attempts as usize, attempts.len(), "{name}");
+                *exact += usize::from(made.exact);
+                retried += usize::from(made.exact && made.attempts > 1);
+                uneven += usize::from(attempts.iter().any(|a| a.1 != highest));
+                early_best += usize::from(attempts[attempts.len() - 1].1 != highest);
             }
         }
     }
-    assert!(exact_hard > 0, "no hard puzzle at all");
+    assert!(exact.iter().all(|&count| count > 0), "{exact:?}");
+    assert!(retried > 0 && uneven > 0 && early_best > 0);
+}
+
+#[test]
+fn the_tier_of_a_tutorial_puzzle_is_measured_with_its_crossings() {
+    let opts = Options {
+        oneway_profile: OneWayProfile::Tutorial,
+        ..Options::default()
+    };
+    let (variant, hard) = (VariantId::OneWay, 2);
+    // Look for a puzzle that is hard as thinned and easier with the crossed
+    // one-way sides that are put on show.
+    let sampled = boards(&[(6, 0)], 4);
+    let found = sampled.iter().find_map(|lp| {
+        (0..40).find_map(|seed| {
+            let (puzzle, tier) = attempt(variant, lp, &opts, hard, seed, 0);
+            let mut thinned = puzzle.clone();
+            thinned
+                .clues
+                .truncate(puzzle.clues.len() - TUTORIAL_CROSSINGS);
+            let lowered = tier < hard && !within(hard - 1, variant, &thinned);
+            lowered.then_some((lp, seed, puzzle, tier))
+        })
+    });
+    let (lp, seed, puzzle, tier) = found.expect("crossings that make a puzzle easier");
+    let made = thin_to(variant, lp, &opts, &mut tier_caps(variant), hard, seed, 1);
+    assert_eq!(made.puzzle, puzzle);
+    assert_eq!((made.tier, made.exact, made.attempts), (tier, false, 1));
 }
 
 #[test]
