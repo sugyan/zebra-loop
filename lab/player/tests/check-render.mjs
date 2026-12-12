@@ -760,6 +760,31 @@ check("layout: a desktop window shows board and controls together", async (sessi
   assert.ok(actions.y >= seen.svg.bottom, "800x900: the controls are not below the board");
 });
 
+check("layout: a desktop window of any height holds the whole page, down to cells of 40 px", async (session) => {
+  // Controls beside the board, and under it in a window too narrow for that.
+  for (const [id, width] of [
+    ["demo-walls-10", 1280],
+    ["demo-line-counts-10", 1024],
+    ["demo-posts-6", 1280],
+    ["demo-walls-10", 800],
+  ]) {
+    const board = await session.open("demo.html", { sample: id, viewport: { width, height: 900 } });
+    let fitted = 0;
+    for (let height = 900; height >= 500; height -= 13) {
+      await board.page.setViewportSize({ width, height });
+      // The board is drawn anew in the frame after the window changed.
+      await board.page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      const cell = (await board.sync()).cell;
+      const page = await board.page.evaluate(() => document.documentElement.scrollHeight);
+      assert.ok(cell >= 40, `${id} in ${width}x${height}: cells of ${cell} px`);
+      assert.ok(page <= height || cell === 40, `${id} in ${width}x${height}: the page is ${page} px high with cells of ${cell} px`);
+      if (page <= height && cell > 40 && cell < 80) fitted++;
+    }
+    assert.ok(fitted >= 5, `${id} in a window ${width} px wide: the board was fitted to ${fitted} heights only`);
+    await session.close();
+  }
+});
+
 check("layout: the board follows the size of the window and keeps its marks", async (session) => {
   const board = await session.open("demo.html", { sample: "demo-walls-6" });
   const sample = byId(session.env.demo, "demo-walls-6");

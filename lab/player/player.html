@@ -1715,9 +1715,13 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       if (window.innerWidth >= 700) {
         // With room to spare, keep the whole page in view as long as the cells stay usable.
         const wrap = el.wrap.getBoundingClientRect();
-        // What stands under the board: its own column beside the controls, or the rest of the page.
+        // What stands under the board: the rest of the page, or, where the
+        // controls are beside the board, the rest of its own column and the
+        // padding at the bottom of the page.
         const beside = window.matchMedia("(min-width: 980px)").matches;
-        const below = (beside ? el.main : el.app).getBoundingClientRect().bottom - wrap.bottom;
+        const below = beside
+          ? el.main.getBoundingClientRect().bottom + parseFloat(getComputedStyle(el.app).paddingBottom) - wrap.bottom
+          : el.app.getBoundingClientRect().bottom - wrap.bottom;
         const fit = Math.floor((window.innerHeight - (wrap.top + window.scrollY) - below - top - gutter - 10) / n);
         cs = Math.min(cs, Math.max(fit, Math.min(cs, 40)));
       }
