@@ -677,28 +677,34 @@ check("layout: the header wraps on a phone and cuts no name", async (session) =>
       const page = board.page;
       for (const sample of doc.samples) {
         await board.choose(sample.id);
-        const where = `${sample.id} in ${lang} at ${width} px`;
-        const seen = await selects(page);
-        assert.deepEqual(
-          seen.map((select) => select.text),
-          [doc.variants.find((variant) => variant.id === sample.variant).name[lang], sample.label[lang]],
-          where,
-        );
-        for (const select of seen) {
-          assert.ok(select.width >= select.needed - 0.5, `${where}: "${select.text}" needs ${select.needed} px and has ${select.width}`);
-        }
-        const boxes = await controls(page);
-        assert.deepEqual(boxes.map((box) => box.id), ["variant", "ja", "en", "puzzle", "rules-toggle"]);
-        for (const box of boxes) {
-          assert.ok(box.left >= 0 && box.right <= width, `${where}: ${box.id} leaves the screen`);
-          assert.ok(!box.cut, `${where}: the text of ${box.id} is cut`);
-        }
-        // Two rows: the variant with the language, the puzzle with the rules button.
-        const row = (id) => boxes.find((box) => box.id === id);
-        assert.ok(row("puzzle").top >= row("variant").bottom, `${where}: the selectors share a row`);
-        assert.ok(row("ja").top < row("variant").bottom && row("rules-toggle").top < row("puzzle").bottom, `${where}: more than two rows`);
-        assert.ok(row("rules-toggle").bottom <= 104, `${where}: the header ends at ${row("rules-toggle").bottom} px`);
-        assert.ok((await page.evaluate(() => document.documentElement.scrollWidth)) <= width, `${where}: the page scrolls sideways`);
+        const header = async (label, where) => {
+          const seen = await selects(page);
+          assert.deepEqual(
+            seen.map((select) => select.text),
+            [doc.variants.find((variant) => variant.id === sample.variant).name[lang], label],
+            where,
+          );
+          for (const select of seen) {
+            assert.ok(select.width >= select.needed - 0.5, `${where}: "${select.text}" needs ${select.needed} px and has ${select.width}`);
+          }
+          const boxes = await controls(page);
+          assert.deepEqual(boxes.map((box) => box.id), ["variant", "ja", "en", "puzzle", "rules-toggle"]);
+          for (const box of boxes) {
+            assert.ok(box.left >= 0 && box.right <= width, `${where}: ${box.id} leaves the screen`);
+            assert.ok(!box.cut, `${where}: the text of ${box.id} is cut`);
+          }
+          // Two rows: the variant with the language, the puzzle with the rules button.
+          const row = (id) => boxes.find((box) => box.id === id);
+          assert.ok(row("puzzle").top >= row("variant").bottom, `${where}: the selectors share a row`);
+          assert.ok(row("ja").top < row("variant").bottom && row("rules-toggle").top < row("puzzle").bottom, `${where}: more than two rows`);
+          assert.ok(row("rules-toggle").bottom <= 104, `${where}: the header ends at ${row("rules-toggle").bottom} px`);
+          assert.ok((await page.evaluate(() => document.documentElement.scrollWidth)) <= width, `${where}: the page scrolls sideways`);
+        };
+        await header(sample.label[lang], `${sample.id} in ${lang} at ${width} px`);
+        // Solved, the puzzle has a mark behind its name, and still all of it shows.
+        const cycle = M.cycle(sample.puzzle.n, sample.puzzle.blocked, sample.solution);
+        await board.drag([...cycle, cycle[0]]);
+        await header(`${sample.label[lang]} ✓`, `${sample.id}, solved, in ${lang} at ${width} px`);
       }
       if (lang === "ja") await board.shot(`header-${device}`);
       await session.close();

@@ -1,0 +1,579 @@
+// A board is never lost: every puzzle keeps its marks, its time, its hints
+// and what became of it, while another puzzle is on screen and across a
+// reload, and gets them back only if it is still the same puzzle.
+
+import assert from "node:assert/strict";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { buildPage } from "../build.mjs";
+import { CROSS, NONE, SEG, check } from "./harness.mjs";
+import * as M from "./model.mjs";
+
+const fixture = (session, id) => session.env.fixtures.samples.find((sample) => sample.id === id);
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const sorted = (list) => [...list].sort((a, b) => a - b);
+const disabled = (board, id) => board.page.locator(`#${id}`).isDisabled();
+const hinted = (board) => board.numbers("#l-ghost .hint");
+const current = (board) => board.page.evaluate(() => window.loopPlayer.sample());
+const IDLE = "ドラッグで線を引きます。辺をタップ（クリック）すると×。もう一度なぞるかタップすると消えます。";
+
+/** The entry that storage holds for a puzzle, as text, or null. */
+const KEY = (id) => `loop-player:board:${id}`;
+const stored = (board, id) => board.page.evaluate((key) => localStorage.getItem(key), KEY(id));
+const store = (board, id, text) => board.page.evaluate(([key, value]) => localStorage.setItem(key, value), [KEY(id), text]);
+
+/** The names of the puzzles in the selector, by id. */
+const names = (board) => board.page.$$eval("#puzzle option", (nodes) => Object.fromEntries(nodes.map((node) => [node.value, node.textContent])));
+
+/** Loads the page again, as a reload does, and finds the board on it. */
+async function reload(board) {
+  await board.page.reload();
+  await board.page.waitForSelector("#app:not([hidden])");
+  await board.sync();
+}
+
+/** One stroke along the whole loop of a sample. */
+async function solve(board, sample) {
+  const cycle = M.cycle(sample.puzzle.n, sample.puzzle.blocked, sample.solution);
+  await board.drag([...cycle, cycle[0]]);
+}
+
+check("kept: a puzzle left for another keeps its board, its history and its time", async (session) => {
+  const board = await session.open("fixtures.html", { sample: "fx-traced" });
+  await board.sync();
+  const g = board.grid;
+  const [v, h] = [(r, c) => g.vSide(r, c), (r, c) => g.hSide(r, c)];
+  const armed = async () => (await board.classes("#hint")).includes("armed");
+
+  // A line, an x, a hint put on the board, and a second hint on show.
+  await board.drag(g.sideCells(v(3, 0)));
+  await board.tap(v(1, 0));
+  await board.press("#hint");
+  await board.press("#hint");
+  await board.press("#hint");
+  assert.deepEqual([(await hinted(board)).length > 0, await armed()], [true, true]);
+  const left = await board.marks();
+  assert.deepEqual(await board.sides(SEG), sorted([v(0, 0), v(3, 0), h(0, 0)]));
+  assert.deepEqual(await board.sides(CROSS), [v(1, 0)]);
+  await sleep(300);
+  const before = await board.run();
+  assert.deepEqual([before.hints, before.running], [2, true]);
+
+  // Another puzzle of the variant: its own empty board, its own clock.
+  await board.choose("fx-plain");
+  assert.equal(await current(board), "fx-plain");
+  assert.equal((await board.sides(SEG)).length + (await board.sides(CROSS)).length, 0);
+  assert.deepEqual([(await board.run()).elapsed, await board.text("#timer"), await hinted(board)], [0, "0:00", []]);
+  await board.drag(g.sideCells(h(1, 2)));
+  await sleep(1000);
+
+  // Back: every mark is there. What was only on show is gone, and the clock
+  // stands where it stood when the puzzle was left.
+  await board.choose("fx-traced");
+  assert.deepEqual(await board.marks(), left);
+  assert.deepEqual([await hinted(board), await armed()], [[], false]);
+  assert.equal(await board.text("#message"), IDLE);
+  let run = await board.run();
+  assert.deepEqual([run.hints, run.running, run.finished], [2, false, ""]);
+  assert.ok(run.elapsed >= before.elapsed && run.elapsed < before.elapsed + 500, `the clock went from ${before.elapsed} to ${run.elapsed} ms while the puzzle was away`);
+  await sleep(200);
+  assert.equal((await board.run()).elapsed, run.elapsed, "the clock runs before a move was made");
+
+  // The history is there as well, in both directions.
+  await board.press("#undo");
+  assert.deepEqual(await board.sides(SEG), [v(3, 0)]);
+  await board.press("#undo");
+  assert.deepEqual(await board.sides(CROSS), []);
+  await board.press("#redo");
+  await board.press("#redo");
+  assert.deepEqual(await board.marks(), left);
+  assert.equal(await disabled(board, "redo"), true);
+
+  // The next move starts the clock again, from where it stood.
+  await board.drag(g.sideCells(h(2, 0)));
+  run = await board.run();
+  assert.equal(run.running, true);
+  assert.ok(run.elapsed >= before.elapsed);
+
+  // The other puzzle has kept its line; so has this one when the variant
+  // changes and when a link changes the fragment of the address.
+  await board.choose("fx-plain");
+  assert.deepEqual(await board.sides(SEG), [h(1, 2)]);
+  await board.choose("fx-walls");
+  assert.equal((await board.sides(SEG)).length, 0);
+  await board.page.evaluate(() => {
+    location.hash = "#fx-traced";
+  });
+  await board.page.waitForFunction(() => window.loopPlayer.sample() === "fx-traced");
+  assert.deepEqual(await board.sides(SEG), sorted([v(0, 0), v(3, 0), h(0, 0), h(2, 0)]));
+  assert.deepEqual(await board.sides(CROSS), [v(1, 0)]);
+  assert.equal(await disabled(board, "undo"), false);
+});
+
+for (const device of ["desktop", "phone"]) {
+  check(`kept (${device}): a reload brings the board back, with its time and its hints`, async (session) => {
+    const board = await session.open("fixtures.html", { device, sample: "fx-traced" });
+    await board.sync();
+    const g = board.grid;
+    const [v, h] = [(r, c) => g.vSide(r, c), (r, c) => g.hSide(r, c)];
+
+    await board.drag(g.sideCells(v(3, 0)));
+    await board.drag(g.sideCells(h(0, 1)));
+    await board.tap(v(1, 0));
+    await board.press("#hint");
+    await board.press("#hint");
+    // A hint that was only looked at counts as well.
+    await board.press("#hint");
+    const marks = await board.marks();
+    // Time passes without a move: the page keeps the clock as it stands when it goes.
+    await sleep(1200);
+    const before = await board.run();
+    assert.ok(before.elapsed >= 1200);
+
+    await reload(board);
+    assert.equal(await current(board), "fx-traced");
+    assert.deepEqual(await board.marks(), marks);
+    assert.deepEqual(await board.sides(SEG), sorted([v(0, 0), v(3, 0), h(0, 0), h(0, 1)]));
+    // The x of the player is an x of the player; the automatic one is worked out anew.
+    assert.deepEqual(await board.numbers("#l-x path.x:not(.auto)"), [v(1, 0)]);
+    assert.deepEqual(await board.numbers("#l-x path.x.auto"), [v(0, 1)]);
+    let run = await board.run();
+    assert.deepEqual([run.hints, run.running, run.finished, run.complete], [2, false, "", ""]);
+    assert.ok(run.elapsed >= before.elapsed && run.elapsed < before.elapsed + 1000, `the clock went from ${before.elapsed} to ${run.elapsed} ms over the reload`);
+    assert.match(await board.text("#timer"), /^0:0[1-4]$/);
+    assert.equal(await board.text("#message"), IDLE);
+    assert.equal(await hinted(board).then((list) => list.length), 0);
+    // The history went with the old page; Reset is there for a board with marks.
+    assert.deepEqual([await disabled(board, "undo"), await disabled(board, "redo"), await disabled(board, "reset")], [true, true, false]);
+    await board.shot(`${device}-kept-after-reload`);
+
+    // The clock waits for the next move and goes on from where it stood.
+    await sleep(300);
+    assert.equal((await board.run()).elapsed, run.elapsed);
+    await board.drag(g.sideCells(h(2, 0)));
+    run = await board.run();
+    assert.equal(run.running, true);
+    assert.ok(run.elapsed >= before.elapsed);
+    assert.equal(await disabled(board, "undo"), false);
+
+    // A second reload, with another puzzle looked at in between.
+    await board.choose("fx-plain");
+    await board.choose("fx-traced");
+    await reload(board);
+    assert.deepEqual(await board.sides(SEG), sorted([v(0, 0), v(3, 0), h(0, 0), h(0, 1), h(2, 0)]));
+    assert.equal((await board.run()).hints, 2);
+  });
+}
+
+check("kept: the time on the clock is written down when the page is hidden and when it goes", async (session) => {
+  const board = await session.open("fixtures.html", { sample: "fx-plain" });
+  await board.sync();
+  const g = board.grid;
+  const kept = async () => JSON.parse(await stored(board, "fx-plain")).ms;
+
+  // A move writes the board down, with the clock as it stands then.
+  await board.drag(g.sideCells(g.vSide(0, 0)));
+  const atMove = await kept();
+  await sleep(400);
+  assert.equal(await kept(), atMove, "the entry changed without a move");
+
+  // The page goes: the time that has passed since is written down.
+  await board.page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
+  const atLeave = await kept();
+  assert.ok(atLeave >= atMove + 400, `${atLeave} ms after ${atMove} ms and a wait of 400 ms`);
+
+  // The page is hidden, as a tab in the background or a phone that is put away.
+  await sleep(300);
+  await board.page.evaluate(() => {
+    Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  const atHide = await kept();
+  assert.ok(atHide >= atLeave + 300, `${atHide} ms after ${atLeave} ms and a wait of 300 ms`);
+
+  // Shown again, nothing is written: the next move does that.
+  await sleep(200);
+  await board.page.evaluate(() => {
+    Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  assert.equal(await kept(), atHide);
+  assert.equal((await board.run()).running, true);
+});
+
+check("kept: what became of a puzzle is kept: solved by the player, or its solution shown", async (session) => {
+  const board = await session.open("fixtures.html", { sample: "fx-plain", lang: "en" });
+  const plain = fixture(session, "fx-plain");
+  await board.sync();
+  const g = board.grid;
+
+  // One puzzle solved by hand, one given up on, one solved with nothing but hints.
+  await solve(board, plain);
+  assert.equal((await board.run()).finished, "solved");
+  const solvedAt = (await board.run()).elapsed;
+  await board.choose("fx-traced");
+  await board.drag(g.sideCells(g.vSide(1, 1)));
+  await board.press("#solution");
+  await board.press("#confirm-yes");
+  assert.equal(await board.text("#message"), "Solution shown.");
+  await board.choose("fx-focus");
+  let presses = 0;
+  while ((await board.run()).complete === "") {
+    assert.ok(presses++ < 60, "the hints do not come to an end");
+    await board.press("#hint");
+  }
+  const hints = (await board.run()).hints;
+  assert.ok(hints > 2);
+
+  // Looked at again on this visit, they are what they were.
+  await board.choose("fx-traced");
+  assert.equal(await board.text("#message"), "Solution shown.");
+  await board.choose("fx-plain");
+  assert.match(await board.text("#message"), /^Solved!/);
+
+  // And on the next visit: the loop, the state, the clock, the count of hints.
+  await reload(board);
+  assert.equal(await current(board), "fx-plain");
+  let run = await board.run();
+  assert.deepEqual([run.finished, run.complete, run.running, run.elapsed], ["solved", "solution", false, solvedAt]);
+  assert.deepEqual(await board.sides(SEG), plain.solution.flatMap((on, side) => (on ? [side] : [])));
+  assert.ok((await board.classes("#board")).includes("solved"));
+  assert.ok((await board.classes("#timer")).includes("done"));
+  assert.match(await board.text("#message"), /^Solved!/);
+  assert.deepEqual([await disabled(board, "check"), await disabled(board, "hint"), await disabled(board, "solution")], [true, true, true]);
+  // A finished board takes no marks.
+  const finished = await board.marks();
+  await board.tap(g.vSide(1, 1));
+  await board.drag(g.sideCells(g.vSide(0, 0)));
+  assert.deepEqual(await board.marks(), finished);
+
+  await board.choose("fx-traced");
+  run = await board.run();
+  assert.deepEqual([run.finished, run.complete, run.running], ["revealed", "solution", false]);
+  assert.equal(await board.text("#message"), "Complete (after the solution was shown)");
+  assert.ok(!(await board.classes("#board")).includes("solved"), "a revealed loop is shown as solved");
+  assert.equal(await disabled(board, "hint"), true);
+
+  await board.choose("fx-focus");
+  run = await board.run();
+  assert.deepEqual([run.finished, run.complete, run.hints], ["solved", "solution", hints]);
+  assert.match(await board.text("#message"), new RegExp(`^Solved!.*${hints} hints`));
+});
+
+check("kept: a puzzle that the player has solved has a mark behind its name in the selector", async (session) => {
+  const board = await session.open("fixtures.html", { sample: "fx-plain" });
+  const plain = fixture(session, "fx-plain");
+  await board.sync();
+  const g = board.grid;
+  const marked = async () => Object.entries(await names(board)).flatMap(([id, name]) => (name.endsWith(" ✓") ? [id] : []));
+  const label = (id, lang) => fixture(session, id).label[lang];
+
+  assert.deepEqual(await marked(), []);
+  // A loop that is not closed yet earns nothing.
+  const cycle = M.cycle(g.n, plain.puzzle.blocked, plain.solution);
+  await board.drag(cycle);
+  assert.deepEqual(await marked(), []);
+  await board.drag([cycle[cycle.length - 1], cycle[0]]);
+  assert.deepEqual(await marked(), ["fx-plain"]);
+  assert.equal((await names(board))["fx-plain"], `${label("fx-plain", "ja")} ✓`);
+  assert.equal(await board.text("#puzzle option:checked"), `${label("fx-plain", "ja")} ✓`);
+  assert.equal((await names(board))["fx-traced"], label("fx-traced", "ja"));
+  await board.shot("kept-solved-mark");
+
+  // In the other language, and while another puzzle of the variant is on screen.
+  await board.press('#lang button[data-lang="en"]');
+  assert.equal((await names(board))["fx-plain"], `${label("fx-plain", "en")} ✓`);
+  await board.choose("fx-traced");
+  assert.deepEqual(await marked(), ["fx-plain"]);
+
+  // A solution that was shown is not a puzzle solved.
+  await board.press("#solution");
+  await board.press("#confirm-yes");
+  assert.equal((await board.run()).complete, "solution");
+  assert.deepEqual(await marked(), ["fx-plain"]);
+
+  // The mark is there on the next visit, whichever puzzle the page opens with.
+  await reload(board);
+  assert.equal(await current(board), "fx-traced");
+  assert.deepEqual(await marked(), ["fx-plain"]);
+  await board.choose("fx-walls");
+  assert.deepEqual(await marked(), []);
+  await board.choose("fx-plain");
+  assert.deepEqual(await marked(), ["fx-plain"]);
+
+  // Reset makes the puzzle a new one, and Undo takes that back.
+  await board.press("#reset");
+  assert.deepEqual(await marked(), []);
+  assert.equal(await board.text("#puzzle option:checked"), label("fx-plain", "en"));
+  await board.press("#undo");
+  assert.deepEqual(await marked(), ["fx-plain"]);
+});
+
+check("kept: Reset clears what is kept, and Undo brings it back", async (session) => {
+  const board = await session.open("fixtures.html", { sample: "fx-traced" });
+  await board.sync();
+  const g = board.grid;
+  assert.equal(await stored(board, "fx-traced"), null, "an untouched board has an entry in storage");
+
+  await board.drag(g.sideCells(g.vSide(0, 0)));
+  await board.tap(g.vSide(1, 0));
+  await board.press("#hint");
+  const marks = await board.marks();
+  const entry = JSON.parse(await stored(board, "fx-traced"));
+  assert.deepEqual(Object.keys(entry).sort(), ["finished", "hints", "marks", "ms", "print"]);
+  assert.deepEqual([entry.marks, entry.hints, entry.finished], [marks.join(""), 1, ""]);
+
+  // Reset: the board, the clock and the count of hints are those of a new puzzle, here and in storage.
+  await board.press("#reset");
+  assert.equal(await stored(board, "fx-traced"), null);
+  await reload(board);
+  assert.equal((await board.sides(SEG)).length + (await board.sides(CROSS)).length, 0);
+  let run = await board.run();
+  assert.deepEqual([run.elapsed, run.hints, run.finished], [0, 0, ""]);
+  assert.equal(await board.text("#timer"), "0:00");
+  assert.deepEqual([await disabled(board, "undo"), await disabled(board, "reset")], [true, true]);
+
+  // Undone before the page goes, a reset has cleared nothing.
+  await board.drag(g.sideCells(g.vSide(0, 0)));
+  await board.tap(g.vSide(1, 0));
+  await board.press("#hint");
+  await board.press("#reset");
+  assert.equal(await stored(board, "fx-traced"), null);
+  await board.press("#undo");
+  assert.deepEqual(await board.marks(), marks);
+  assert.notEqual(await stored(board, "fx-traced"), null);
+  await reload(board);
+  assert.deepEqual(await board.marks(), marks);
+  run = await board.run();
+  assert.deepEqual([run.hints, run.finished], [1, ""]);
+
+  // Marks drawn and taken away again leave the time they took.
+  await board.choose("fx-plain");
+  await board.drag(g.sideCells(g.vSide(0, 0)));
+  await sleep(50);
+  await board.tap(g.vSide(0, 0));
+  assert.equal((await board.sides(SEG)).length, 0);
+  await reload(board);
+  run = await board.run();
+  assert.ok(run.elapsed > 0 && !run.running, `the clock shows ${run.elapsed} ms`);
+});
+
+check("kept: a rebuilt page gives a board back to the same puzzle only", async (session) => {
+  const env = session.env;
+  const plain = fixture(session, "fx-plain");
+  const g = new M.Grid(4);
+  const [v, h] = [(r, c) => g.vSide(r, c), (r, c) => g.hSide(r, c)];
+  const big = env.demo.samples.find((sample) => sample.puzzle.n === 6);
+  const variant = { id: "kept", name: "Kept", rules: { en: ["A rule."] } };
+  const make = (id, base, clues, extra = {}) => ({ ...base, id, variant: "kept", label: id, puzzle: { ...base.puzzle, clues }, ...extra });
+  const page = (samples) => writeFileSync(join(env.outDir, "kept.html"), buildPage(env.template, { version: 2, variants: [variant], samples }));
+  const first = [
+    make("same", plain, []),
+    make("other-clues", plain, [{ kind: "wall", side: v(0, 1) }]),
+    make("other-size", plain, []),
+    make("gone", plain, []),
+  ];
+  // Built again: one puzzle as it was, under another name and with a trace
+  // and a note; one with its wall on another side; one of another size; one
+  // left out; and a new one.
+  const second = [
+    make("same", plain, [], { label: { en: "The same again", ja: "もう一度" }, steps: [{ marks: [[v(0, 0), "line"]] }], meta: { built: "again" } }),
+    make("other-clues", plain, [{ kind: "wall", side: v(1, 1) }]),
+    { ...big, id: "other-size", variant: "kept", label: "other-size" },
+    make("new", plain, []),
+  ];
+
+  page(first);
+  const board = await session.open("kept.html", { sample: "same", lang: "en" });
+  await board.sync();
+  const drawn = sorted([v(0, 0), h(0, 0)]);
+  for (const id of ["same", "other-clues", "other-size", "gone"]) {
+    await board.choose(id);
+    await board.drag([g.cell(1, 0), g.cell(0, 0), g.cell(0, 1)]);
+    await board.tap(v(1, 0));
+    assert.deepEqual(await board.sides(SEG), drawn);
+  }
+  await board.choose("same");
+  await solve(board, plain);
+  const solved = await board.marks();
+  const entries = {};
+  for (const id of ["same", "other-clues", "other-size", "gone"]) entries[id] = await stored(board, id);
+
+  page(second);
+  await reload(board);
+  assert.deepEqual(await board.page.evaluate(() => window.loopPlayer.samples()), ["same", "other-clues", "other-size", "new"]);
+  // The same puzzle has its board, whatever else was built round it.
+  assert.equal(await current(board), "same");
+  assert.deepEqual(await board.marks(), solved);
+  assert.equal((await board.run()).finished, "solved");
+  assert.equal(await board.text("#puzzle option:checked"), "The same again ✓");
+  // Another puzzle under an old id starts empty, with no time on its clock and no mark by its name.
+  for (const id of ["other-clues", "other-size", "new"]) {
+    await board.choose(id);
+    await board.sync();
+    assert.equal((await board.sides(SEG)).length + (await board.sides(CROSS)).length, 0, id);
+    const run = await board.run();
+    assert.deepEqual([run.elapsed, run.hints, run.finished], [0, 0, ""], id);
+    assert.equal(await board.text("#puzzle option:checked"), id);
+  }
+  // Looking at it has not touched what the old puzzle left behind.
+  await board.choose("same");
+  for (const id of ["other-clues", "other-size", "gone"]) assert.equal(await stored(board, id), entries[id], id);
+
+  // The page as it was first: everything is back.
+  page(first);
+  await reload(board);
+  for (const id of ["other-clues", "other-size", "gone"]) {
+    await board.choose(id);
+    await board.sync();
+    assert.deepEqual(await board.sides(SEG), drawn, id);
+    assert.deepEqual(await board.sides(CROSS), [v(1, 0)], id);
+  }
+
+  // A mark set on the new puzzle makes the entry its own.
+  page(second);
+  await reload(board);
+  await board.choose("other-clues");
+  await board.sync();
+  await board.drag([g.cell(3, 3), g.cell(3, 2)]);
+  assert.notEqual(await stored(board, "other-clues"), entries["other-clues"]);
+  page(first);
+  await reload(board);
+  assert.equal(await current(board), "other-clues");
+  assert.equal((await board.sides(SEG)).length + (await board.sides(CROSS)).length, 0);
+});
+
+check("kept: a damaged entry counts for nothing; marks never land on a wall or take an arrow away", async (session) => {
+  const board = await session.open("fixtures.html", { sample: "fx-plain" });
+  await board.sync();
+  const g = board.grid;
+  const empty = async () => (await board.sides(SEG)).length + (await board.sides(CROSS)).length === 0;
+
+  // An entry as the page writes it, to start from. After Reset the page has
+  // nothing to keep, and leaves what it finds in storage alone as it goes.
+  await board.drag(g.sideCells(g.vSide(0, 0)));
+  const good = JSON.parse(await stored(board, "fx-plain"));
+  assert.equal(good.marks.length, g.nSides);
+  await board.press("#reset");
+  assert.equal(await stored(board, "fx-plain"), null);
+  const damaged = [
+    "",
+    "not json",
+    "null",
+    "[]",
+    "7",
+    JSON.stringify({ ...good, print: undefined }),
+    JSON.stringify({ ...good, print: `${good.print}x` }),
+    JSON.stringify({ ...good, marks: good.marks.slice(1) }),
+    JSON.stringify({ ...good, marks: `${good.marks}0` }),
+    JSON.stringify({ ...good, marks: good.marks.replace("1", "3") }),
+    JSON.stringify({ ...good, marks: Array.from(good.marks, Number) }),
+    JSON.stringify({ ...good, ms: -1 }),
+    JSON.stringify({ ...good, ms: "12" }),
+    JSON.stringify({ ...good, ms: null }),
+    JSON.stringify({ ...good, hints: 1.5 }),
+    JSON.stringify({ ...good, hints: -1 }),
+    JSON.stringify({ ...good, finished: "yes" }),
+    JSON.stringify({ ...good, finished: true }),
+  ];
+  for (const text of damaged) {
+    await store(board, "fx-plain", text);
+    await reload(board);
+    assert.equal(await stored(board, "fx-plain"), text, "the page wrote over an entry that was not its own");
+    assert.ok(await empty(), `restored from ${text}`);
+    const run = await board.run();
+    assert.deepEqual([run.elapsed, run.hints, run.finished], [0, 0, ""], text);
+    assert.equal((await names(board))["fx-plain"].endsWith("✓"), false, text);
+    // The next move writes a good entry over it.
+    await board.drag(g.sideCells(g.vSide(0, 0)));
+    assert.equal(JSON.parse(await stored(board, "fx-plain")).marks, good.marks, text);
+    await board.press("#reset");
+  }
+
+  // The good entry itself comes back, with whatever fields it has besides.
+  await store(board, "fx-plain", JSON.stringify({ ...good, ms: 61_000, hints: 3, later: "field" }));
+  await reload(board);
+  assert.deepEqual(await board.sides(SEG), [g.vSide(0, 0)]);
+  let run = await board.run();
+  assert.deepEqual([run.elapsed, run.hints, run.running], [61_000, 3, false]);
+  assert.equal(await board.text("#timer"), "1:01");
+
+  // An entry that claims a line on every side: none comes on a wall or
+  // beside a black cell.
+  await board.choose("fx-walls");
+  await board.sync();
+  const walls = fixture(session, "fx-walls");
+  await board.drag([g.cell(0, 0), g.cell(0, 1)]);
+  const wallEntry = JSON.parse(await stored(board, "fx-walls"));
+  await board.press("#reset");
+  await store(board, "fx-walls", JSON.stringify({ ...wallEntry, marks: "1".repeat(g.nSides) }));
+  await reload(board);
+  assert.equal(await current(board), "fx-walls");
+  const dead = new Set(walls.puzzle.clues.filter((clue) => clue.kind === "wall").map((clue) => clue.side));
+  for (let side = 0; side < g.nSides; side++) if (g.sideCells(side).some((cell) => walls.puzzle.blocked[cell])) dead.add(side);
+  assert.ok(dead.size > 2);
+  const marks = await board.marks();
+  marks.forEach((mark, side) => assert.equal(mark, dead.has(side) ? NONE : SEG, `side ${side}`));
+
+  // An entry that claims an x on every side: the arrows keep their segments.
+  await board.choose("fx-arrows");
+  await board.sync();
+  const arrows = fixture(session, "fx-arrows");
+  const given = M.givenSides(g.n, arrows.puzzle.blocked, arrows.puzzle.clues);
+  assert.equal(given.length, 4);
+  await board.drag([g.cell(0, 0), g.cell(0, 1)]);
+  const arrowEntry = JSON.parse(await stored(board, "fx-arrows"));
+  assert.deepEqual(sorted([...arrowEntry.marks].flatMap((mark, side) => (mark === "1" ? [side] : []))), sorted([...given, g.vSide(0, 0)]));
+  await board.press("#reset");
+  await store(board, "fx-arrows", JSON.stringify({ ...arrowEntry, marks: "2".repeat(g.nSides) }));
+  await reload(board);
+  assert.equal(await current(board), "fx-arrows");
+  assert.deepEqual(await board.sides(SEG), given);
+  assert.equal((await board.sides(CROSS)).length, g.nSides - given.length);
+  // Reset clears the x marks, and leaves the arrows as ever.
+  await board.press("#reset");
+  assert.deepEqual([await board.sides(SEG), await board.sides(CROSS)], [given, []]);
+
+  // An entry with the whole loop on it and no word about the end: the page
+  // takes the puzzle for solved, as it would on the last stroke.
+  const plain = fixture(session, "fx-plain");
+  await store(board, "fx-plain", JSON.stringify({ ...good, marks: plain.solution.map((on) => (on ? "1" : "0")).join(""), finished: "" }));
+  await board.choose("fx-plain");
+  await board.sync();
+  run = await board.run();
+  assert.deepEqual([run.complete, run.finished, run.running], ["solution", "solved", false]);
+  assert.ok((await names(board))["fx-plain"].endsWith(" ✓"));
+  await reload(board);
+  assert.equal((await board.run()).finished, "solved");
+});
+
+check("kept: without localStorage a board is kept for the visit", async (session) => {
+  for (const init of [
+    () => Object.defineProperty(window, "localStorage", { get: () => { throw new DOMException("denied", "SecurityError"); } }),
+    () => { Storage.prototype.setItem = () => { throw new DOMException("full", "QuotaExceededError"); }; },
+  ]) {
+    const board = await session.open("fixtures.html", { sample: "fx-plain", init });
+    const plain = fixture(session, "fx-plain");
+    await board.sync();
+    const g = board.grid;
+    await solve(board, plain);
+    await board.choose("fx-traced");
+    await board.drag(g.sideCells(g.vSide(0, 0)));
+    await board.tap(g.vSide(1, 0));
+    const marks = await board.marks();
+
+    // Kept while the page lives, mark in the selector included.
+    await board.choose("fx-plain");
+    assert.equal((await board.run()).finished, "solved");
+    assert.ok((await names(board))["fx-plain"].endsWith(" ✓"));
+    await board.choose("fx-traced");
+    assert.deepEqual(await board.marks(), marks);
+    assert.equal(await disabled(board, "undo"), false);
+
+    // And gone with it, without a word.
+    await reload(board);
+    assert.equal((await board.sides(SEG)).length + (await board.sides(CROSS)).length, 0);
+    assert.equal(Object.values(await names(board)).some((name) => name.endsWith("✓")), false);
+    await session.close();
+  }
+});

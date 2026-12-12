@@ -187,6 +187,25 @@ A language chosen with the switch, the assists and the variant whose rules are
 folded away are remembered in `localStorage` (key `loop-player:prefs`) where the
 browser allows it.
 
+A board is never lost. While the page is open, every puzzle keeps its marks,
+its undo history, its clock and its count of hints; choosing another puzzle and
+coming back finds them as they were. The clock of a puzzle stands while another
+puzzle is on screen and goes on with the next move. Where `localStorage` is
+usable, the marks, the time, the hints and what became of the run (solved, or
+the solution shown) are also written there, one entry per puzzle
+(`loop-player:board:<sample id>`), with every move and when the page is hidden
+or goes, and they come back after a reload; the undo history does not. An entry
+carries a fingerprint of its puzzle (size, blocked cells and clues), and marks
+only come back to the puzzle they were made on: a rebuilt page that has another
+puzzle under an old id starts that puzzle empty, and leaves the old entry alone
+until a mark is set. A damaged entry counts for nothing, and whatever an entry
+says, no mark lands on a wall and no arrow loses its segment. **Reset** clears
+the entry along with the board, and Undo brings both back.
+
+A puzzle that the player has solved has a ✓ behind its name in the puzzle
+selector, on this visit and on later ones. Showing the solution does not earn
+it, and Reset takes it away again.
+
 ## Checks
 
 ```sh

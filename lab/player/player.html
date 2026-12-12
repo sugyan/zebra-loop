@@ -1278,6 +1278,8 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   let D = null; // bookkeeping derived from the marks
   let L = null; // geometry of the board in SVG units (CSS pixels)
 
+  // `finished` is "" while the puzzle is played, "solved" once the player
+  // has closed the loop, and "revealed" once the solution was shown.
   const newRun = () => ({ since: 0, banked: 0, running: false, finished: "", hints: 0 });
 
   function newPlay() {
@@ -1292,7 +1294,119 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       note: null, // [text key, ...args] of the last one-off message
       complete: "", // "", "solution" or "other" (another loop that satisfies every clue)
       run: newRun(),
+      kept: false, // storage holds an entry of this play
     };
+  }
+
+  // ----- boards that are kept -----
+
+  // A board is never lost: the play of every puzzle of this visit stays in
+  // memory, history included, and where storage is usable its marks and its
+  // run are written there, one entry per puzzle id.
+  const plays = new Map(); // per sample of this visit: its play
+  const BOARD_KEY = "loop-player:board:";
+
+  /**
+   * A fingerprint of the puzzle of a sample: board, blocked cells and clues.
+   * An entry in storage carries it, so that marks never come back onto
+   * another puzzle that a rebuilt page shows under the same id.
+   */
+  function printOf(sample) {
+    if (sample.print === undefined) {
+      const text = JSON.stringify([sample.puzzle.n, sample.puzzle.blocked, sample.puzzle.clues]);
+      let hash = 0x811c9dc5;
+      for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193);
+      sample.print = `${text.length.toString(36)}-${(hash >>> 0).toString(36)}`;
+    }
+    return sample.print;
+  }
+
+  /**
+   * What storage keeps for a sample, or null: { marks, ms, hints, finished },
+   * with the marks as one digit per side. An entry of another puzzle and a
+   * damaged one count for nothing.
+   */
+  function keptOf(sample) {
+    if (!storage) return null;
+    try {
+      const kept = JSON.parse(storage.getItem(BOARD_KEY + sample.id) || "null");
+      const nSides = 2 * sample.puzzle.n * (sample.puzzle.n - 1);
+      const fits =
+        isObject(kept) &&
+        kept.print === printOf(sample) &&
+        typeof kept.marks === "string" &&
+        kept.marks.length === nSides &&
+        /^[012]*$/.test(kept.marks) &&
+        Number.isFinite(kept.ms) &&
+        kept.ms >= 0 &&
+        Number.isInteger(kept.hints) &&
+        kept.hints >= 0 &&
+        ["", "solved", "revealed"].includes(kept.finished);
+      return fits ? kept : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Writes the play on screen to storage. A board with nothing on it and no
+   * time on its clock needs no entry: one that this play wrote is removed,
+   * and one that it did not write (of another puzzle with this id) is left.
+   */
+  function keepPlay() {
+    if (!storage) return;
+    const run = S.run;
+    const untouched = !run.running && run.banked === 0 && run.hints === 0 && !run.finished && !S.marks.some((mark, s) => mark !== NONE && !P.given[s]);
+    try {
+      if (!untouched) {
+        const kept = { print: printOf(P.sample), marks: S.marks.join(""), ms: elapsed(), hints: run.hints, finished: run.finished };
+        storage.setItem(BOARD_KEY + P.sample.id, JSON.stringify(kept));
+      } else if (S.kept) {
+        storage.removeItem(BOARD_KEY + P.sample.id);
+      }
+      S.kept = !untouched;
+    } catch {
+      // Storage full or revoked: the board still holds for this visit.
+    }
+  }
+
+  /**
+   * The play of the puzzle that is being put on screen: the one of this
+   * visit, or one made from what storage keeps, or a new one. The history of
+   * a stored board is gone, and its clock goes on with the next move.
+   */
+  function playOf(sample) {
+    let play = plays.get(sample);
+    if (!play) {
+      play = newPlay();
+      const kept = keptOf(sample);
+      if (kept) {
+        // Dead sides hold no mark and given sides their segment, whatever the entry says.
+        for (let s = 0; s < play.marks.length; s++) if (!P.dead[s] && !P.given[s]) play.marks[s] = Number(kept.marks[s]);
+        play.run = { ...newRun(), banked: kept.ms, hints: kept.hints, finished: kept.finished };
+        play.kept = true;
+      }
+      plays.set(sample, play);
+    }
+    return play;
+  }
+
+  /** Puts the play on screen away: its clock stops, and what was only said or shown goes. */
+  function leavePlay() {
+    settleStroke();
+    stopTimer();
+    S.flagged.clear();
+    S.hint = null;
+    S.asking = false;
+    S.note = null;
+    keepPlay();
+  }
+
+  /** Whether the player has solved the puzzle of a sample, on this visit or as far as storage tells. */
+  function isSolved(sample) {
+    const play = plays.get(sample);
+    const run = play ? play.run : keptOf(sample);
+    return run !== null && run.finished === "solved";
   }
 
   // ----- timer -----
@@ -1595,6 +1709,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       stopTimer();
       S.run.finished = "solved";
     }
+    keepPlay();
     render();
   }
 
@@ -1723,7 +1838,10 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     } else {
       S.hint = nextHint();
       S.note = S.hint ? null : ["hintNone"];
-      if (S.hint) S.run.hints++;
+      if (S.hint) {
+        S.run.hints++;
+        keepPlay();
+      }
     }
     render();
   }
@@ -2598,6 +2716,10 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     el.hint.disabled = done;
     el.solution.disabled = done;
     el.hint.classList.toggle("armed", S.hint !== null);
+    // The puzzle on screen is the one whose name in the selector can change.
+    const entry = el.puzzle.selectedOptions[0];
+    const name = puzzleName(P.sample);
+    if (entry && entry.textContent !== name) entry.textContent = name;
     renderAssists();
   }
 
@@ -2643,6 +2765,9 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     renderTimer();
   }
 
+  /** The name of a puzzle in the selector: its label, and a mark behind it once the player has solved it. */
+  const puzzleName = (sample) => sample.label[prefs.lang] + (isSolved(sample) ? " ✓" : "");
+
   /** Texts that depend on the language or on the puzzle. */
   function renderTexts() {
     const lang = prefs.lang;
@@ -2671,7 +2796,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       return node;
     };
     el.variant.replaceChildren(...DATA.variants.map((variant) => option(variant.id, variant.name[lang])));
-    el.puzzle.replaceChildren(...P.sample.variantRef.samples.map((sample) => option(sample.id, sample.label[lang])));
+    el.puzzle.replaceChildren(...P.sample.variantRef.samples.map((sample) => option(sample.id, puzzleName(sample))));
     el.variant.value = P.sample.variantRef.id;
     el.puzzle.value = P.sample.id;
 
@@ -2739,7 +2864,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   }
 
   function selectSample(sample) {
-    if (S) stopTimer();
+    if (S) leavePlay();
     stroke = null;
     P = buildPuzzle(sample);
     if (sample.fault === undefined) sample.fault = puzzleFault(P, sample.solution);
@@ -2748,8 +2873,10 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       prefs.folded = "";
       savePrefs();
     }
-    S = newPlay();
+    S = playOf(sample);
     D = derive(P, S.marks, prefs.autoX);
+    S.complete = completeness();
+    if (S.complete && !S.run.finished) S.run.finished = "solved";
     renderTexts();
     relayout();
     try {
@@ -3082,6 +3209,11 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     };
     window.addEventListener("resize", onResize);
     if (typeof ResizeObserver === "function") new ResizeObserver(onResize).observe(el.wrap);
+    // The time on the clock is kept as well, as it stands when the page goes.
+    window.addEventListener("pagehide", keepPlay);
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden") keepPlay();
+    });
 
     /** The sample that the fragment of the address names, if there is one. */
     const fromFragment = () => {

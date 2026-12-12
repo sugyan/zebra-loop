@@ -27,6 +27,7 @@ import "./check-givens.mjs";
 import "./check-warnings.mjs";
 import "./check-assists.mjs";
 import "./check-feedback.mjs";
+import "./check-kept.mjs";
 import "./check-rules.mjs";
 import "./check-figures.mjs";
 import "./check-robust.mjs";

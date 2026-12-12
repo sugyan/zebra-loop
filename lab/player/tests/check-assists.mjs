@@ -53,7 +53,8 @@ check("assists: automatic x marks surround a cell with two segments and are neve
   assert.deepEqual(await board.numbers("#l-x path.x.auto"), [g.hSide(0, 1)]);
   assert.deepEqual(await board.numbers("#l-x path.x:not(.auto)"), [g.vSide(1, 1)]);
 
-  // Switched off, only the user's marks remain; the choice survives a reload.
+  // Switched off, only the user's marks remain. The choice survives a
+  // reload, and so does the board: with the marks of the user, and no other.
   await board.press("#t-autox");
   assert.equal(await switchedOn(board, "t-autox"), false);
   assert.equal(await board.count("#l-x path.x.auto"), 0);
@@ -61,14 +62,16 @@ check("assists: automatic x marks surround a cell with two segments and are neve
   await board.page.reload();
   await board.sync();
   assert.equal(await switchedOn(board, "t-autox"), false);
-  await board.drag([g.cell(1, 0), g.cell(1, 1), g.cell(2, 1)]);
-  assert.equal(await board.count("#l-x path.x"), 0);
+  assert.deepEqual(await board.sides(SEG), sorted([g.vSide(1, 0), g.hSide(1, 1)]));
+  assert.deepEqual(await board.sides(CROSS), [g.vSide(1, 1)], "an automatic x was stored as a mark");
+  assert.deepEqual(await board.numbers("#l-x path.x"), [g.vSide(1, 1)]);
   await board.press("#t-autox");
-  assert.deepEqual(await board.numbers("#l-x path.x.auto"), expected);
+  assert.deepEqual(await board.numbers("#l-x path.x.auto"), [g.hSide(0, 1)]);
 
   // Taking a segment away takes the automatic marks away.
   await board.tap(g.vSide(1, 0));
-  assert.equal(await board.count("#l-x path.x"), 0);
+  assert.deepEqual(await board.numbers("#l-x path.x"), [g.vSide(1, 1)]);
+  assert.equal(await board.count("#l-x path.x.auto"), 0);
 });
 
 check("assists: a clue that has reached its number gets an automatic x on its other sides", async (session) => {
