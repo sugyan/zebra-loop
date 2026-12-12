@@ -712,3 +712,54 @@ check("kept: without localStorage a board is kept for the visit", async (session
     await session.close();
   }
 });
+
+check("kept: a storage that takes nothing more still gives back what it holds", async (session) => {
+  // Once the window carries the name, every write is refused, as by a storage
+  // that has filled up; what it holds can still be read and taken away.
+  const init = () => {
+    if (window.name === "full") Storage.prototype.setItem = () => { throw new DOMException("full", "QuotaExceededError"); };
+  };
+  const board = await session.open("fixtures.html", { sample: "fx-plain", init });
+  const plain = fixture(session, "fx-plain");
+  await board.sync();
+  const g = board.grid;
+
+  // A puzzle solved, another begun, an assist switched on: all of it written down.
+  await solve(board, plain);
+  await board.choose("fx-traced");
+  await board.drag(g.sideCells(g.vSide(0, 0)));
+  await board.tap(g.vSide(1, 0));
+  await board.press("#t-chains");
+  const marks = await board.marks();
+  assert.equal(JSON.parse(await stored(board, "fx-traced")).marks, marks.join(""));
+  await board.page.evaluate(() => { window.name = "full"; });
+
+  // The next visit finds all of it, although nothing more can be written.
+  await reload(board);
+  assert.equal(await current(board), "fx-traced");
+  assert.deepEqual(await board.marks(), marks);
+  assert.ok((await names(board))["fx-plain"].endsWith(" ✓"));
+  assert.equal(await board.page.locator("#t-chains").isChecked(), true);
+  const entry = await stored(board, "fx-traced");
+  assert.equal(JSON.parse(entry).marks, marks.join(""));
+
+  // The page works as ever: a new mark holds for the visit, the entry stays what it was.
+  await board.drag(g.sideCells(g.vSide(3, 0)));
+  const more = await board.marks();
+  assert.equal((await board.sides(SEG)).length, marks.filter((mark) => mark === SEG).length + 1);
+  await board.choose("fx-plain");
+  assert.equal((await board.run()).finished, "solved");
+  await board.choose("fx-traced");
+  assert.deepEqual(await board.marks(), more);
+  assert.equal(await stored(board, "fx-traced"), entry);
+
+  // The mark that could not be written goes with the page, the others are back once more.
+  await reload(board);
+  assert.deepEqual(await board.marks(), marks);
+
+  // Reset clears the entry even so, and the board stays empty.
+  await board.press("#reset");
+  assert.equal(await stored(board, "fx-traced"), null);
+  await reload(board);
+  assert.equal((await board.sides(SEG)).length + (await board.sides(CROSS)).length, 0);
+});

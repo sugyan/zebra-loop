@@ -232,6 +232,12 @@ until a mark is set. A damaged entry counts for nothing, and whatever an entry
 says, no mark lands on a wall and no arrow loses its segment. **Reset** clears
 the entry along with the board, and Undo brings both back.
 
+Storage counts as soon as it can be read. One that takes nothing more, because
+it has filled up, still gives back the boards and the choices it holds. A write
+that fails is passed over without a word: what was done after the last write
+that worked holds for the visit and is gone with the page, so a board can come
+back as it was when it was last written.
+
 A puzzle that the player has solved has a ✓ behind its name in the puzzle
 selector, on this visit and on later ones. Showing the solution does not earn
 it, and Reset takes it away again.

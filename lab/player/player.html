@@ -709,12 +709,13 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   // Whether the language was picked with the switch, on this visit or an earlier
   // one. Only then is it stored, so that the browser decides until somebody chooses.
   let langChosen = false;
+  // Storage counts as soon as it can be read: one that takes nothing more (it
+  // has filled up) still gives back what it holds. Every write is tried on its
+  // own, and one that fails leaves the page as it is.
   let storage = null;
   try {
-    const probe = window.localStorage;
-    probe.setItem(`${PREF_KEY}:probe`, "1");
-    probe.removeItem(`${PREF_KEY}:probe`);
-    storage = probe;
+    storage = window.localStorage;
+    storage.getItem(PREF_KEY);
   } catch {
     storage = null;
   }
