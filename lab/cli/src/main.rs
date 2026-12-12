@@ -41,6 +41,8 @@ usage:
       medium, hard, expert, minimal, which are what-ifs by depth; named has
       basic, local, regions, what-if-1, what-if-2, which are the rungs of
       the ladder of named techniques. Without --tiers every tier is made.
+      The exit status is 1 if a board could not be drawn, which happens
+      with many blocked cells: that board has no line.
 
   lab report FILE... [--out FILE]
       Turns the lines of one or more runs of lab study into Markdown tables.
@@ -336,11 +338,13 @@ fn cmd_study(args: &[String]) -> Result<ExitCode, Failure> {
         .iter()
         .flat_map(|&n| holes.iter().map(move |&k| (n, k)))
         .collect();
-    if let Some((n, k)) = study::impossible_cells(&cells).first() {
-        return Err(format!(
-            "there is no {n}×{n} board with {k} blocked cells (the open cells must be even in number)"
-        )
-        .into());
+    for &(n, k) in &cells {
+        if let Some(why) = study::no_board(n, k) {
+            let cells = if k == 1 { "cell" } else { "cells" };
+            return Err(
+                format!("there is no {n}×{n} board with {k} blocked {cells}: {why}").into(),
+            );
+        }
     }
     let cores = std::thread::available_parallelism().map_or(1, usize::from);
     let plan = study::Plan {
@@ -373,7 +377,15 @@ fn cmd_study(args: &[String]) -> Result<ExitCode, Failure> {
     if let Some(path) = args.get("out") {
         eprintln!("lab study: wrote {} puzzles to {path}", rows.len());
     }
-    Ok(ExitCode::SUCCESS)
+    let undrawn = study::undrawn(&plan, &rows);
+    for ((n, k), index) in &undrawn {
+        eprintln!("lab study: found no {n}×{n} board with {k} blocked cells for board {index}");
+    }
+    Ok(if undrawn.is_empty() {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::from(1)
+    })
 }
 
 fn cmd_report(args: &[String]) -> Result<ExitCode, Failure> {
