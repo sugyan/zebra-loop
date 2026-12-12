@@ -11,8 +11,8 @@
 //!    this way, retrying with other removal orders until the stricter caps
 //!    reject the result; [`chain`] thins one draft down a list of caps.
 //!
-//! [`clue_stats`] counts what is left and [`rule_text`] has the sentences a
-//! player reads.
+//! [`clue_stats`] counts what is left and [`rule_text`] has the sentences and
+//! tips a player reads.
 
 mod chain;
 mod lakes;
@@ -27,7 +27,7 @@ pub use chain::{
 pub use lakes::{LakeOptions, MAX_LAKE_CELLS, cut_lakes, stroke_count};
 pub use slots::{Draft, Slot, SlotOption, reduce};
 pub use stats::{ClueStats, clue_stats};
-pub use text::{RuleText, rule_text};
+pub use text::{Rule, RuleText, Tip, When, rule_text};
 pub use variant::{
     OneWayOrder, OneWayProfile, Options, PostBias, VariantId, anchored_points, draft, post_number,
     show_crossings,

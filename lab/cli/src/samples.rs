@@ -5,25 +5,89 @@
 //! ones as well, a hard one those that look at regions, and an expert one a
 //! what-if that fails within one round.
 
-use lab_core::{Clue, Loop, Puzzle};
-use lab_variants::{ClueStats, OneWayProfile, Options, VariantId, clue_stats, rule_text, thin_to};
+use lab_core::{Loop, Puzzle};
+use lab_variants::{
+    ClueStats, OneWayProfile, Options, Rule, Tip, VariantId, clue_stats, rule_text, thin_to,
+};
 use serde::Serialize;
 
 use crate::boards::{board, sample_board_seed, thin_seed};
 use crate::steps::{Step, Text, steps, techniques_used};
 use crate::study::{RUNGS, Scale};
 
+/// The version of the sample file that `lab samples` writes and `lab verify`
+/// checks. Version 1 had the rules of a variant as one list of sentences per
+/// language and the label of a sample in English only.
+pub const VERSION: u32 = 2;
+
+/// How hard a sample is, in the words of the sample page.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Level {
+    /// A first puzzle of a variant, of the same tier as an easy one.
+    Tutorial,
+    Easy,
+    Medium,
+    Hard,
+    Expert,
+}
+
+impl Level {
+    pub const ALL: [Level; 5] = [
+        Level::Tutorial,
+        Level::Easy,
+        Level::Medium,
+        Level::Hard,
+        Level::Expert,
+    ];
+
+    /// The word for the level in English and in Japanese.
+    pub fn name(self) -> (&'static str, &'static str) {
+        match self {
+            Level::Tutorial => ("Tutorial", "チュートリアル"),
+            Level::Easy => ("Easy", "やさしい"),
+            Level::Medium => ("Medium", "ふつう"),
+            Level::Hard => ("Hard", "むずかしい"),
+            Level::Expert => ("Expert", "エキスパート"),
+        }
+    }
+
+    /// The tier of the level's puzzles, as an index into [`RUNGS`].
+    pub fn rung(self) -> usize {
+        match self {
+            Level::Tutorial | Level::Easy => 0,
+            Level::Medium => 1,
+            Level::Hard => 2,
+            Level::Expert => 3,
+        }
+    }
+}
+
+/// The label of a sample in the puzzle selector of the page: the size, the
+/// level and, for a board with blocked cells, their number, as in
+/// "8×8 Medium, 2 black cells".
+pub fn label(n: usize, level: Level, holes: usize) -> Text {
+    let (level_en, level_ja) = level.name();
+    let (holes_en, holes_ja) = match holes {
+        0 => (String::new(), String::new()),
+        1 => (", 1 black cell".to_string(), "・黒マス1個".to_string()),
+        k => (format!(", {k} black cells"), format!("・黒マス{k}個")),
+    };
+    Text {
+        en: format!("{n}×{n} {level_en}{holes_en}"),
+        ja: format!("{n}×{n} {level_ja}{holes_ja}"),
+    }
+}
+
 /// One line of the sample plan: a board size, a number of blocked cells and a
-/// tier, for every variant.
+/// level, for every variant.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Entry {
     pub n: usize,
     pub holes: usize,
-    /// The tier of the puzzle, as an index into [`RUNGS`].
-    pub rung: usize,
+    /// Gives the tier of the puzzle and the word for it in the label.
+    pub level: Level,
     /// The last part of the sample id.
     pub tag: &'static str,
-    pub label: &'static str,
     /// Tells the boards of the entries apart in the seeds. It belongs to the
     /// entry, not to its place in the plan, so that an entry keeps its puzzle
     /// when others are added or the order changes.
@@ -35,57 +99,50 @@ pub const PLAN: [Entry; 7] = [
     Entry {
         n: 6,
         holes: 0,
-        rung: 0,
+        level: Level::Tutorial,
         tag: "6-tutorial",
-        label: "6×6 Tutorial",
         stream: 0,
     },
     Entry {
         n: 8,
         holes: 0,
-        rung: 0,
+        level: Level::Easy,
         tag: "8-easy",
-        label: "8×8 Easy",
         stream: 1,
     },
     Entry {
         n: 8,
         holes: 0,
-        rung: 1,
+        level: Level::Medium,
         tag: "8-medium",
-        label: "8×8 Medium",
         stream: 2,
     },
     Entry {
         n: 8,
         holes: 0,
-        rung: 2,
+        level: Level::Hard,
         tag: "8-hard",
-        label: "8×8 Hard",
         stream: 3,
     },
     Entry {
         n: 10,
         holes: 0,
-        rung: 2,
+        level: Level::Hard,
         tag: "10-hard",
-        label: "10×10 Hard",
         stream: 4,
     },
     Entry {
         n: 8,
         holes: 2,
-        rung: 1,
+        level: Level::Medium,
         tag: "8-medium-blocks",
-        label: "8×8 Medium, 2 blocks",
         stream: 5,
     },
     Entry {
         n: 8,
         holes: 0,
-        rung: 3,
+        level: Level::Expert,
         tag: "8-expert",
-        label: "8×8 Expert",
         stream: 6,
     },
 ];
@@ -113,17 +170,29 @@ impl Default for Search {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize)]
+/// What the page shows for a variant: its name, its rule sentences, each
+/// with the condition under which it applies to a puzzle, and its tips.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct VariantInfo {
     pub id: &'static str,
     pub name: Text,
-    pub rules: Rules,
+    pub rules: Vec<Rule>,
+    pub tips: Vec<Tip>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-pub struct Rules {
-    pub en: Vec<&'static str>,
-    pub ja: Vec<&'static str>,
+impl VariantInfo {
+    pub fn of(variant: VariantId) -> VariantInfo {
+        let text = rule_text(variant);
+        VariantInfo {
+            id: variant.id(),
+            name: Text {
+                en: text.name_en.into(),
+                ja: text.name_ja.into(),
+            },
+            rules: text.rules,
+            tips: text.tips,
+        }
+    }
 }
 
 /// Small print under a sample.
@@ -142,7 +211,7 @@ pub struct Meta {
 pub struct Sample {
     pub id: String,
     pub variant: &'static str,
-    pub label: &'static str,
+    pub label: Text,
     pub puzzle: Puzzle,
     pub solution: Vec<bool>,
     pub steps: Vec<Step>,
@@ -184,7 +253,7 @@ pub fn describe(stats: &ClueStats) -> String {
 /// mostly walls.
 fn options_for(variant: VariantId, entry: &Entry) -> Options {
     let mut opts = Options::default();
-    if variant == VariantId::OneWay && entry.rung == 0 {
+    if variant == VariantId::OneWay && entry.level.rung() == 0 {
         opts.oneway_profile = OneWayProfile::Tutorial;
     }
     opts
@@ -212,7 +281,7 @@ pub fn find(
     taken: &[Vec<bool>],
 ) -> Option<Sample> {
     let opts = options_for(variant, entry);
-    let target = entry.rung;
+    let target = entry.level.rung();
     let basic = RUNGS[0].cap;
     let mut caps = Scale::Named.caps(variant);
     let mut found: Vec<Candidate> = Vec::new();
@@ -265,9 +334,9 @@ pub fn find(
     Some(Sample {
         id: format!("{}-{}", variant.id(), entry.tag),
         variant: variant.id(),
-        label: entry.label,
+        label: label(entry.n, entry.level, entry.holes),
         meta: Meta {
-            tier: RUNGS[entry.rung].id,
+            tier: RUNGS[target].id,
             clues: describe(&clue_stats(&chosen.puzzle, &chosen.lp)),
             techniques: techniques_used(&trace),
             board: chosen.board,
@@ -299,39 +368,15 @@ pub fn sample_file(
                     "{}-{}: no {} puzzle on {} boards",
                     variant.id(),
                     entry.tag,
-                    RUNGS[entry.rung].id,
+                    RUNGS[entry.level.rung()].id,
                     search.boards
                 )),
             }
         }
     }
-    let infos = variants
-        .iter()
-        .map(|&variant| {
-            let has_arrows = samples.iter().any(|s: &Sample| {
-                s.variant == variant.id()
-                    && s.puzzle
-                        .clues
-                        .iter()
-                        .any(|c| matches!(c, Clue::Arrow { .. }))
-            });
-            let text = rule_text(variant, has_arrows);
-            VariantInfo {
-                id: variant.id(),
-                name: Text {
-                    en: text.name_en.into(),
-                    ja: text.name_ja.into(),
-                },
-                rules: Rules {
-                    en: text.rules_en,
-                    ja: text.rules_ja,
-                },
-            }
-        })
-        .collect();
     let file = SampleFile {
-        version: 1,
-        variants: infos,
+        version: VERSION,
+        variants: variants.iter().copied().map(VariantInfo::of).collect(),
         samples,
     };
     (file, missing)
@@ -344,9 +389,8 @@ mod tests {
     const EASY: Entry = Entry {
         n: 6,
         holes: 0,
-        rung: 0,
+        level: Level::Easy,
         tag: "6-easy",
-        label: "6×6 Easy",
         stream: 0,
     };
 
@@ -386,7 +430,6 @@ mod tests {
         let other = Entry {
             n: 8,
             tag: "8-easy",
-            label: "8×8 Easy",
             stream: 1,
             ..EASY
         };
@@ -406,8 +449,100 @@ mod tests {
             }
             // The open cells of a board with a loop are even in number.
             assert_eq!((entry.n * entry.n - entry.holes) % 2, 0, "{}", entry.tag);
-            assert!(entry.rung < RUNGS.len());
         }
+    }
+
+    #[test]
+    fn labels_name_size_level_and_black_cells_in_both_languages() {
+        let text = |en: &str, ja: &str| Text {
+            en: en.into(),
+            ja: ja.into(),
+        };
+        assert_eq!(
+            label(6, Level::Tutorial, 0),
+            text("6×6 Tutorial", "6×6 チュートリアル")
+        );
+        assert_eq!(label(8, Level::Easy, 0), text("8×8 Easy", "8×8 やさしい"));
+        assert_eq!(
+            label(8, Level::Medium, 2),
+            text("8×8 Medium, 2 black cells", "8×8 ふつう・黒マス2個")
+        );
+        assert_eq!(
+            label(10, Level::Hard, 1),
+            text("10×10 Hard, 1 black cell", "10×10 むずかしい・黒マス1個")
+        );
+        assert_eq!(
+            label(8, Level::Expert, 0),
+            text("8×8 Expert", "8×8 エキスパート")
+        );
+        // The levels are told apart by their words, and each has a tier.
+        for (i, level) in Level::ALL.into_iter().enumerate() {
+            for earlier in &Level::ALL[..i] {
+                assert_ne!(level.name().0, earlier.name().0);
+                assert_ne!(level.name().1, earlier.name().1);
+                assert!(earlier.rung() <= level.rung());
+            }
+            assert!(level.rung() < RUNGS.len());
+        }
+    }
+
+    #[test]
+    fn the_file_has_the_texts_of_its_variants_and_labels_in_two_languages() {
+        let search = Search {
+            seed: 3,
+            boards: 20,
+            attempts: 2,
+            candidates: 1,
+        };
+        let blocked = Entry {
+            holes: 2,
+            tag: "6-easy-blocks",
+            stream: 1,
+            ..EASY
+        };
+        let variants = [VariantId::OneWay, VariantId::Walls];
+        let (file, missing) = sample_file(&variants, &[EASY, blocked], &search);
+        assert!(missing.is_empty(), "{missing:?}");
+        let doc = serde_json::to_value(&file).expect("a document");
+        assert_eq!(doc["version"], 2);
+        assert_eq!(
+            doc["samples"][1]["label"],
+            serde_json::json!({"en": "6×6 Easy, 2 black cells", "ja": "6×6 やさしい・黒マス2個"})
+        );
+        assert_eq!(doc["samples"][2]["label"]["ja"], "6×6 やさしい");
+
+        // The variants in the order asked for, each with the lab's texts.
+        let oneway = &doc["variants"][0];
+        assert_eq!(oneway["id"], "oneway");
+        assert_eq!(
+            oneway["name"],
+            serde_json::json!({"en": "One-way", "ja": "一方通行"})
+        );
+        let rules = oneway["rules"].as_array().expect("a list of entries");
+        let conditions: Vec<&str> = rules
+            .iter()
+            .map(|rule| {
+                rule.get("when")
+                    .map_or("", |when| when.as_str().expect("a word"))
+            })
+            .collect();
+        assert_eq!(conditions, ["open", "blocked", "walls", "", "", "arrows"]);
+        assert!(
+            rules
+                .iter()
+                .all(|rule| rule["en"].is_string() && rule["ja"].is_string())
+        );
+        assert_eq!(oneway["tips"].as_array().expect("a list").len(), 1);
+        // A variant without tips has an empty list.
+        assert_eq!(doc["variants"][1]["id"], "walls");
+        assert_eq!(doc["variants"][1]["tips"], serde_json::json!([]));
+        assert_eq!(
+            doc["variants"][1]["rules"]
+                .as_array()
+                .expect("a list")
+                .len(),
+            3
+        );
     }
 
     #[test]

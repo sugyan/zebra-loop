@@ -26,6 +26,7 @@ usage:
       Checks a sample file from scratch: ids, solutions, uniqueness (by
       search, and by listing every loop of boards with at most N loops),
       tiers, steps and texts. The exit status is 1 if anything is wrong.
+      Only a file of the version that lab samples writes is checked.
 
   A value may follow its option after a space or an equals sign. Everything
   after a lone -- is taken as a file name.

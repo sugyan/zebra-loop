@@ -5,18 +5,19 @@
 //! solution is checked against the rules, its uniqueness is proved twice (by
 //! the engine's search and, where the board has few enough loops, by listing
 //! every loop of the board with the frontier table and testing each against
-//! the clues), its tier is measured again, and its steps and small print are
-//! compared with what the lab derives for the puzzle: the trace in named
-//! techniques.
+//! the clues), its tier is measured again, and its steps, small print and
+//! label are compared with what the lab derives for the puzzle: the trace in
+//! named techniques. The texts of the declared variants are compared with the
+//! lab's.
 
 use lab_core::{Clue, Loop, Puzzle, SideId};
 use lab_engine::{Mark, State, solve};
 use lab_frontier::{Board, LoopTable, count_loops};
-use lab_variants::{VariantId, clue_stats, rule_text};
+use lab_variants::{VariantId, When, clue_stats};
 use serde::Deserialize;
 use serde_json::Value;
 
-use crate::samples::describe;
+use crate::samples::{Level, VERSION, VariantInfo, describe, label};
 use crate::steps::{steps, techniques_used};
 use crate::study::RUNGS;
 
@@ -39,6 +40,8 @@ struct VariantIn {
     name: Value,
     #[serde(default)]
     rules: Value,
+    #[serde(default)]
+    tips: Value,
 }
 
 #[derive(Debug, Deserialize)]
@@ -46,7 +49,7 @@ struct SampleIn {
     id: String,
     variant: String,
     #[serde(default)]
-    label: String,
+    label: Value,
     puzzle: Puzzle,
     solution: Vec<bool>,
     #[serde(default)]
@@ -221,10 +224,37 @@ fn check_tier(
     true
 }
 
-/// Compares the stored steps and small print with what the lab derives for
-/// the puzzle: the same marks in the same order, each with the same
-/// technique, note and highlights.
-fn check_derived(sample: &SampleIn, solution: &Loop, problems: &mut Vec<String>) {
+/// The two languages of a text, with their names for a complaint.
+const LANGUAGES: [(&str, &str); 2] = [("en", "English"), ("ja", "Japanese")];
+
+/// The text of an entry in one language, if it has one that is not empty.
+fn text_in<'a>(entry: &'a Value, key: &str) -> Option<&'a str> {
+    entry
+        .get(key)
+        .and_then(Value::as_str)
+        .filter(|text| !text.is_empty())
+}
+
+/// The label has a text in both languages, and each names the size of the
+/// board first.
+fn check_label(sample: &SampleIn, problems: &mut Vec<String>) {
+    let size = format!("{0}×{0}", sample.puzzle.n);
+    for (key, language) in LANGUAGES {
+        match text_in(&sample.label, key) {
+            None => problems.push(format!("the label has no {language} text")),
+            Some(text) if !text.starts_with(&size) => problems.push(format!(
+                "the label {text:?} does not start with the size {size}"
+            )),
+            Some(_) => {}
+        }
+    }
+}
+
+/// Compares the stored steps, small print and label with what the lab derives
+/// for the puzzle: the same marks in the same order, each with the same
+/// technique, note and highlights; the label of a puzzle of this size and
+/// tier with this many blocked cells.
+fn check_derived(sample: &SampleIn, tier: &str, solution: &Loop, problems: &mut Vec<String>) {
     let (expected, trace) = steps(&sample.puzzle);
     let expected: Vec<Value> = expected
         .iter()
@@ -262,6 +292,19 @@ fn check_derived(sample: &SampleIn, solution: &Loop, problems: &mut Vec<String>)
         Some(text) => problems.push(format!("meta says {text:?}, the clues are {clues:?}")),
         None => problems.push("no clues in meta".into()),
     }
+    // Two levels share the first tier, so a tier can have two labels.
+    let holes = sample.puzzle.blocked.iter().filter(|&&b| b).count();
+    let fits = Level::ALL
+        .into_iter()
+        .filter(|level| RUNGS[level.rung()].id == tier)
+        .map(|level| serde_json::to_value(label(sample.puzzle.n, level, holes)).expect("a text"))
+        .any(|expected| sample.label == expected);
+    if !fits {
+        problems.push(format!(
+            "the label {} is not the lab's for a puzzle of tier {tier} with {holes} blocked cells",
+            sample.label
+        ));
+    }
 }
 
 fn check_sample(sample: &SampleIn, declared: &[String], limit: u128) -> Report {
@@ -289,13 +332,7 @@ fn check_sample(sample: &SampleIn, declared: &[String], limit: u128) -> Report {
         problems.push(format!("the puzzle is malformed: {why}"));
         return report;
     }
-    let size = format!("{0}×{0}", puzzle.n);
-    if !sample.label.starts_with(&size) {
-        problems.push(format!(
-            "the label {:?} does not start with the size {size}",
-            sample.label
-        ));
-    }
+    check_label(sample, problems);
     let variant: Option<VariantId> = sample.variant.parse().ok();
     match variant {
         Some(variant) => {
@@ -352,16 +389,14 @@ fn check_sample(sample: &SampleIn, declared: &[String], limit: u128) -> Report {
     check_marks(sample, &solution, problems);
     notes.push(format!("{} steps", sample.steps.len()));
 
-    let tier_holds = match &sample.meta.tier {
-        Some(tier) => check_tier(tier, puzzle, problems, notes),
-        None => {
-            problems.push("no tier in meta".into());
-            false
+    match &sample.meta.tier {
+        Some(tier) => {
+            // The steps of a wrong puzzle are not worth a second complaint.
+            if check_tier(tier, puzzle, problems, notes) && problems.is_empty() {
+                check_derived(sample, tier, &solution, problems);
+            }
         }
-    };
-    // The steps of a wrong puzzle are not worth a second complaint.
-    if tier_holds && problems.is_empty() {
-        check_derived(sample, &solution, problems);
+        None => problems.push("no tier in meta".into()),
     }
     report
 }
@@ -404,38 +439,72 @@ fn check_shape(doc: &Value) -> Result<(), String> {
     Ok(())
 }
 
-/// Compares the name and the rule sentences of the declared variants with the
-/// lab's texts. A variant with an arrow among its samples has the sentence
-/// about arrows.
-fn check_variants(variants: &[VariantIn], samples: &[SampleIn]) -> Vec<String> {
+/// The shape of the rules or the tips of a variant (`what` says which, in the
+/// singular): a list of entries, each with a text in both languages.
+fn check_texts(entries: &Value, what: &str, id: &str, problems: &mut Vec<String>) {
+    let Some(entries) = entries.as_array() else {
+        problems.push(format!("the {what}s of the variant {id:?} are not a list"));
+        return;
+    };
+    for (number, entry) in entries.iter().enumerate() {
+        for (key, language) in LANGUAGES {
+            if text_in(entry, key).is_none() {
+                problems.push(format!(
+                    "{what} {number} of the variant {id:?} has no {language} text"
+                ));
+            }
+        }
+    }
+}
+
+/// A rule may name the condition under which it is shown: one of [`When`].
+fn check_conditions(rules: &Value, id: &str, problems: &mut Vec<String>) {
+    let known = |when: &Value| When::ALL.iter().any(|condition| when == condition.id());
+    for (number, rule) in rules.as_array().into_iter().flatten().enumerate() {
+        if let Some(when) = rule.get("when").filter(|&when| !known(when)) {
+            problems.push(format!(
+                "rule {number} of the variant {id:?} has the unknown condition {when}"
+            ));
+        }
+    }
+}
+
+/// Checks the declared variants: the shape of their rules and tips, and that
+/// name, rules and tips are the lab's texts for the variant. A variant
+/// without tips may leave the list out.
+fn check_variants(variants: &[VariantIn]) -> Vec<String> {
     let mut problems = Vec::new();
+    let no_tips = Value::Array(Vec::new());
     for (i, info) in variants.iter().enumerate() {
         if variants[..i].iter().any(|earlier| earlier.id == info.id) {
             problems.push(format!("the variant {:?} is declared twice", info.id));
         }
+        let tips = if info.tips.is_null() {
+            &no_tips
+        } else {
+            &info.tips
+        };
+        check_texts(&info.rules, "rule", &info.id, &mut problems);
+        check_conditions(&info.rules, &info.id, &mut problems);
+        check_texts(tips, "tip", &info.id, &mut problems);
         let Ok(variant) = info.id.parse::<VariantId>() else {
             problems.push(format!("the declared variant {:?} is unknown", info.id));
             continue;
         };
-        let has_arrows = samples.iter().any(|sample| {
-            sample.variant == info.id
-                && sample
-                    .puzzle
-                    .clues
-                    .iter()
-                    .any(|clue| matches!(clue, Clue::Arrow { .. }))
-        });
-        let text = rule_text(variant, has_arrows);
-        let name = serde_json::json!({"en": text.name_en, "ja": text.name_ja});
-        let rules = serde_json::json!({"en": text.rules_en, "ja": text.rules_ja});
-        if info.name != name {
+        let lab = serde_json::to_value(VariantInfo::of(variant)).expect("texts are plain data");
+        if info.name != lab["name"] {
             problems.push(format!(
                 "the name of the variant {variant} is not the lab's"
             ));
         }
-        if info.rules != rules {
+        if info.rules != lab["rules"] {
             problems.push(format!(
                 "the rules of the variant {variant} are not the lab's"
+            ));
+        }
+        if *tips != lab["tips"] {
+            problems.push(format!(
+                "the tips of the variant {variant} are not the lab's"
             ));
         }
     }
@@ -459,14 +528,25 @@ impl Verdict {
 }
 
 /// Checks a sample file and every sample in it. `Err` if the text is not a
-/// sample file at all.
+/// sample file at all, or one of another version. A file of version 1 has
+/// its rules and labels in an older shape and with the texts of then, so
+/// every variant and every sample in it would be wrong: it is turned away as
+/// a whole.
 pub fn verify(json: &str, limit: u128) -> Result<Verdict, String> {
     let doc: Value = serde_json::from_str(json).map_err(|e| format!("not a sample file: {e}"))?;
     check_shape(&doc).map_err(|why| format!("not a sample file: {why}"))?;
     let file: FileIn =
         serde_json::from_value(doc).map_err(|e| format!("not a sample file: {e}"))?;
-    if file.version != 1 {
-        return Err(format!("unknown sample file version {}", file.version));
+    match file.version {
+        VERSION => {}
+        1 => {
+            return Err(
+                "a sample file of version 1, which has rules and labels in an older shape: \
+                 write it again with lab samples"
+                    .into(),
+            );
+        }
+        other => return Err(format!("unknown sample file version {other}")),
     }
     let declared: Vec<String> = file.variants.iter().map(|v| v.id.clone()).collect();
     let mut reports: Vec<Report> = file
@@ -495,7 +575,7 @@ pub fn verify(json: &str, limit: u128) -> Result<Verdict, String> {
     }
     Ok(Verdict {
         samples: reports,
-        problems: check_variants(&file.variants, &file.samples),
+        problems: check_variants(&file.variants),
     })
 }
 
@@ -503,6 +583,7 @@ pub fn verify(json: &str, limit: u128) -> Result<Verdict, String> {
 mod tests {
     use super::*;
     use crate::samples::{Entry, Search, sample_file};
+    use serde_json::json;
 
     fn file_of(variants: &[VariantId], plan: &[Entry]) -> Value {
         let search = Search {
@@ -522,17 +603,15 @@ mod tests {
             Entry {
                 n: 6,
                 holes: 0,
-                rung: 0,
+                level: Level::Easy,
                 tag: "6-easy",
-                label: "6×6 Easy",
                 stream: 0,
             },
             Entry {
                 n: 6,
                 holes: 2,
-                rung: 1,
+                level: Level::Medium,
                 tag: "6-medium",
-                label: "6×6 Medium",
                 stream: 1,
             },
         ];
@@ -545,9 +624,8 @@ mod tests {
         let plan = [Entry {
             n: 6,
             holes: 0,
-            rung: 3,
+            level: Level::Expert,
             tag: "6-expert",
-            label: "6×6 Expert",
             stream: 0,
         }];
         file_of(&[VariantId::Posts, VariantId::Fords], &plan)
@@ -655,7 +733,47 @@ mod tests {
         assert_complains(&doc, "used twice");
 
         assert!(verify("{}", 0).is_err());
-        assert!(verify(r#"{"version": 2, "samples": []}"#, 0).is_err());
+    }
+
+    #[test]
+    fn a_file_of_another_version_is_turned_away() {
+        let good = small_file();
+        assert_eq!(good["version"], 2);
+        let refusal = |doc: &Value| verify(&doc.to_string(), 0).expect_err("not checked");
+
+        // The file as version 1 had it: the rules as one list per language,
+        // no tips, a label in English only.
+        let mut old = good.clone();
+        old["version"] = 1.into();
+        for variant in old["variants"].as_array_mut().expect("variants") {
+            let rules = variant["rules"].as_array().expect("entries").clone();
+            let list = |key: &str| -> Vec<Value> { rules.iter().map(|r| r[key].clone()).collect() };
+            variant["rules"] = json!({"en": list("en"), "ja": list("ja")});
+            variant.as_object_mut().expect("a variant").remove("tips");
+        }
+        for sample in old["samples"].as_array_mut().expect("samples") {
+            sample["label"] = sample["label"]["en"].clone();
+        }
+        let why = refusal(&old);
+        assert!(
+            why.contains("version 1") && why.contains("lab samples"),
+            "{why}"
+        );
+        // Under the number 2 the same file is taken apart.
+        old["version"] = 2.into();
+        assert_complains(&old, "the label has no English text");
+        assert_complains(&old, "the label has no Japanese text");
+        assert_complains(&old, "the rules of the variant \"lakes\" are not a list");
+        assert_complains(&old, "the tips of the variant oneway are not the lab's");
+
+        // Any other number, or none.
+        let mut doc = good.clone();
+        doc["version"] = 3.into();
+        assert_eq!(refusal(&doc), "unknown sample file version 3");
+        doc["version"] = "2".into();
+        assert!(refusal(&doc).starts_with("not a sample file"));
+        doc.as_object_mut().expect("a file").remove("version");
+        assert!(refusal(&doc).contains("version"));
     }
 
     #[test]
@@ -780,9 +898,173 @@ mod tests {
         let mut doc = good.clone();
         doc["samples"][index]["meta"]["clues"] = "no clues".into();
         assert_complains(&doc, "meta says \"no clues\"");
+    }
+
+    #[test]
+    fn a_label_names_the_puzzle_in_both_languages() {
+        let good = small_file();
+        let with_label = |index: usize, label: Value| {
+            let mut doc = good.clone();
+            doc["samples"][index]["label"] = label;
+            doc
+        };
+        assert_eq!(
+            good["samples"][0]["label"],
+            json!({"en": "6×6 Easy", "ja": "6×6 やさしい"})
+        );
+
+        // A text in each language, also where the label is plain text as in
+        // version 1.
+        let doc = with_label(0, json!({"en": "6×6 Easy", "ja": ""}));
+        assert_eq!(problems_of(&doc), ["the label has no Japanese text"]);
+        let doc = with_label(0, json!({"ja": "6×6 やさしい"}));
+        assert_eq!(problems_of(&doc), ["the label has no English text"]);
+        let doc = with_label(0, "6×6 Easy".into());
+        assert_complains(&doc, "the label has no English text");
+        assert_complains(&doc, "the label has no Japanese text");
         let mut doc = good.clone();
-        doc["samples"][index]["label"] = "16×16 Easy".into();
-        assert_complains(&doc, "does not start with the size 6×6");
+        doc["samples"][0]
+            .as_object_mut()
+            .expect("a sample")
+            .remove("label");
+        assert_complains(&doc, "the label has no Japanese text");
+
+        // The size comes first.
+        let doc = with_label(0, json!({"en": "16×16 Easy", "ja": "6×6 やさしい"}));
+        assert_complains(
+            &doc,
+            "the label \"16×16 Easy\" does not start with the size 6×6",
+        );
+        let doc = with_label(0, json!({"en": "6×6 Easy", "ja": "やさしい 6×6"}));
+        assert_complains(
+            &doc,
+            "the label \"やさしい 6×6\" does not start with the size 6×6",
+        );
+
+        // The words are those of the puzzle's tier, the same in both
+        // languages, and the black cells are counted.
+        let not_the_labs = "is not the lab's for a puzzle of tier";
+        let doc = with_label(0, json!({"en": "6×6 Hard", "ja": "6×6 むずかしい"}));
+        assert_complains(&doc, "of tier basic with 0 blocked cells");
+        let doc = with_label(0, json!({"en": "6×6 Easy", "ja": "6×6 ふつう"}));
+        assert_complains(&doc, not_the_labs);
+        let doc = with_label(
+            0,
+            json!({"en": "6×6 Easy, 2 black cells", "ja": "6×6 やさしい・黒マス2個"}),
+        );
+        assert_complains(&doc, not_the_labs);
+        assert_eq!(
+            good["samples"][1]["label"],
+            json!({"en": "6×6 Medium, 2 black cells", "ja": "6×6 ふつう・黒マス2個"})
+        );
+        let doc = with_label(1, json!({"en": "6×6 Medium", "ja": "6×6 ふつう"}));
+        assert_complains(&doc, "of tier local with 2 blocked cells");
+        // A puzzle of the first tier may be a tutorial or an easy one, but
+        // not one in English and the other in Japanese.
+        let doc = with_label(0, json!({"en": "6×6 Tutorial", "ja": "6×6 チュートリアル"}));
+        assert!(problems_of(&doc).is_empty());
+        let doc = with_label(0, json!({"en": "6×6 Tutorial", "ja": "6×6 やさしい"}));
+        assert_complains(&doc, not_the_labs);
+    }
+
+    #[test]
+    fn rules_and_tips_are_entries_with_both_texts() {
+        let good = small_file();
+        let ids: Vec<&str> = good["variants"]
+            .as_array()
+            .expect("variants")
+            .iter()
+            .map(|variant| variant["id"].as_str().expect("an id"))
+            .collect();
+        assert_eq!(ids, ["walls", "posts", "oneway", "fords", "lakes"]);
+        let (walls, posts, oneway) = (0, 1, 2);
+
+        // A rule without one of its texts.
+        let mut doc = good.clone();
+        doc["variants"][posts]["rules"][3]["ja"] = "".into();
+        assert_complains(&doc, "rule 3 of the variant \"posts\" has no Japanese text");
+        assert_complains(&doc, "the rules of the variant posts are not the lab's");
+        let mut doc = good.clone();
+        doc["variants"][posts]["rules"][3]
+            .as_object_mut()
+            .expect("a rule")
+            .remove("en");
+        assert_complains(&doc, "rule 3 of the variant \"posts\" has no English text");
+        let mut doc = good.clone();
+        doc["variants"][walls]["rules"][0] = "Draw one closed loop.".into();
+        assert_complains(&doc, "rule 0 of the variant \"walls\" has no English text");
+        assert_complains(&doc, "rule 0 of the variant \"walls\" has no Japanese text");
+
+        // A condition that is none of the four, also where it is not a word.
+        let mut doc = good.clone();
+        doc["variants"][walls]["rules"][2]["when"] = "night".into();
+        assert_complains(
+            &doc,
+            "rule 2 of the variant \"walls\" has the unknown condition \"night\"",
+        );
+        doc["variants"][walls]["rules"][2]["when"] = 7.into();
+        assert_complains(
+            &doc,
+            "rule 2 of the variant \"walls\" has the unknown condition 7",
+        );
+        // A known condition on the wrong sentence, or a condition left out,
+        // makes the rules other than the lab's.
+        let not_the_labs = ["the rules of the variant walls are not the lab's"];
+        let mut doc = good.clone();
+        doc["variants"][walls]["rules"][2]["when"] = "arrows".into();
+        assert_eq!(problems_of(&doc), not_the_labs);
+        let mut doc = good.clone();
+        doc["variants"][walls]["rules"][0]
+            .as_object_mut()
+            .expect("a rule")
+            .remove("when");
+        assert_eq!(problems_of(&doc), not_the_labs);
+        // The rules as version 1 had them, and no rules at all.
+        let mut doc = good.clone();
+        doc["variants"][walls]["rules"] = json!({"en": ["A sentence."], "ja": ["一文。"]});
+        assert_complains(&doc, "the rules of the variant \"walls\" are not a list");
+        let mut doc = good.clone();
+        doc["variants"][walls]
+            .as_object_mut()
+            .expect("a variant")
+            .remove("rules");
+        assert_complains(&doc, "the rules of the variant \"walls\" are not a list");
+
+        // Tips have both texts, too.
+        assert_eq!(
+            good["variants"][oneway]["tips"].as_array().map(Vec::len),
+            Some(1)
+        );
+        let mut doc = good.clone();
+        doc["variants"][oneway]["tips"][0]["en"] = "".into();
+        assert_complains(&doc, "tip 0 of the variant \"oneway\" has no English text");
+        let mut doc = good.clone();
+        doc["variants"][oneway]["tips"] = "none".into();
+        assert_complains(&doc, "the tips of the variant \"oneway\" are not a list");
+        // The lab's tips have to be there, and no others.
+        let mut doc = good.clone();
+        doc["variants"][oneway]
+            .as_object_mut()
+            .expect("a variant")
+            .remove("tips");
+        assert_eq!(
+            problems_of(&doc),
+            ["the tips of the variant oneway are not the lab's"]
+        );
+        let mut doc = good.clone();
+        doc["variants"][walls]["tips"] = json!([{"en": "A tip of its own.", "ja": "独自のコツ。"}]);
+        assert_eq!(
+            problems_of(&doc),
+            ["the tips of the variant walls are not the lab's"]
+        );
+        // A variant without tips may leave the list out.
+        assert_eq!(good["variants"][walls]["tips"], json!([]));
+        let mut doc = good.clone();
+        doc["variants"][walls]
+            .as_object_mut()
+            .expect("a variant")
+            .remove("tips");
+        assert!(problems_of(&doc).is_empty());
     }
 
     #[test]
