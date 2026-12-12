@@ -9,13 +9,20 @@
 //! label are compared with what the lab derives for the puzzle: the trace in
 //! named techniques. The texts of the declared variants are compared with the
 //! lab's.
+//!
+//! The page reads a file sample by sample and shows whatever it can read, so
+//! the verdict is given sample by sample as well. A sample that cannot be
+//! read, in whole or in part, is a wrong sample with a report of its own,
+//! named by its id or else by its place in the file, and the samples around
+//! it are still checked. Only a text that is no sample file of this version
+//! is turned away as a whole.
 
 use lab_core::{Clue, Loop, Puzzle, SideId};
 use lab_engine::{Mark, State, solve};
 use lab_frontier::{Board, LoopTable, count_loops};
 use lab_variants::{VariantId, When, clue_stats};
 use serde::Deserialize;
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 use crate::samples::{Level, VERSION, VariantInfo, describe, label};
 use crate::steps::{steps, techniques_used};
@@ -25,49 +32,43 @@ use crate::study::RUNGS;
 /// board has 4,638,576.
 pub const DEFAULT_ENUMERATION_LIMIT: u128 = 5_000_000;
 
-#[derive(Debug, Deserialize)]
-struct FileIn {
-    version: u32,
-    #[serde(default)]
-    variants: Vec<VariantIn>,
-    samples: Vec<SampleIn>,
+/// A declared variant, as far as it is there: what is missing is null.
+struct VariantIn<'a> {
+    id: &'a str,
+    name: &'a Value,
+    rules: &'a Value,
+    tips: &'a Value,
 }
 
-#[derive(Debug, Deserialize)]
-struct VariantIn {
-    id: String,
-    #[serde(default)]
-    name: Value,
-    #[serde(default)]
-    rules: Value,
-    #[serde(default)]
-    tips: Value,
-}
-
-#[derive(Debug, Deserialize)]
-struct SampleIn {
-    id: String,
-    variant: String,
-    #[serde(default)]
-    label: Value,
+/// A sample whose puzzle and solution could be read.
+struct SampleIn<'a> {
+    /// What names the sample in a complaint about another one.
+    name: &'a str,
+    /// Empty if the sample has none.
+    variant: &'a str,
+    label: &'a Value,
     puzzle: Puzzle,
     solution: Vec<bool>,
-    #[serde(default)]
-    steps: Vec<Value>,
-    #[serde(default)]
-    meta: MetaIn,
+    steps: &'a [Value],
+    meta: MetaIn<'a>,
 }
 
-#[derive(Debug, Default, Deserialize)]
-struct MetaIn {
-    tier: Option<String>,
-    clues: Option<String>,
-    techniques: Option<String>,
+/// The texts of the small print that are there.
+#[derive(Default)]
+struct MetaIn<'a> {
+    tier: Option<&'a str>,
+    clues: Option<&'a str>,
+    techniques: Option<&'a str>,
 }
+
+/// Stands in for an entry that a sample or a variant does not have.
+static NULL: Value = Value::Null;
 
 /// What `lab verify` found out about one sample.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Report {
+    /// The id of the sample. A sample without one is named by its place in
+    /// the file, counted from 0.
     pub id: String,
     /// Reasons the sample is wrong. Empty for a good sample.
     pub problems: Vec<String>,
@@ -123,6 +124,8 @@ fn enumerate(puzzle: &Puzzle, solution: &Loop, limit: u128) -> Option<(u128, u12
 /// with them.
 fn marks_of(step: &Value) -> Result<Vec<(SideId, bool)>, String> {
     let marks = step
+        .as_object()
+        .ok_or("is not an object")?
         .get("marks")
         .and_then(Value::as_array)
         .ok_or("has no list of marks")?;
@@ -132,9 +135,10 @@ fn marks_of(step: &Value) -> Result<Vec<(SideId, bool)>, String> {
             let pair = mark.as_array().filter(|pair| pair.len() == 2);
             let side = pair.and_then(|pair| pair[0].as_u64());
             let name = pair.and_then(|pair| pair[1].as_str());
+            let side = side.map(|side| usize::try_from(side).unwrap_or(usize::MAX));
             match (side, name) {
-                (Some(side), Some("line")) => Ok((side as SideId, true)),
-                (Some(side), Some("cross")) => Ok((side as SideId, false)),
+                (Some(side), Some("line")) => Ok((side, true)),
+                (Some(side), Some("cross")) => Ok((side, false)),
                 (Some(_), Some(other)) => Err(format!("has the unknown mark {other:?}")),
                 _ => Err(format!("has the malformed mark {mark}")),
             }
@@ -144,7 +148,7 @@ fn marks_of(step: &Value) -> Result<Vec<(SideId, bool)>, String> {
 
 /// What the steps say, whatever their order and their reasons: every side the
 /// clues leave open is marked once, as in the solution.
-fn check_marks(sample: &SampleIn, solution: &Loop, problems: &mut Vec<String>) {
+fn check_marks(sample: &SampleIn<'_>, solution: &Loop, problems: &mut Vec<String>) {
     let givens = State::new(&sample.puzzle);
     let n_sides = solution.lines.len();
     let mut seen = vec![false; n_sides];
@@ -237,10 +241,10 @@ fn text_in<'a>(entry: &'a Value, key: &str) -> Option<&'a str> {
 
 /// The label has a text in both languages, and each names the size of the
 /// board first.
-fn check_label(sample: &SampleIn, problems: &mut Vec<String>) {
+fn check_label(sample: &SampleIn<'_>, problems: &mut Vec<String>) {
     let size = format!("{0}×{0}", sample.puzzle.n);
     for (key, language) in LANGUAGES {
-        match text_in(&sample.label, key) {
+        match text_in(sample.label, key) {
             None => problems.push(format!("the label has no {language} text")),
             Some(text) if !text.starts_with(&size) => problems.push(format!(
                 "the label {text:?} does not start with the size {size}"
@@ -254,7 +258,7 @@ fn check_label(sample: &SampleIn, problems: &mut Vec<String>) {
 /// for the puzzle: the same marks in the same order, each with the same
 /// technique, note and highlights; the label of a puzzle of this size and
 /// tier with this many blocked cells.
-fn check_derived(sample: &SampleIn, tier: &str, solution: &Loop, problems: &mut Vec<String>) {
+fn check_derived(sample: &SampleIn<'_>, tier: &str, solution: &Loop, problems: &mut Vec<String>) {
     let (expected, trace) = steps(&sample.puzzle);
     let expected: Vec<Value> = expected
         .iter()
@@ -278,19 +282,16 @@ fn check_derived(sample: &SampleIn, tier: &str, solution: &Loop, problems: &mut 
             "step {number} is not the step the puzzle takes there: its {what} differ"
         ));
     }
+    // A text that is missing was a complaint when the sample was read.
     let used = techniques_used(&trace);
-    match &sample.meta.techniques {
-        Some(text) if *text == used => {}
-        Some(text) => problems.push(format!(
+    if let Some(text) = sample.meta.techniques.filter(|&text| text != used) {
+        problems.push(format!(
             "meta says the techniques {text:?}, the puzzle takes {used:?}"
-        )),
-        None => problems.push("no techniques in meta".into()),
+        ));
     }
     let clues = describe(&clue_stats(&sample.puzzle, solution));
-    match &sample.meta.clues {
-        Some(text) if *text == clues => {}
-        Some(text) => problems.push(format!("meta says {text:?}, the clues are {clues:?}")),
-        None => problems.push("no clues in meta".into()),
+    if let Some(text) = sample.meta.clues.filter(|&text| text != clues) {
+        problems.push(format!("meta says {text:?}, the clues are {clues:?}"));
     }
     // Two levels share the first tier, so a tier can have two labels.
     let holes = sample.puzzle.blocked.iter().filter(|&&b| b).count();
@@ -298,7 +299,7 @@ fn check_derived(sample: &SampleIn, tier: &str, solution: &Loop, problems: &mut 
         .into_iter()
         .filter(|level| RUNGS[level.rung()].id == tier)
         .map(|level| serde_json::to_value(label(sample.puzzle.n, level, holes)).expect("a text"))
-        .any(|expected| sample.label == expected);
+        .any(|expected| *sample.label == expected);
     if !fits {
         problems.push(format!(
             "the label {} is not the lab's for a puzzle of tier {tier} with {holes} blocked cells",
@@ -307,21 +308,14 @@ fn check_derived(sample: &SampleIn, tier: &str, solution: &Loop, problems: &mut 
     }
 }
 
-fn check_sample(sample: &SampleIn, declared: &[String], limit: u128) -> Report {
-    let mut report = Report {
-        id: sample.id.clone(),
-        problems: Vec::new(),
-        notes: Vec::new(),
-        enumeration_skipped: false,
-    };
+/// Checks a sample that could be read: the report gets what is wrong with it
+/// and what was established.
+fn check_sample(sample: &SampleIn<'_>, declared: &[&str], limit: u128, report: &mut Report) {
     let problems = &mut report.problems;
     let notes = &mut report.notes;
     let puzzle = &sample.puzzle;
 
-    if sample.id.is_empty() {
-        problems.push("the sample has no id".into());
-    }
-    if !declared.contains(&sample.variant) {
+    if !sample.variant.is_empty() && !declared.contains(&sample.variant) {
         problems.push(format!(
             "its variant {:?} is not declared in the file",
             sample.variant
@@ -330,7 +324,7 @@ fn check_sample(sample: &SampleIn, declared: &[String], limit: u128) -> Report {
     // Nothing is looked up on the board before the ids are known to be on it.
     if let Err(why) = puzzle.validate() {
         problems.push(format!("the puzzle is malformed: {why}"));
-        return report;
+        return;
     }
     check_label(sample, problems);
     let variant: Option<VariantId> = sample.variant.parse().ok();
@@ -342,6 +336,7 @@ fn check_sample(sample: &SampleIn, declared: &[String], limit: u128) -> Report {
                 ));
             }
         }
+        None if sample.variant.is_empty() => {}
         None => problems.push(format!("unknown variant {:?}", sample.variant)),
     }
 
@@ -349,7 +344,7 @@ fn check_sample(sample: &SampleIn, declared: &[String], limit: u128) -> Report {
         Ok(lp) => lp,
         Err(why) => {
             problems.push(format!("the stored solution is not a loop: {why}"));
-            return report;
+            return;
         }
     };
     if !solution.satisfies_all(puzzle) {
@@ -389,54 +384,179 @@ fn check_sample(sample: &SampleIn, declared: &[String], limit: u128) -> Report {
     check_marks(sample, &solution, problems);
     notes.push(format!("{} steps", sample.steps.len()));
 
-    match &sample.meta.tier {
-        Some(tier) => {
-            // The steps of a wrong puzzle are not worth a second complaint.
-            if check_tier(tier, puzzle, problems, notes) && problems.is_empty() {
-                check_derived(sample, tier, &solution, problems);
-            }
+    // A sample without a tier was a complaint when it was read. The steps of
+    // a wrong puzzle are not worth a second complaint.
+    if let Some(tier) = sample.meta.tier {
+        if check_tier(tier, puzzle, problems, notes) && problems.is_empty() {
+            check_derived(sample, tier, &solution, problems);
         }
-        None => problems.push("no tier in meta".into()),
     }
-    report
 }
 
-/// The shape `lab samples` writes, where the generic reader would also take
-/// a list for an object.
-fn check_shape(doc: &Value) -> Result<(), String> {
-    let file = doc.as_object().ok_or("the file is not an object")?;
-    if let Some(variants) = file.get("variants") {
-        let variants = variants.as_array().ok_or("variants is not a list")?;
-        if let Some(i) = variants.iter().position(|v| !v.is_object()) {
-            return Err(format!("variant {i} is not an object"));
+/// The name of the sample in place `index` of the file for the log and for
+/// complaints: its id, or its place where it has none.
+fn name_of(sample: &Value, index: usize) -> String {
+    match sample.get("id") {
+        Some(Value::String(id)) if !id.is_empty() => id.clone(),
+        _ => format!("sample {index}"),
+    }
+}
+
+/// The text of an entry of the small print, or a complaint that it is
+/// missing or no text.
+fn text_of<'a>(
+    meta: &'a Map<String, Value>,
+    key: &str,
+    problems: &mut Vec<String>,
+) -> Option<&'a str> {
+    match meta.get(key) {
+        Some(Value::String(text)) => Some(text),
+        None | Some(Value::Null) => {
+            problems.push(format!("no {key} in meta"));
+            None
+        }
+        Some(other) => {
+            problems.push(format!("meta has {other} for {key}, which is not a text"));
+            None
         }
     }
-    let samples = file
-        .get("samples")
-        .and_then(Value::as_array)
-        .ok_or("the file has no list of samples")?;
-    if samples.is_empty() {
-        return Err("the file has no samples".into());
-    }
-    for (i, sample) in samples.iter().enumerate() {
-        let sample = sample
-            .as_object()
-            .ok_or_else(|| format!("sample {i} is not an object"))?;
-        for key in ["puzzle", "meta"] {
-            if sample.get(key).is_some_and(|value| !value.is_object()) {
-                return Err(format!("sample {i}: {key} is not an object"));
-            }
+}
+
+/// A sample has an id, which is a text.
+fn check_id(fields: &Map<String, Value>, problems: &mut Vec<String>) {
+    match fields.get("id") {
+        Some(Value::String(id)) if !id.is_empty() => {}
+        Some(Value::String(_)) | Some(Value::Null) | None => {
+            problems.push("the sample has no id".into());
         }
-        if let Some(steps) = sample.get("steps") {
-            let steps = steps
-                .as_array()
-                .ok_or_else(|| format!("sample {i}: steps is not a list"))?;
-            if let Some(number) = steps.iter().position(|step| !step.is_object()) {
-                return Err(format!("sample {i}: step {number} is not an object"));
-            }
-        }
+        Some(other) => problems.push(format!("the id is not a text: {other}")),
     }
-    Ok(())
+}
+
+/// Reads the puzzle of a sample. It is an object: the reader would also
+/// take a list of its entries.
+fn read_puzzle(stored: Option<&Value>, problems: &mut Vec<String>) -> Option<Puzzle> {
+    let Some(stored) = stored else {
+        problems.push("the sample has no puzzle".into());
+        return None;
+    };
+    if !stored.is_object() {
+        problems.push("the puzzle is not an object".into());
+        return None;
+    }
+    let puzzle: Puzzle = match Puzzle::deserialize(stored) {
+        Ok(puzzle) => puzzle,
+        Err(why) => {
+            problems.push(format!("the puzzle cannot be read: {why}"));
+            return None;
+        }
+    };
+    Some(puzzle)
+}
+
+/// Reads the small print of a sample: the tier, the clues and the techniques
+/// as texts.
+fn read_meta<'a>(stored: Option<&'a Value>, problems: &mut Vec<String>) -> MetaIn<'a> {
+    let Some(fields) = stored.and_then(Value::as_object) else {
+        problems.push(match stored {
+            None => "the sample has no meta".into(),
+            Some(_) => "meta is not an object".to_string(),
+        });
+        return MetaIn::default();
+    };
+    MetaIn {
+        tier: text_of(fields, "tier", problems),
+        clues: text_of(fields, "clues", problems),
+        techniques: text_of(fields, "techniques", problems),
+    }
+}
+
+/// Reads a sample and says what is wrong with the way it is written. `None`
+/// if there is no puzzle or no solution to check.
+fn read_sample<'a>(
+    stored: &'a Value,
+    name: &'a str,
+    problems: &mut Vec<String>,
+) -> Option<SampleIn<'a>> {
+    let Some(fields) = stored.as_object() else {
+        problems.push("the sample is not an object".into());
+        return None;
+    };
+    let variant = match fields.get("variant") {
+        Some(Value::String(variant)) if !variant.is_empty() => variant.as_str(),
+        Some(Value::String(_)) | Some(Value::Null) | None => {
+            problems.push("the sample has no variant".into());
+            ""
+        }
+        Some(other) => {
+            problems.push(format!("the variant is not a text: {other}"));
+            ""
+        }
+    };
+    check_id(fields, problems);
+    let puzzle = read_puzzle(fields.get("puzzle"), problems);
+    let solution = match fields.get("solution") {
+        None => {
+            problems.push("the sample has no solution".into());
+            None
+        }
+        Some(stored) => Vec::<bool>::deserialize(stored)
+            .map_err(|why| problems.push(format!("the solution cannot be read: {why}")))
+            .ok(),
+    };
+    let steps = match fields.get("steps") {
+        None => {
+            problems.push("the sample has no steps".into());
+            &[]
+        }
+        Some(Value::Array(steps)) => steps.as_slice(),
+        Some(_) => {
+            problems.push("the steps are not a list".into());
+            &[]
+        }
+    };
+    let meta = read_meta(fields.get("meta"), problems);
+    Some(SampleIn {
+        name,
+        variant,
+        label: fields.get("label").unwrap_or(&NULL),
+        puzzle: puzzle?,
+        solution: solution?,
+        steps,
+        meta,
+    })
+}
+
+/// Reads the declared variants. One that is no object or has no id is a
+/// complaint and declares nothing.
+fn read_variants<'a>(stored: Option<&'a Value>, problems: &mut Vec<String>) -> Vec<VariantIn<'a>> {
+    let entries = match stored {
+        None => return Vec::new(),
+        Some(Value::Array(entries)) => entries,
+        Some(_) => {
+            problems.push("the variants are not a list".into());
+            return Vec::new();
+        }
+    };
+    let mut variants = Vec::new();
+    for (number, entry) in entries.iter().enumerate() {
+        let Some(fields) = entry.as_object() else {
+            problems.push(format!("variant {number} is not an object"));
+            continue;
+        };
+        let Some(id) = fields.get("id").and_then(Value::as_str) else {
+            problems.push(format!("variant {number} has no id"));
+            continue;
+        };
+        let entry = |key: &str| fields.get(key).unwrap_or(&NULL);
+        variants.push(VariantIn {
+            id,
+            name: entry("name"),
+            rules: entry("rules"),
+            tips: entry("tips"),
+        });
+    }
+    variants
 }
 
 /// The shape of the rules or the tips of a variant (`what` says which, in the
@@ -472,8 +592,7 @@ fn check_conditions(rules: &Value, id: &str, problems: &mut Vec<String>) {
 /// Checks the declared variants: the shape of their rules and tips, and that
 /// name, rules and tips are the lab's texts for the variant. A variant
 /// without tips may leave the list out.
-fn check_variants(variants: &[VariantIn]) -> Vec<String> {
-    let mut problems = Vec::new();
+fn check_variants(variants: &[VariantIn<'_>], problems: &mut Vec<String>) {
     let no_tips = Value::Array(Vec::new());
     for (i, info) in variants.iter().enumerate() {
         if variants[..i].iter().any(|earlier| earlier.id == info.id) {
@@ -482,22 +601,22 @@ fn check_variants(variants: &[VariantIn]) -> Vec<String> {
         let tips = if info.tips.is_null() {
             &no_tips
         } else {
-            &info.tips
+            info.tips
         };
-        check_texts(&info.rules, "rule", &info.id, &mut problems);
-        check_conditions(&info.rules, &info.id, &mut problems);
-        check_texts(tips, "tip", &info.id, &mut problems);
+        check_texts(info.rules, "rule", info.id, problems);
+        check_conditions(info.rules, info.id, problems);
+        check_texts(tips, "tip", info.id, problems);
         let Ok(variant) = info.id.parse::<VariantId>() else {
             problems.push(format!("the declared variant {:?} is unknown", info.id));
             continue;
         };
         let lab = serde_json::to_value(VariantInfo::of(variant)).expect("texts are plain data");
-        if info.name != lab["name"] {
+        if *info.name != lab["name"] {
             problems.push(format!(
                 "the name of the variant {variant} is not the lab's"
             ));
         }
-        if info.rules != lab["rules"] {
+        if *info.rules != lab["rules"] {
             problems.push(format!(
                 "the rules of the variant {variant} are not the lab's"
             ));
@@ -508,7 +627,6 @@ fn check_variants(variants: &[VariantIn]) -> Vec<String> {
             ));
         }
     }
-    problems
 }
 
 /// What `lab verify` found out about a sample file.
@@ -528,54 +646,90 @@ impl Verdict {
 }
 
 /// Checks a sample file and every sample in it. `Err` if the text is not a
-/// sample file at all, or one of another version. A file of version 1 has
-/// its rules and labels in an older shape and with the texts of then, so
-/// every variant and every sample in it would be wrong: it is turned away as
-/// a whole.
+/// sample file at all (no object with a list of samples in it) or one of
+/// another version. A file of version 1 has its rules and labels in an older
+/// shape and with the texts of then, so every variant and every sample in it
+/// would be wrong: it is turned away as a whole. Whatever else is wrong is
+/// in the verdict.
 pub fn verify(json: &str, limit: u128) -> Result<Verdict, String> {
     let doc: Value = serde_json::from_str(json).map_err(|e| format!("not a sample file: {e}"))?;
-    check_shape(&doc).map_err(|why| format!("not a sample file: {why}"))?;
-    let file: FileIn =
-        serde_json::from_value(doc).map_err(|e| format!("not a sample file: {e}"))?;
-    match file.version {
-        VERSION => {}
-        1 => {
+    let file = doc
+        .as_object()
+        .ok_or("not a sample file: the file is not an object")?;
+    let version = file
+        .get("version")
+        .ok_or("not a sample file: the file has no version")?;
+    match version.as_u64() {
+        Some(version) if version == u64::from(VERSION) => {}
+        Some(1) => {
             return Err(
                 "a sample file of version 1, which has rules and labels in an older shape: \
                  write it again with lab samples"
                     .into(),
             );
         }
-        other => return Err(format!("unknown sample file version {other}")),
+        Some(other) => return Err(format!("unknown sample file version {other}")),
+        None => {
+            return Err(format!(
+                "not a sample file: the version {version} is not a whole number"
+            ));
+        }
     }
-    let declared: Vec<String> = file.variants.iter().map(|v| v.id.clone()).collect();
-    let mut reports: Vec<Report> = file
-        .samples
+    let stored = file
+        .get("samples")
+        .and_then(Value::as_array)
+        .filter(|samples| !samples.is_empty())
+        .ok_or("not a sample file: the file has no list of samples")?;
+
+    let mut problems = Vec::new();
+    let variants = read_variants(file.get("variants"), &mut problems);
+    check_variants(&variants, &mut problems);
+    let declared: Vec<&str> = variants.iter().map(|variant| variant.id).collect();
+
+    let names: Vec<String> = stored
         .iter()
-        .map(|sample| check_sample(sample, &declared, limit))
+        .enumerate()
+        .map(|(index, sample)| name_of(sample, index))
         .collect();
-    for i in 0..reports.len() {
-        if reports[..i].iter().any(|r| r.id == reports[i].id) {
-            let id = reports[i].id.clone();
-            reports[i]
-                .problems
-                .push(format!("the id {id:?} is used twice"));
+    let mut reports = Vec::new();
+    let mut samples: Vec<Option<SampleIn<'_>>> = Vec::new();
+    for (i, value) in stored.iter().enumerate() {
+        let mut report = Report {
+            id: names[i].clone(),
+            problems: Vec::new(),
+            notes: Vec::new(),
+            enumeration_skipped: false,
+        };
+        let sample = read_sample(value, &names[i], &mut report.problems);
+        if let Some(sample) = &sample {
+            check_sample(sample, &declared, limit, &mut report);
+        }
+        let id = value.get("id").and_then(Value::as_str);
+        if let Some(id) = id.filter(|id| !id.is_empty()) {
+            let same = |other: &Value| other.get("id").and_then(Value::as_str) == Some(id);
+            if stored[..i].iter().any(same) {
+                report.problems.push(format!("the id {id:?} is used twice"));
+            }
         }
         // Two samples with one solution give each other away.
-        let (this, earlier) = (&file.samples[i], &file.samples[..i]);
-        if let Some(same) = earlier.iter().find(|other| {
-            other.puzzle.n == this.puzzle.n
-                && other.puzzle.blocked == this.puzzle.blocked
-                && other.solution == this.solution
-        }) {
-            reports[i]
-                .problems
-                .push(format!("has the board and the solution of {:?}", same.id));
+        if let Some(this) = &sample {
+            let same = samples.iter().flatten().find(|other| {
+                other.puzzle.n == this.puzzle.n
+                    && other.puzzle.blocked == this.puzzle.blocked
+                    && other.solution == this.solution
+            });
+            if let Some(same) = same {
+                report
+                    .problems
+                    .push(format!("has the board and the solution of {}", same.name));
+            }
         }
+        reports.push(report);
+        samples.push(sample);
     }
     Ok(Verdict {
         samples: reports,
-        problems: check_variants(&file.variants),
+        problems,
     })
 }
 
@@ -731,8 +885,6 @@ mod tests {
         doc["samples"][1]["id"] = doc["samples"][0]["id"].clone();
         assert_complains(&doc, "does not belong");
         assert_complains(&doc, "used twice");
-
-        assert!(verify("{}", 0).is_err());
     }
 
     #[test]
@@ -1068,46 +1220,36 @@ mod tests {
     }
 
     #[test]
-    fn the_file_has_to_look_like_what_lab_samples_writes() {
+    fn a_text_that_is_no_sample_file_is_turned_away() {
         let good = small_file();
-        let refused = |doc: &Value| verify(&doc.to_string(), 0).is_err();
+        let refusal = |text: &str| verify(text, 0).expect_err("not checked");
+        let no_file = "not a sample file";
+        assert!(refusal("").starts_with(no_file));
+        assert!(refusal("{\"version\": 2,").starts_with(no_file));
+        assert!(refusal("null").starts_with(no_file));
+        assert!(refusal("{}").starts_with(no_file));
+        // The entries of the file as a list.
+        let list = json!([2, good["variants"], good["samples"]]);
+        assert!(refusal(&list.to_string()).starts_with(no_file));
+        // No samples at all, or something else under their name.
+        for samples in [json!([]), json!({}), json!(null), json!("none")] {
+            let mut doc = good.clone();
+            doc["samples"] = samples;
+            assert_eq!(
+                refusal(&doc.to_string()),
+                "not a sample file: the file has no list of samples"
+            );
+        }
+        let mut doc = good.clone();
+        doc.as_object_mut().expect("a file").remove("samples");
+        assert!(refusal(&doc.to_string()).starts_with(no_file));
+    }
 
-        // Lists where objects belong.
-        let mut doc = good.clone();
-        let sample = doc["samples"][0].clone();
-        doc["samples"][0] = serde_json::json!([
-            sample["id"],
-            sample["variant"],
-            sample["label"],
-            sample["puzzle"],
-            sample["solution"],
-            sample["steps"],
-            sample["meta"]
-        ]);
-        assert!(refused(&doc));
-        let mut doc = good.clone();
-        let puzzle = doc["samples"][0]["puzzle"].clone();
-        doc["samples"][0]["puzzle"] =
-            serde_json::json!([puzzle["n"], puzzle["blocked"], puzzle["clues"]]);
-        assert!(refused(&doc));
-        let mut doc = good.clone();
-        doc["samples"][0]["meta"] = serde_json::json!(["easy"]);
-        assert!(refused(&doc));
-        let mut doc = good.clone();
-        let marks = doc["samples"][0]["steps"][0]["marks"].clone();
-        doc["samples"][0]["steps"][0] = serde_json::json!([marks]);
-        assert!(refused(&doc));
-        assert!(refused(&serde_json::json!([1, [], good["samples"]])));
+    #[test]
+    fn the_declared_variants_are_the_labs() {
+        let good = small_file();
 
-        // No samples at all.
-        let mut doc = good.clone();
-        doc["samples"] = serde_json::json!([]);
-        assert!(refused(&doc));
-
-        // An empty id; an undeclared variant, also where nothing is declared.
-        let mut doc = good.clone();
-        doc["samples"][3]["id"] = "".into();
-        assert_complains(&doc, "the sample has no id");
+        // An undeclared variant, also where nothing is declared.
         let mut doc = good.clone();
         doc["variants"] = serde_json::json!([]);
         assert_complains(&doc, "is not declared in the file");
@@ -1132,6 +1274,224 @@ mod tests {
         let mut doc = good.clone();
         doc["variants"][0]["id"] = "rivers".into();
         assert_complains(&doc, "the declared variant \"rivers\" is unknown");
+
+        // What is no declaration declares nothing: the samples of the variant
+        // are wrong with it, and the rest of the file is still checked.
+        let verdict_of = |doc: &Value| verify(&doc.to_string(), 0).expect("a sample file");
+        let mut doc = good.clone();
+        let walls = doc["variants"][0].clone();
+        doc["variants"][0] = json!([walls["id"], walls["name"], walls["rules"], walls["tips"]]);
+        let verdict = verdict_of(&doc);
+        assert_eq!(verdict.problems, ["variant 0 is not an object"]);
+        let undeclared = ["its variant \"walls\" is not declared in the file"];
+        assert_eq!(verdict.samples[0].problems, undeclared);
+        assert_eq!(verdict.samples[1].problems, undeclared);
+        assert!(verdict.samples[2..].iter().all(Report::ok));
+        let mut doc = good.clone();
+        doc["variants"][0]
+            .as_object_mut()
+            .expect("a variant")
+            .remove("id");
+        assert_eq!(verdict_of(&doc).problems, ["variant 0 has no id"]);
+        doc["variants"][0]["id"] = 7.into();
+        assert_eq!(verdict_of(&doc).problems, ["variant 0 has no id"]);
+        let mut doc = good.clone();
+        doc["variants"] = json!({"walls": walls});
+        let verdict = verdict_of(&doc);
+        assert_eq!(verdict.problems, ["the variants are not a list"]);
+        assert!(!verdict.samples.iter().any(Report::ok));
+    }
+
+    /// The name in the log and the complaints of the sample in place `index`
+    /// of a file in which that sample alone is wrong.
+    #[track_caller]
+    fn wrong_alone(doc: &Value, index: usize) -> (String, Vec<String>) {
+        let verdict = verify(&doc.to_string(), 0).expect("a sample file");
+        assert!(!verdict.ok());
+        assert!(verdict.problems.is_empty(), "{:?}", verdict.problems);
+        assert_eq!(verdict.samples.len(), 10);
+        for (place, report) in verdict.samples.iter().enumerate() {
+            let wrong = place == index;
+            assert_eq!(report.ok(), !wrong, "{}: {:?}", report.id, report.problems);
+        }
+        let report = &verdict.samples[index];
+        (report.id.clone(), report.problems.clone())
+    }
+
+    #[test]
+    fn a_sample_that_cannot_be_read_is_wrong_and_the_others_are_still_checked() {
+        let good = small_file();
+        let index = 3;
+        let id = good["samples"][index]["id"].as_str().expect("an id");
+        assert_eq!(id, "posts-6-medium");
+        // What is done to the sample, and what its report has to say.
+        type Damage = fn(&mut Value);
+        let cases: [(Damage, &str); 22] = [
+            (
+                |sample| {
+                    sample["puzzle"]
+                        .as_object_mut()
+                        .expect("a puzzle")
+                        .remove("clues");
+                },
+                "the puzzle cannot be read: missing field `clues`",
+            ),
+            (
+                |sample| sample["puzzle"]["clues"][0] = json!({"kind": "bridge", "side": 3}),
+                "the puzzle cannot be read: unknown variant `bridge`",
+            ),
+            (
+                |sample| sample["puzzle"]["clues"][0] = json!({"side": 3}),
+                "the puzzle cannot be read: missing field `kind`",
+            ),
+            (
+                |sample| sample["puzzle"]["clues"][0] = json!(null),
+                "the puzzle cannot be read",
+            ),
+            (
+                |sample| sample["puzzle"]["clues"] = json!({}),
+                "the puzzle cannot be read",
+            ),
+            (
+                |sample| sample["puzzle"]["n"] = json!(-6),
+                "the puzzle cannot be read",
+            ),
+            (
+                |sample| sample["puzzle"]["n"] = json!("6"),
+                "the puzzle cannot be read",
+            ),
+            (
+                |sample| sample["puzzle"]["blocked"] = json!(null),
+                "the puzzle cannot be read",
+            ),
+            (
+                |sample| {
+                    let puzzle = sample["puzzle"].clone();
+                    sample["puzzle"] = json!([puzzle["n"], puzzle["blocked"], puzzle["clues"]]);
+                },
+                "the puzzle is not an object",
+            ),
+            (
+                |sample| {
+                    sample.as_object_mut().expect("a sample").remove("puzzle");
+                },
+                "the sample has no puzzle",
+            ),
+            (
+                |sample| {
+                    sample.as_object_mut().expect("a sample").remove("solution");
+                },
+                "the sample has no solution",
+            ),
+            (
+                |sample| sample["solution"] = json!("none"),
+                "the solution cannot be read",
+            ),
+            (
+                |sample| sample["solution"][0] = json!(1),
+                "the solution cannot be read",
+            ),
+            (
+                |sample| sample["steps"] = json!({}),
+                "the steps are not a list",
+            ),
+            (
+                |sample| {
+                    let marks = sample["steps"][0]["marks"].clone();
+                    sample["steps"][0] = json!([marks]);
+                },
+                "step 0 is not an object",
+            ),
+            (
+                |sample| {
+                    sample.as_object_mut().expect("a sample").remove("steps");
+                },
+                "the sample has no steps",
+            ),
+            (
+                |sample| {
+                    sample.as_object_mut().expect("a sample").remove("meta");
+                },
+                "the sample has no meta",
+            ),
+            (
+                |sample| sample["meta"] = json!(["local"]),
+                "meta is not an object",
+            ),
+            (
+                |sample| sample["meta"]["tier"] = json!(1),
+                "meta has 1 for tier, which is not a text",
+            ),
+            (
+                |sample| {
+                    sample.as_object_mut().expect("a sample").remove("variant");
+                },
+                "the sample has no variant",
+            ),
+            (
+                |sample| sample["variant"] = json!(["posts"]),
+                "the variant is not a text: [\"posts\"]",
+            ),
+            (
+                |sample| sample["variant"] = json!(""),
+                "the sample has no variant",
+            ),
+        ];
+        for (number, (damage, about)) in cases.iter().enumerate() {
+            let mut doc = good.clone();
+            damage(&mut doc["samples"][index]);
+            let (name, problems) = wrong_alone(&doc, index);
+            assert_eq!(name, id, "case {number}");
+            assert!(
+                problems.iter().any(|p| p.starts_with(about)),
+                "case {number}: no complaint about {about:?} in {problems:?}"
+            );
+        }
+
+        // A sample that is no object has no id: its place in the file, counted
+        // from 0, names it.
+        for sample in [json!(null), json!(7), json!("posts-6-medium"), json!({})] {
+            let mut doc = good.clone();
+            doc["samples"][index] = sample;
+            let (name, problems) = wrong_alone(&doc, index);
+            assert_eq!(name, "sample 3");
+            assert!(!problems.is_empty());
+        }
+        let mut doc = good.clone();
+        let sample = doc["samples"][index].clone();
+        doc["samples"][index] = json!([
+            sample["id"],
+            sample["variant"],
+            sample["label"],
+            sample["puzzle"],
+            sample["solution"],
+            sample["steps"],
+            sample["meta"]
+        ]);
+        let (name, problems) = wrong_alone(&doc, index);
+        assert_eq!(name, "sample 3");
+        assert_eq!(problems, ["the sample is not an object"]);
+
+        // So does a sample without an id, or with one that is no text.
+        for (id, complaint) in [
+            (json!(""), "the sample has no id"),
+            (json!(null), "the sample has no id"),
+            (json!(7), "the id is not a text: 7"),
+        ] {
+            let mut doc = good.clone();
+            doc["samples"][index]["id"] = id;
+            let (name, problems) = wrong_alone(&doc, index);
+            assert_eq!(name, "sample 3");
+            assert_eq!(problems, [complaint]);
+        }
+        let mut doc = good.clone();
+        doc["samples"][index]
+            .as_object_mut()
+            .expect("a sample")
+            .remove("id");
+        let (name, problems) = wrong_alone(&doc, index);
+        assert_eq!(name, "sample 3");
+        assert_eq!(problems, ["the sample has no id"]);
     }
 
     #[test]
@@ -1139,12 +1499,14 @@ mod tests {
         let good = small_file();
         let mut doc = good.clone();
         let mut copy = doc["samples"][0].clone();
-        copy["id"] = "a-copy".into();
+        copy["id"] = "walls-copy".into();
         doc["samples"].as_array_mut().expect("samples").push(copy);
         let verdict = verify(&doc.to_string(), 0).expect("a sample file");
         let last = verdict.samples.last().expect("the copy");
-        assert_eq!(last.problems.len(), 1, "{:?}", last.problems);
-        assert!(last.problems[0].starts_with("has the board and the solution of"));
+        assert_eq!(
+            last.problems,
+            ["has the board and the solution of walls-6-easy"]
+        );
         assert!(verdict.samples[..10].iter().all(Report::ok));
     }
 }
