@@ -209,3 +209,48 @@ pub fn thin_to(
     best.millis = started.elapsed().as_secs_f64() * 1e3;
     best
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_tiers_are_the_table_of_the_documentation() {
+        assert_eq!(
+            Tier::ALL,
+            [
+                Tier::Easy,
+                Tier::Medium,
+                Tier::Hard,
+                Tier::Expert,
+                Tier::Minimal
+            ]
+        );
+        assert!(Tier::ALL.windows(2).all(|pair| pair[0] < pair[1]));
+        assert_eq!(
+            Tier::ALL.map(Tier::id),
+            ["easy", "medium", "hard", "expert", "minimal"]
+        );
+        // Only the one-way variant follows the flow of the loop in its easy
+        // tier; above that every variant has the same rules and depths.
+        for (variant, easy) in [
+            (VariantId::Walls, Rules::BASIC),
+            (VariantId::Posts, Rules::BASIC),
+            (VariantId::OneWay, Rules::FLOW),
+            (VariantId::Fords, Rules::BASIC),
+            (VariantId::Lakes, Rules::BASIC),
+        ] {
+            assert_eq!(
+                Tier::ALL.map(|tier| tier.agnostic(variant)),
+                [
+                    Some((easy, None)),
+                    Some((Rules::ALL, Some(1))),
+                    Some((Rules::ALL, Some(2))),
+                    Some((Rules::ALL, Some(4))),
+                    None,
+                ],
+                "{variant}"
+            );
+        }
+    }
+}
