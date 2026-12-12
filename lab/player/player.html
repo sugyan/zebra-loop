@@ -156,6 +156,9 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   -webkit-tap-highlight-color: transparent;
   cursor: default;
 }
+/* What is drawn anew while a stroke runs is never the target of a pointer: a
+   touch whose target leaves the document can cost the tap after it its click. */
+#l-hint, #l-points, #l-x, #l-loop, #l-ghost { pointer-events: none; }
 .board text { font-family: var(--font); font-variant-numeric: tabular-nums; pointer-events: none; }
 .board .bg { fill: #fff; }
 .board .grid { stroke: var(--rule); stroke-width: 1; shape-rendering: crispEdges; }

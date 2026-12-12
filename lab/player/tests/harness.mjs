@@ -205,6 +205,25 @@ export class Board {
     await this.sync();
   }
 
+  /**
+   * What is painted at a client position, top first: the class, or else the
+   * id, of every element there. The layers that follow the play take no
+   * pointer events on the page; for this look they do.
+   */
+  stackAt(x, y) {
+    return this.page.evaluate(
+      ([px, py]) => {
+        const style = document.createElement("style");
+        style.textContent = "#board g { pointer-events: auto !important; }";
+        document.head.append(style);
+        const stack = document.elementsFromPoint(px, py).map((node) => node.getAttribute("class") || node.id);
+        style.remove();
+        return stack;
+      },
+      [x, y],
+    );
+  }
+
   marks() {
     return this.page.evaluate(() => window.loopPlayer.marks());
   }

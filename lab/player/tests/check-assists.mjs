@@ -475,23 +475,20 @@ check("assists: the hollow marker is dark, and markers lie under the walls", asy
   const end = g.point(1, 2);
   assert.deepEqual(await points(board), { [end]: "pt-out" });
 
-  const seen = await board.page.evaluate(
-    ([x, y]) => {
-      const marker = document.querySelector("#l-points circle");
-      const style = getComputedStyle(marker);
-      return {
-        stack: document.elementsFromPoint(x, y).map((node) => node.getAttribute("class") || node.id),
-        layers: [...document.querySelectorAll("#board > g")].map((node) => node.id),
-        stroke: style.stroke,
-        strokeWidth: parseFloat(style.strokeWidth),
-        fill: style.fill,
-      };
-    },
-    board.corner(end),
-  );
+  const seen = await board.page.evaluate(() => {
+    const marker = document.querySelector("#l-points circle");
+    const style = getComputedStyle(marker);
+    return {
+      layers: [...document.querySelectorAll("#board > g")].map((node) => node.id),
+      stroke: style.stroke,
+      strokeWidth: parseFloat(style.strokeWidth),
+      fill: style.fill,
+    };
+  });
   // At the end of the wall the wall is on top, and the marker is under it.
-  const [wall, marker] = [seen.stack.indexOf("clue wall"), seen.stack.indexOf("pt-out")];
-  assert.ok(wall >= 0 && marker >= 0, `at the end of the wall: ${seen.stack.join(", ")}`);
+  const stack = await board.stackAt(...board.corner(end));
+  const [wall, marker] = [stack.indexOf("clue wall"), stack.indexOf("pt-out")];
+  assert.ok(wall >= 0 && marker >= 0, `at the end of the wall: ${stack.join(", ")}`);
   assert.ok(wall < marker, "the marker is drawn on top of the wall");
   assert.ok(seen.layers.indexOf("l-points") < seen.layers.indexOf("l-bars"), `layers: ${seen.layers.join(", ")}`);
 

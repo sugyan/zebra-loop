@@ -481,21 +481,18 @@ check("render: an arrow is a given piece of the loop from its cell to the next, 
     const first = clues.find((clue) => clue.kind === "arrow");
     const side = g.cellSide(first.cell, first.dir);
     await board.drag([first.cell, g.neighbor(first.cell, first.dir)]);
-    const drawn = await board.page.evaluate(
-      ([s, x, y]) => {
-        const seg = document.querySelector(`#l-loop line.seg[data-side="${s}"]`);
-        return {
-          ink: seg ? getComputedStyle(seg).stroke : null,
-          stack: document.elementsFromPoint(x, y).map((node) => node.getAttribute("class")),
-          layers: [...document.querySelectorAll("#board > g")].map((node) => node.id),
-        };
-      },
-      [side, ...board.center(first.cell).map((v, k) => (v + board.mid(side)[k]) / 2)],
-    );
+    const drawn = await board.page.evaluate((s) => {
+      const seg = document.querySelector(`#l-loop line.seg[data-side="${s}"]`);
+      return {
+        ink: seg ? getComputedStyle(seg).stroke : null,
+        layers: [...document.querySelectorAll("#board > g")].map((node) => node.id),
+      };
+    }, side);
+    const stack = await board.stackAt(...board.center(first.cell).map((v, k) => (v + board.mid(side)[k]) / 2));
     assert.ok(drawn.ink, `${id}: no segment could be drawn on the side of an arrow`);
     for (const arrow of arrows) assert.notEqual(arrow.colour, drawn.ink, `${id}: an arrow has the colour of the player's lines`);
-    const [over, under] = [drawn.stack.indexOf("arrow-line"), drawn.stack.indexOf("seg")];
-    assert.ok(over >= 0 && under >= 0 && over < under, `${id}: on the shaft of an arrow: ${drawn.stack.join(", ")}`);
+    const [over, under] = [stack.indexOf("arrow-line"), stack.indexOf("seg")];
+    assert.ok(over >= 0 && under >= 0 && over < under, `${id}: on the shaft of an arrow: ${stack.join(", ")}`);
     assert.ok(drawn.layers.indexOf("l-arrows") > drawn.layers.indexOf("l-loop"));
     await board.shot(`${device}-arrows-${id}`);
     await session.close();

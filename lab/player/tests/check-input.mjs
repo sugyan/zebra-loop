@@ -269,6 +269,34 @@ check("play (phone): taps toggle x marks and remove segments", async (session) =
   assert.deepEqual(await board.sides(CROSS), []);
 });
 
+check("play (phone): the tap that follows a stroke begun on a drawn line is not lost", async (session) => {
+  const board = await session.open("fixtures.html", { device: "phone", sample: "fx-plain" });
+  await board.sync();
+  const g = board.grid;
+  const [v, h] = [(r, c) => g.vSide(r, c), (r, c) => g.hSide(r, c)];
+  await board.drag([g.cell(1, 0), g.cell(1, 1), g.cell(1, 2)]);
+  // The finger goes down on the line, and the stroke has the line drawn anew
+  // under it. No element of the line is the target of the touch.
+  const target = await board.page.evaluate(([x, y]) => {
+    const node = document.elementFromPoint(x, y);
+    return (node.closest("g[id]") || node).id;
+  }, board.center(g.cell(1, 2)));
+  assert.ok(!["l-loop", "l-x", "l-ghost", "l-hint", "l-points"].includes(target), `a touch there lands on ${target}`);
+  // A button pressed right after such a stroke answers, whether the stroke erased or drew.
+  await board.drag([g.cell(1, 2), g.cell(1, 1)]);
+  assert.deepEqual(await board.sides(SEG), [v(1, 0)]);
+  await board.press("#undo");
+  assert.deepEqual(await board.sides(SEG), [v(1, 0), v(1, 1)]);
+  await board.drag([g.cell(1, 2), g.cell(1, 1), g.cell(1, 0)]);
+  assert.deepEqual(await board.sides(SEG), []);
+  await board.press("#undo");
+  assert.deepEqual(await board.sides(SEG), [v(1, 0), v(1, 1)]);
+  await board.drag([g.cell(1, 2), g.cell(2, 2)]);
+  assert.deepEqual(await board.sides(SEG), [v(1, 0), v(1, 1), h(1, 2)].sort((a, b) => a - b));
+  await board.press("#reset");
+  assert.deepEqual(await board.sides(SEG), []);
+});
+
 check("play (phone): a drag on the board draws and does not scroll the page", async (session) => {
   const board = await session.open("demo.html", { device: "phone", sample: "demo-mixed-10" });
   const page = board.page;
