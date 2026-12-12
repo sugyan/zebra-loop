@@ -51,6 +51,18 @@ fn percent(part: usize, whole: usize) -> String {
     }
 }
 
+/// A share of the boards of a table. The table gives the number of its
+/// boards once, so a share of fewer boards names its whole, as in
+/// "50% of 4": the rows of two runs may cover different boards.
+fn share(part: usize, whole: usize, boards: usize) -> String {
+    let share = percent(part, whole);
+    if whole == 0 || whole == boards {
+        share
+    } else {
+        format!("{share} of {whole}")
+    }
+}
+
 fn median_of(rows: &[&Row], value: impl Fn(&Row) -> f64) -> Option<f64> {
     median(&mut rows.iter().map(|r| value(r)).collect::<Vec<_>>())
 }
@@ -210,7 +222,8 @@ fn summary(out: &mut String, scale: Scale, cells: &[(usize, usize)], all: &[&Row
 
     let third = scale.tiers()[2];
     let shares = lines(&|group, config| {
-        three_tiers(scale, group, config).map(|(part, whole)| percent(part, whole))
+        three_tiers(scale, group, config)
+            .map(|(part, whole)| share(part, whole, boards_of(group).len()))
     });
     let times = lines(&|group, config| {
         let mut times: Vec<f64> = group
@@ -317,12 +330,13 @@ fn section(out: &mut String, scale: Scale, n: usize, holes: usize, rows: &[&Row]
         let mut line = vec![config.to_string()];
         for &target in &tiers {
             let all = of(config, target);
-            line.push(percent(all.iter().filter(|r| r.exact).count(), all.len()));
+            let exact = all.iter().filter(|r| r.exact).count();
+            line.push(share(exact, all.len(), boards.len()));
         }
-        line.push(
-            three_tiers(scale, rows, config)
-                .map_or_else(|| "–".into(), |(part, whole)| percent(part, whole)),
-        );
+        line.push(three_tiers(scale, rows, config).map_or_else(
+            || "–".into(),
+            |(part, whole)| share(part, whole, boards.len()),
+        ));
         body.push(line);
     }
     let span = format!("{} to {}", tiers[0], tiers[2]);
@@ -755,26 +769,31 @@ mod tests {
         );
         let head = "| variant | easy | medium | hard | expert | minimal | easy to hard |";
         assert!(text.contains(head), "{text}");
+        // A share of fewer boards than the six of the table names its whole.
         assert_eq!(
-            line_of(&text, "| walls | 100% |"),
-            "| walls | 100% | 75% | 75% | – | – | 50% |"
+            line_of(&text, "| walls | 100%"),
+            "| walls | 100% of 4 | 75% of 4 | 75% of 4 | – | – | 50% of 4 |"
         );
         assert_eq!(
-            line_of(&text, "| posts | 100% |"),
+            line_of(&text, "| posts | 100%"),
             "| posts | 100% | 100% | 83% | – | – | 83% |"
         );
         assert_eq!(
-            line_of(&text, "| lakes | 100% |"),
-            "| lakes | 100% | 100% | 100% | – | – | – |"
+            line_of(&text, "| lakes | 100%"),
+            "| lakes | 100% of 3 | 100% of 3 | 100% of 1 | – | – | – |"
         );
         // The summary has the same shares, and no line for the lakes.
         let top = &text[..text.find("## 6×6\n").expect("the section")];
-        assert!(top.contains("| boards | 6 |\n| walls | 50% |\n| posts | 83% |\n\n"));
+        assert!(
+            top.contains("| boards | 6 |\n| walls | 50% of 4 |\n| posts | 83% |\n\n"),
+            "{top}"
+        );
         assert!(
             top.contains("| walls | 1.0 / 1.0 |\n| posts | 1.0 / 1.0 |\n| lakes | 1.0 / 1.0 |")
         );
 
-        // Each run alone says the same of its configurations.
+        // Each run alone has the same shares of its configurations, of all
+        // of its boards.
         let of = |config: &str| -> Vec<Row> {
             rows.iter()
                 .filter(|r| r.config == config)
@@ -787,8 +806,8 @@ mod tests {
             "{alone}"
         );
         assert_eq!(
-            line_of(&alone, "| walls | 100% |"),
-            line_of(&text, "| walls | 100% |")
+            line_of(&alone, "| walls | 100%"),
+            "| walls | 100% | 75% | 75% | – | – | 50% |"
         );
     }
 
