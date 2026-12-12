@@ -89,6 +89,40 @@ fn draft_of(variant: VariantId, lp: &Loop, opts: &Options, seed: u64) -> (Draft,
     draft(variant, lp, opts, &mut Rng64::new(seed))
 }
 
+/// The side a wall, a one-way mark or an arrow sits on.
+fn clue_side(grid: Grid, clue: &Clue) -> usize {
+    match clue {
+        Clue::Wall { side } | Clue::OneWay { side, .. } => *side,
+        Clue::Arrow { cell, dir } => grid.cell_side(*cell, *dir).expect("an arrow across a side"),
+        other => panic!("no side: {other:?}"),
+    }
+}
+
+/// Per point: true if it lies on the frame or is joined to it through corners
+/// of blocked cells. Such a point is outside every loop, which is what
+/// [`anchored_points`] stands for; this is the definition as a search from
+/// the frame, point by point.
+fn joined_to_the_frame(lp: &Loop) -> Vec<bool> {
+    let grid = lp.grid();
+    let mut joined: Vec<bool> = (0..grid.n_points())
+        .map(|p| grid.is_border_point(p))
+        .collect();
+    let mut stack: Vec<usize> = (0..grid.n_points()).filter(|&p| joined[p]).collect();
+    while let Some(point) = stack.pop() {
+        for cell in grid.point_cells(point).into_iter().flatten() {
+            if lp.blocked[cell] {
+                for corner in grid.cell_points(cell) {
+                    if !joined[corner] {
+                        joined[corner] = true;
+                        stack.push(corner);
+                    }
+                }
+            }
+        }
+    }
+    joined
+}
+
 #[test]
 fn full_drafts_are_trivial_puzzles() {
     for lp in boards(&[(6, 0), (6, 2), (8, 0), (8, 2)], 3) {
@@ -334,7 +368,7 @@ fn the_same_seed_gives_the_same_puzzles() {
 fn one_way_marks_stay_off_sides_with_a_fixed_direction() {
     for lp in boards(&[(6, 2), (8, 0), (8, 2)], 3) {
         let grid = lp.grid();
-        let anchored = anchored_points(&lp);
+        let anchored = joined_to_the_frame(&lp);
         for (variant, opts, name) in configs() {
             if variant != VariantId::OneWay {
                 continue;
@@ -366,6 +400,89 @@ fn one_way_marks_stay_off_sides_with_a_fixed_direction() {
             }
         }
     }
+}
+
+#[test]
+fn anchored_points_are_the_points_joined_to_the_frame() {
+    // Whether an anchored point lies off the frame and off every blocked cell
+    // that touches the frame: it is anchored through a second blocked cell.
+    let spreads = |lp: &Loop, anchored: &[bool]| {
+        let grid = lp.grid();
+        let on_the_frame = |cell: CellId| {
+            let corners = grid.cell_points(cell);
+            lp.blocked[cell] && corners.iter().any(|&p| grid.is_border_point(p))
+        };
+        (0..grid.n_points()).any(|p| {
+            let cells = grid.point_cells(p);
+            let near = cells.into_iter().flatten().any(on_the_frame);
+            anchored[p] && !grid.is_border_point(p) && !near
+        })
+    };
+    // Every 4x4 board that has a loop, with all of its loops.
+    let grid = Grid::new(4);
+    let (mut with_loops, mut loops, mut spreading) = (0, 0, 0);
+    let (mut fixed, mut both_ways) = (0, 0);
+    for mask in 0u32..1 << 16 {
+        let blocked: Vec<bool> = (0..16).map(|cell| mask & (1 << cell) != 0).collect();
+        // A loop visits as many dark cells as light ones.
+        let open = |dark: bool| {
+            let cells = (0..16).filter(|&c| !blocked[c] && grid.is_dark(c) == dark);
+            cells.count()
+        };
+        if open(true) != open(false) || open(true) < 2 {
+            continue;
+        }
+        let table = LoopTable::new(&Board::with_blocked(4, blocked));
+        let all: Vec<Loop> = (0..table.count()).map(|i| table.nth(i)).collect();
+        let Some(lp) = all.first() else {
+            continue;
+        };
+        with_loops += 1;
+        loops += all.len();
+        let anchored = anchored_points(lp);
+        assert_eq!(anchored, joined_to_the_frame(lp), "\n{}", lp.to_ascii());
+        spreading += usize::from(spreads(lp, &anchored));
+        // An anchored point is inside no loop.
+        for lp in &all {
+            let inside = lp.inside();
+            assert!(
+                (0..grid.n_points()).all(|p| !(anchored[p] && inside[p])),
+                "\n{}",
+                lp.to_ascii()
+            );
+        }
+        // A side that ends at an anchored point is crossed in one direction
+        // only, whatever the loop; other sides may be crossed in both.
+        for side in 0..grid.n_sides() {
+            let directions = |forward: bool| {
+                let crossed = all.iter().filter(|lp| lp.forward()[side] == Some(forward));
+                crossed.count()
+            };
+            let (p, q) = grid.side_points(side);
+            if anchored[p] || anchored[q] {
+                assert!(
+                    directions(true) == 0 || directions(false) == 0,
+                    "side {side} of\n{}",
+                    lp.to_ascii()
+                );
+                fixed += usize::from(directions(true) + directions(false) > 0);
+            } else {
+                both_ways += usize::from(directions(true) > 0 && directions(false) > 0);
+            }
+        }
+    }
+    assert_eq!((with_loops, loops), (196, 213));
+    assert!(spreading > 0 && fixed > 0 && both_ways > 0);
+    // Boards with many blocked cells, on which the anchoring has more to do.
+    let mut spreading = 0;
+    for lp in boards(&[(6, 4), (7, 5), (8, 6), (9, 9)], 6) {
+        let anchored = anchored_points(&lp);
+        assert_eq!(anchored, joined_to_the_frame(&lp), "\n{}", lp.to_ascii());
+        let inside = lp.inside();
+        assert!((0..lp.grid().n_points()).all(|p| !(anchored[p] && inside[p])));
+        spreading += usize::from(spreads(&lp, &anchored));
+    }
+    assert!(spreading > 0);
 }
 
 #[test]
@@ -529,15 +646,6 @@ fn thin_to_reports_the_real_tier() {
         }
     }
     assert!(exact_hard > 0, "no hard puzzle at all");
-}
-
-/// The side a wall, a one-way mark or an arrow sits on.
-fn clue_side(grid: Grid, clue: &Clue) -> usize {
-    match clue {
-        Clue::Wall { side } | Clue::OneWay { side, .. } => *side,
-        Clue::Arrow { cell, dir } => grid.cell_side(*cell, *dir).expect("an arrow across a side"),
-        other => panic!("no side: {other:?}"),
-    }
 }
 
 #[test]

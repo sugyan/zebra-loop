@@ -512,4 +512,38 @@ mod tests {
             assert!(!(anchored[p] && inside[p]), "point {p}");
         }
     }
+
+    #[test]
+    fn anchoring_spreads_from_blocked_cell_to_blocked_cell() {
+        // Three blocked cells hang together from the frame: (5, 2) stands on
+        // it, (4, 2) lies on top of that one and (3, 3) touches (4, 2) at a
+        // single corner. Each comes before the one that joins it to the frame
+        // in the order of the cells. The blocked cell (1, 2) lies free.
+        let lp = Loop::from_ascii(
+            "
+            ┌──┐┌┐
+            └┐#└┘│
+            ┌┘┌─┐│
+            │┌┘#││
+            ││#┌┘│
+            └┘#└─┘
+            ",
+        )
+        .unwrap();
+        let grid = lp.grid();
+        let anchored = anchored_points(&lp);
+        let off_the_frame: Vec<(usize, usize)> = (0..grid.n_points())
+            .filter(|&p| anchored[p] && !grid.is_border_point(p))
+            .map(|p| grid.point_rc(p))
+            .collect();
+        assert_eq!(
+            off_the_frame,
+            [(3, 3), (3, 4), (4, 2), (4, 3), (4, 4), (5, 2), (5, 3)]
+        );
+        let inside = lp.inside();
+        for p in 0..grid.n_points() {
+            assert!(anchored[p] || !grid.is_border_point(p), "point {p}");
+            assert!(!(anchored[p] && inside[p]), "point {p}");
+        }
+    }
 }
