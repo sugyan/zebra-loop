@@ -956,6 +956,28 @@ mod tests {
         doc["samples"][1]["id"] = doc["samples"][0]["id"].clone();
         assert_complains(&doc, "does not belong");
         assert_complains(&doc, "used twice");
+
+        // A variant that the lab does not have, declared or not.
+        let mut doc = good.clone();
+        doc["samples"][0]["variant"] = "rivers".into();
+        doc["samples"][0]["id"] = "rivers-6-easy".into();
+        assert_eq!(
+            problems_of(&doc),
+            [
+                "its variant \"rivers\" is not declared in the file",
+                "unknown variant \"rivers\""
+            ]
+        );
+        doc["variants"][0]["id"] = "rivers".into();
+        assert_complains(&doc, "unknown variant \"rivers\"");
+
+        // No tier at all.
+        let mut doc = good.clone();
+        doc["samples"][1]["meta"]
+            .as_object_mut()
+            .expect("meta")
+            .remove("tier");
+        assert_eq!(problems_of(&doc), ["no tier in meta"]);
     }
 
     #[test]
@@ -1373,6 +1395,13 @@ mod tests {
         assert!(!verdict.samples.iter().any(Report::ok));
     }
 
+    /// The file with the sample in place `index` alone.
+    fn only(doc: &Value, index: usize) -> Value {
+        let mut one = doc.clone();
+        one["samples"] = json!([doc["samples"][index]]);
+        one
+    }
+
     /// The name in the log and the complaints of the sample in place `index`
     /// of a file in which that sample alone is wrong.
     #[track_caller]
@@ -1739,6 +1768,123 @@ mod tests {
                 [format!("meta has 3 for {key}, which is not a text")]
             );
         }
+    }
+
+    #[test]
+    fn a_clue_belongs_to_the_variant_of_its_sample() {
+        let good = small_file();
+        // The easy sample of every variant, in the order of the file, and
+        // one clue of every kind with the variants whose puzzles have it.
+        let variants = ["walls", "posts", "oneway", "fords", "lakes"];
+        let kinds: [(Value, &[&str]); 7] = [
+            (json!({"kind": "wall", "side": 0}), &variants),
+            (json!({"kind": "post", "point": 8, "n": 2}), &["posts"]),
+            (
+                json!({"kind": "one-way", "side": 0, "forward": true}),
+                &["oneway"],
+            ),
+            (json!({"kind": "arrow", "cell": 0, "dir": "E"}), &["oneway"]),
+            (
+                json!({"kind": "line-count", "vertical": true, "index": 1, "n": 2}),
+                &["fords"],
+            ),
+            (json!({"kind": "lake", "cells": [0, 1]}), &["lakes"]),
+            (json!({"kind": "count", "sides": [0, 1], "n": 1}), &[]),
+        ];
+        for (place, variant) in variants.into_iter().enumerate() {
+            let sample = only(&good, 2 * place);
+            assert_eq!(sample["samples"][0]["variant"], variant);
+            for (clue, homes) in &kinds {
+                let mut doc = sample.clone();
+                doc["samples"][0]["puzzle"]["clues"]
+                    .as_array_mut()
+                    .expect("clues")
+                    .push(clue.clone());
+                let problems = problems_of(&doc);
+                let malformed = |p: &String| p.starts_with("the puzzle is malformed");
+                assert!(!problems.iter().any(malformed), "{clue}: {problems:?}");
+                let complaint = format!("a clue does not belong to the variant {variant}");
+                let complains = problems.iter().any(|p| p.starts_with(&complaint));
+                assert_eq!(complains, !homes.contains(&variant), "{clue} in {variant}");
+            }
+        }
+    }
+
+    #[test]
+    fn another_loop_of_the_board_is_not_the_solution() {
+        let good = small_file();
+        for index in 0..10 {
+            let mut doc = only(&good, index);
+            let sample = &mut doc["samples"][0];
+            let puzzle: Puzzle =
+                serde_json::from_value(sample["puzzle"].clone()).expect("a puzzle");
+            let stored: Vec<bool> =
+                serde_json::from_value(sample["solution"].clone()).expect("flags");
+            // A loop of the bare board: the walls of the puzzle may leave
+            // its board one loop only.
+            let bare = Board::with_blocked(puzzle.n, puzzle.blocked.clone());
+            let table = LoopTable::new(&bare);
+            let other = (0..count_loops(&bare))
+                .map(|number| table.nth(number))
+                .find(|lp| lp.lines != stored)
+                .expect("a second loop");
+            sample["solution"] = other.lines.into();
+            let problems = problems_of(&doc);
+            for about in [
+                "the stored solution breaks a clue",
+                "the search finds one solution, but not the stored one",
+                "satisfy the clues, and the stored solution is not one of them",
+            ] {
+                assert!(
+                    problems.iter().any(|p| p.contains(about)),
+                    "sample {index}: no complaint about {about:?} in {problems:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_step_marks_an_open_side_and_marks_it_once() {
+        let good = only(&small_file(), 0);
+        let steps = good["samples"][0]["steps"].as_array().expect("steps").len();
+        assert!(steps > 1);
+
+        // A wall gives its side: a step that marks it says nothing new, even
+        // where it says the truth.
+        let mut doc = good.clone();
+        let wall = doc["samples"][0]["puzzle"]["clues"]
+            .as_array()
+            .expect("clues")
+            .iter()
+            .find(|clue| clue["kind"] == "wall")
+            .expect("a puzzle of walls has one")["side"]
+            .clone();
+        doc["samples"][0]["steps"][0]["marks"]
+            .as_array_mut()
+            .expect("marks")
+            .push(json!([wall, "cross"]));
+        assert_eq!(
+            problems_of(&doc),
+            [format!(
+                "step 0 marks side {wall}, which the clues already give"
+            )]
+        );
+
+        // The first mark of the first step once more in the last step.
+        let mut doc = good.clone();
+        let mark = doc["samples"][0]["steps"][0]["marks"][0].clone();
+        doc["samples"][0]["steps"][steps - 1]["marks"]
+            .as_array_mut()
+            .expect("marks")
+            .push(mark.clone());
+        assert_eq!(
+            problems_of(&doc),
+            [format!(
+                "step {} marks side {} a second time",
+                steps - 1,
+                mark[0]
+            )]
+        );
     }
 
     #[test]
