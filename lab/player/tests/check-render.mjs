@@ -816,6 +816,85 @@ check("layout: a 375 px wide phone screen", async (session) => {
   }
 });
 
+check("layout: Japanese breaks its lines between phrases, and no line holds the end of a sentence alone", async (session) => {
+  const { env } = session;
+  // A puzzle whose one hint is as long as the hints of the sample puzzles are.
+  const plain = env.fixtures.samples.find((sample) => sample.id === "fx-plain");
+  const step = {
+    technique: { en: "Inside and outside", ja: "内側と外側" },
+    marks: [[plain.solution.indexOf(true), "line"]],
+    note: {
+      en: "Points joined by sides with a cross lie on the same side of the loop, so a side between two of them gets a cross.",
+      ja: "×の辺でつながった交点どうしは輪の同じ側にあり、外枠は外側なので、同じ側の交点にはさまれた辺は×、内側と外側の交点にはさまれた辺は線になります。",
+    },
+  };
+  writeFileSync(join(env.outDir, "phrases.html"), buildPage(env.template, { ...env.fixtures, samples: [{ ...plain, steps: [step] }] }));
+
+  /** The lines of every block of running text on the page, as they are laid out. */
+  const blocks = (page) =>
+    page.evaluate(() => {
+      const out = [];
+      for (const node of document.querySelectorAll("#rule-list li, #tip-list p, #legend p, #message")) {
+        if (node.getClientRects().length === 0) continue;
+        const lines = [];
+        let top = null;
+        const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+        for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+          for (let i = 0; i < text.data.length; i++) {
+            const range = document.createRange();
+            range.setStart(text, i);
+            range.setEnd(text, i + 1);
+            const rect = range.getClientRects()[0];
+            if (!rect || rect.width === 0) continue;
+            if (top === null || Math.abs(rect.top - top) > rect.height / 2) {
+              lines.push("");
+              top = rect.top;
+            }
+            lines[lines.length - 1] += text.data[i];
+          }
+        }
+        out.push(lines);
+      }
+      return out;
+    });
+  const wordBreak = (page) => page.evaluate(() => getComputedStyle(document.documentElement).wordBreak);
+  /** No line of the page holds a letter or two alone, and some block has more lines than one. */
+  const whole = async (page, where) => {
+    const seen = await blocks(page);
+    assert.ok(seen.some((lines) => lines.length > 1), `${where}: no block of text has two lines`);
+    for (const lines of seen) {
+      for (const line of lines) assert.ok(line.trim().length > 2, `${where}: a line holds only "${line}": ${lines.join(" | ")}`);
+    }
+  };
+
+  for (const device of ["phone", "narrow"]) {
+    // The rules of two puzzles over the help line and every legend line there is.
+    const board = await session.open("demo.html", { device, sample: "demo-one-way-6" });
+    const page = board.page;
+    assert.equal(await page.evaluate(() => document.documentElement.lang), "ja");
+    assert.equal(await wordBreak(page), "auto-phrase");
+    await board.press("#t-points");
+    await board.press("#t-chains");
+    assert.equal(await board.count("#legend p"), 3);
+    for (const id of ["demo-one-way-6", "demo-mixed-10"]) {
+      await board.choose(id);
+      await whole(page, `${device}, ${id}`);
+    }
+    if (device === "phone") await board.shot("phone-phrases");
+    // English keeps the line breaking of the browser.
+    await board.press('#lang button[data-lang="en"]');
+    assert.equal(await wordBreak(page), "normal");
+    await session.close();
+
+    // The text of a hint.
+    const hinted = await session.open("phrases.html", { device });
+    await hinted.press("#hint");
+    assert.match(await hinted.text("#message"), /^ヒント［内側と外側］/);
+    await whole(hinted.page, `${device}, a hint`);
+    await session.close();
+  }
+});
+
 check("layout: a desktop window shows board and controls together", async (session) => {
   // A board with one kind of clue, as the puzzles of a variant are, fits a
   // small desktop window whole, rules and figures included. The board with

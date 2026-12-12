@@ -45,7 +45,9 @@ The page shows the rule sentences of the current variant, the board, and below o
 beside it the controls. On a first visit it is in Japanese when the language of
 the browser (`navigator.language`) starts with `ja`, and in English otherwise.
 `JA`/`EN` switches the language; a language chosen there is remembered and wins
-over the browser from then on.
+over the browser from then on. Japanese text breaks its lines between phrases in
+a browser that can tell them (`word-break: auto-phrase`), so that no line begins
+inside a word or holds a lone 「す。」; other browsers break it as they always do.
 
 The header holds the variant selector and the language switch, then the puzzle
 selector and the **Rules** button. On a narrow screen these are two rows, so that
