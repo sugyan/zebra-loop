@@ -435,6 +435,91 @@ fn a_full_draft_offers_every_clue_of_its_variant() {
     );
 }
 
+/// What a slot is as far as the removal order goes.
+fn kind(variant: VariantId, lp: &Loop, slot: &Slot) -> String {
+    match slot.options[0].clue.as_ref().expect("a clue") {
+        Clue::Arrow { .. } => "arrow".into(),
+        clue if variant == VariantId::OneWay => {
+            let crossed = lp.lines[clue_side(lp.grid(), clue)];
+            if crossed { "crossed" } else { "uncrossed" }.into()
+        }
+        Clue::Wall { .. } => "wall".into(),
+        Clue::Post { n, .. } => format!("post {n}"),
+        Clue::LineCount { .. } => "count".into(),
+        Clue::Lake { .. } => "lake".into(),
+        other => panic!("unexpected clue {other:?}"),
+    }
+}
+
+/// The groups in which the options have the slots tried for removal, the
+/// first group first, each as the kinds it holds.
+fn removal_groups(variant: VariantId, opts: &Options) -> Vec<Vec<&'static str>> {
+    let extremes = vec!["post 0", "post 3", "post 4"];
+    match variant {
+        VariantId::Walls => vec![vec!["wall"]],
+        VariantId::Posts => match opts.post_bias {
+            PostBias::None => vec![
+                vec!["wall"],
+                vec!["post 0", "post 1", "post 2", "post 3", "post 4"],
+            ],
+            PostBias::KeepThrees => vec![vec!["wall"], vec!["post 2"], vec!["post 1"], extremes],
+            PostBias::DropThrees => vec![vec!["wall"], extremes, vec!["post 2"], vec!["post 1"]],
+        },
+        VariantId::Fords => vec![vec!["wall"], vec!["count"]],
+        VariantId::Lakes => vec![vec!["wall"], vec!["lake"]],
+        VariantId::OneWay => match (opts.oneway_profile, opts.oneway_order) {
+            (OneWayProfile::Tutorial, _) => vec![vec!["arrow"], vec!["uncrossed", "crossed"]],
+            (_, OneWayOrder::Random) => vec![vec!["uncrossed", "crossed"]],
+            (_, OneWayOrder::UnusedFirst) => vec![vec!["uncrossed"], vec!["crossed"]],
+            (_, OneWayOrder::UsedFirst) => vec![vec!["crossed"], vec!["uncrossed"]],
+        },
+    }
+}
+
+#[test]
+fn the_removal_order_follows_the_options() {
+    let sampled = boards(&[(8, 0), (8, 2)], 3);
+    for (variant, opts, name) in configs() {
+        let groups = removal_groups(variant, &opts);
+        let group_of = |kind: &String| {
+            let holds = |group: &Vec<&str>| group.contains(&kind.as_str());
+            groups
+                .iter()
+                .position(holds)
+                .expect("a kind of the variant")
+        };
+        // Per group: whether some board has its kinds in an order that is not
+        // sorted by kind.
+        let mut mixed = vec![false; groups.len()];
+        for lp in &sampled {
+            let (d, order) = draft_of(variant, lp, &opts, 29);
+            let kinds: Vec<String> = order
+                .iter()
+                .map(|&slot| kind(variant, lp, &d.slots[slot]))
+                .collect();
+            let numbers: Vec<usize> = kinds.iter().map(group_of).collect();
+            assert!(numbers.is_sorted(), "{name}: {kinds:?}");
+            for (group, mixed) in mixed.iter_mut().enumerate() {
+                let members = kinds.iter().zip(&numbers).filter(|pair| *pair.1 == group);
+                let members: Vec<&String> = members.map(|pair| pair.0).collect();
+                let mut distinct = members.clone();
+                distinct.sort();
+                distinct.dedup();
+                let changes = members.windows(2).filter(|w| w[0] != w[1]).count();
+                *mixed |= changes >= distinct.len();
+            }
+        }
+        // The slots of one group are tried in one random order, whatever
+        // their kinds.
+        for (group, kinds) in groups.iter().enumerate() {
+            assert!(
+                kinds.len() == 1 || mixed[group],
+                "{name}: {kinds:?} come one kind after the other"
+            );
+        }
+    }
+}
+
 #[test]
 fn the_solved_loop_satisfies_every_option() {
     for lp in boards(&[(6, 0), (6, 2), (8, 0), (8, 2), (10, 0)], 2) {
