@@ -119,8 +119,8 @@ check("robust: unusable samples are skipped and listed, the others play", async 
   // Without its trace the sample gets plain hints, and it plays as usual.
   await board.choose("half-trace");
   await board.press("#hint");
-  assert.equal(await board.count("#l-hint rect.hint"), 1);
-  assert.match(await board.text("#message"), /印のついた辺を線が通ります/);
+  assert.equal(await board.count("#l-ghost .hint-line"), 1);
+  assert.match(await board.text("#message"), /印のついたところに線が通ります/);
   await solve(board, good);
 });
 
@@ -138,7 +138,7 @@ check("robust: optional fields may be missing", async (session) => {
   assert.equal(await board.text("#meta"), "fx-loose");
   assert.equal(await page.locator("#skipped").isHidden(), true);
   await board.press("#hint");
-  assert.equal(await board.count("#l-hint rect.hint"), 1);
+  assert.equal(await board.count("#l-ghost .hint-line"), 1);
   await board.press('#lang button[data-lang="en"]');
   assert.deepEqual(await rules(), ["Only an English sentence."]);
   assert.equal(await board.text("#variant option:checked"), "Loose");

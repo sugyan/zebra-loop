@@ -14,7 +14,8 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const sorted = (list) => [...list].sort((a, b) => a - b);
 const pressed = async (board, selector) => (await board.page.locator(selector).getAttribute("aria-pressed")) === "true";
 const switchedOn = (board, selector) => board.page.locator(selector).isChecked();
-const hinted = (board) => board.numbers("#l-hint rect.hint");
+// The sides a hint on show is about: it draws a ghost of every mark it will put there.
+const hinted = (board) => board.numbers("#l-ghost .hint");
 
 /** Sides that can carry a mark, split by whether the solution crosses them. */
 function playable(sample) {
@@ -56,7 +57,7 @@ check("feedback: Check marks what contradicts the solution, counts it and reveal
   assert.deepEqual(await board.marks(), before);
   assert.deepEqual(await board.numbers("#l-loop line.seg"), sorted([rightSegment, wrongSegment]));
   assert.deepEqual(await board.numbers("#l-x path.x:not(.auto)"), sorted([wrongX, rightX]));
-  assert.equal(await board.count("#l-hint rect"), 0);
+  assert.equal(await board.count("#l-hint *, #l-ghost *"), 0);
   await board.shot("feedback-check");
 
   // A mark that is put right loses its red; the other keeps it.
@@ -142,7 +143,7 @@ check("feedback: Hint highlights the next step of the trace, a second press appl
   const [next] = await hinted(board);
   assert.equal((await hinted(board)).length, 1);
   assert.ok(sample.solution[next], `side ${next} is not part of the solution`);
-  assert.equal(await board.text("#message"), "Hint The loop crosses the highlighted side.Press Hint again to put it on the board.");
+  assert.equal(await board.text("#message"), "Hint The loop runs along the highlighted line.Press Hint again to put it on the board.");
   await board.press("#hint");
   assert.equal((await board.marks())[next], SEG);
   run = await board.run();
@@ -166,16 +167,19 @@ check("feedback: a step's focus is drawn with the hint and goes with it", async 
   const focus = "#l-hint .focus-cell, #l-hint .focus-side, #l-hint .focus-point";
   assert.equal(await board.count(focus), 0);
 
-  // Ids that are off the board are dropped, and a side that carries the
-  // hint's band is not traced a second time.
+  // Ids that are off the board are dropped, and a side that the hint puts a
+  // mark on is not traced as well.
   await board.press("#hint");
   assert.deepEqual(await hinted(board), sorted([v(0, 0), h(0, 0)]));
   assert.deepEqual(await board.numbers("#l-hint .focus-cell", "data-cell"), [0]);
   assert.deepEqual(await board.numbers("#l-hint .focus-point", "data-point"), [0, 6]);
   assert.deepEqual(await board.numbers("#l-hint .focus-side"), [v(0, 1)]);
-  // The focus lies under the bands, which lie under the marks.
-  const order = await board.page.$$eval("#l-hint > *", (nodes) => nodes.map((node) => node.getAttribute("class")));
-  assert.ok(order.lastIndexOf("focus-point") < order.indexOf("hint"), order.join(" "));
+  // The focus lies under the marks of the player, the ghosts of the hint over them.
+  const layers = await board.page.$$eval("#board > g", (nodes) => nodes.map((node) => node.id));
+  const at = (id) => layers.indexOf(id);
+  assert.ok(at("l-hint") >= 0 && at("l-hint") < Math.min(at("l-x"), at("l-loop")), layers.join(" "));
+  assert.ok(at("l-ghost") > Math.max(at("l-x"), at("l-loop")), layers.join(" "));
+  assert.equal(await board.count("#l-hint .hint, #l-ghost [class^=focus]"), 0);
   await board.shot("feedback-hint-focus");
 
   // Applying the hint clears the focus; a step whose focus is not an object
@@ -186,6 +190,124 @@ check("feedback: a step's focus is drawn with the hint and goes with it", async 
   assert.deepEqual(await hinted(board), [v(3, 0)]);
   assert.equal(await board.count(focus), 0);
 });
+
+for (const device of ["phone", "desktop"]) {
+  check(`feedback (${device}): a hint shows the marks it will put on the board`, async (session) => {
+    const board = await session.open("fixtures.html", { device, sample: "fx-traced", lang: "en" });
+    await board.sync();
+    const g = board.grid;
+    const [v, h] = [(r, c) => g.vSide(r, c), (r, c) => g.hSide(r, c)];
+    const near = (a, b, what) => assert.ok(Math.abs(a - b) <= 1, `${what}: ${a} instead of ${b}`);
+    // Where a shape of the board is on the screen, and how it is painted. Of
+    // a line, the box holds its two ends, without its width.
+    const seen = (selector) =>
+      board.page.$$eval(selector, (nodes) =>
+        nodes.map((node) => {
+          const style = getComputedStyle(node);
+          let box = node.getBoundingClientRect();
+          if (node.tagName === "line") {
+            const to = node.getScreenCTM();
+            const at = (x, y) => new DOMPoint(Number(node.getAttribute(x)), Number(node.getAttribute(y))).matrixTransform(to);
+            const [p, q] = [at("x1", "y1"), at("x2", "y2")];
+            box = { left: Math.min(p.x, q.x), right: Math.max(p.x, q.x), top: Math.min(p.y, q.y), bottom: Math.max(p.y, q.y) };
+          }
+          return {
+            side: Number((node.closest("[data-side]") || node).getAttribute("data-side")),
+            left: box.left,
+            top: box.top,
+            right: box.right,
+            bottom: box.bottom,
+            fill: style.fill,
+            stroke: style.stroke,
+            width: parseFloat(style.strokeWidth),
+            d: node.getAttribute("d"),
+          };
+        }),
+      );
+    // A box that reaches `beyond` px past the two cell centres of a side on every side.
+    const alongSegment = (box, side, beyond, what) => {
+      const [a, b] = g.sideCells(side).map((cell) => board.center(cell));
+      near(box.left, Math.min(a[0], b[0]) - beyond, `${what}: left`);
+      near(box.right, Math.max(a[0], b[0]) + beyond, `${what}: right`);
+      near(box.top, Math.min(a[1], b[1]) - beyond, `${what}: top`);
+      near(box.bottom, Math.max(a[1], b[1]) + beyond, `${what}: bottom`);
+    };
+    const ghosts = () => board.count("#l-ghost .hint");
+
+    // A line: a ghost of the segment between the two cell centres, as wide
+    // as the loop, in the colour of the hint and not in that of a line.
+    await board.press("#hint");
+    const lines = await seen("#l-ghost .hint-line");
+    assert.deepEqual(lines.map((ghost) => ghost.side), [v(0, 0), h(0, 0)]);
+    for (const ghost of lines) alongSegment(ghost, ghost.side, 0, `the ghost of the line over side ${ghost.side}`);
+    assert.equal(await ghosts(), 2);
+    assert.equal(await board.count("#l-loop line.seg, #l-x path.x"), 0, "a ghost is not a mark");
+    await board.shot(`${device}-hint-lines`);
+    await board.press("#hint");
+    const [segment] = await seen("#l-loop line.seg");
+    assert.equal(lines[0].width, segment.width, "the ghost of a line is not as wide as a line");
+    assert.notEqual(lines[0].stroke, segment.stroke, "the ghost of a line has the colour of a line");
+    const width = segment.width;
+
+    // The next step wants a line where the player has an x and an x where the
+    // player has a line: every ghost lies over what is on the board.
+    await board.tap(v(3, 0));
+    await board.drag(g.sideCells(h(2, 1)));
+    assert.deepEqual([await board.sides(CROSS), (await board.marks())[h(2, 1)]], [[v(3, 0)], SEG]);
+    await board.press("#hint");
+    assert.deepEqual(await board.numbers("#l-ghost .hint-line"), sorted([v(3, 0), h(2, 0)]));
+    assert.deepEqual(await board.numbers("#l-ghost .hint-cross"), [h(2, 1)]);
+    for (const ghost of await seen("#l-ghost .hint-line")) alongSegment(ghost, ghost.side, 0, `the ghost of the line over side ${ghost.side}`);
+    // An x: a disc round the middle of the side with the x a player would set.
+    const [mx, my] = board.mid(h(2, 1));
+    const [disc] = await seen("#l-ghost .hint-cross circle");
+    const [cross] = await seen("#l-ghost .hint-cross path");
+    for (const part of [disc, cross]) {
+      near((part.left + part.right) / 2, mx, "the ghost of an x is off the middle of its side");
+      near((part.top + part.bottom) / 2, my, "the ghost of an x is off the middle of its side");
+    }
+    assert.ok(disc.right - disc.left > cross.right - cross.left + 4, "the disc does not show round the x");
+    const [mark] = await seen(`#l-x path.x[data-side="${v(3, 0)}"]`);
+    assert.notEqual(cross.stroke, mark.stroke, "the ghost of an x has the colour of an x");
+    const layers = await board.page.$$eval("#board > g", (nodes) => nodes.map((node) => node.id));
+    assert.ok(layers.indexOf("l-ghost") > Math.max(layers.indexOf("l-x"), layers.indexOf("l-loop")), layers.join(" "));
+    await board.shot(`${device}-hint-over-marks`);
+    await board.press("#hint");
+    assert.deepEqual(await board.sides(CROSS), [h(2, 1)]);
+    assert.equal((await board.marks())[v(3, 0)], SEG);
+    // The x that came is the one the ghost showed.
+    const [came] = await seen(`#l-x path.x[data-side="${h(2, 1)}"]`);
+    assert.equal(came.d, cross.d);
+    assert.equal(await ghosts(), 0);
+
+    // A segment that has to go: a ring round it, and the segment itself dotted.
+    await board.choose("fx-plain");
+    const sample = fixture(session, "fx-plain");
+    const stray = v(1, 1);
+    assert.equal(sample.solution[stray], false);
+    await board.drag(g.sideCells(stray));
+    const cycle = M.cycle(sample.puzzle.n, sample.puzzle.blocked, sample.solution);
+    await board.drag([...cycle, cycle[0]]);
+    await board.press("#hint");
+    assert.equal(await board.text("#message"), "Hint The highlighted line is not in the solution.Press Hint again to put it on the board.");
+    const [ring] = await seen("#l-ghost .hint-remove");
+    assert.equal(await ghosts(), 1);
+    assert.equal(ring.side, stray);
+    assert.equal(ring.fill, "none", "the ring hides the segment it marks");
+    const around = Math.min(ring.right - ring.left, ring.bottom - ring.top);
+    assert.ok(around >= width + 6, `the ring is ${around} px wide round a segment of ${width} px`);
+    alongSegment(ring, stray, around / 2, "the ring");
+    const dotted = await board.page.$$eval("#l-loop line.seg", (nodes) =>
+      nodes.filter((node) => node.getAttribute("stroke-dasharray")).map((node) => [Number(node.getAttribute("data-side")), node.getAttribute("class")]),
+    );
+    assert.deepEqual(dotted, [[stray, "seg going"]]);
+    await board.shot(`${device}-hint-remove`);
+    await board.press("#hint");
+    assert.equal((await board.marks())[stray], NONE);
+    assert.equal((await ghosts()) + (await board.count("#l-loop line.going")), 0);
+    assert.equal((await board.run()).complete, "solution");
+  });
+}
 
 check("feedback: hints alone lead to the solution, with and without a trace", async (session) => {
   const board = await session.open("demo.html", { sample: "demo-walls-6" });
@@ -216,7 +338,7 @@ check("feedback: hints alone lead to the solution, with and without a trace", as
   await board.press("#hint");
   const [first] = await hinted(board);
   assert.ok(plain.solution[first]);
-  assert.equal(await board.text("#message"), "ヒント 印のついた辺を線が通ります。もう一度「ヒント」を押すと盤面に反映します。");
+  assert.equal(await board.text("#message"), "ヒント 印のついたところに線が通ります。もう一度「ヒント」を押すと盤面に反映します。");
   await board.press("#hint");
   // The next one continues the path that was begun.
   await board.press("#hint");

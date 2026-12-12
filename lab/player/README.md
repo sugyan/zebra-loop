@@ -76,12 +76,16 @@ controls beside it.
 
 **Reset** clears the board and the clock and can be undone. **Check** marks in red
 the segments and × marks that contradict the stored solution and says how many
-there are; it says nothing about sides without a mark. **Hint** highlights the
-sides of the next step of the sample's `steps` trace that is not on the board yet,
-with its technique and note, and what the step looks at (its `focus`): cells are
-tinted, further sides traced, grid points ringed. Pressing it again puts the step
-on the board. Without a trace, or after its last step, a hint is one segment of
-the solution, and at the very end a segment that has to go. **Solution** asks first, then shows the loop,
+there are; it says nothing about sides without a mark. **Hint** shows the next
+step of the sample's `steps` trace that is not on the board yet, as a ghost of
+every mark the step will put there, drawn over what is on the board: a
+see-through orange segment between two cell centres for a line, an × on an
+orange disc for an ×. With it come the technique and the note of the step, and
+under the marks what the step looks at (its `focus`): cells are tinted, further
+sides traced, grid points ringed. Pressing Hint again puts the step on the
+board. Without a trace, or after its last step, a hint is one segment of the
+solution, and at the very end a segment that has to go: that one is drawn
+dotted, with a ring round it. **Solution** asks first, then shows the loop,
 stops the clock and marks the run as revealed.
 
 Under the buttons is the status line with the clock beside it. While there is
