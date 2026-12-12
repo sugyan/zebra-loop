@@ -159,6 +159,81 @@ for (const device of ["desktop", "phone"]) {
   });
 }
 
+for (const device of ["phone", "desktop"]) {
+  check(`render (${device}): the clockwise arrows of a one-way puzzle stand clear between frame and edge`, async (session) => {
+    const board = await session.open("demo.html", { device });
+    for (const id of ["demo-one-way-6", "demo-one-way-10", "demo-arrows-6", "demo-mixed-10"]) {
+      await board.choose(id);
+      const where = `${id} on ${device}`;
+      const { n, cell, left, top } = board.view;
+      const seen = await board.page.evaluate(() => {
+        const svg = document.getElementById("board");
+        const r = svg.getBoundingClientRect();
+        const box = (node) => {
+          const b = node.getBoundingClientRect();
+          return { left: b.left, top: b.top, right: b.right, bottom: b.bottom };
+        };
+        return {
+          svg: box(svg),
+          screen: window.innerWidth,
+          page: getComputedStyle(document.body).backgroundColor,
+          frame: parseFloat(getComputedStyle(svg.querySelector("#l-frame rect.frame")).strokeWidth),
+          labels: [...svg.querySelectorAll("#l-labels text.lc")].map(box),
+          arrows: [...svg.querySelectorAll("#l-frame path.cw")].map((node) => {
+            // "M tail L tip M wing L tip L wing", in the coordinates of the drawing.
+            const points = node.getAttribute("d").match(/-?[\d.]+ -?[\d.]+/g).map((pair) => pair.split(" ").map(Number));
+            const style = getComputedStyle(node);
+            return {
+              points: points.map(([x, y]) => [x + r.left, y + r.top]),
+              stroke: style.stroke,
+              width: parseFloat(style.strokeWidth),
+            };
+          }),
+        };
+      });
+      assert.equal(seen.arrows.length, 2 * n, where);
+      const size = n * cell;
+      const sides = { top: 0, right: 0, bottom: 0, left: 0 };
+      for (const arrow of seen.arrows) {
+        const [tail, tip, wingA, , wingB] = arrow.points;
+        const xs = arrow.points.map((point) => point[0]);
+        const ys = arrow.points.map((point) => point[1]);
+        const half = arrow.width / 2;
+        const box = { left: Math.min(...xs) - half, right: Math.max(...xs) + half, top: Math.min(...ys) - half, bottom: Math.max(...ys) + half };
+        // Which stretch of the frame it runs along, and which way that is clockwise.
+        const side = box.bottom <= top ? "top" : box.left >= left + size ? "right" : box.top >= top + size ? "bottom" : box.right <= left ? "left" : "";
+        assert.notEqual(side, "", `${where}: an arrow lies on the board`);
+        sides[side]++;
+        const [dx, dy] = { top: [1, 0], right: [0, 1], bottom: [-1, 0], left: [0, -1] }[side];
+        const length = (tip[0] - tail[0]) * dx + (tip[1] - tail[1]) * dy;
+        assert.ok(length >= 10, `${where}: an arrow of ${length} px at the ${side}`);
+        assert.ok(Math.abs((tip[0] - tail[0]) * dy - (tip[1] - tail[1]) * dx) < 0.01, `${where}: an arrow at the ${side} is not parallel to the frame`);
+        // An open head at the tip: both wings behind it, one on each side of the shaft.
+        const behind = (wing) => (tip[0] - wing[0]) * dx + (tip[1] - wing[1]) * dy;
+        const aside = (wing) => (wing[0] - tip[0]) * dy - (wing[1] - tip[1]) * dx;
+        assert.ok(behind(wingA) >= 2.5 && behind(wingB) >= 2.5, `${where}: the head of an arrow at the ${side} is ${behind(wingA)} px long`);
+        assert.ok(aside(wingA) * aside(wingB) < 0 && Math.abs(aside(wingA) - aside(wingB)) >= 5, `${where}: the head of an arrow at the ${side} is too narrow`);
+        assert.ok(arrow.width >= 1.5, `${where}: arrows drawn ${arrow.width} px thick`);
+        assert.ok(contrast(arrow.stroke, seen.page) >= 4.5, `${where}: arrows of ${arrow.stroke} on ${seen.page}`);
+        // A real margin on both sides: to the frame, and to the edge of the drawing.
+        const edge = seen.frame / 2;
+        const toFrame = { top: top - edge - box.bottom, right: box.left - (left + size + edge), bottom: box.top - (top + size + edge), left: left - edge - box.right }[side];
+        const toEdge = { top: box.top - seen.svg.top, right: seen.svg.right - box.right, bottom: seen.svg.bottom - box.bottom, left: box.left - seen.svg.left }[side];
+        assert.ok(toFrame >= 2.5, `${where}: an arrow at the ${side} is ${toFrame.toFixed(1)} px from the frame`);
+        assert.ok(toEdge >= 3.5, `${where}: an arrow at the ${side} is ${toEdge.toFixed(1)} px from the edge of the drawing`);
+        assert.ok(box.left >= 4 && box.right <= seen.screen - 4, `${where}: an arrow at the ${side} touches the edge of the screen`);
+        // It keeps off the line counts in the margin.
+        for (const label of seen.labels) {
+          const apart = box.right <= label.left || label.right <= box.left || box.bottom <= label.top || label.bottom <= box.top;
+          assert.ok(apart, `${where}: an arrow at the ${side} runs into a line count`);
+        }
+      }
+      assert.ok(Object.values(sides).every((count) => count >= Math.floor(n / 2)), `${where}: ${JSON.stringify(sides)}`);
+      await board.shot(`${device}-frame-arrows-${id}`);
+    }
+  });
+}
+
 /** [[x, y], [x, y], [x, y]] per tooth: the two base corners, then the tip. */
 function teeth(d) {
   return d
@@ -175,6 +250,19 @@ function teeth(d) {
 function luminance(rgb) {
   const [r, g, b] = rgb.match(/[\d.]+/g).map(Number);
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** The contrast ratio of two colours given as "rgb(r, g, b)". */
+function contrast(a, b) {
+  const relative = (rgb) => {
+    const [r, g, bl] = rgb.match(/[\d.]+/g).map((part) => {
+      const c = Number(part) / 255;
+      return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+  };
+  const [hi, lo] = [relative(a), relative(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
 }
 
 check("render: a ledge has its teeth on the downstream face and is lighter than a wall", async (session) => {

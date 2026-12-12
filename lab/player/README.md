@@ -107,8 +107,9 @@ On the board:
 - a **count** is a dashed bar over its sides with the number beside it;
 - a **lake** is a tinted group of cells with an inset outline; lakes differ in
   pattern as well as in colour;
-- small chevrons round the frame recall that the loop runs clockwise whenever
-  there is a one-way side or an arrow.
+- arrows round the frame show that the loop runs clockwise whenever there is a
+  one-way side or an arrow; such a board has a wider margin round its frame, and
+  the arrows stand in the middle of it, clear of the frame and of the edge.
 
 While drawing, a post, count, line count or lake that can no longer be satisfied
 turns red (too many segments, or too few sides left), and a satisfied post, count
