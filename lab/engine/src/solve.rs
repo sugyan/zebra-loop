@@ -1,6 +1,6 @@
 //! Exact solution search.
 
-use lab_core::{Loop, Puzzle, Rng64, SideId};
+use lab_core::{Clue, Loop, Puzzle, Rng64, SideId};
 
 use crate::propagate::propagate;
 use crate::rules::Rules;
@@ -43,13 +43,16 @@ pub const PATIENCE: u32 = 256;
 /// returns anything else. The order of the solutions is deterministic, and a
 /// smaller `limit` returns the first solutions of a larger one.
 ///
-/// Two kinds of board are settled before the search. Neither has a solution,
+/// Three kinds of puzzle are settled before the search. None has a solution,
 /// propagation does not see it, and the search would need time exponential in
-/// the size of the board to prove it. For such a board the result is empty and
-/// `nodes` is 0.
+/// the size of the board to prove it. For such a puzzle the result is empty
+/// and `nodes` is 0.
 ///
 /// - A loop alternates between the two checkerboard colours, so a board whose
 ///   open cells are not half of each colour has no solution.
+/// - A loop that crosses a grid line has to come back across it, so it crosses
+///   a whole grid line an even number of times: a puzzle with an odd
+///   [`Clue::LineCount`] has no solution.
 /// - A loop joins every open cell to every other one through the sides it
 ///   crosses. So a board has no solution if, once it has been propagated as
 ///   given, its open cells fall into groups with nothing but `Cross` sides
@@ -61,7 +64,7 @@ pub fn solve(puzzle: &Puzzle, limit: usize) -> Solutions {
     };
     if limit > 0 {
         let mut state = State::new(puzzle);
-        if colours_balance(&state) && !comes_apart(&mut state) {
+        if colours_balance(&state) && line_counts_are_even(puzzle) && !comes_apart(&mut state) {
             let mut hunt = Hunt {
                 limit,
                 found: &mut found,
@@ -84,6 +87,16 @@ fn colours_balance(state: &State) -> bool {
             .count()
     };
     open(true) == open(false)
+}
+
+/// True if no line count of `puzzle` is odd. The cells on one side of a grid
+/// line are left as often as they are entered, and every such step crosses the
+/// line, so a loop crosses a whole grid line an even number of times.
+fn line_counts_are_even(puzzle: &Puzzle) -> bool {
+    puzzle
+        .clues
+        .iter()
+        .all(|clue| !matches!(clue, Clue::LineCount { n, .. } if n % 2 == 1))
 }
 
 /// Propagates the state as given and tells whether its open cells then fall
@@ -237,10 +250,12 @@ fn unknown_sides_of(state: &State, cell: usize) -> impl Iterator<Item = SideId> 
 /// The result depends only on the puzzle and on the state of `rng`. It is a
 /// way to obtain varied solved boards from clue-free puzzles, not a uniform
 /// sampler. Like [`solve`] it gives up at once on a board without colour
-/// balance and on a board whose open cells fall into several groups.
+/// balance, on a puzzle with an odd line count and on a board whose open cells
+/// fall into several groups.
 pub fn solve_random(puzzle: &Puzzle, rng: &mut Rng64) -> Option<Loop> {
     let mut state = State::new(puzzle);
     if !colours_balance(&state)
+        || !line_counts_are_even(puzzle)
         || propagate(&mut state, Rules::ALL).is_err()
         || !cells_connect(&state)
     {
@@ -342,7 +357,7 @@ fn random_branch_side(state: &State, rng: &mut Rng64) -> Option<SideId> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use lab_core::{Clue, Grid};
+    use lab_core::Grid;
 
     #[test]
     fn luby_sequence() {
@@ -398,6 +413,55 @@ mod tests {
         assert!(found.nodes >= 1);
         let lp = solve_random(&even, &mut Rng64::new(1)).expect("the board has loops");
         assert!(lp.satisfies_all(&even));
+    }
+
+    #[test]
+    fn odd_line_counts_are_settled_without_a_search() {
+        // On the 6x6 board a search would take hundreds of nodes to find that
+        // no loop crosses the middle line three times; on the larger boards it
+        // would not get to the end.
+        for n in [6, 10, 16] {
+            for vertical in [true, false] {
+                for odd in [1, 3, 5] {
+                    let mut puzzle = Puzzle::new(n, vec![false; n * n]);
+                    puzzle.clues.push(Clue::LineCount {
+                        vertical,
+                        index: n / 2,
+                        n: odd,
+                    });
+                    let found = solve(&puzzle, usize::MAX);
+                    assert!(found.loops.is_empty());
+                    assert_eq!(found.nodes, 0);
+                    assert!(!is_unique(&puzzle));
+                    assert_eq!(solve_random(&puzzle, &mut Rng64::new(1)), None);
+                }
+            }
+        }
+        // An even count keeps its loops, next to any other clue.
+        let mut even = Puzzle::new(8, vec![false; 64]);
+        even.clues.push(Clue::LineCount {
+            vertical: true,
+            index: 4,
+            n: 4,
+        });
+        let found = solve(&even, 3);
+        assert_eq!(found.loops.len(), 3);
+        assert!(found.nodes >= 1);
+        let line = even.grid().line_sides(true, 4);
+        for lp in &found.loops {
+            assert!(lp.satisfies_all(&even));
+            assert_eq!(line.iter().filter(|&&side| lp.lines[side]).count(), 4);
+        }
+        let lp = solve_random(&even, &mut Rng64::new(1)).expect("the puzzle has loops");
+        assert!(lp.satisfies_all(&even));
+        // One odd count among even ones is enough.
+        even.clues.push(Clue::LineCount {
+            vertical: false,
+            index: 2,
+            n: 7,
+        });
+        assert_eq!(solve(&even, usize::MAX).nodes, 0);
+        assert_eq!(solve_random(&even, &mut Rng64::new(1)), None);
     }
 
     /// The open board of size `n` with a wall on every side of the horizontal
