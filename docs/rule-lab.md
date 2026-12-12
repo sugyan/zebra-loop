@@ -423,7 +423,7 @@ lab report rows-agnostic-*.jsonl rows-named-*.jsonl --out docs/rule-lab-tables.m
 # Thinning one clue set down the tiers (5.7)
 cargo run --release -p lab-variants --example measure -- 8 40
 
-# The sample page: seven puzzles per candidate, checked from scratch
+# The sample page: eight puzzles per candidate, checked from scratch
 lab samples --out samples.json
 lab verify samples.json
 node lab/player/build.mjs samples.json samples.html

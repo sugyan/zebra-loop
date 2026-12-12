@@ -95,7 +95,7 @@ pub struct Entry {
 }
 
 /// The samples of every variant.
-pub const PLAN: [Entry; 7] = [
+pub const PLAN: [Entry; 8] = [
     Entry {
         n: 6,
         holes: 0,
@@ -123,6 +123,13 @@ pub const PLAN: [Entry; 7] = [
         level: Level::Hard,
         tag: "8-hard",
         stream: 3,
+    },
+    Entry {
+        n: 10,
+        holes: 0,
+        level: Level::Medium,
+        tag: "10-medium",
+        stream: 7,
     },
     Entry {
         n: 10,
