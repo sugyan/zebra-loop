@@ -52,7 +52,7 @@ cargo test -p lab-rate -- --ignored    # larger samples, a few minutes
 ## Measurements
 
 ```text
-cargo run --release -p lab-rate --example measure [puzzles] [seed]
+cargo run --release -p lab-rate --example techniques [puzzles] [seed]
 ```
 
 For each clue family and for 8x8 and 10x10 boards the example thins puzzles

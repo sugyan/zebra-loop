@@ -1,7 +1,7 @@
 //! Timings and technique statistics on thinned puzzles of every clue family.
 //!
 //! ```text
-//! cargo run --release -p lab-rate --example measure [puzzles per family and size] [seed]
+//! cargo run --release -p lab-rate --example techniques [puzzles per family and size] [seed]
 //! ```
 //!
 //! For each family (walls; posts, one-way sides, line counts or lakes, each
