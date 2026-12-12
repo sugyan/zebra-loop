@@ -25,11 +25,10 @@ usage:
   lab verify FILE [--limit N]
       Checks a sample file from scratch: ids, solutions, uniqueness (by
       search, and by listing every loop of boards with at most N loops),
-      tiers, steps and texts. The exit status is 1 if anything is wrong.
-      Only a file of the version that lab samples writes is checked.
-
-  A value may follow its option after a space or an equals sign. Everything
-  after a lone -- is taken as a file name.
+      tiers, steps and texts. The exit status is 1 if anything is wrong,
+      also where a sample cannot be read: it is named, and the others are
+      still checked. Only a file of the version that lab samples writes is
+      checked.
 
   lab study [--seed N] [--sizes LIST] [--holes LIST] [--boards N]
             [--variants LIST] [--scale NAME] [--tiers LIST] [--attempts N]
@@ -41,9 +40,17 @@ usage:
       medium, hard, expert, minimal, which are what-ifs by depth; named has
       basic, local, regions, what-if-1, what-if-2, which are the rungs of
       the ladder of named techniques. Without --tiers every tier is made.
+      The exit status is 1 if a board could not be drawn, which happens
+      with many blocked cells: that board has no line.
 
   lab report FILE... [--out FILE]
       Turns the lines of one or more runs of lab study into Markdown tables.
+      The runs must not share a board: the lines of two seeds do not mix.
+
+  A value may follow its option after a space or an equals sign. Everything
+  after a lone -- is taken as a file name. The exit status is 2 if a command
+  cannot do its work: for a wrong command line, for a file that cannot be
+  read or written and for a file that is not what the command takes.
 ";
 
 /// Why a command did not run to its end. Both end with status 2.
@@ -298,17 +305,23 @@ fn cmd_verify(args: &[String]) -> Result<ExitCode, Failure> {
     })
 }
 
+/// A comma-separated list of different numbers.
 fn numbers(args: &Args, name: &str, default: &[usize]) -> Result<Vec<usize>, String> {
     let Some(list) = args.get(name) else {
         return Ok(default.to_vec());
     };
-    list.split(',')
-        .map(|part| {
-            part.trim()
-                .parse()
-                .map_err(|_| format!("--{name}: {part:?} is not a number"))
-        })
-        .collect()
+    let mut numbers = Vec::new();
+    for part in list.split(',') {
+        let number: usize = part
+            .trim()
+            .parse()
+            .map_err(|_| format!("--{name}: {part:?} is not a number"))?;
+        if numbers.contains(&number) {
+            return Err(format!("--{name}: {number} is listed twice"));
+        }
+        numbers.push(number);
+    }
+    Ok(numbers)
 }
 
 fn cmd_study(args: &[String]) -> Result<ExitCode, Failure> {
@@ -329,11 +342,13 @@ fn cmd_study(args: &[String]) -> Result<ExitCode, Failure> {
         .iter()
         .flat_map(|&n| holes.iter().map(move |&k| (n, k)))
         .collect();
-    if let Some((n, k)) = study::impossible_cells(&cells).first() {
-        return Err(format!(
-            "there is no {n}×{n} board with {k} blocked cells (the open cells must be even in number)"
-        )
-        .into());
+    for &(n, k) in &cells {
+        if let Some(why) = study::no_board(n, k) {
+            let cells = if k == 1 { "cell" } else { "cells" };
+            return Err(
+                format!("there is no {n}×{n} board with {k} blocked {cells}: {why}").into(),
+            );
+        }
     }
     let cores = std::thread::available_parallelism().map_or(1, usize::from);
     let plan = study::Plan {
@@ -366,7 +381,15 @@ fn cmd_study(args: &[String]) -> Result<ExitCode, Failure> {
     if let Some(path) = args.get("out") {
         eprintln!("lab study: wrote {} puzzles to {path}", rows.len());
     }
-    Ok(ExitCode::SUCCESS)
+    let undrawn = study::undrawn(&plan, &rows);
+    for ((n, k), index) in &undrawn {
+        eprintln!("lab study: found no {n}×{n} board with {k} blocked cells for board {index}");
+    }
+    Ok(if undrawn.is_empty() {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::from(1)
+    })
 }
 
 fn cmd_report(args: &[String]) -> Result<ExitCode, Failure> {
@@ -380,6 +403,7 @@ fn cmd_report(args: &[String]) -> Result<ExitCode, Failure> {
             .map_err(|why| Failure::Trouble(format!("{path}: {why}")))?;
         rows.extend(parsed);
     }
+    report::distinct(&rows).map_err(Failure::Trouble)?;
     deliver(&args, &report::report(&rows))?;
     Ok(ExitCode::SUCCESS)
 }
@@ -488,5 +512,23 @@ mod tests {
         assert_eq!(scale_of(None), Ok(Scale::Agnostic));
         assert_eq!(scale_of(Some("named")), Ok(Scale::Named));
         assert!(scale_of(Some("depth")).is_err());
+    }
+
+    #[test]
+    fn lists_of_numbers() {
+        let words = ["--sizes", "6, 8", "--holes=2,2", "--boards", "3,x"];
+        let words: Vec<String> = words.iter().map(|w| w.to_string()).collect();
+        let args = Args::parse(&words, &["sizes", "holes", "boards", "seed"]).expect("fine");
+        assert_eq!(numbers(&args, "sizes", &[4]), Ok(vec![6, 8]));
+        assert_eq!(numbers(&args, "seed", &[4, 5]), Ok(vec![4, 5]));
+        // A number given twice would make every row of its boards twice.
+        assert_eq!(
+            numbers(&args, "holes", &[0]),
+            Err("--holes: 2 is listed twice".into())
+        );
+        assert_eq!(
+            numbers(&args, "boards", &[0]),
+            Err("--boards: \"x\" is not a number".into())
+        );
     }
 }

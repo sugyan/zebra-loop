@@ -212,7 +212,7 @@ The page reads version 2, shown here, and version 1 (below). Ids follow
   ],
   "samples": [
     {
-      "id": "posts-8-medium-01",
+      "id": "posts-8-medium",
       "variant": "posts",
       "label": { "en": "8×8 Medium", "ja": "8×8 ふつう" },   // shown in the puzzle selector
       "puzzle": {                          // serde form of lab_core::Puzzle
@@ -243,6 +243,15 @@ The page reads version 2, shown here, and version 1 (below). Ids follow
   ]
 }
 ```
+
+The example shows what the page reads, with every kind of clue in one puzzle.
+`lab samples` writes a narrower file, and `lab verify` holds a file to it: the id
+of a sample is its variant, a hyphen and a tag, as in `posts-8-medium`; a puzzle
+has walls and the clues of its variant (`post` for `posts`, `one-way` and `arrow`
+for `oneway`, `line-count` for `fords`, `lake` for `lakes`) and never a `count`
+clue; a sample always has its steps, and a step its `id` and its `focus`, and its
+`technique` and `note` in both languages; `meta` has the four entries `tier`,
+`clues`, `techniques` and `board` and no other.
 
 The conditions of a rule (`when`), which the page works out from the puzzle:
 

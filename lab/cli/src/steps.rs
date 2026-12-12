@@ -162,10 +162,24 @@ pub fn techniques_used(trace: &Trace) -> String {
 mod tests {
     use super::*;
     use crate::study::Scale;
-    use lab_core::{Rng64, sub_seed};
+    use lab_core::{Loop, Rng64, sub_seed};
     use lab_engine::State;
     use lab_frontier::sample_board;
-    use lab_variants::{Options, VariantId, thin_to};
+    use lab_rate::{Cap, LADDER, all_steps, next_step};
+    use lab_variants::{Options, Thinned, VariantId, thin_to};
+
+    /// A puzzle of the variant in place `i` that aims at the rung `target`
+    /// of the ladder, with its solution.
+    fn puzzle_of(i: usize, variant: VariantId, target: usize) -> (Loop, Thinned) {
+        // The what-if rungs are rare on the smallest boards.
+        let n = if target < 3 { 6 } else { 8 };
+        let seed = sub_seed(42, (i * 10 + target) as u64);
+        let lp = sample_board(n, 0, &mut Rng64::new(seed)).expect("a board");
+        let mut caps = Scale::Named.caps(variant);
+        let options = Options::default();
+        let made = thin_to(variant, &lp, &options, &mut caps, target, seed, 4);
+        (lp, made)
+    }
 
     #[test]
     fn steps_decide_every_side_as_in_the_solution() {
@@ -173,20 +187,7 @@ mod tests {
         let mut focused = 0;
         for (i, variant) in VariantId::ALL.into_iter().enumerate() {
             for target in 0..5usize {
-                // The what-if rungs are rare on the smallest boards.
-                let n = if target < 3 { 6 } else { 8 };
-                let seed = sub_seed(42, (i * 10 + target) as u64);
-                let lp = sample_board(n, 0, &mut Rng64::new(seed)).expect("a board");
-                let mut caps = Scale::Named.caps(variant);
-                let made = thin_to(
-                    variant,
-                    &lp,
-                    &Options::default(),
-                    &mut caps,
-                    target,
-                    seed,
-                    4,
-                );
+                let (lp, made) = puzzle_of(i, variant, target);
                 let (steps, trace) = steps(&made.puzzle);
                 assert!(trace.solved, "{variant} {target}");
                 assert_eq!(steps.len(), trace.steps.len());
@@ -301,5 +302,96 @@ mod tests {
         );
         assert!(line.ja.contains("×だと仮定") && line.ja.contains("3回"));
         assert!(what_if_note(Mark::Line, 1).en.contains("after one round"));
+    }
+
+    #[test]
+    fn every_step_is_the_cheapest_one_there_is_where_it_stands() {
+        // The steps are played again on marks kept here: what a step says is
+        // looked up from the clues and the marks of the steps before it.
+        let basic = lab_rate::EASY.cap;
+        let mut lake_notes = 0;
+        for (i, variant) in VariantId::ALL.into_iter().enumerate() {
+            for target in 0..5usize {
+                let (_, made) = puzzle_of(i, variant, target);
+                let puzzle = &made.puzzle;
+                let (steps, trace) = steps(puzzle);
+                let givens = State::new(puzzle);
+                let sides = puzzle.grid().n_sides();
+                let mut marks: Vec<Mark> = (0..sides).map(|side| givens.mark(side)).collect();
+                for (number, step) in steps.iter().enumerate() {
+                    let here = format!("{variant} {target}, step {number} ({})", step.id);
+                    // No technique below it on the ladder has a step here.
+                    let place = LADDER
+                        .iter()
+                        .position(|entry| entry.id == step.id)
+                        .expect("a technique of the ladder");
+                    for entry in &LADDER[..place] {
+                        let cheaper = all_steps(puzzle, &marks, entry.technique).expect("no clash");
+                        assert!(cheaper.is_empty(), "{here}: {} comes first", entry.id);
+                    }
+                    // It is the step a solver gets here that knows nothing
+                    // of the steps before but their marks.
+                    let next = next_step(puzzle, &marks, Cap::FULL)
+                        .expect("no clash")
+                        .expect("a step");
+                    assert_eq!(next.technique.id(), step.id, "{here}");
+                    let proved: Vec<(SideId, &str)> = next
+                        .marks
+                        .iter()
+                        .map(|deduction| {
+                            let line = deduction.mark == Mark::Line;
+                            (deduction.side, if line { "line" } else { "cross" })
+                        })
+                        .collect();
+                    assert_eq!(step.marks, proved, "{here}");
+                    assert_eq!(step.focus.cells, next.focus.cells, "{here}");
+                    assert_eq!(step.focus.points, next.focus.points, "{here}");
+                    assert_eq!(step.focus.sides, next.focus.sides, "{here}");
+                    // The note is the explanation of the technique on the
+                    // ladder, but for what-ifs and for the two counts of a
+                    // lake, which have a sentence of their own.
+                    let lake = matches!(
+                        next.kind,
+                        Some(SubKind::LakeOutline | SubKind::LakeInterior)
+                    );
+                    let explanation: Text = LADDER[place].explanation.into();
+                    if lake {
+                        lake_notes += 1;
+                        assert_eq!(step.id, "count", "{here}");
+                        assert_ne!(step.note, explanation, "{here}");
+                    } else if next.depth.is_none() {
+                        assert_eq!(step.note, explanation, "{here}");
+                    }
+                    for &(side, mark) in &step.marks {
+                        assert_eq!(marks[side], Mark::Unknown, "{here}");
+                        marks[side] = if mark == "line" {
+                            Mark::Line
+                        } else {
+                            Mark::Cross
+                        };
+                    }
+                }
+                // Nothing is left to do.
+                assert_eq!(next_step(puzzle, &marks, Cap::FULL), Ok(None));
+                assert!(marks.iter().all(|&mark| mark != Mark::Unknown));
+
+                // The small print counts the steps above the basic rung by
+                // technique, in the order of the ladder.
+                let counted: Vec<String> = LADDER
+                    .iter()
+                    .filter(|entry| !basic.contains(entry.technique))
+                    .map(|entry| (entry.id, steps.iter().filter(|s| s.id == entry.id).count()))
+                    .filter(|&(_, count)| count > 0)
+                    .map(|(id, count)| format!("{id} {count}"))
+                    .collect();
+                let used = techniques_used(&trace);
+                if counted.is_empty() {
+                    assert_eq!(used, "basic", "{variant} {target}");
+                } else {
+                    assert_eq!(used, counted.join(", "), "{variant} {target}");
+                }
+            }
+        }
+        assert!(lake_notes > 0, "no step counts on a lake");
     }
 }

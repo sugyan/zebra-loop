@@ -14,7 +14,7 @@ The variants differ in the clues they add on top of walls and blocked cells.
 | `lab-engine` | Side-state engine with propagation, a generic solution search, and technique-agnostic difficulty tiers. |
 | `lab-variants` | Per-variant clue derivation and clue removal. |
 | `lab-rate` | Named solving techniques and step traces. |
-| `lab-cli` | The `lab` binary: studies and sample export. |
+| `lab-cli` | The `lab` binary: the measurement study and the tables made of it (`study`, `report`), the puzzles of the sample page (`samples`) and their check from scratch (`verify`). |
 | `player/` | A single-file page for trying sample puzzles by hand. |
 
 ## Conventions

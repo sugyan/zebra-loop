@@ -126,7 +126,7 @@ fn main() {
             let worst = rows.iter().map(|r| r.1).fold(0.0, f64::max);
             let mut times: Vec<f64> = rows.iter().map(|r| r.1).collect();
             println!(
-                "{:<26} {:<8} {:>24} {:>6} {:>6} {:>6} {:>5} {:>5} {:>5} {:>5} {:>6} {:>6.2} {:>5.1}({:.0})",
+                "{:<26} {:<8} {:>24} {:>6} {:>6} {:>6} {:>5} {:>5} {:>5} {:>5} {:>6} {:>6.0} {:>5.1}({:.0})",
                 if t == 0 { name.as_str() } else { "" },
                 tier.id(),
                 format!(
@@ -141,7 +141,7 @@ fn main() {
                 med(&|c| c.arrows),
                 med(&|c| c.line_counts),
                 format!("{}/{}", med(&|c| c.lakes), med(&|c| c.lake_cells)),
-                median(&mut shares),
+                100.0 * median(&mut shares),
                 median(&mut times),
                 worst,
             );

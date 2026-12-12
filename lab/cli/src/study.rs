@@ -11,6 +11,7 @@
 //! The tiers come from one of two [scales](Scale): what-ifs by depth, or the
 //! rungs of the ladder of named techniques.
 
+use std::collections::HashSet;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -426,14 +427,29 @@ pub fn run(plan: &Plan, configs: &[Config], progress: &(dyn Fn(usize, usize) + S
     results.into_iter().flatten().collect()
 }
 
-/// The sizes and numbers of blocked cells of `cells` for which there is no
-/// board at all: an odd number of open cells cannot carry a loop.
-pub fn impossible_cells(cells: &[(usize, usize)]) -> Vec<(usize, usize)> {
-    cells
+/// The boards of the plan that have no row: the sampler found no board for
+/// their seed. It gives up on a board when too few of the sets of blocked
+/// cells it draws leave room for a loop, as with many blocked cells.
+pub fn undrawn(plan: &Plan, rows: &[Row]) -> Vec<((usize, usize), u64)> {
+    let drawn: HashSet<(usize, usize, u64)> =
+        rows.iter().map(|r| (r.n, r.holes, r.board)).collect();
+    plan.cells
         .iter()
-        .copied()
-        .filter(|&(n, holes)| board(board_seed(0, STUDY_SERIES, n, holes, 0), n, holes).is_none())
+        .flat_map(|&cell| (0..plan.boards).map(move |index| (cell, index)))
+        .filter(|&((n, holes), index)| !drawn.contains(&(n, holes, index)))
         .collect()
+}
+
+/// Why no `n`×`n` board has `holes` blocked cells, if none has, whatever the
+/// seed: these are the numbers the sampler refuses without drawing.
+pub fn no_board(n: usize, holes: usize) -> Option<&'static str> {
+    if holes + 4 > n * n {
+        Some("a loop takes at least four open cells")
+    } else if holes % 2 != n % 2 {
+        Some("the open cells must be even in number")
+    } else {
+        None
+    }
 }
 
 #[cfg(test)]
@@ -674,15 +690,62 @@ mod tests {
     }
 
     #[test]
-    fn cells_without_a_board_are_named() {
-        assert_eq!(
-            impossible_cells(&[(6, 0), (6, 1), (7, 0), (7, 1)]),
-            [(6, 1), (7, 0)]
-        );
+    fn sizes_without_a_board_are_refused_with_a_reason() {
+        let odd = Some("the open cells must be even in number");
+        let few = Some("a loop takes at least four open cells");
+        assert_eq!(no_board(6, 0), None);
+        assert_eq!(no_board(6, 1), odd);
+        assert_eq!(no_board(7, 0), odd);
+        assert_eq!(no_board(7, 1), None);
+        assert_eq!(no_board(6, 32), None);
+        assert_eq!(no_board(6, 33), few);
+        assert_eq!(no_board(6, 34), few);
+        assert_eq!(no_board(6, 99), few);
+        assert_eq!(no_board(2, 0), None);
+        // The sampler draws no board for the numbers that are refused, and
+        // one for every other number of blocked cells of a small board.
+        for n in 2..=5 {
+            for holes in 0..=n * n + 1 {
+                let drawn = board(board_seed(3, STUDY_SERIES, n, holes, 0), n, holes);
+                assert_eq!(drawn.is_none(), no_board(n, holes).is_some(), "{n} {holes}");
+            }
+        }
+
         let lonely = Plan {
             cells: vec![(6, 1)],
             ..plan(1)
         };
-        assert!(run(&lonely, &everything(Scale::Agnostic), &|_, _| {}).is_empty());
+        let rows = run(&lonely, &everything(Scale::Agnostic), &|_, _| {});
+        assert!(rows.is_empty());
+        assert_eq!(
+            undrawn(&lonely, &rows),
+            [((6, 1), 0), ((6, 1), 1), ((6, 1), 2)]
+        );
+    }
+
+    #[test]
+    fn a_board_that_the_sampler_does_not_find_has_no_row_and_is_named() {
+        // Among the sets of twenty blocked cells on a 6×6 board, those that
+        // leave room for a loop are rare: the sampler gives up on some seeds.
+        let dense = Plan {
+            seed: 1,
+            cells: vec![(6, 0), (6, 20)],
+            boards: 5,
+            attempts: 1,
+            threads: 2,
+        };
+        let walls = configs(Scale::Named, &[VariantId::Walls], &[0]);
+        let rows = run(&dense, &walls, &|_, _| {});
+        let missing = undrawn(&dense, &rows);
+        assert!(!missing.is_empty() && missing.len() < 5, "{missing:?}");
+        assert!(missing.iter().all(|&(cell, _)| cell == (6, 20)));
+        assert_eq!(rows.len() + missing.len(), 10);
+        for ((n, holes), index) in missing {
+            assert!(
+                rows.iter()
+                    .all(|r| (r.n, r.holes, r.board) != (n, holes, index))
+            );
+        }
+        assert_eq!(undrawn(&plan(1), &run(&plan(1), &walls, &|_, _| {})), []);
     }
 }

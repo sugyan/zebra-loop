@@ -98,6 +98,23 @@ mod tests {
     }
 
     #[test]
+    fn thinning_has_a_seed_for_every_board_variant_and_tier() {
+        let seed = board_seed(1, STUDY_SERIES, 8, 0, 0);
+        // Never the seed of the board itself, which drew the solution.
+        let mut seen = vec![seed];
+        for variant in VariantId::ALL {
+            for tier in 0..5 {
+                let thinning = thin_seed(seed, variant, tier);
+                assert_eq!(thinning, thin_seed(seed, variant, tier));
+                assert!(!seen.contains(&thinning), "{variant} {tier}");
+                seen.push(thinning);
+            }
+        }
+        let next = board_seed(1, STUDY_SERIES, 8, 0, 1);
+        assert!(!seen.contains(&thin_seed(next, VariantId::Walls, 0)));
+    }
+
+    #[test]
     fn boards_are_reproducible() {
         let seed = board_seed(7, 0, 8, 2, 3);
         let a = board(seed, 8, 2).expect("a board");
