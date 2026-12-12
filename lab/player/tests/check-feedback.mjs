@@ -557,23 +557,29 @@ check("preferences: toggles, language and the folded rules are remembered", asyn
     autoX: await pressed(board, "#t-autox"),
     flow: await pressed(board, "#t-flow"),
     points: await pressed(board, "#t-points"),
-    rules: await page.$eval("#rules", (node) => node.open),
+    rules: (await page.getAttribute("#rules-toggle", "aria-expanded")) === "true",
     lang: await page.getAttribute("html", "lang"),
   });
   assert.deepEqual(await read(), { autoX: true, flow: true, points: false, rules: true, lang: "ja" });
 
   const top = (await page.locator("#board").boundingBox()).y;
-  for (const selector of ["#t-autox", "#t-flow", "#t-points", "#rules-title", '#lang button[data-lang="en"]']) await board.press(selector);
+  for (const selector of ["#t-autox", "#t-flow", "#t-points", "#rules-toggle", '#lang button[data-lang="en"]']) await board.press(selector);
   const changed = { autoX: false, flow: false, points: true, rules: false, lang: "en" };
   assert.deepEqual(await read(), changed);
   assert.ok((await page.locator("#board").boundingBox()).y < top, "folding the rules did not move the board up");
-  await page.waitForFunction(() => JSON.parse(localStorage.getItem("loop-player:prefs")).rules === false);
-  assert.deepEqual(JSON.parse(await page.evaluate(() => localStorage.getItem("loop-player:prefs"))), changed);
+  // The rules are folded away for the variant on screen.
+  assert.deepEqual(JSON.parse(await page.evaluate(() => localStorage.getItem("loop-player:prefs"))), {
+    autoX: false,
+    flow: false,
+    points: true,
+    folded: "demo-one-way",
+    lang: "en",
+  });
 
   await page.reload();
   assert.deepEqual(await read(), changed);
-  // Another puzzle in the same browser starts with the same choices.
-  await board.choose("demo-arrows-10");
+  // Another puzzle of the variant starts with the same choices.
+  await board.choose("demo-one-way-10");
   assert.deepEqual(await read(), changed);
 });
 

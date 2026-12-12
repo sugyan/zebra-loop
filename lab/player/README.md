@@ -47,17 +47,25 @@ the browser (`navigator.language`) starts with `ja`, and in English otherwise.
 `JA`/`EN` switches the language; a language chosen there is remembered and wins
 over the browser from then on.
 
+The header holds the variant selector and the language switch, then the puzzle
+selector and the **Rules** button. On a narrow screen these are two rows, so that
+no name is cut; with room to spare they are one. The first selector chooses the
+variant and brings its first puzzle; the second lists the puzzles of that variant
+only, by their label in the language of the page.
+
 A rule sentence can carry a condition and then shows only for a puzzle that meets
 it, so the rules never speak of walls, black cells or arrows on a board that has
 none. The tips of the variant stand under the rules in a lighter colour, each
-behind 「コツ：」 or "Tip:", and fold away with them. The first selector chooses
-the variant and brings its first puzzle; the second lists the puzzles of that
-variant only, by their label in the language of the page.
+behind 「コツ：」 or "Tip:". The **Rules** button folds rules and tips away and
+brings them back. Folded away, they stay so for the other puzzles of the variant
+and across a reload; they show again whenever the variant changes.
 
 On a phone the board takes the full width of the screen. In a wider window it is
 at most about 640 px wide with cells of at most 80 px, so a 6×6 board is 480 px
 wide and a 10×10 board about 600 px. In a window of 700 px and more the board
-also shrinks, down to 40 px per cell, to keep the whole page in view.
+also shrinks, down to 40 px per cell, to keep the whole page in view. From 980 px
+on the rules stand across the top, with the board below them on the left and the
+controls beside it.
 
 | Input | Effect |
 |---|---|
@@ -115,9 +123,9 @@ the board and never look at the solution:
 - **Points** (off): shows those labels, a filled dot for inside and a ring for
   outside. Points on the frame are always outside and stay unmarked.
 
-A language chosen with the switch, the assists and whether the rules are folded
-away are remembered in `localStorage` (key `loop-player:prefs`) where the browser
-allows it.
+A language chosen with the switch, the assists and the variant whose rules are
+folded away are remembered in `localStorage` (key `loop-player:prefs`) where the
+browser allows it.
 
 ## Checks
 

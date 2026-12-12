@@ -2,6 +2,9 @@
 // board sizes, on a desktop screen and on a phone, and the page around it.
 
 import assert from "node:assert/strict";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { buildPage } from "../build.mjs";
 import { check } from "./harness.mjs";
 import * as M from "./model.mjs";
 
@@ -382,6 +385,92 @@ check("render: neighbouring lakes get different tints, each with an inset outlin
   }
 });
 
+check("layout: the header wraps on a phone and cuts no name", async (session) => {
+  const { env } = session;
+  const plain = env.fixtures.samples.find((sample) => sample.id === "fx-plain");
+  const rule = [{ en: "A rule.", ja: "ルール。" }];
+  // The longest names and labels that `lab samples` writes.
+  const doc = {
+    version: 2,
+    variants: [
+      { id: "walls", name: { en: "Walls only (base rule)", ja: "壁のみ（基本ルール）" }, rules: rule },
+      { id: "fords", name: { en: "Line counts", ja: "格子線の通過回数" }, rules: rule },
+    ],
+    samples: [
+      { ...plain, id: "blocks", variant: "walls", label: { en: "8×8 Medium, 2 black cells", ja: "8×8 ふつう・黒マス2個" } },
+      { ...plain, id: "tutorial", variant: "walls", label: { en: "6×6 Tutorial", ja: "6×6 チュートリアル" } },
+      { ...plain, id: "large", variant: "fords", label: { en: "10×10 Medium", ja: "10×10 むずかしい" } },
+    ],
+  };
+  writeFileSync(join(env.outDir, "names.html"), buildPage(env.template, doc));
+
+  /** Per selector of the header: its width, and the width its text needs. */
+  const selects = (page) =>
+    page.evaluate(() =>
+      [...document.querySelectorAll(".bar select")].map((select) => {
+        const clone = select.cloneNode(false);
+        clone.removeAttribute("id");
+        clone.append(select.selectedOptions[0].cloneNode(true));
+        clone.style.cssText = "position: absolute; visibility: hidden; width: auto; min-width: 0; max-width: none;";
+        select.parentNode.append(clone);
+        const needed = clone.getBoundingClientRect().width;
+        clone.remove();
+        return { id: select.id, text: select.selectedOptions[0].textContent, width: select.getBoundingClientRect().width, needed };
+      }),
+    );
+  const controls = (page) =>
+    page.$$eval(".bar select, .bar button", (nodes) =>
+      nodes.map((node) => {
+        const r = node.getBoundingClientRect();
+        return { id: node.id || node.dataset.lang, left: r.left, right: r.right, top: r.top, bottom: r.bottom, cut: node.scrollWidth > node.clientWidth };
+      }),
+    );
+
+  for (const [device, width] of [
+    ["phone", 390],
+    ["narrow", 375],
+  ]) {
+    for (const lang of ["ja", "en"]) {
+      const board = await session.open("names.html", { device, lang });
+      const page = board.page;
+      for (const sample of doc.samples) {
+        await board.choose(sample.id);
+        const where = `${sample.id} in ${lang} at ${width} px`;
+        const seen = await selects(page);
+        assert.deepEqual(
+          seen.map((select) => select.text),
+          [doc.variants.find((variant) => variant.id === sample.variant).name[lang], sample.label[lang]],
+          where,
+        );
+        for (const select of seen) {
+          assert.ok(select.width >= select.needed - 0.5, `${where}: "${select.text}" needs ${select.needed} px and has ${select.width}`);
+        }
+        const boxes = await controls(page);
+        assert.deepEqual(boxes.map((box) => box.id), ["variant", "ja", "en", "puzzle", "rules-toggle"]);
+        for (const box of boxes) {
+          assert.ok(box.left >= 0 && box.right <= width, `${where}: ${box.id} leaves the screen`);
+          assert.ok(!box.cut, `${where}: the text of ${box.id} is cut`);
+        }
+        // Two rows: the variant with the language, the puzzle with the rules button.
+        const row = (id) => boxes.find((box) => box.id === id);
+        assert.ok(row("puzzle").top >= row("variant").bottom, `${where}: the selectors share a row`);
+        assert.ok(row("ja").top < row("variant").bottom && row("rules-toggle").top < row("puzzle").bottom, `${where}: more than two rows`);
+        assert.ok(row("rules-toggle").bottom <= 104, `${where}: the header ends at ${row("rules-toggle").bottom} px`);
+        assert.ok((await page.evaluate(() => document.documentElement.scrollWidth)) <= width, `${where}: the page scrolls sideways`);
+      }
+      if (lang === "ja") await board.shot(`header-${device}`);
+      await session.close();
+    }
+  }
+
+  // With room to spare the header is one row, and still cuts nothing.
+  const wide = await session.open("names.html", { sample: "blocks" });
+  const boxes = await controls(wide.page);
+  assert.ok(Math.max(...boxes.map((box) => box.top)) < Math.min(...boxes.map((box) => box.bottom)), "the header of a desktop window has more than one row");
+  for (const select of await selects(wide.page)) assert.ok(select.width >= select.needed - 0.5, `desktop: "${select.text}" is cut`);
+  await wide.shot("header-desktop");
+});
+
 check("layout: a 375 px wide phone screen", async (session) => {
   const board = await session.open("demo.html", { device: "narrow" });
   for (const id of ["demo-mixed-10", "demo-line-counts-10", "demo-posts-10", "demo-mixed-6"]) {
@@ -394,7 +483,7 @@ check("layout: a 375 px wide phone screen", async (session) => {
     assert.ok(seen.svg.width >= 375 - n, `${id}: the board is only ${seen.svg.width} px wide`);
     assert.ok(board.view.cell >= (n === 10 ? 30 : 50), `${id}: cells of ${board.view.cell} px`);
     const controls = await board.page.$$eval(
-      "#actions button, #toggles button:not([hidden]), .bar select, #lang button",
+      "#actions button, #toggles button:not([hidden]), .bar select, #lang button, #rules-toggle",
       (nodes) => nodes.map((node) => ({ id: node.id || node.dataset.lang, ...node.getBoundingClientRect().toJSON() })),
     );
     for (const control of controls) {

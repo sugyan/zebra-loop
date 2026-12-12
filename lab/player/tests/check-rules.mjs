@@ -120,11 +120,120 @@ check("rules: tips stand under the rules, behind a lead word and in a lighter co
     // Tips fold away with the rules.
     await board.choose("fx-counting");
     assert.ok(await page.locator("#tip-list p").first().isVisible());
-    await board.press("#rules-title");
+    await board.press("#rules-toggle");
     assert.equal(await page.locator("#tip-list p").first().isVisible(), false);
     assert.equal(await page.locator("#rule-list li").first().isVisible(), false);
     await session.close();
   }
+});
+
+for (const device of ["phone", "desktop"]) {
+  check(`rules (${device}): a button of at least 40 px folds the rules away and says whether they show`, async (session) => {
+    const board = await session.open("fixtures.html", { device, sample: "fx-counting" });
+    const page = board.page;
+    const button = page.locator("#rules-toggle");
+    const expanded = () => button.getAttribute("aria-expanded");
+    const boardTop = async () => (await page.locator("#board").boundingBox()).y;
+
+    // A real button with a name, big enough for a finger, that points at the panel.
+    assert.equal(await button.evaluate((node) => node.tagName), "BUTTON");
+    assert.equal((await button.textContent()).trim(), "ルール");
+    assert.equal(await button.getAttribute("aria-controls"), "rules");
+    assert.equal(await page.locator("#rules").count(), 1);
+    const box = await button.boundingBox();
+    assert.ok(box.height >= 40 && box.width >= 40, `the button is ${box.width} x ${box.height} px`);
+    assert.ok(box.x >= 0 && box.x + box.width <= page.viewportSize().width, "the button leaves the screen");
+    const look = await button.evaluate((node) => {
+      const css = getComputedStyle(node);
+      return { border: parseFloat(css.borderTopWidth), font: parseFloat(css.fontSize), background: css.backgroundColor };
+    });
+    assert.ok(look.border >= 1 && look.font >= 13, `border ${look.border} px, text ${look.font} px`);
+
+    // Open at first; a press folds the panel away and gives its room to the board.
+    assert.equal(await expanded(), "true");
+    assert.ok(await page.locator("#rule-list li").first().isVisible());
+    const top = await boardTop();
+    await board.shot(`rules-open-${device}`);
+    await board.press("#rules-toggle");
+    assert.equal(await expanded(), "false");
+    assert.ok(await page.locator("#rules").isHidden());
+    assert.ok(await button.isVisible(), "the button went away with the panel");
+    assert.ok((await boardTop()) < top, "folding the rules did not move the board up");
+    assert.notEqual(await button.evaluate((node) => getComputedStyle(node).backgroundColor), look.background, "the button looks the same folded and open");
+    await board.shot(`rules-folded-${device}`);
+
+    // The keyboard works it as well, and the board still takes input where it is now.
+    await button.focus();
+    await page.keyboard.press("Enter");
+    assert.equal(await expanded(), "true");
+    assert.ok(await page.locator("#rule-list li").first().isVisible());
+    await page.keyboard.press("Space");
+    assert.equal(await expanded(), "false");
+    await board.drag([0, 1]);
+    assert.equal((await board.marks()).filter((mark) => mark === 1).length, 1);
+
+    // In English.
+    await language(board, "en");
+    assert.equal((await button.textContent()).trim(), "Rules");
+    assert.equal(await expanded(), "false");
+  });
+}
+
+check("rules: the panel shows again whenever the variant changes", async (session) => {
+  const board = await session.open("demo.html", { device: "phone", sample: "demo-posts-6" });
+  const page = board.page;
+  const open = async () => {
+    const expanded = (await page.getAttribute("#rules-toggle", "aria-expanded")) === "true";
+    assert.equal(await page.locator("#rules").isVisible(), expanded, "the button and the panel disagree");
+    return expanded;
+  };
+  const folded = () => page.evaluate(() => (JSON.parse(localStorage.getItem("loop-player:prefs") || "{}").folded));
+
+  assert.equal(await open(), true);
+  await board.press("#rules-toggle");
+  assert.equal(await open(), false);
+  assert.equal(await folded(), "demo-posts");
+
+  // Another puzzle of the variant, and a reload, leave the panel folded.
+  await board.choose("demo-posts-10");
+  assert.equal(await open(), false);
+  await page.reload();
+  assert.equal(await open(), false);
+
+  // Another variant has rules the player has not read: they show.
+  await page.selectOption("#variant", "demo-lakes");
+  assert.equal(await open(), true);
+  assert.deepEqual(await rules(board), session.env.demo.variants.find((v) => v.id === "demo-lakes").rules.ja);
+  assert.equal(await folded(), "");
+  // Coming back, they show as well: the fold was for the visit to that variant.
+  await page.selectOption("#variant", "demo-posts");
+  assert.equal(await open(), true);
+
+  // A link to a puzzle of another variant.
+  await board.press("#rules-toggle");
+  assert.equal(await open(), false);
+  await page.evaluate(() => {
+    location.hash = "#demo-arrows-6";
+  });
+  await page.waitForFunction(() => window.loopPlayer.sample() === "demo-arrows-6");
+  assert.equal(await open(), true);
+  // The same within the variant keeps the fold.
+  await board.press("#rules-toggle");
+  await page.evaluate(() => {
+    location.hash = "#demo-arrows-10";
+  });
+  await page.waitForFunction(() => window.loopPlayer.sample() === "demo-arrows-10");
+  assert.equal(await open(), false);
+  await session.close();
+
+  // A visit that starts on another variant than the one that was folded.
+  const init = () => localStorage.setItem("loop-player:prefs", JSON.stringify({ folded: "demo-walls" }));
+  const same = await session.open("demo.html", { sample: "demo-walls-10", init });
+  assert.equal(await same.page.getAttribute("#rules-toggle", "aria-expanded"), "false");
+  await session.close();
+  const other = await session.open("demo.html", { sample: "demo-lakes-6", init });
+  assert.equal(await other.page.getAttribute("#rules-toggle", "aria-expanded"), "true");
+  assert.ok(await other.page.locator("#rule-list li").first().isVisible());
 });
 
 check("rules: entries may lack a language; a broken one is left out or always shown, and listed", async (session) => {
@@ -181,8 +290,10 @@ check("rules: entries may lack a language; a broken one is left out or always sh
 
   await board.choose("empty");
   assert.ok(await page.locator("#rules").isHidden(), "an empty panel is shown");
+  assert.ok(await page.locator("#rules-toggle").isHidden(), "a button for an empty panel is shown");
   await board.choose("tips-only");
   assert.ok(await page.locator("#rules").isVisible());
+  assert.ok(await page.locator("#rules-toggle").isVisible());
   assert.deepEqual(await rules(board), []);
   assert.deepEqual(await tips(board), ["Tip: Alone."]);
   await board.shot("rules-tips-only");

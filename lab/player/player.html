@@ -49,10 +49,17 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     env(safe-area-inset-left);
 }
 
-/* Header: variant, puzzle, language. */
-.bar { display: flex; gap: 6px; align-items: center; padding: 7px 8px 5px; }
+/* Header: variant and language, then puzzle and the button that folds the
+   rules. Two rows on a narrow screen, so that no name is cut. */
+.bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px;
+  align-items: center;
+  padding: 7px 8px 6px;
+}
 .bar select {
-  flex: 1 1 0;
+  width: 100%;
   min-width: 0;
   height: 36px;
   padding: 0 6px;
@@ -62,17 +69,16 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   background: var(--panel);
   text-overflow: ellipsis;
 }
-.bar select#variant { flex-grow: 1.1; }
 .lang {
-  flex: none;
   display: flex;
+  justify-self: end;
   border: 1px solid var(--rule);
   border-radius: 8px;
   overflow: hidden;
   background: var(--panel);
 }
 .lang button {
-  width: 34px;
+  width: 36px;
   height: 34px;
   padding: 0;
   border: 0;
@@ -83,24 +89,39 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   letter-spacing: 0.02em;
 }
 .lang button[aria-pressed="true"] { background: var(--frame); color: #fff; }
+#rules-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-width: 74px;
+  height: 40px;
+  padding: 0 12px 0 13px;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--panel);
+}
+/* A chevron: down while the rules are folded away, up while they show. */
+#rules-toggle::after {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin-top: -4px;
+  border: solid var(--soft);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+#rules-toggle[aria-expanded="true"] { border-color: #a9c0ec; background: #eef4ff; }
+#rules-toggle[aria-expanded="true"]::after { margin-top: 4px; transform: rotate(-135deg); }
+#rules-toggle:active { background: #eceef2; }
 
 /* Rules of the current variant. */
-#rules { margin: 0 10px 5px; font-size: 13px; line-height: 1.42; }
-#rules summary {
-  display: inline-block;
-  cursor: pointer;
-  color: var(--soft);
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 16px;
-  letter-spacing: 0.04em;
-  list-style: none;
-  user-select: none;
-  -webkit-user-select: none;
-}
-#rules summary::-webkit-details-marker { display: none; }
-#rules summary::after { content: " +"; color: var(--faint); }
-#rules[open] summary::after { content: " \2212"; }
+#rules { margin: 0 10px 6px; font-size: 13px; line-height: 1.42; }
+#rules-text { max-width: 46em; }
 #rule-list { margin: 0; padding: 0 0 0 1.5em; }
 #rule-list li { padding-left: 0.1em; }
 #rule-list li::marker { color: var(--faint); font-size: 11px; }
@@ -279,33 +300,35 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 }
 
 @media (min-width: 700px) {
-  .bar { padding-top: 12px; }
+  .bar { display: flex; flex-wrap: wrap; padding-top: 12px; }
+  .bar select { width: auto; max-width: 100%; }
+  .bar .lang { order: 1; margin-left: auto; }
   #rules { font-size: 14px; line-height: 1.5; }
   .controls button { font-size: 14px; }
 }
 
-/* Wide screens: the board on the left, everything else beside it. */
+/* Wide screens: the rules across the top, the board on the left and
+   everything else beside it. */
 @media (min-width: 980px) {
   #app {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 330px;
-    grid-template-rows: repeat(7, auto) 1fr;
+    grid-template-columns: minmax(0, 1fr) 340px;
     column-gap: 22px;
-    max-width: 1040px;
+    align-items: start;
+    max-width: 1080px;
     padding-left: 16px;
     padding-right: 16px;
   }
-  .bar { grid-column: 1 / -1; grid-row: 1; padding-left: 0; padding-right: 0; }
-  .bar select { max-width: 300px; }
-  .bar .lang { margin-left: auto; }
-  #board-wrap { grid-column: 1; grid-row: 2 / 9; }
-  #rules { grid-column: 2; grid-row: 2; margin: 4px 0 10px; }
-  #actions { grid-column: 2; grid-row: 3; display: grid; grid-template-columns: repeat(3, 1fr); padding: 0; }
+  .bar { grid-column: 1 / -1; padding-left: 0; padding-right: 0; }
+  #rules { grid-column: 1 / -1; margin: 2px 2px 12px; }
+  #main { grid-column: 1; }
+  #side { grid-column: 2; }
+  #actions { display: grid; grid-template-columns: repeat(3, 1fr); padding: 0; }
   #actions .gap { display: none; }
-  #toggles { grid-column: 2; grid-row: 4; padding: 8px 0 0; }
-  #message { grid-column: 2; grid-row: 5; padding: 10px 2px 0; min-height: 60px; }
-  #meta { grid-column: 2; grid-row: 6; padding: 4px 2px 0; }
-  #skipped { grid-column: 2; grid-row: 7; margin: 8px 2px 0; }
+  #toggles { padding: 8px 0 0; }
+  #message { padding: 10px 2px 0; min-height: 60px; }
+  #meta { padding: 4px 2px 0; }
+  #skipped { margin: 8px 2px 0; }
 }
 </style>
 </head>
@@ -313,82 +336,88 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 <div id="app" hidden>
   <header class="bar">
     <select id="variant"></select>
-    <select id="puzzle"></select>
     <div class="lang" role="group" id="lang">
       <button type="button" data-lang="ja" aria-pressed="true">JA</button>
       <button type="button" data-lang="en" aria-pressed="false">EN</button>
     </div>
+    <select id="puzzle"></select>
+    <button type="button" id="rules-toggle" aria-controls="rules" aria-expanded="true"><span id="rules-title"></span></button>
   </header>
-  <details id="rules" open>
-    <summary id="rules-title"></summary>
-    <ol id="rule-list"></ol>
-    <div id="tip-list"></div>
-  </details>
-  <div id="board-wrap">
-    <svg id="board" role="application" width="0" height="0">
-      <defs>
-        <clipPath id="board-clip"><rect id="board-clip-rect" x="0" y="0" width="0" height="0"/></clipPath>
-        <pattern id="lake-0" width="8" height="8" patternUnits="userSpaceOnUse">
-          <rect width="8" height="8" fill="#dbeaf7"/>
-        </pattern>
-        <pattern id="lake-1" width="8" height="8" patternUnits="userSpaceOnUse">
-          <rect width="8" height="8" fill="#f6edcf"/>
-          <path d="M-2 2L2 -2M0 8L8 0M6 10L10 6" stroke="#e0cf96" stroke-width="1.3"/>
-        </pattern>
-        <pattern id="lake-2" width="8" height="8" patternUnits="userSpaceOnUse">
-          <rect width="8" height="8" fill="#dcefe2"/>
-          <circle cx="2" cy="2" r="1.05" fill="#a9d0b5"/>
-          <circle cx="6" cy="6" r="1.05" fill="#a9d0b5"/>
-        </pattern>
-        <pattern id="lake-3" width="8" height="6" patternUnits="userSpaceOnUse">
-          <rect width="8" height="6" fill="#ece2f4"/>
-          <path d="M0 3H8" stroke="#d3c0e5" stroke-width="1.3"/>
-        </pattern>
-        <pattern id="lake-4" width="6" height="8" patternUnits="userSpaceOnUse">
-          <rect width="6" height="8" fill="#e7e9ed"/>
-          <path d="M3 0V8" stroke="#ccd1da" stroke-width="1.3"/>
-        </pattern>
-        <pattern id="lake-5" width="8" height="8" patternUnits="userSpaceOnUse">
-          <rect width="8" height="8" fill="#fbe6d6"/>
-          <path d="M-2 6L2 10M0 0L8 8M6 -2L10 2" stroke="#edc7aa" stroke-width="1.3"/>
-        </pattern>
-      </defs>
-      <g id="l-bg"></g>
-      <g id="l-grid"></g>
-      <g id="l-blocked"></g>
-      <g id="l-lakes"></g>
-      <g id="l-hint"></g>
-      <g id="l-bars" clip-path="url(#board-clip)"></g>
-      <g id="l-frame"></g>
-      <g id="l-x"></g>
-      <g id="l-loop"></g>
-      <g id="l-arrows"></g>
-      <g id="l-points"></g>
-      <g id="l-labels"></g>
-    </svg>
+  <section id="rules">
+    <div id="rules-text">
+      <ol id="rule-list"></ol>
+      <div id="tip-list"></div>
+    </div>
+  </section>
+  <div id="main">
+    <div id="board-wrap">
+      <svg id="board" role="application" width="0" height="0">
+        <defs>
+          <clipPath id="board-clip"><rect id="board-clip-rect" x="0" y="0" width="0" height="0"/></clipPath>
+          <pattern id="lake-0" width="8" height="8" patternUnits="userSpaceOnUse">
+            <rect width="8" height="8" fill="#dbeaf7"/>
+          </pattern>
+          <pattern id="lake-1" width="8" height="8" patternUnits="userSpaceOnUse">
+            <rect width="8" height="8" fill="#f6edcf"/>
+            <path d="M-2 2L2 -2M0 8L8 0M6 10L10 6" stroke="#e0cf96" stroke-width="1.3"/>
+          </pattern>
+          <pattern id="lake-2" width="8" height="8" patternUnits="userSpaceOnUse">
+            <rect width="8" height="8" fill="#dcefe2"/>
+            <circle cx="2" cy="2" r="1.05" fill="#a9d0b5"/>
+            <circle cx="6" cy="6" r="1.05" fill="#a9d0b5"/>
+          </pattern>
+          <pattern id="lake-3" width="8" height="6" patternUnits="userSpaceOnUse">
+            <rect width="8" height="6" fill="#ece2f4"/>
+            <path d="M0 3H8" stroke="#d3c0e5" stroke-width="1.3"/>
+          </pattern>
+          <pattern id="lake-4" width="6" height="8" patternUnits="userSpaceOnUse">
+            <rect width="6" height="8" fill="#e7e9ed"/>
+            <path d="M3 0V8" stroke="#ccd1da" stroke-width="1.3"/>
+          </pattern>
+          <pattern id="lake-5" width="8" height="8" patternUnits="userSpaceOnUse">
+            <rect width="8" height="8" fill="#fbe6d6"/>
+            <path d="M-2 6L2 10M0 0L8 8M6 -2L10 2" stroke="#edc7aa" stroke-width="1.3"/>
+          </pattern>
+        </defs>
+        <g id="l-bg"></g>
+        <g id="l-grid"></g>
+        <g id="l-blocked"></g>
+        <g id="l-lakes"></g>
+        <g id="l-hint"></g>
+        <g id="l-bars" clip-path="url(#board-clip)"></g>
+        <g id="l-frame"></g>
+        <g id="l-x"></g>
+        <g id="l-loop"></g>
+        <g id="l-arrows"></g>
+        <g id="l-points"></g>
+        <g id="l-labels"></g>
+      </svg>
+    </div>
   </div>
-  <div class="controls" id="actions">
-    <button type="button" id="undo"></button>
-    <button type="button" id="redo"></button>
-    <button type="button" id="reset"></button>
-    <span class="gap"></span>
-    <button type="button" id="check"></button>
-    <button type="button" id="hint"></button>
-    <button type="button" id="solution"></button>
+  <div id="side">
+    <div class="controls" id="actions">
+      <button type="button" id="undo"></button>
+      <button type="button" id="redo"></button>
+      <button type="button" id="reset"></button>
+      <span class="gap"></span>
+      <button type="button" id="check"></button>
+      <button type="button" id="hint"></button>
+      <button type="button" id="solution"></button>
+    </div>
+    <div class="controls toggles" id="toggles">
+      <button type="button" id="t-autox" aria-pressed="false"></button>
+      <button type="button" id="t-flow" aria-pressed="false"></button>
+      <button type="button" id="t-points" aria-pressed="false"></button>
+      <span class="spring"></span>
+      <div id="timer" class="idle">0:00</div>
+    </div>
+    <div id="message" role="status" aria-live="polite"></div>
+    <div id="meta"></div>
+    <details id="skipped" hidden>
+      <summary></summary>
+      <pre></pre>
+    </details>
   </div>
-  <div class="controls toggles" id="toggles">
-    <button type="button" id="t-autox" aria-pressed="false"></button>
-    <button type="button" id="t-flow" aria-pressed="false"></button>
-    <button type="button" id="t-points" aria-pressed="false"></button>
-    <span class="spring"></span>
-    <div id="timer" class="idle">0:00</div>
-  </div>
-  <div id="message" role="status" aria-live="polite"></div>
-  <div id="meta"></div>
-  <details id="skipped" hidden>
-    <summary></summary>
-    <pre></pre>
-  </details>
 </div>
 <div id="fatal" hidden>
   <h1></h1>
@@ -412,6 +441,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       puzzle: "問題",
       language: "表示言語",
       rules: "ルール",
+      rulesFold: "ルールの表示・非表示",
       tip: "コツ：",
       board: "盤面",
       undo: "戻す",
@@ -459,6 +489,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       puzzle: "Puzzle",
       language: "Language",
       rules: "Rules",
+      rulesFold: "Show or hide the rules",
       tip: "Tip: ",
       board: "Board",
       undo: "Undo",
@@ -522,7 +553,8 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     return tag.toLowerCase().startsWith("ja") ? "ja" : "en";
   }
 
-  const prefs = { lang: browserLang(), autoX: true, flow: true, points: false, rules: true };
+  // `folded` names the variant whose rules are folded away, "" while they show.
+  const prefs = { lang: browserLang(), autoX: true, flow: true, points: false, folded: "" };
   // Whether the language was picked with the switch, on this visit or an earlier
   // one. Only then is it stored, so that the browser decides until somebody chooses.
   let langChosen = false;
@@ -2085,6 +2117,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     const rules = P.sample.variantRef.rules[lang].filter((rule) => rule.when === "" || WHEN[rule.when](P));
     const tips = P.sample.variantRef.tips[lang];
     el.rulesTitle.textContent = t("rules");
+    el.rulesToggle.title = t("rulesFold");
     el.ruleList.textContent = "";
     for (const rule of rules) {
       const li = document.createElement("li");
@@ -2100,7 +2133,12 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       line.append(lead, tip.text);
       el.tipList.append(line);
     }
-    el.rules.hidden = rules.length + tips.length === 0;
+    // Without a sentence there is nothing to fold away.
+    const open = prefs.folded !== P.sample.variantRef.id;
+    const empty = rules.length + tips.length === 0;
+    el.rulesToggle.hidden = empty;
+    el.rulesToggle.setAttribute("aria-expanded", String(open));
+    el.rules.hidden = empty || !open;
 
     // Small print: sample id, free-form meta, and a warning for a bad solution.
     el.meta.textContent = "";
@@ -2133,6 +2171,11 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     stroke = null;
     P = buildPuzzle(sample);
     if (sample.fault === undefined) sample.fault = puzzleFault(P, sample.solution);
+    // The rules of another variant are new to the player: they show again.
+    if (prefs.folded !== "" && prefs.folded !== sample.variantRef.id) {
+      prefs.folded = "";
+      savePrefs();
+    }
     S = newPlay();
     D = derive();
     renderTexts();
@@ -2320,6 +2363,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       puzzle: id("puzzle"),
       lang: id("lang"),
       rules: id("rules"),
+      rulesToggle: id("rules-toggle"),
       rulesTitle: id("rules-title"),
       ruleList: id("rule-list"),
       tipList: id("tip-list"),
@@ -2343,7 +2387,6 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       layer[name] = id(`l-${name}`);
     }
     el.app.hidden = false;
-    el.rules.open = prefs.rules;
 
     // Buttons.
     el.undo.addEventListener("click", undo);
@@ -2375,10 +2418,11 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
         relayout();
       }
     });
-    el.rules.addEventListener("toggle", () => {
-      if (prefs.rules === el.rules.open) return;
-      prefs.rules = el.rules.open;
+    el.rulesToggle.addEventListener("click", () => {
+      const id = P.sample.variantRef.id;
+      prefs.folded = prefs.folded === id ? "" : id;
       savePrefs();
+      renderTexts();
       relayout();
     });
     el.variant.addEventListener("change", () => {
