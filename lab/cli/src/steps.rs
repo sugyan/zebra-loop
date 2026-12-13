@@ -2,7 +2,8 @@
 //!
 //! The steps are the trace of `lab_rate` with its whole ladder: always the
 //! cheapest named technique that has a step. Each step carries the name of
-//! its technique, a sentence that explains it, and what to highlight.
+//! its technique, the kind of place it was applied at, a sentence that
+//! explains it, and what to highlight.
 
 use lab_core::{CellId, PointId, Puzzle, SideId};
 use lab_engine::Mark;
@@ -31,6 +32,8 @@ pub struct Focus {
     pub cells: Vec<CellId>,
     pub points: Vec<PointId>,
     pub sides: Vec<SideId>,
+    /// The clues the step rests on, as indices into the clues of the puzzle.
+    pub clues: Vec<usize>,
 }
 
 /// One step of a sample's trace, in the shape the sample page reads.
@@ -39,6 +42,10 @@ pub struct Step {
     /// The id of the technique on the ladder of `lab_rate`.
     pub id: &'static str,
     pub technique: Text,
+    /// The kind of place the step was applied at, for the techniques that
+    /// have kinds; left out for the others.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub kind: Option<SubKind>,
     /// `[side, "line" | "cross"]` pairs.
     pub marks: Vec<(SideId, &'static str)>,
     pub note: Text,
@@ -132,6 +139,7 @@ fn step_of(step: &lab_rate::Step) -> Step {
     Step {
         id: step.technique.id(),
         technique: step.technique.name().into(),
+        kind: step.kind,
         marks: step
             .marks
             .iter()
@@ -142,6 +150,7 @@ fn step_of(step: &lab_rate::Step) -> Step {
             cells: step.focus.cells.clone(),
             points: step.focus.points.clone(),
             sides: step.focus.sides.clone(),
+            clues: step.focus.clues.clone(),
         },
     }
 }
@@ -222,6 +231,8 @@ mod tests {
                     assert!(step.focus.cells.iter().all(|&c| c < grid.n_cells()));
                     assert!(step.focus.points.iter().all(|&p| p < grid.n_points()));
                     assert!(step.focus.sides.iter().all(|&s| s < grid.n_sides()));
+                    let n_clues = made.puzzle.clues.len();
+                    assert!(step.focus.clues.iter().all(|&clue| clue < n_clues));
                     let empty = step.focus == Focus::default();
                     focused += usize::from(!empty);
                     if technique.what_if_depth().is_some() {
@@ -369,9 +380,11 @@ mod tests {
                         })
                         .collect();
                     assert_eq!(step.marks, proved, "{here}");
+                    assert_eq!(step.kind, next.kind, "{here}");
                     assert_eq!(step.focus.cells, next.focus.cells, "{here}");
                     assert_eq!(step.focus.points, next.focus.points, "{here}");
                     assert_eq!(step.focus.sides, next.focus.sides, "{here}");
+                    assert_eq!(step.focus.clues, next.focus.clues, "{here}");
                     // The note is the explanation of the technique on the
                     // ladder, but for what-ifs, for the two counts of a lake
                     // and for a ledge that a technique other than "flow"

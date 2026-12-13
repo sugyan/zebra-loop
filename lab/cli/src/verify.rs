@@ -259,8 +259,9 @@ fn check_label(sample: &SampleIn<'_>, problems: &mut Vec<String>) {
 
 /// Compares the stored steps, small print and label with what the lab derives
 /// for the puzzle: the same marks in the same order, each with the same
-/// technique, note and highlights; the label of a puzzle of this size and
-/// tier with this many blocked cells.
+/// technique, kind, note and highlights (the clues a step rests on are among
+/// them); the label of a puzzle of this size and tier with this many blocked
+/// cells.
 fn check_derived(sample: &SampleIn<'_>, tier: &str, solution: &Loop, problems: &mut Vec<String>) {
     let (expected, trace) = steps(&sample.puzzle);
     let expected: Vec<Value> = expected
@@ -274,15 +275,18 @@ fn check_derived(sample: &SampleIn<'_>, tier: &str, solution: &Loop, problems: &
             expected.len()
         ));
     } else if let Some(number) = (0..expected.len()).find(|&i| sample.steps[i] != expected[i]) {
-        let what = if sample.steps[number].get("marks") != expected[number].get("marks") {
-            "marks"
-        } else if sample.steps[number].get("focus") != expected[number].get("focus") {
-            "highlights"
+        let differs = |key: &str| sample.steps[number].get(key) != expected[number].get(key);
+        let what = if differs("marks") {
+            "its marks differ"
+        } else if differs("focus") {
+            "its highlights differ"
+        } else if differs("kind") {
+            "its kind differs"
         } else {
-            "technique or note"
+            "its technique or note differ"
         };
         problems.push(format!(
-            "step {number} is not the step the puzzle takes there: its {what} differ"
+            "step {number} is not the step the puzzle takes there: {what}"
         ));
     }
     // A text that is missing was a complaint when the sample was read.
@@ -648,13 +652,14 @@ fn check_texts(entries: &Value, what: &str, id: &str, problems: &mut Vec<String>
     }
 }
 
-/// A rule may name the condition under which it is shown: one of [`When`].
-fn check_conditions(rules: &Value, id: &str, problems: &mut Vec<String>) {
+/// A rule or a tip (`what` says which) may name the condition under which it
+/// is shown: one of [`When`].
+fn check_conditions(entries: &Value, what: &str, id: &str, problems: &mut Vec<String>) {
     let known = |when: &Value| When::ALL.iter().any(|condition| when == condition.id());
-    for (number, rule) in rules.as_array().into_iter().flatten().enumerate() {
-        if let Some(when) = rule.get("when").filter(|&when| !known(when)) {
+    for (number, entry) in entries.as_array().into_iter().flatten().enumerate() {
+        if let Some(when) = entry.get("when").filter(|&when| !known(when)) {
             problems.push(format!(
-                "rule {number} of the variant {id:?} has the unknown condition {when}"
+                "{what} {number} of the variant {id:?} has the unknown condition {when}"
             ));
         }
     }
@@ -674,9 +679,10 @@ fn check_variants(variants: &[VariantIn<'_>], problems: &mut Vec<String>) {
         } else {
             info.tips
         };
-        check_texts(info.rules, "rule", info.id, problems);
-        check_conditions(info.rules, info.id, problems);
-        check_texts(tips, "tip", info.id, problems);
+        for (entries, what) in [(info.rules, "rule"), (tips, "tip")] {
+            check_texts(entries, what, info.id, problems);
+            check_conditions(entries, what, info.id, problems);
+        }
         let Ok(variant) = info.id.parse::<VariantId>() else {
             problems.push(format!("the declared variant {:?} is unknown", info.id));
             continue;
@@ -1122,6 +1128,36 @@ mod tests {
         moved[what_if]["focus"]["sides"] = serde_json::json!([]);
         assert_complains(&with_steps(moved), "its highlights differ");
 
+        // A count that is said to be of another kind or of none, and one
+        // that rests on another clue or on none.
+        let count = steps
+            .iter()
+            .position(|step| step["id"] == "count")
+            .expect("the sample has a count");
+        assert_eq!(steps[count]["kind"], "line-count");
+        assert!(steps[what_if].get("kind").is_none());
+        let mut renamed = steps.clone();
+        renamed[count]["kind"] = "post".into();
+        assert_complains(&with_steps(renamed), "its kind differs");
+        let mut unnamed = steps.clone();
+        unnamed[count]
+            .as_object_mut()
+            .expect("a step")
+            .remove("kind");
+        assert_complains(&with_steps(unnamed), "its kind differs");
+        let mut named = steps.clone();
+        named[what_if]["kind"] = "post".into();
+        assert_complains(&with_steps(named), "its kind differs");
+        let clue = steps[count]["focus"]["clues"][0]
+            .as_u64()
+            .expect("a count rests on its clue");
+        let mut other = steps.clone();
+        other[count]["focus"]["clues"] = serde_json::json!([clue + 1]);
+        assert_complains(&with_steps(other), "its highlights differ");
+        let mut none = steps.clone();
+        none[count]["focus"]["clues"] = serde_json::json!([]);
+        assert_complains(&with_steps(none), "its highlights differ");
+
         // A step that marks nothing.
         let mut padded = steps.clone();
         let mut empty = steps[0].clone();
@@ -1286,6 +1322,19 @@ mod tests {
         let mut doc = good.clone();
         doc["variants"][oneway]["tips"] = "none".into();
         assert_complains(&doc, "the tips of the variant \"oneway\" are not a list");
+        // A tip may have a condition as a rule may, and of the same four.
+        let mut doc = good.clone();
+        doc["variants"][oneway]["tips"][0]["when"] = "night".into();
+        assert_complains(
+            &doc,
+            "tip 0 of the variant \"oneway\" has the unknown condition \"night\"",
+        );
+        let mut doc = good.clone();
+        doc["variants"][oneway]["tips"][0]["when"] = "walls".into();
+        assert_eq!(
+            problems_of(&doc),
+            ["the tips of the variant oneway are not the lab's"]
+        );
         // The lab's tips have to be there, and no others.
         let mut doc = good.clone();
         doc["variants"][oneway]
