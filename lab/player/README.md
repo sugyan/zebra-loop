@@ -179,15 +179,34 @@ legend under the switches says how to read what it shows.
   automatic one. Whatever the two switches say, a clue that has reached its
   number fades and one that is over it turns red.
 - 「向きを表示」 / **Show direction** (on; only for puzzles with a one-way side or
-  an arrow): a chevron on every segment whose direction of travel is known. Grid
+  an arrow): a chevron on every line whose direction is read off the board
+  without deducing. A line along the frame runs clockwise, an arrow runs as it
+  points, a line over a one-way side runs down its ledge, and a chain of lines
+  runs one way from end to end, so every line that is joined to one of those
+  through lines shows its direction too (the direction does not pass through
+  a cell where three lines meet). A piece of line that touches none of them
+  shows nothing: working out its direction is the player's part. What is
+  wrong by this reading is red: a line that crosses a one-way side against
+  the direction that the frame or an arrow gives its chain; and, from end to
+  end and with its arrows, a chain whose lines at the frame and arrows do not
+  agree, or, where it has neither, whose one-way sides do not. Such a chain
+  has no direction, and only its lines that say something show a chevron,
+  each its own. So the warning rests on marks that are on the screen. The
+  legend says which lines get a mark, for a puzzle with ledges
+  「向き（矢羽）がつくのは、外枠に沿った線、段差を越えた線と、それらにつながっている線です。向きが合わないところは赤になります。」 /
+  "Direction marks go on lines along the frame, on lines across a ledge and
+  on every line joined to one of them. Where directions clash, the lines turn
+  red."; it names the arrows where the puzzle has some.
+  With 「内側・外側を表示」 switched on as well, the chevrons and the red show
+  all that the labels of the grid points tell, and the legend says so. Grid
   points are labelled inside or outside, starting from the frame, which is
   outside: the two ends of a side have the same label across a wall, an ×, the
   side of a blocked cell and along the frame, and different labels across a
   segment. A segment on a one-way side or on an arrow's side fixes both of its
   ends, because the inside is on the right-hand side of travel. A segment that
   crosses a one-way side against its direction, or leaves an arrow cell by
-  another side, is drawn in red. What an arrow says is taken as certain, so a
-  line that disagrees with an arrow is the one in red; an arrow turns red
+  another side, is then drawn in red. What an arrow says is taken as certain,
+  so a line that disagrees with an arrow is the one in red; an arrow turns red
   itself where the lines on the board would have it travelled backwards, or
   set it against another arrow.
 - 「内側・外側を表示」 / **Show inside/outside** (off): shows those labels, a filled
@@ -289,7 +308,7 @@ grid the page itself works with, which is not to be written to.
 | `marks()` | Per side `0` (nothing), `1` (segment) or `2` (×). The side of an arrow holds `1` from the start. Automatic × marks are not in here. |
 | `given()` | Per side `1` where an arrow gives the segment, else `0`. |
 | `view()` | Where the board is on the screen, in viewport coordinates (CSS pixels from the top-left corner of the window, as `getBoundingClientRect` and the `clientX`/`clientY` of a pointer event give them, not page coordinates): `left` and `top` of the top-left corner of the grid (the corner of cell (0, 0)), `cell` the width of a cell, `n` the size of the board, `loop` the width of a line, `post` the radius of a post. The centre of cell (r, c) is at `left + (c + 0.5) * cell`, `top + (r + 0.5) * cell`. The values hold until the page scrolls or is laid out anew, so read them again after either. |
-| `derived()` | The bookkeeping on the marks. Per side: `auto` (`1` for an automatic ×), `flow` (`0` unknown, `1` travelled from the first cell of the side to the second, `2` the other way), `wrong` (`1` for a line against a one-way side or an arrow), `broken` (`1` for a line that breaks the base rule as it stands). Per point: `label` (`-1` unknown, `0` outside, `1` inside). Per clue: `state` (`""`, `"ok"` or `"bad"`) and `tally` (the drawn lines it counts). |
+| `derived()` | The bookkeeping on the marks. Per side: `auto` (`1` for an automatic ×), `flow` (`0` unknown, `1` travelled from the first cell of the side to the second, `2` the other way) and `wrong` (`1` for a line against a one-way side or an arrow) as the labels of the points tell them, `read` and `clash` for the same two as they are read off the board without the labels, `broken` (`1` for a line that breaks the base rule as it stands). Per point: `label` (`-1` unknown, `0` outside, `1` inside). Per clue: `state` (`""`, `"ok"` or `"bad"`) and `tally` (the drawn lines it counts). |
 | `chains()` | The chains of the lines, whether or not their colours are on show. Per side: `of` (the number of its chain, `-1` without a line) and `colour` (the place of the chain's colour in `colours`, `-1` without a line). `colours` are the colours for chains, as `#rrggbb`. |
 | `run()` | The run of the puzzle on screen: `running`, `finished` (`""`, `"solved"` or `"revealed"`), `hints`, `elapsed` (milliseconds on the clock), `complete` (`""`, `"solution"`, or `"other"` for another loop that satisfies every clue), and the two numbers the clock is kept in (`since`, `banked`). |
 

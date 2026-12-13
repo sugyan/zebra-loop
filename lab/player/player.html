@@ -579,7 +579,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
         p.hasNumbers
           ? "数字と同じ数の線がそろったら、その数字の残りの辺に、うすい×を自動でつけます"
           : "領域に出入りする線が2本そろったら、境界の残りの辺に、うすい×を自動でつけます",
-      flowTitle: "進む向きが決まった線に矢羽を表示します",
+      flowTitle: (p) => `外枠${p.oneWays.length ? "・段差" : ""}${p.arrows.length ? "・矢印" : ""}から向きが読み取れる線に、矢羽を表示します`,
       pointsTitle: "輪の内側・外側とわかった格子点に印をつけます",
       chainsTitle: "つながっている線を、ひとつながりごとに違う色で表示します",
       autoXLegend: "うすい×は自動でついたものです。線が2本入ったマスの残りの辺につきます。",
@@ -590,7 +590,11 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
             ? "色のついた領域に出入りする線が2本そろうと、境界の残りの辺に、うすい×がつきます。領域の中のマスがすべてつながると、中の残りの辺にもつきます。"
             : "",
         ].join(""),
-      flowLegend: "向き（矢羽）は、外枠・壁・×と線からわかったところに自動で表示されます。",
+      flowLegend: (p, full) =>
+        (full
+          ? `向き（矢羽）は、外枠${p.oneWays.length ? "・段差" : ""}${p.arrows.length ? "・矢印" : ""}と、内側・外側の印からわかる線すべてにつきます。`
+          : `向き（矢羽）がつくのは、外枠に沿った線${p.oneWays.length ? "、段差を越えた線" : ""}と、${p.oneWays.length ? "それら" : "それ"}${p.arrows.length ? "や矢印" : ""}につながっている線です。`) +
+        "向きが合わないところは赤になります。",
       pointsLegend: "● 輪の内側　○ 輪の外側　色の違うとなり同士のあいだには線が通ります。",
       chainsLegend: "つながっている線は同じ色です。同じ色の端どうしをつなぐと輪が閉じます。",
       idle: "ドラッグで線を引きます。辺をタップ（クリック）すると×。もう一度なぞるかタップすると消えます。",
@@ -662,7 +666,10 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
         p.hasNumbers
           ? "Put a light × on the other sides of a number once as many lines cross as it says"
           : "Put a light × on the rest of the edge of a region once two lines cross it",
-      flowTitle: "Show chevrons on segments whose direction of travel is known",
+      flowTitle: (p) =>
+        `Show chevrons on the lines whose direction can be read off the frame${
+          p.oneWays.length && p.arrows.length ? ", a ledge or an arrow" : p.oneWays.length ? " or a ledge" : p.arrows.length ? " or an arrow" : ""
+        }`,
       pointsTitle: "Mark the grid points known to be inside or outside the loop",
       chainsTitle: "Draw every chain of joined lines in a colour of its own",
       autoXLegend: "The light × marks are automatic: they go on the remaining sides of a cell that has two lines.",
@@ -675,7 +682,11 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
         ]
           .filter(Boolean)
           .join(" "),
-      flowLegend: "Direction marks appear wherever the frame, walls, × marks and lines settle it.",
+      flowLegend: (p, full) =>
+        (full
+          ? `Direction marks go wherever the frame${p.oneWays.length ? ", the ledges" : ""}${p.arrows.length ? ", the arrows" : ""} and the inside/outside marks settle the direction.`
+          : `Direction marks go on lines along the frame${p.oneWays.length ? ", on lines across a ledge" : ""} and on every line joined to one of them${p.arrows.length ? " or to an arrow" : ""}.`) +
+        " Where directions clash, the lines turn red.",
       pointsLegend: "● inside the loop  ○ outside  A line passes between neighbours of different kinds.",
       chainsLegend: "Lines that are joined have one colour. Joining two ends of the same colour closes a loop.",
       idle: "Drag to draw a line; tap (click) a side for ×. Drag or tap again to erase.",
@@ -1501,8 +1512,14 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
    * reached its number.
    *  - auto:  sides that get an automatic x;
    *  - label: per point -1 unknown, 0 outside, 1 inside;
-   *  - flow:  per drawn segment 0 unknown, 1 travelled forward, 2 backward;
-   *  - wrong: drawn segments that go against a one-way side or an arrow;
+   *  - flow:  per drawn segment 0 unknown, 1 travelled forward, 2 backward,
+   *           as far as the labels of the points tell;
+   *  - wrong: drawn segments that go against a one-way side or an arrow,
+   *           by the same labels;
+   *  - read:  the direction of a drawn segment as far as it is read off the
+   *           board without the labels, and
+   *  - clash: the drawn segments that this reading shows to be wrong (see
+   *           `readFlow`);
    *  - broken: drawn segments that break the base rule as they stand: those
    *           at a cell where three or more meet, and those on a closed loop
    *           that is not the one loop through every open cell;
@@ -1516,6 +1533,8 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       label: new Int8Array(g.nPoints).fill(-1),
       flow: new Uint8Array(g.nSides),
       wrong: new Uint8Array(g.nSides),
+      read: new Uint8Array(g.nSides),
+      clash: new Uint8Array(g.nSides),
       broken: new Uint8Array(g.nSides),
       state: new Array(p.clues.length).fill(""),
       tally: new Array(p.clues.length).fill(0),
@@ -1529,6 +1548,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       }
     }
     markBroken(p, m, degree, out.broken);
+    readFlow(p, m, degree, out.read, out.clash);
     if (aids.cells) {
       for (let s = 0; s < g.nSides; s++) {
         if (m[s] === NONE && !p.dead[s] && (degree[g.sideA[s]] >= 2 || degree[g.sideB[s]] >= 2)) out.auto[s] = 1;
@@ -1703,6 +1723,93 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     // cell is the loop through all of them: the one closed loop in order.
     if (parts === 1 && !crowded && lines === p.nOpen) return;
     for (const s of onLoop) broken[s] = 1;
+  }
+
+  /**
+   * The direction of the segments of `m` as a player reads it off the board
+   * without deducing: a line along the frame runs clockwise, an arrow runs
+   * as it points, a line over a ledge runs down it, and a run of lines that
+   * are joined through cells with two segments each runs one way from end
+   * to end. `read` gets, per segment, 1 for forward and 2 for backward
+   * where that is known. `clash` gets the segments that this reading shows
+   * to be wrong:
+   *  - a line over a ledge against the direction that the frame or an arrow
+   *    gives its run;
+   *  - every segment of a run whose lines at the frame and arrows do not
+   *    agree, or, where it has neither, whose ledges do not. Such a run has
+   *    no direction: only its lines that say something show what they say.
+   * `degree` is the number of segments at every cell.
+   */
+  function readFlow(p, m, degree, read, clash) {
+    const g = p.g;
+    const FORWARD = 1;
+    const BACKWARD = 2;
+    // What a segment says by itself, as a set of the two directions: `sure`
+    // for the frame and the arrows, `ledge` for the ledges.
+    const sure = new Uint8Array(g.nSides);
+    const ledge = new Uint8Array(g.nSides);
+    for (let s = 0; s < g.nSides; s++) {
+      if (m[s] !== SEG) continue;
+      // The frame is outside, and the inside is on the right of the loop.
+      const right = g.sideRight[s];
+      const left = right === g.sideP[s] ? g.sideQ[s] : g.sideP[s];
+      if (g.isBorderPoint(right)) sure[s] |= BACKWARD;
+      if (g.isBorderPoint(left)) sure[s] |= FORWARD;
+    }
+    for (const d of p.directed) {
+      if (m[d.side] === SEG) (d.mustCross ? sure : ledge)[d.side] |= d.forward ? FORWARD : BACKWARD;
+    }
+
+    const seen = new Uint8Array(g.nSides);
+    for (let first = 0; first < g.nSides; first++) {
+      if (m[first] !== SEG || seen[first]) continue;
+      // The path through `first`, as [segment, way] in the order of a walk
+      // along it that crosses `first` forward: `way` is how it crosses each.
+      const path = [[first, FORWARD]];
+      seen[first] = 1;
+      // Walks on from `cell`: ahead of the walk, or back from where it began.
+      const grow = (cell, ahead) => {
+        let from = first;
+        while (degree[cell] === 2) {
+          const next = g.cellSides[cell].find((s) => s >= 0 && s !== from && m[s] === SEG);
+          if (seen[next]) return;
+          seen[next] = 1;
+          const leaves = g.sideA[next] === cell;
+          const entry = [next, leaves === ahead ? FORWARD : BACKWARD];
+          if (ahead) path.push(entry);
+          else path.unshift(entry);
+          from = next;
+          cell = leaves ? g.sideB[next] : g.sideA[next];
+        }
+      };
+      grow(g.sideB[first], true);
+      grow(g.sideA[first], false);
+
+      // Which way the path goes by what its segments say: 1 with the walk,
+      // 2 against it, 3 for both, which cannot be.
+      const told = (voices) => {
+        let ways = 0;
+        for (const [s, way] of path) {
+          if (voices[s] & way) ways |= 1;
+          if (voices[s] & (3 - way)) ways |= 2;
+        }
+        return ways;
+      };
+      const says = told(sure) ? sure : ledge;
+      const ways = told(says);
+      if (ways === 3) {
+        for (const [s] of path) {
+          clash[s] = 1;
+          if (says[s] === FORWARD || says[s] === BACKWARD) read[s] = says[s];
+        }
+        continue;
+      }
+      if (ways === 0) continue;
+      for (const [s, way] of path) {
+        read[s] = ways === 1 ? way : 3 - way;
+        if (ledge[s] & (3 - read[s])) clash[s] = 1;
+      }
+    }
   }
 
   // The colours of the chains, the first being the colour of a line. They are
@@ -2052,8 +2159,9 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   // The assists, in the order of their switches. `key` is the preference a
   // switch sets and the name of its texts (`<key>Title` for the tooltip,
   // `<key>Legend` for the line shown while it is on, if `legend` is set),
-  // each of which may depend on the puzzle; `only` says for which puzzles
-  // the switch is there at all.
+  // each of which may depend on the puzzle, and the legend also on whether
+  // the labels of the points are on show; `only` says for which puzzles the
+  // switch is there at all.
   const ASSISTS = [
     { key: "autoX", id: "t-autox", legend: true },
     { key: "autoClue", id: "t-autoclue", legend: true, only: (p) => p.hasNumbers || p.lakes.length > 0 },
@@ -2435,9 +2543,10 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
      * What follows the play, per layer. `play` holds the `marks` per side and
      * what `derive` made of them (`derived`), the sides that Check `flagged`,
      * the `hint` on show or null, and what to show: `bare` leaves the x marks
-     * out, `flow` draws the direction of travel, `points` the labels of the
-     * grid points, and `chains` (what `chainsOf` made of the marks, or null)
-     * gives every line the colour of its chain.
+     * out, `flow` (what `flowOnShow` gives, or null) draws the direction of
+     * travel, `points` the labels of the grid points, and `chains` (what
+     * `chainsOf` made of the marks, or null) gives every line the colour of
+     * its chain.
      */
     function moving(play) {
       const m = play.marks;
@@ -2514,8 +2623,8 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
         const markup = line(`seg${tint ? " chain" : ""}${flagged ? " bad" : ""}${wrong ? " wrong" : ""}`, x1, y1, x2, y2, ` data-side="${s}"${tint}`);
         if (flagged || wrong) late += markup;
         else segments += markup;
-        if (play.flow && d.flow[s]) {
-          const sign = d.flow[s] === 1 ? 1 : -1;
+        if (play.flow && play.flow.dir[s]) {
+          const sign = play.flow.dir[s] === 1 ? 1 : -1;
           const ux = (Math.sign(x2 - x1) || 0) * sign;
           const uy = (Math.sign(y2 - y1) || 0) * sign;
           const mx = (x1 + x2) / 2;
@@ -2551,11 +2660,21 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   }
 
   /**
+   * What the direction marks show of the bookkeeping `d`: per segment its
+   * direction (`dir`: 0 none, 1 forward, 2 backward) and whether it goes the
+   * wrong way (`wrong`). That is what a player reads off the board; `full`
+   * adds all that the labels of the points tell, which go first where the
+   * two differ, as the labels may be on screen too.
+   */
+  const flowOnShow = (d, full) =>
+    full ? { dir: d.flow.map((dir, s) => dir || d.read[s]), wrong: d.wrong.map((wrong, s) => wrong | d.clash[s]) } : { dir: d.read, wrong: d.clash };
+
+  /**
    * Whether the line on side `s` shows in the warning colour: a line that
    * breaks the base rule as it stands and, with the direction on show
-   * (`flow`), a line that goes the wrong way.
+   * (`flow`, as for the painter), a line that goes the wrong way.
    */
-  const warned = (d, s, flow) => d.broken[s] === 1 || (flow && d.wrong[s] === 1);
+  const warned = (d, s, flow) => d.broken[s] === 1 || (flow !== null && flow.wrong[s] === 1);
 
   /** How a clue is drawn for the state the bookkeeping gives it: "bad", "ok", "live" or "". */
   function clueLook(clue, state, tally) {
@@ -2584,7 +2703,9 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 
   /** Marks, loop, assists and clue states of the board on the page. */
   function renderBoard() {
-    const flow = prefs.flow && P.hasFlow;
+    // The direction marks show what is read off the board, and with the
+    // labels of the points on show all that those tell as well.
+    const flow = prefs.flow && P.hasFlow ? flowOnShow(D, prefs.points) : null;
     // A finished board shows the loop alone, in the colour of the loop.
     const bare = S.complete !== "";
     const chains = prefs.chains && !bare ? S.chains : null;
@@ -2759,7 +2880,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
         flagged: new Set(),
         hint: spec.focus ? { marks: [], focus: spec.focus } : null,
         bare: true,
-        flow: spec.flow === true,
+        flow: spec.flow === true ? flowOnShow(derived, true) : null,
         points: false,
         chains: null,
       }),
@@ -2913,7 +3034,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       const offered = !assist.only || assist.only(P);
       row.hidden = !offered;
       input.checked = prefs[assist.key];
-      if (offered && assist.legend && prefs[assist.key]) lines.push([assist.key, t(`${assist.key}Legend`, P)]);
+      if (offered && assist.legend && prefs[assist.key]) lines.push([assist.key, t(`${assist.key}Legend`, P, prefs.points)]);
     }
     const shown = lines.map((line) => line.join(" ")).join("\n");
     if (shown === legendShown) return;
@@ -3445,6 +3566,8 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
         label: Array.from(D.label),
         flow: Array.from(D.flow),
         wrong: Array.from(D.wrong),
+        read: Array.from(D.read),
+        clash: Array.from(D.clash),
         broken: Array.from(D.broken),
         state: [...D.state],
         tally: [...D.tally],

@@ -1,7 +1,14 @@
 // The assists: automatic x marks, flow chevrons, inside/outside points, and
 // the live state of the clues. All of them are bookkeeping on what is drawn.
+// The chevrons show what is read off the board: the direction of a line at
+// the frame, of an arrow, of a line over a ledge, and of the lines joined to
+// those. What takes the points inside and outside to tell shows only with
+// that assist switched on as well.
 
 import assert from "node:assert/strict";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { buildPage } from "../build.mjs";
 import { CROSS, SEG, check } from "./harness.mjs";
 import * as M from "./model.mjs";
 
@@ -365,11 +372,11 @@ check("assists: flow chevrons appear where the direction of travel is known", as
   await board.drag([g.cell(1, 1), g.cell(2, 1)]);
   assert.deepEqual(await flows(board), {});
 
-  // A segment on a one-way side fixes its end points, and with them its neighbour.
+  // A line over a ledge runs down it, and the line joined to it runs the same way.
   await board.drag([g.cell(2, 1), g.cell(2, 2)]);
   assert.deepEqual(await flows(board), { [v(2, 1)]: "E", [h(1, 1)]: "S" });
 
-  // At the frame the direction is known at once: the frame is outside.
+  // At the frame the direction is known at once: the loop runs clockwise.
   await board.drag([g.cell(3, 3), g.cell(3, 2)]);
   assert.deepEqual(await flows(board), { [v(2, 1)]: "E", [h(1, 1)]: "S", [v(3, 2)]: "W" });
   const derived = await board.derived();
@@ -504,16 +511,22 @@ check("assists: a line that goes against an arrow turns red, and so does an arro
   await board.press("#reset");
   assert.deepEqual([await wrong(), await redArrows()], [[], []]);
 
-  // Arrows that a line sets against each other, with nothing else known: the
-  // arrows of (0,1) and (1,2) run down and up, that of (2,1) runs east below
-  // them, and a line that joins (1,1) and (1,2) would make a loop that turns
-  // both ways. No line of the player's can be blamed; the arrows show it.
+  // The arrows of (0,1) and (1,2) run down and up, and a line that joins
+  // (1,1) and (1,2) runs with both of them. Read off the board, nothing is
+  // wrong with it, and it shows its direction.
   await board.drag([g.cell(1, 1), g.cell(1, 2)]);
+  assert.deepEqual([await wrong(), await redArrows()], [[], []]);
+  assert.deepEqual(await flows(board), { [v(1, 1)]: "E" });
+  // The arrow of (2,1) runs east below them, and a loop cannot turn both
+  // ways. That takes the points inside and outside to see: with them on show
+  // the three arrows are red. No line of the player's can be blamed.
+  await board.press("#t-points");
   assert.deepEqual(await wrong(), []);
   assert.deepEqual(await redArrows(), sorted([v(2, 1), h(0, 1), h(0, 2)]));
-  assert.deepEqual(await flows(board), {});
-  await board.press("#undo");
+  await board.press("#t-points");
   assert.deepEqual(await redArrows(), []);
+  await board.press("#undo");
+  assert.deepEqual([await redArrows(), await flows(board)], [[], {}]);
 });
 
 check("assists: what an arrow says about the direction is certain, a line on a ledge is judged by it", async (session) => {
@@ -522,24 +535,151 @@ check("assists: what an arrow says about the direction is certain, a line on a l
   const g = board.grid;
   const [v, h] = [(r, c) => g.vSide(r, c), (r, c) => g.hSide(r, c)];
   const ledge = v(1, 1);
+  const red = async () => [await board.numbers("#l-loop line.seg.wrong"), await board.numbers("#l-arrows g.arrow.bad")];
 
-  // Away from the frame nothing but the arrow says how its surroundings lie:
-  // the arrow runs east, so the point above its side is outside the loop. A
-  // line over the ledge above ends at that point and runs west, against the
-  // ledge. The line is red; the arrow is right and stays as it is.
+  // A line over the ledge that is joined to nothing runs down the ledge, for
+  // all that is read off the board.
   await board.drag([g.cell(1, 1), g.cell(1, 2)]);
-  assert.deepEqual(await board.numbers("#l-loop line.seg.wrong"), [ledge]);
-  assert.deepEqual(await board.numbers("#l-arrows g.arrow.bad"), []);
-  assert.deepEqual(await flows(board), { [ledge]: "W" });
+  assert.deepEqual(await red(), [[], []]);
+  assert.deepEqual(await flows(board), { [ledge]: "E" });
+
+  // The arrow below runs east, so the point above its side is outside the
+  // loop. The line ends at that point and so runs west, against the ledge:
+  // that is worked out through the points, and shows with them. The line is
+  // red; the arrow is right and stays as it is.
   const derived = await board.derived();
   assert.deepEqual([derived.wrong[ledge], derived.wrong[v(2, 1)], derived.flow[v(2, 1)]], [1, 0, 1]);
   assert.deepEqual([derived.label[g.point(2, 2)], derived.label[g.point(3, 2)], derived.label[g.point(1, 2)]], [0, 1, 1]);
+  assert.deepEqual([derived.read[ledge], derived.clash[ledge]], [1, 0]);
+  await board.press("#t-points");
+  assert.deepEqual(await red(), [[ledge], []]);
+  assert.deepEqual(await flows(board), { [ledge]: "W" });
+  await board.press("#t-points");
+  assert.deepEqual([await red(), await flows(board)], [[[], []], { [ledge]: "E" }]);
+
+  // Joined to the arrow, the line has the direction of the arrow: up from
+  // its head and west over the ledge, which it goes up. The line on the
+  // ledge is red; the arrow and the line between them are not.
+  await board.drag([g.cell(2, 2), g.cell(1, 2)]);
+  assert.deepEqual(await red(), [[ledge], []]);
+  assert.deepEqual(await flows(board), { [ledge]: "W", [h(1, 2)]: "N" });
+  await board.shot("assist-ledge-against-arrow");
+  // The red belongs to the direction marks.
+  await board.press("#t-flow");
+  assert.deepEqual([await red(), await flows(board)], [[[], []], {}]);
+  await board.press("#t-flow");
 
   // A line beside the arrow that agrees with it shows its direction.
+  await board.press("#undo");
   await board.press("#undo");
   await board.drag([g.cell(1, 1), g.cell(2, 1)]);
   assert.deepEqual(await flows(board), { [h(1, 1)]: "S" });
   assert.equal(await board.count("#l-loop line.seg.wrong, #l-arrows g.arrow.bad"), 0);
+});
+
+check("assists: a piece of line that touches nothing shows no direction until it is joined to the frame", async (session) => {
+  const board = await session.open("fixtures.html", { sample: "fx-one-way" });
+  await board.sync();
+  const g = board.grid;
+  const [v, h] = [(r, c) => g.vSide(r, c), (r, c) => g.hSide(r, c)];
+
+  // A line along the bottom of the frame runs west. The line above it,
+  // beside it and joined to nothing, has to run east: lines side by side run
+  // in opposite directions. The page knows that, and leaves it to the player.
+  await board.drag([g.cell(3, 3), g.cell(3, 2)]);
+  await board.drag([g.cell(2, 2), g.cell(2, 3)]);
+  assert.deepEqual(await flows(board), { [v(3, 2)]: "W" });
+  let derived = await board.derived();
+  assert.deepEqual([derived.flow[v(2, 2)], derived.read[v(2, 2)], derived.read[v(3, 2)]], [1, 0, 2]);
+  await board.shot("assist-flow-loose-piece");
+
+  // With the points inside and outside on show, their work shows on the lines as well.
+  await board.press("#t-points");
+  assert.deepEqual(await flows(board), { [v(3, 2)]: "W", [v(2, 2)]: "E" });
+  await board.press("#t-points");
+  assert.deepEqual(await flows(board), { [v(3, 2)]: "W" });
+
+  // Joined to the line at the frame, the piece runs the way that line runs.
+  await board.drag([g.cell(2, 3), g.cell(3, 3)]);
+  assert.deepEqual(await flows(board), { [v(2, 2)]: "E", [h(2, 3)]: "S", [v(3, 2)]: "W" });
+  assert.equal(await board.count("#l-loop line.seg.wrong"), 0);
+
+  // The direction does not pass through a cell where three lines meet.
+  await board.press("#reset");
+  await board.drag([g.cell(3, 3), g.cell(3, 2), g.cell(3, 1)]);
+  await board.drag([g.cell(3, 2), g.cell(2, 2), g.cell(1, 2)]);
+  assert.deepEqual(await flows(board), { [v(3, 2)]: "W", [v(3, 1)]: "W" });
+  derived = await board.derived();
+  assert.deepEqual([derived.read[h(2, 2)], derived.read[h(1, 2)]], [0, 0]);
+});
+
+check("assists: a chain that runs both ways is red from end to end, and its lines at the frame show what each says", async (session) => {
+  const board = await session.open("fixtures.html", { sample: "fx-one-way" });
+  await board.sync();
+  const g = board.grid;
+  const [v, h] = [(r, c) => g.vSide(r, c), (r, c) => g.hSide(r, c)];
+  const wrong = () => board.numbers("#l-loop line.seg.wrong");
+
+  // West along the top of the frame, down the board and west along the
+  // bottom: the first runs against the clock, or the last does.
+  const chain = sorted([v(0, 2), h(0, 2), h(1, 2), h(2, 2), v(3, 1)]);
+  await board.drag([g.cell(0, 3), g.cell(0, 2), g.cell(1, 2), g.cell(2, 2), g.cell(3, 2), g.cell(3, 1)]);
+  assert.deepEqual(await wrong(), chain);
+  assert.deepEqual(await flows(board), { [v(0, 2)]: "E", [v(3, 1)]: "W" });
+  const derived = await board.derived();
+  assert.deepEqual(chain.map((side) => derived.clash[side]), [1, 1, 1, 1, 1]);
+  await board.shot("assist-chain-both-ways");
+
+  // The red belongs to the direction marks.
+  await board.press("#t-flow");
+  assert.deepEqual(await wrong(), []);
+  await board.press("#t-flow");
+  assert.deepEqual(await wrong(), chain);
+
+  // Cut in two, each part runs the way of its line at the frame.
+  await board.tap(h(1, 2));
+  assert.deepEqual(await wrong(), []);
+  assert.deepEqual(await flows(board), { [v(0, 2)]: "E", [h(0, 2)]: "N", [h(2, 2)]: "S", [v(3, 1)]: "W" });
+});
+
+check("assists: ledges alone give a chain its direction, and two that it cannot both go down make it red", async (session) => {
+  const env = session.env;
+  const plain = fixture(session, "fx-plain");
+  const g = new M.Grid(4);
+  const [v, h] = [(r, c) => g.vSide(r, c), (r, c) => g.hSide(r, c)];
+  // Two ledges away from the frame that face each other, and a third below.
+  const clues = [
+    { kind: "one-way", side: v(1, 0), forward: true },
+    { kind: "one-way", side: v(1, 1), forward: false },
+    { kind: "one-way", side: h(1, 2), forward: true },
+  ];
+  const doc = {
+    version: 2,
+    variants: [{ id: "ledges", name: "Ledges", rules: { en: ["Ledges."] } }],
+    samples: [{ ...plain, id: "ledges", variant: "ledges", label: "ledges", puzzle: { ...plain.puzzle, clues } }],
+  };
+  writeFileSync(join(env.outDir, "ledges.html"), buildPage(env.template, doc));
+  const board = await session.open("ledges.html");
+  await board.sync();
+  const wrong = () => board.numbers("#l-loop line.seg.wrong");
+
+  // One line over a ledge, and the line joined to it: both run down the ledge.
+  await board.drag([g.cell(1, 3), g.cell(1, 2), g.cell(2, 2)]);
+  assert.deepEqual(await flows(board), { [v(1, 2)]: "W", [h(1, 2)]: "S" });
+  assert.deepEqual(await wrong(), []);
+
+  // A line through the two ledges that face each other: whichever way it
+  // runs, it goes up one of them. All of it is red, and each line on a ledge
+  // shows the way down its own.
+  await board.press("#reset");
+  await board.drag([g.cell(1, 0), g.cell(1, 1), g.cell(1, 2)]);
+  assert.deepEqual(await wrong(), sorted([v(1, 0), v(1, 1)]));
+  assert.deepEqual(await flows(board), { [v(1, 0)]: "E", [v(1, 1)]: "W" });
+  await board.shot("assist-ledges-face-to-face");
+
+  // Without the line on the second ledge, the first runs down its own.
+  await board.tap(v(1, 1));
+  assert.deepEqual([await wrong(), await flows(board)], [[], { [v(1, 0)]: "E" }]);
 });
 
 check("assists: points known to be inside or outside can be shown", async (session) => {
@@ -605,7 +745,18 @@ const LEGENDS = {
     autoX: "うすい×は自動でついたものです。線が2本入ったマスの残りの辺につきます。",
     numbers: "数字と同じ数の線がそろうと、その数字の残りの辺に、うすい×がつきます。",
     lakes: "色のついた領域に出入りする線が2本そろうと、境界の残りの辺に、うすい×がつきます。領域の中のマスがすべてつながると、中の残りの辺にもつきます。",
-    flow: "向き（矢羽）は、外枠・壁・×と線からわかったところに自動で表示されます。",
+    // Which lines get a direction mark: for a puzzle with ledges, with
+    // arrows, with both; and with the points inside and outside on show too.
+    flow: {
+      ledges: "向き（矢羽）がつくのは、外枠に沿った線、段差を越えた線と、それらにつながっている線です。向きが合わないところは赤になります。",
+      arrows: "向き（矢羽）がつくのは、外枠に沿った線と、それや矢印につながっている線です。向きが合わないところは赤になります。",
+      both: "向き（矢羽）がつくのは、外枠に沿った線、段差を越えた線と、それらや矢印につながっている線です。向きが合わないところは赤になります。",
+    },
+    flowFull: {
+      ledges: "向き（矢羽）は、外枠・段差と、内側・外側の印からわかる線すべてにつきます。向きが合わないところは赤になります。",
+      arrows: "向き（矢羽）は、外枠・矢印と、内側・外側の印からわかる線すべてにつきます。向きが合わないところは赤になります。",
+      both: "向き（矢羽）は、外枠・段差・矢印と、内側・外側の印からわかる線すべてにつきます。向きが合わないところは赤になります。",
+    },
     points: "● 輪の内側　○ 輪の外側　色の違うとなり同士のあいだには線が通ります。",
     chains: "つながっている線は同じ色です。同じ色の端どうしをつなぐと輪が閉じます。",
   },
@@ -613,7 +764,16 @@ const LEGENDS = {
     autoX: "The light × marks are automatic: they go on the remaining sides of a cell that has two lines.",
     numbers: "Once as many lines cross as a number says, its other sides get a light ×.",
     lakes: "Once two lines cross the edge of a tinted region, the rest of its edge gets a light ×; once all its cells are joined, so do the other sides inside it.",
-    flow: "Direction marks appear wherever the frame, walls, × marks and lines settle it.",
+    flow: {
+      ledges: "Direction marks go on lines along the frame, on lines across a ledge and on every line joined to one of them. Where directions clash, the lines turn red.",
+      arrows: "Direction marks go on lines along the frame and on every line joined to one of them or to an arrow. Where directions clash, the lines turn red.",
+      both: "Direction marks go on lines along the frame, on lines across a ledge and on every line joined to one of them or to an arrow. Where directions clash, the lines turn red.",
+    },
+    flowFull: {
+      ledges: "Direction marks go wherever the frame, the ledges and the inside/outside marks settle the direction. Where directions clash, the lines turn red.",
+      arrows: "Direction marks go wherever the frame, the arrows and the inside/outside marks settle the direction. Where directions clash, the lines turn red.",
+      both: "Direction marks go wherever the frame, the ledges, the arrows and the inside/outside marks settle the direction. Where directions clash, the lines turn red.",
+    },
     points: "● inside the loop  ○ outside  A line passes between neighbours of different kinds.",
     chains: "Lines that are joined have one colour. Joining two ends of the same colour closes a loop.",
   },
@@ -708,15 +868,16 @@ check("assists: a line of legend for each assist that is switched on", async (se
   const sample = demo(session, "demo-one-way-6");
 
   // The automatic x and the direction are on from the start, inside/outside
-  // and the colours of the chains are not.
+  // and the colours of the chains are not. The line about the direction says
+  // which lines get a mark: more of them once the points are on show as well.
   assert.deepEqual(Object.entries(await legend(board)), [
     ["autoX", LEGENDS.ja.autoX],
-    ["flow", LEGENDS.ja.flow],
+    ["flow", LEGENDS.ja.flow.ledges],
   ]);
   await board.press("#t-points");
   assert.deepEqual(Object.entries(await legend(board)), [
     ["autoX", LEGENDS.ja.autoX],
-    ["flow", LEGENDS.ja.flow],
+    ["flow", LEGENDS.ja.flowFull.ledges],
     ["points", LEGENDS.ja.points],
   ]);
   await board.press("#t-flow");
@@ -726,7 +887,7 @@ check("assists: a line of legend for each assist that is switched on", async (se
   await board.press("#t-flow");
   await board.press("#t-chains");
   assert.deepEqual(Object.entries(await legend(board)), [
-    ["flow", LEGENDS.ja.flow],
+    ["flow", LEGENDS.ja.flowFull.ledges],
     ["points", LEGENDS.ja.points],
     ["chains", LEGENDS.ja.chains],
   ]);
@@ -760,7 +921,7 @@ check("assists: a line of legend for each assist that is switched on", async (se
   // In the page language, and within the screen.
   await board.press('#lang button[data-lang="en"]');
   assert.deepEqual(Object.entries(await legend(board)), [
-    ["flow", LEGENDS.en.flow],
+    ["flow", LEGENDS.en.flowFull.ledges],
     ["points", LEGENDS.en.points],
     ["chains", LEGENDS.en.chains],
   ]);
@@ -783,7 +944,19 @@ check("assists: a line of legend for each assist that is switched on", async (se
   assert.deepEqual(await legend(board), {});
   assert.equal(await board.page.$eval("#legend", (node) => node.getBoundingClientRect().height), 0);
   await board.choose("demo-one-way-6");
-  assert.deepEqual(await legend(board), { flow: LEGENDS.en.flow });
+  assert.deepEqual(await legend(board), { flow: LEGENDS.en.flow.ledges });
+
+  // The line names what the puzzle has: ledges, arrows or both.
+  for (const [id, kind] of [["demo-arrows-6", "arrows"], ["demo-mixed-6", "both"], ["demo-one-way-10", "ledges"]]) {
+    await board.choose(id);
+    for (const lang of ["ja", "en"]) {
+      await board.press(`#lang button[data-lang="${lang}"]`);
+      assert.equal((await legend(board)).flow, LEGENDS[lang].flow[kind], `${id} (${lang})`);
+      await board.press("#t-points");
+      assert.equal((await legend(board)).flow, LEGENDS[lang].flowFull[kind], `${id} (${lang}), with the points`);
+      await board.press("#t-points");
+    }
+  }
 });
 
 /** Switches an assist on or off, whatever it was. */
@@ -879,6 +1052,7 @@ check("assists (phone): five switches and their legends stay within the screen, 
     const lines = await legend(board);
     assert.deepEqual(Object.keys(lines), ["autoX", "autoClue", "flow", "points", "chains"]);
     assert.equal(lines.autoClue, lang === "ja" ? LEGENDS.ja.numbers + LEGENDS.ja.lakes : `${LEGENDS.en.numbers} ${LEGENDS.en.lakes}`);
+    assert.equal(lines.flow, LEGENDS[lang].flowFull.both);
     const box = await board.page.evaluate(() => {
       const rect = document.getElementById("legend").getBoundingClientRect();
       return { left: rect.left, right: rect.right, page: document.documentElement.scrollWidth };
