@@ -666,8 +666,8 @@ fn check_conditions(entries: &Value, what: &str, id: &str, problems: &mut Vec<St
 }
 
 /// Checks the declared variants: the shape of their rules and tips, and that
-/// name, rules and tips are the lab's texts for the variant. A variant
-/// without tips may leave the list out.
+/// name, rules and tips are the lab's texts for the variant. Tips that are
+/// left out are no tips, as the page reads them.
 fn check_variants(variants: &[VariantIn<'_>], problems: &mut Vec<String>) {
     let no_tips = Value::Array(Vec::new());
     for (i, info) in variants.iter().enumerate() {
@@ -1323,18 +1323,30 @@ mod tests {
         doc["variants"][oneway]["tips"] = "none".into();
         assert_complains(&doc, "the tips of the variant \"oneway\" are not a list");
         // A tip may have a condition as a rule may, and of the same four.
+        assert_eq!(good["variants"][posts]["tips"][1]["when"], "walls");
         let mut doc = good.clone();
-        doc["variants"][oneway]["tips"][0]["when"] = "night".into();
+        doc["variants"][posts]["tips"][1]["when"] = "night".into();
         assert_complains(
             &doc,
-            "tip 0 of the variant \"oneway\" has the unknown condition \"night\"",
+            "tip 1 of the variant \"posts\" has the unknown condition \"night\"",
         );
+        doc["variants"][posts]["tips"][1]["when"] = json!(["walls"]);
+        assert_complains(
+            &doc,
+            "tip 1 of the variant \"posts\" has the unknown condition [\"walls\"]",
+        );
+        // A known condition on the wrong tip, or a condition left out, makes
+        // the tips other than the lab's.
+        let not_the_labs = ["the tips of the variant posts are not the lab's"];
         let mut doc = good.clone();
-        doc["variants"][oneway]["tips"][0]["when"] = "walls".into();
-        assert_eq!(
-            problems_of(&doc),
-            ["the tips of the variant oneway are not the lab's"]
-        );
+        doc["variants"][posts]["tips"][0]["when"] = "walls".into();
+        assert_eq!(problems_of(&doc), not_the_labs);
+        let mut doc = good.clone();
+        doc["variants"][posts]["tips"][1]
+            .as_object_mut()
+            .expect("a tip")
+            .remove("when");
+        assert_eq!(problems_of(&doc), not_the_labs);
         // The lab's tips have to be there, and no others.
         let mut doc = good.clone();
         doc["variants"][oneway]
@@ -1351,14 +1363,6 @@ mod tests {
             problems_of(&doc),
             ["the tips of the variant walls are not the lab's"]
         );
-        // A variant without tips may leave the list out.
-        assert_eq!(good["variants"][walls]["tips"], json!([]));
-        let mut doc = good.clone();
-        doc["variants"][walls]
-            .as_object_mut()
-            .expect("a variant")
-            .remove("tips");
-        assert!(problems_of(&doc).is_empty());
     }
 
     #[test]

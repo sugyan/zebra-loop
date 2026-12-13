@@ -4,8 +4,9 @@ use serde::{Serialize, Serializer};
 
 use crate::variant::VariantId;
 
-/// What a puzzle must have for a rule sentence to apply to it. A sentence
-/// about something that is not on the board sends a newcomer looking for it.
+/// What a puzzle must have for a rule sentence or a tip to apply to it. A
+/// sentence about something that is not on the board sends a newcomer looking
+/// for it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum When {
     /// No cell of the puzzle is blocked.
@@ -50,11 +51,15 @@ pub struct Rule {
 }
 
 /// A consequence of the rules that is worth telling a newcomer. It is not a
-/// rule of its own and is shown apart from the rules.
+/// rule of its own and is shown apart from the rules. It is written without
+/// `when` if it has no condition.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 pub struct Tip {
     pub en: &'static str,
     pub ja: &'static str,
+    /// `None` for a tip that applies to every puzzle of the variant.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub when: Option<When>,
 }
 
 /// What the sample page shows above a board.
@@ -88,13 +93,35 @@ const BASE: [Rule; 3] = [
     },
 ];
 
+/// The tip about counting on a checkerboard, for the variants whose harder
+/// puzzles need it. Like the first sentence of the base rule it comes in two
+/// forms: black cells have no colour, and only a board that has some says so.
+const CHECKERBOARD: [Tip; 2] = [
+    Tip {
+        en: "For harder puzzles: colour the cells like a checkerboard. The loop alternates between dark and light cells, so if a part of the board has k more dark cells than light ones, the lines that leave it from dark cells outnumber those that leave it from light cells by 2k.",
+        ja: "むずかしい問題のコツ：マスを市松模様（濃い・薄い）に塗り分けると、輪は濃いマスと薄いマスを交互に通ります。盤面のある範囲に濃いマスが薄いマスより k 個多ければ、その範囲から外へ出る線は、濃いマスからのほうが薄いマスからより 2k 本多くなります。",
+        when: Some(When::Open),
+    },
+    Tip {
+        en: "For harder puzzles: colour the cells other than the black ones like a checkerboard. The loop alternates between dark and light cells, so if a part of the board has k more dark cells than light ones, the lines that leave it from dark cells outnumber those that leave it from light cells by 2k.",
+        ja: "むずかしい問題のコツ：黒マス以外のマスを市松模様（濃い・薄い）に塗り分けると、輪は濃いマスと薄いマスを交互に通ります。盤面のある範囲に濃いマスが薄いマスより k 個多ければ、その範囲から外へ出る線は、濃いマスからのほうが薄いマスからより 2k 本多くなります。",
+        when: Some(When::Blocked),
+    },
+];
+
 /// The rule text of a variant: the base rule, then the variant's own
-/// sentences, and its tips. A sentence with a condition is for the puzzles in
-/// which the condition holds; the other sentences are for every puzzle of the
-/// variant.
+/// sentences, and its tips, the one about the checkerboard last. A sentence
+/// or a tip with a condition is for the puzzles in which the condition holds;
+/// the others are for every puzzle of the variant.
 pub fn rule_text(variant: VariantId) -> RuleText {
-    let (name_en, name_ja, own, tips): (_, _, &[Rule], &[Tip]) = match variant {
-        VariantId::Walls => ("Walls only (base rule)", "壁のみ（基本ルール）", &[], &[]),
+    let (name_en, name_ja, own, tips, checkerboard): (_, _, &[Rule], &[Tip], bool) = match variant {
+        VariantId::Walls => (
+            "Walls only (base rule)",
+            "壁のみ（基本ルール）",
+            &[],
+            &[],
+            true,
+        ),
         VariantId::Posts => (
             "Corner numbers",
             "交点の数字",
@@ -110,10 +137,24 @@ pub fn rule_text(variant: VariantId) -> RuleText {
                     when: None,
                 },
             ],
-            &[Tip {
-                en: "A 3 means the loop turns round that point; a wall counts as one of the four borders, but it can never be crossed.",
-                ja: "3 は、輪がその交点をぐるっと回り込む形です。壁も4本のうちの1本に数えますが、越えることはできません。",
-            }],
+            &[
+                Tip {
+                    en: "A 3 means the loop turns round that point. A 0 means the loop crosses none of the four borders.",
+                    ja: "3 は、輪がその交点をぐるっと回り込む形です。0 は、4本とも横切りません。",
+                    when: None,
+                },
+                Tip {
+                    en: "The loop cannot cross a border that carries a wall, so a wall never adds to a number: a 3 beside a wall crosses the other three borders.",
+                    ja: "壁のある辺は横切れないので、本数には入りません。壁に接した 3 は、残りの3本すべてを横切ります。",
+                    when: Some(When::Walls),
+                },
+                Tip {
+                    en: "For harder puzzles: think of every grid point as lying inside or outside the loop. The frame is outside, and the two ends of a border lie on different sides exactly when the loop crosses it. So a number counts the neighbouring grid points that lie on the other side.",
+                    ja: "むずかしい問題のコツ：交点を「輪の内側」と「輪の外側」に分けて考えます。外枠は外側で、輪が横切る辺の両端は内側と外側に分かれます。つまり数字は、上下左右のとなりの交点のうち、自分と反対側にあるものの数です。",
+                    when: None,
+                },
+            ],
+            false,
         ),
         VariantId::OneWay => (
             "One-way",
@@ -125,8 +166,8 @@ pub fn rule_text(variant: VariantId) -> RuleText {
                     when: None,
                 },
                 Rule {
-                    en: "A ledge (a bar with teeth on one face) can only be crossed from its flat face to its toothed face, like stepping down. It may also stay uncrossed.",
-                    ja: "段差（片側にギザギザのある線）は、平らな側からギザギザの側へ降りる向きにだけ越えられます。越えなくてもかまいません。",
+                    en: "A ledge (a bar with teeth on one face) can only be crossed in the direction its teeth point, like stepping down. It may also stay uncrossed.",
+                    ja: "段差（片側にギザギザのある線）は、ギザギザのとがっている向きにだけ越えられます（段を降りる向きです）。越えなくてもかまいません。",
                     when: None,
                 },
                 Rule {
@@ -138,7 +179,9 @@ pub fn rule_text(variant: VariantId) -> RuleText {
             &[Tip {
                 en: "Two neighbouring parallel lines always run in opposite directions, because the strip between them is either inside the loop or outside it.",
                 ja: "となり合って並ぶ2本の線は、必ず逆向きに進みます。2本のあいだは、輪の内側か外側のどちらか一方だからです。",
+                when: None,
             }],
+            false,
         ),
         VariantId::Fords => (
             "Line counts",
@@ -155,7 +198,19 @@ pub fn rule_text(variant: VariantId) -> RuleText {
                     when: None,
                 },
             ],
-            &[],
+            &[
+                Tip {
+                    en: "The loop comes back across a grid line as often as it goes over it, so every number is even.",
+                    ja: "輪は格子線を越えた回数だけ戻ってくるので、数字は必ず偶数です。",
+                    when: None,
+                },
+                Tip {
+                    en: "The loop cannot cross a grid line where a wall lies on it, so a wall never adds to a number.",
+                    ja: "格子線のうち壁のあるところは横切れないので、回数には入りません。",
+                    when: Some(When::Walls),
+                },
+            ],
+            true,
         ),
         VariantId::Lakes => (
             "Lakes",
@@ -166,13 +221,15 @@ pub fn rule_text(variant: VariantId) -> RuleText {
                 when: None,
             }],
             &[],
+            true,
         ),
     };
+    let shared: &[Tip] = if checkerboard { &CHECKERBOARD } else { &[] };
     RuleText {
         name_en,
         name_ja,
         rules: [&BASE[..], own].concat(),
-        tips: tips.to_vec(),
+        tips: [tips, shared].concat(),
     }
 }
 
@@ -227,11 +284,11 @@ mod tests {
             assert!(blocked.en.contains("black") && blocked.ja.contains("黒マス"));
             assert!(walls.en.contains("wall") && walls.ja.contains("壁"));
             let sizes = match variant {
-                VariantId::Walls => (0, 0),
-                VariantId::Posts => (2, 1),
+                VariantId::Walls => (0, 2),
+                VariantId::Posts => (2, 3),
                 VariantId::OneWay => (3, 1),
-                VariantId::Fords => (2, 0),
-                VariantId::Lakes => (1, 0),
+                VariantId::Fords => (2, 4),
+                VariantId::Lakes => (1, 2),
             };
             assert_eq!((text.rules.len() - 3, text.tips.len()), sizes, "{variant}");
         }
@@ -261,6 +318,60 @@ mod tests {
             } else {
                 assert!(conditional.is_empty(), "{variant}");
             }
+        }
+    }
+
+    #[test]
+    fn a_tip_speaks_of_walls_and_black_cells_only_where_the_board_has_them() {
+        let (open, blocked, walls) = (Some(When::Open), Some(When::Blocked), Some(When::Walls));
+        for variant in VariantId::ALL {
+            let tips = rule_text(variant).tips;
+            let conditions: Vec<Option<When>> = tips.iter().map(|tip| tip.when).collect();
+            let expected: &[Option<When>] = match variant {
+                VariantId::Walls | VariantId::Lakes => &[open, blocked],
+                VariantId::Posts => &[None, walls, None],
+                VariantId::OneWay => &[None],
+                VariantId::Fords => &[None, walls, open, blocked],
+            };
+            assert_eq!(conditions, expected, "{variant}");
+            for tip in &tips {
+                let of_walls = tip.when == walls;
+                assert_eq!(tip.en.contains("wall"), of_walls, "{variant}: {}", tip.en);
+                assert_eq!(tip.ja.contains('壁'), of_walls, "{variant}: {}", tip.ja);
+                let of_black_cells = tip.when == blocked;
+                assert_eq!(tip.en.contains("black"), of_black_cells, "{variant}");
+                assert_eq!(tip.ja.contains("黒マス"), of_black_cells, "{variant}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_checkerboard_tip_comes_last_in_the_form_for_the_board() {
+        // The form for boards with black cells leaves them out of the
+        // colouring and says nothing else that the other form does not say.
+        let [open, blocked] = CHECKERBOARD;
+        assert_eq!(
+            (open.when, blocked.when),
+            (Some(When::Open), Some(When::Blocked))
+        );
+        assert_eq!(
+            blocked.en.replace(" other than the black ones", ""),
+            open.en
+        );
+        assert_eq!(blocked.ja.replace("黒マス以外の", ""), open.ja);
+        assert!(open.en.contains("checkerboard") && open.ja.contains("市松模様"));
+        for variant in VariantId::ALL {
+            let tips = rule_text(variant).tips;
+            let shared = matches!(
+                variant,
+                VariantId::Walls | VariantId::Fords | VariantId::Lakes
+            );
+            assert_eq!(tips.ends_with(&CHECKERBOARD), shared, "{variant}");
+            let of_colours = tips
+                .iter()
+                .filter(|tip| tip.en.contains("checkerboard") || tip.ja.contains("市松"))
+                .count();
+            assert_eq!(of_colours, if shared { 2 } else { 0 }, "{variant}");
         }
     }
 
@@ -298,8 +409,18 @@ mod tests {
         let plain = serde_json::to_value(text.rules[3]).unwrap();
         assert_eq!(plain.as_object().unwrap().len(), 2);
         assert_eq!(plain["ja"], text.rules[3].ja);
+        // A tip is written the same way.
         let tip = serde_json::to_value(text.tips[0]).unwrap();
         assert_eq!(tip.as_object().unwrap().len(), 2);
         assert_eq!(tip["en"], text.tips[0].en);
+        let beside_a_wall = rule_text(VariantId::Posts).tips[1];
+        assert_eq!(
+            serde_json::to_value(beside_a_wall).unwrap(),
+            serde_json::json!({
+                "en": beside_a_wall.en,
+                "ja": beside_a_wall.ja,
+                "when": "walls",
+            })
+        );
     }
 }

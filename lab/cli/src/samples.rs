@@ -654,9 +654,15 @@ mod tests {
                 .all(|rule| rule["en"].is_string() && rule["ja"].is_string())
         );
         assert_eq!(oneway["tips"].as_array().expect("a list").len(), 1);
-        // A variant without tips has an empty list.
+        assert!(oneway["tips"][0].get("when").is_none());
+        // A tip that is not for every puzzle has its condition, too.
         assert_eq!(doc["variants"][1]["id"], "walls");
-        assert_eq!(doc["variants"][1]["tips"], serde_json::json!([]));
+        let tips = doc["variants"][1]["tips"].as_array().expect("a list");
+        let conditions: Vec<&str> = tips
+            .iter()
+            .map(|tip| tip["when"].as_str().expect("a word"))
+            .collect();
+        assert_eq!(conditions, ["open", "blocked"]);
         assert_eq!(
             doc["variants"][1]["rules"]
                 .as_array()
