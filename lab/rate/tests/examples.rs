@@ -12,7 +12,7 @@ mod common;
 use common::{agrees, all_solutions, side_name};
 use lab_core::{Clue, Dir, Grid, Puzzle, SideId};
 use lab_engine::{Mark, Outcome as Sweep, Rules, State, propagate_rounds};
-use lab_rate::{Cap, Outcome, Step, SubKind, Technique, next_step, trace_from};
+use lab_rate::{Cap, Outcome, Step, SubKind, Technique, all_steps, next_step, trace_from};
 
 use Mark::{Cross, Line};
 
@@ -565,15 +565,18 @@ fn two_ways_in() {
         None,
         &[(H, 1, 0, Line), (H, 1, 3, Line)],
     );
+    // The focus is one of the two parts with the sides that join them.
     assert_eq!(step.focus.sides, [grid.h_side(1, 0), grid.h_side(1, 3)]);
+    assert_eq!(step.focus.cells, [0, 1, 2, 3, 4, 5, 6, 7]);
 }
 
 #[test]
-fn colour_count_of_an_unbalanced_rectangle() {
-    // The 3x3 block in the corner has five dark cells and four light ones,
-    // so it is left twice more often from a dark cell than from a light one.
-    // Two of its four dark exits are closed: the other two are used, and
-    // neither light exit.
+fn colour_count_of_a_rectangle() {
+    // The columns 1 and 2 of the three upper rows hold three dark and three
+    // light cells, so the loop leaves this block as often from a dark cell as
+    // from a light one. Two lines leave it to the left, both from light
+    // cells. So two leave it from dark cells, by the only two sides that are
+    // open there, and no other from a light cell.
     let position = example(
         &[
             "o-o.o.o.o-o", //
@@ -590,7 +593,8 @@ fn colour_count_of_an_unbalanced_rectangle() {
         ],
         vec![],
     );
-    position.expect(
+    let grid = position.grid();
+    let step = position.expect(
         Technique::ColourCount,
         Some(SubKind::Rectangle),
         &[
@@ -600,6 +604,21 @@ fn colour_count_of_an_unbalanced_rectangle() {
             (H, 2, 1, Cross),
         ],
     );
+    // The focus is the block with the sides that lead out of it and are not
+    // closed: the two lines and the four sides the step decides.
+    assert_eq!(step.focus.cells, [1, 2, 7, 8, 13, 14]);
+    assert_eq!(
+        step.focus.sides,
+        [
+            grid.v_side(0, 0),
+            grid.v_side(0, 2),
+            grid.v_side(1, 2),
+            grid.v_side(2, 0),
+            grid.h_side(2, 1),
+            grid.h_side(2, 2)
+        ]
+    );
+    assert!(step.focus.clues.is_empty());
 }
 
 #[test]
@@ -632,6 +651,8 @@ fn colour_count_of_a_lake() {
         &[(V, 1, 2, Cross), (H, 2, 1, Cross)],
     );
     assert_eq!(step.focus.clues, [0]);
+    assert_eq!(step.focus.cells, [0, 1, 2, 6, 7, 8, 12, 13, 14]);
+    assert_eq!(step.focus.sides.len(), 6);
 }
 
 #[test]
@@ -660,7 +681,90 @@ fn colour_count_of_a_band_with_a_line_count() {
         Some(SubKind::Band),
         &[(H, 1, 0, Cross)],
     );
+    assert_eq!(step.focus.cells, [0, 1, 2, 3, 4, 5, 6, 7]);
     assert_eq!(step.focus.sides.len(), 4);
+    // Without the line count the dark exits could both be used, with the
+    // light one: the step rests on it.
+    assert_eq!(step.focus.clues, [0]);
+}
+
+#[test]
+fn a_band_names_its_line_count_only_where_it_proves_more_with_it() {
+    // The two upper rows hold six dark and six light cells, and the grid
+    // line under them is crossed four times. One crossing at a light cell is
+    // known and one side at a dark cell is closed.
+    let count = Clue::LineCount {
+        vertical: false,
+        index: 2,
+        n: 4,
+    };
+    let rows: Vec<usize> = (0..12).collect();
+    let band_step = |picture: &[&str]| {
+        let position = example(picture, vec![count.clone()]);
+        all_steps(&position.puzzle, &position.marks, Technique::ColourCount)
+            .expect("the position has a solution")
+            .into_iter()
+            .find(|step| step.focus.cells == rows)
+            .expect("the two upper rows have a step")
+    };
+    let grid = Grid::new(6);
+    let proved = |step: &Step| -> Vec<(SideId, Mark)> {
+        let marks = step.marks.iter();
+        marks
+            .map(|deduction| (deduction.side, deduction.mark))
+            .collect()
+    };
+
+    // Of four crossings two are at dark cells, as many as at light cells,
+    // and only two sides at dark cells are left: both are lines. That takes
+    // the number of the grid line: by the colours alone, one crossing at a
+    // dark cell would do.
+    let step = band_step(&[
+        "o.o.o.o.o.o", //
+        ". . . . . .", //
+        "o.o.o.o.o.o", //
+        "| . . x . .", //
+        "o.o.o.o.o.o", //
+        ". . . . . .", //
+        "o.o.o.o.o.o", //
+        ". . . . . .", //
+        "o.o.o.o.o.o", //
+        ". . . . . .", //
+        "o.o.o.o.o.o", //
+    ]);
+    assert_eq!(step.kind, Some(SubKind::Band));
+    assert_eq!(
+        proved(&step),
+        [(grid.h_side(1, 1), Line), (grid.h_side(1, 5), Line)]
+    );
+    assert_eq!(step.focus.clues, [0]);
+
+    // With a second crossing known at a light cell the colours alone ask for
+    // two crossings at dark cells, and then leave none for the last side at
+    // a light cell: this step does not rest on the number.
+    let step = band_step(&[
+        "o.o.o.o.o.o", //
+        ". . . . . .", //
+        "o.o.o.o.o.o", //
+        "| . . x | .", //
+        "o.o.o.o.o.o", //
+        ". . . . . .", //
+        "o.o.o.o.o.o", //
+        ". . . . . .", //
+        "o.o.o.o.o.o", //
+        ". . . . . .", //
+        "o.o.o.o.o.o", //
+    ]);
+    assert_eq!(step.kind, Some(SubKind::Band));
+    assert_eq!(
+        proved(&step),
+        [
+            (grid.h_side(1, 1), Line),
+            (grid.h_side(1, 2), Cross),
+            (grid.h_side(1, 5), Line)
+        ]
+    );
+    assert!(step.focus.clues.is_empty());
 }
 
 #[test]
@@ -695,6 +799,7 @@ fn colour_count_of_a_cut() {
         step.focus.sides,
         [grid.v_side(0, 2), grid.h_side(2, 0), grid.h_side(2, 1)]
     );
+    assert_eq!(step.focus.cells, [0, 1, 2, 6, 7, 8, 12, 13]);
 }
 
 #[test]

@@ -301,6 +301,12 @@ fn check_techniques(puzzle: &Puzzle, marks: &[Mark], solutions: &[&Loop], fired:
 fn check_step(puzzle: &Puzzle, marks: &[Mark], known: &[Mark], step: &Step, agreeing: &[&&Loop]) {
     assert!(!step.marks.is_empty(), "{step:?}");
     check_form(puzzle, step);
+    if matches!(
+        step.technique,
+        Technique::TwoWaysIn | Technique::ColourCount
+    ) {
+        check_region(puzzle, known, step);
+    }
     for deduction in &step.marks {
         assert_eq!(
             known[deduction.side],
@@ -320,6 +326,33 @@ fn check_step(puzzle: &Puzzle, marks: &[Mark], known: &[Mark], step: &Step, agre
             );
         }
     }
+}
+
+/// The focus of a step of a region technique: the open cells of a region
+/// that is neither empty nor the whole board, and all the sides that lead out
+/// of it to another open cell and are not crosses. The step marks some of
+/// those sides and no other.
+fn check_region(puzzle: &Puzzle, known: &[Mark], step: &Step) {
+    let grid = puzzle.grid();
+    let focus = &step.focus;
+    let mut inside = vec![false; grid.n_cells()];
+    for &cell in &focus.cells {
+        assert!(puzzle.is_open(cell), "{step:?}");
+        inside[cell] = true;
+    }
+    assert!(!focus.cells.is_empty(), "{step:?}");
+    assert!(focus.cells.len() < puzzle.n_open(), "{step:?}");
+    let ways_out: Vec<SideId> = (0..grid.n_sides())
+        .filter(|&side| {
+            let (a, b) = grid.side_cells(side);
+            inside[a] != inside[b] && known[side] != Mark::Cross
+        })
+        .collect();
+    assert_eq!(focus.sides, ways_out, "{step:?}");
+    for deduction in &step.marks {
+        assert!(ways_out.contains(&deduction.side), "{step:?}");
+    }
+    assert!(focus.points.is_empty(), "{step:?}");
 }
 
 /// The form of a step: marks on different sides in ascending order, a focus
@@ -372,10 +405,21 @@ fn check_form(puzzle: &Puzzle, step: &Step) {
         (Technique::Flow | Technique::InsideOutside | Technique::CornerAudit, Some(kind)) => {
             matches!(kind, SubKind::Bank | SubKind::OneWay)
         }
-        (Technique::ColourCount, Some(kind)) => matches!(
-            kind,
-            SubKind::Rectangle | SubKind::Band | SubKind::Lake | SubKind::Cut
-        ),
+        // The clues a region step rests on: the lake itself, and for a band
+        // at most the line counts of the two grid lines along it.
+        (Technique::ColourCount, Some(SubKind::Lake)) => {
+            assert_eq!(focus.clues.len(), 1, "{step:?}");
+            matches!(puzzle.clues[focus.clues[0]], Clue::Lake { .. })
+        }
+        (Technique::ColourCount, Some(SubKind::Band)) => {
+            assert!(focus.clues.len() <= 2, "{step:?}");
+            let line_count = |&clue: &usize| matches!(puzzle.clues[clue], Clue::LineCount { .. });
+            focus.clues.iter().all(line_count)
+        }
+        (Technique::ColourCount, Some(kind)) => {
+            assert!(focus.clues.is_empty(), "{step:?}");
+            matches!(kind, SubKind::Rectangle | SubKind::Cut)
+        }
         (
             Technique::Count
             | Technique::Flow

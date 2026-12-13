@@ -160,10 +160,13 @@ pub(crate) struct Regions {
     n_open: usize,
     /// Dark open cells minus light open cells of the whole board.
     surplus: i32,
-    /// Per horizontal and per vertical grid line `1..n`: the sum of the line
-    /// counts on it, if it has one.
+    /// Per horizontal and per vertical grid line `1..n`: the number of the
+    /// line count on it, if it has one.
     h_total: Vec<Option<i32>>,
     v_total: Vec<Option<i32>>,
+    /// Per grid line with a line count: the index of that clue.
+    h_clue: Vec<usize>,
+    v_clue: Vec<usize>,
     lakes: Vec<Lake>,
 
     // The dual, see `scan`.
@@ -220,6 +223,10 @@ impl Regions {
         self.h_total.resize(n + 1, None);
         self.v_total.clear();
         self.v_total.resize(n + 1, None);
+        self.h_clue.clear();
+        self.h_clue.resize(n + 1, 0);
+        self.v_clue.clear();
+        self.v_clue.resize(n + 1, 0);
         self.lakes.clear();
         let mut counter = 0;
         for (index, clue) in puzzle.clues.iter().enumerate() {
@@ -229,14 +236,17 @@ impl Regions {
                     index: line,
                     n: count,
                 } => {
-                    let totals = if *vertical {
-                        &mut self.v_total
+                    let (totals, clues) = if *vertical {
+                        (&mut self.v_total, &mut self.v_clue)
                     } else {
-                        &mut self.h_total
+                        (&mut self.h_total, &mut self.h_clue)
                     };
                     // Two counts on one line agree or the puzzle has no
                     // solution; the first one stands.
-                    totals[*line].get_or_insert(i32::from(*count));
+                    if totals[*line].is_none() {
+                        totals[*line] = Some(i32::from(*count));
+                        clues[*line] = index;
+                    }
                 }
                 Clue::Lake { cells } => {
                     let mut member = vec![false; grid.n_cells()];
@@ -684,25 +694,63 @@ impl Regions {
         (tally, area(&self.cell_count) as usize)
     }
 
+    /// For a rectangle that is a band of full rows or full columns: whether
+    /// the grid lines along it are vertical, and its first and last row or
+    /// column. The lines `first` and `last + 1` bound it where they are on
+    /// the board.
+    fn band(&self, r1: usize, c1: usize, r2: usize, c2: usize) -> Option<(bool, usize, usize)> {
+        let n = self.n;
+        if c1 == 0 && c2 + 1 == n {
+            Some((false, r1, r2))
+        } else if r1 == 0 && r2 + 1 == n {
+            Some((true, c1, c2))
+        } else {
+            None
+        }
+    }
+
     /// The number of crossed boundary sides of a band of full rows or full
     /// columns, if line counts give it.
     fn band_total(&self, r1: usize, c1: usize, r2: usize, c2: usize) -> Option<i32> {
-        let n = self.n;
-        let (totals, first, last) = if c1 == 0 && c2 + 1 == n {
-            (&self.h_total, r1, r2)
-        } else if r1 == 0 && r2 + 1 == n {
-            (&self.v_total, c1, c2)
+        let (vertical, first, last) = self.band(r1, c1, r2, c2)?;
+        let totals = if vertical {
+            &self.v_total
         } else {
-            return None;
+            &self.h_total
         };
         let mut total = 0;
         if first > 0 {
             total += totals[first]?;
         }
-        if last + 1 < n {
+        if last + 1 < self.n {
             total += totals[last + 1]?;
         }
         Some(total)
+    }
+
+    /// The line counts that a verdict on a band rests on: the clues that
+    /// give [`Regions::band_total`], if the equations force less without
+    /// that number. In ascending order; empty for every other rectangle.
+    fn band_clues(&self, [r1, c1, r2, c2]: [usize; 4], verdict: Verdict) -> Vec<usize> {
+        let Some((vertical, first, last)) = self.band(r1, c1, r2, c2) else {
+            return Vec::new();
+        };
+        if self.band_total(r1, c1, r2, c2).is_none() {
+            return Vec::new();
+        }
+        let (tally, _) = self.rectangle(r1, c1, r2, c2);
+        if infer(tally, None) == Ok(verdict) {
+            return Vec::new();
+        }
+        let clues = if vertical { &self.v_clue } else { &self.h_clue };
+        let mut used = Vec::new();
+        if first > 0 {
+            used.push(clues[first]);
+        }
+        if last + 1 < self.n {
+            used.push(clues[last + 1]);
+        }
+        sorted(used)
     }
 
     /// Calls `visit` with every boundary side of a rectangle that is not on
@@ -896,7 +944,9 @@ impl Regions {
                 .flat_map(|r| (c1..=c2).map(move |c| r * n + c))
                 .filter(|&cell| self.colour[cell] != 0)
                 .collect();
-            let band = (c1 == 0 && c2 + 1 == n) || (r1 == 0 && r2 + 1 == n);
+            let band = self.band(r1, c1, r2, c2).is_some();
+            let mut focus = focus_of(cells, live(&boundary));
+            focus.clues = self.band_clues([r1, c1, r2, c2], verdict);
             candidates.push(Candidate {
                 order: (n_cells, 0, [r1, c1, r2, c2]),
                 step: Step {
@@ -907,7 +957,7 @@ impl Regions {
                         SubKind::Rectangle
                     }),
                     marks: marks_of(&boundary, verdict),
-                    focus: focus_of(cells, live(&boundary)),
+                    focus,
                     depth: None,
                 },
             });
@@ -983,19 +1033,13 @@ impl Regions {
     }
 }
 
-/// The focus of a region: its cells or, if that is the shorter list, its
-/// boundary sides that are not `Cross`.
+/// The focus of a region: its cells and its boundary sides that are not
+/// `Cross`.
 fn focus_of(cells: Vec<CellId>, sides: Vec<SideId>) -> Focus {
-    if sides.len() < cells.len() {
-        Focus {
-            sides: sorted(sides),
-            ..Focus::default()
-        }
-    } else {
-        Focus {
-            cells: sorted(cells),
-            ..Focus::default()
-        }
+    Focus {
+        cells: sorted(cells),
+        sides: sorted(sides),
+        ..Focus::default()
     }
 }
 

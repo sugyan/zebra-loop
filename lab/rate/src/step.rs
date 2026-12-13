@@ -67,14 +67,18 @@ pub enum SubKind {
 }
 
 /// What to highlight when a step is shown: the cell of a cell technique, the
-/// clue of "count", the cells and points of a window, the region of a region
-/// technique, the assumed side of a what-if. Every list is sorted.
+/// clue of "count", the cells and points of a window, the cells of the region
+/// of a region technique together with its boundary sides that are not
+/// crosses, the assumed side of a what-if. Every list is sorted.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash, Serialize)]
 pub struct Focus {
     pub cells: Vec<CellId>,
     pub points: Vec<PointId>,
     pub sides: Vec<SideId>,
-    /// Indices into `Puzzle::clues`.
+    /// The clues the step rests on, as indices into `Puzzle::clues`: the clue
+    /// of a "count" step, the one-way side that a step finds crossable the
+    /// wrong way only, the lake of a "colour-count" on a lake, and the line
+    /// counts of a "colour-count" on a band that proves less without them.
     pub clues: Vec<usize>,
 }
 
