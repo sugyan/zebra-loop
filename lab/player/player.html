@@ -936,9 +936,9 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     return { en: en || ja || fallback, ja: ja || en || fallback };
   }
 
-  // The conditions a rule sentence can carry. Each is worked out from the puzzle
-  // on screen (see buildPuzzle), so a sentence about walls shows only on a board
-  // that has one.
+  // The conditions a rule sentence or a tip can carry. Each is worked out from
+  // the puzzle on screen (see buildPuzzle), so a sentence about walls shows
+  // only on a board that has one.
   const WHEN = {
     open: (p) => p.nOpen === p.g.nCells,
     blocked: (p) => p.nOpen < p.g.nCells,
@@ -950,11 +950,11 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
    * The sentences of a variant per language, each as { text, when } with the
    * name of its condition, "" for a sentence that always shows. They come as a
    * list of entries { en, ja, when } or, in files of the older shape, as
-   * { en: [...], ja: [...] }; a missing language falls back to the other.
-   * `when` is read only for `conditional` sentences. An entry without text is
-   * left out and one with an unknown condition always shows; both are noted.
+   * { en: [...], ja: [...] }; a missing language falls back to the other. An
+   * entry without text is left out and one with an unknown condition always
+   * shows; both are noted.
    */
-  function sentences(value, conditional, where, notes) {
+  function sentences(value, where, notes) {
     if (Array.isArray(value)) {
       const out = { en: [], ja: [] };
       value.forEach((raw, i) => {
@@ -964,7 +964,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
           return;
         }
         let when = "";
-        if (conditional && isObject(raw) && raw.when !== undefined) {
+        if (isObject(raw) && raw.when !== undefined) {
           if (Object.keys(WHEN).includes(raw.when)) when = raw.when;
           else notes.push(`${where}[${i}]: unknown condition ${JSON.stringify(raw.when)}, always shown`);
         }
@@ -1107,8 +1107,8 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       const variant = {
         id: raw.id,
         name: bilingual(raw.name, raw.id),
-        rules: sentences(raw.rules, true, `${where}: rules`, notes),
-        tips: sentences(raw.tips, false, `${where}: tips`, notes),
+        rules: sentences(raw.rules, `${where}: rules`, notes),
+        tips: sentences(raw.tips, `${where}: tips`, notes),
         samples: [],
       };
       variants.push(variant);
@@ -3170,8 +3170,9 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     el.puzzle.value = P.sample.id;
 
     // The rule sentences whose condition holds for this puzzle, then the tips.
-    const rules = P.sample.variantRef.rules[lang].filter((rule) => rule.when === "" || WHEN[rule.when](P));
-    const tips = P.sample.variantRef.tips[lang];
+    const holds = (entry) => entry.when === "" || WHEN[entry.when](P);
+    const rules = P.sample.variantRef.rules[lang].filter(holds);
+    const tips = P.sample.variantRef.tips[lang].filter(holds);
     el.rulesTitle.textContent = t("rules");
     el.rulesToggle.title = t("rulesFold");
     el.ruleList.textContent = "";

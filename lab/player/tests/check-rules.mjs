@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { buildPage } from "../build.mjs";
 import { check } from "./harness.mjs";
 
-// The conditions of a rule entry, worked out from the puzzle of a sample.
+// The conditions of a rule or a tip, worked out from the puzzle of a sample.
 const HOLDS = {
   open: (puzzle) => !puzzle.blocked.includes(true),
   blocked: (puzzle) => puzzle.blocked.includes(true),
@@ -71,6 +71,41 @@ check("rules: a sentence shows exactly when its condition holds for the puzzle o
   for (const when of Object.keys(HOLDS)) {
     for (const outcome of ["holds", "fails"]) assert.ok(met.has(`${when} ${outcome}`), `no fixture where "${when}" ${outcome}`);
   }
+});
+
+check("rules: a tip shows exactly when its condition holds for the puzzle on screen", async (session) => {
+  const { env } = session;
+  const variant = {
+    id: "v",
+    name: { en: "Variant", ja: "種類" },
+    rules: [{ en: "A rule.", ja: "ルール。" }],
+    tips: [
+      { en: "Always.", ja: "いつでも。" },
+      { en: "No black cell.", ja: "黒マスなし。", when: "open" },
+      { en: "Black cells.", ja: "黒マスあり。", when: "blocked" },
+      { en: "Walls.", ja: "壁あり。", when: "walls" },
+      { en: "Arrows.", ja: "矢印あり。", when: "arrows" },
+    ],
+  };
+  const ids = ["fx-plain", "fx-walls", "fx-wall-only", "fx-blocked-only", "fx-one-way", "fx-arrows"];
+  const samples = ids.map((id) => ({ ...env.fixtures.samples.find((sample) => sample.id === id), variant: "v" }));
+  const board = await session.open(builtPage(env, "tips-when.html", { version: 2, variants: [variant], samples }), { device: "phone" });
+
+  const met = new Set();
+  for (const lang of ["ja", "en"]) {
+    await language(board, lang);
+    for (const sample of samples) {
+      await board.choose(sample.id);
+      const wanted = variant.tips.filter((tip) => !tip.when || HOLDS[tip.when](sample.puzzle));
+      assert.deepEqual(await tips(board), wanted.map((tip) => `${lang === "ja" ? "コツ：" : "Tip: "}${tip[lang]}`), `${sample.id} in ${lang}`);
+      for (const tip of variant.tips.filter((entry) => entry.when)) met.add(`${tip.when} ${wanted.includes(tip) ? "holds" : "fails"}`);
+    }
+  }
+  for (const when of Object.keys(HOLDS)) {
+    for (const outcome of ["holds", "fails"]) assert.ok(met.has(`${when} ${outcome}`), `no board where "${when}" ${outcome}`);
+  }
+  // Nothing is noted: every entry has a text and a condition the page knows.
+  assert.ok(await board.page.locator("#skipped").isHidden());
 });
 
 check("rules: tips stand under the rules, behind a lead word and in a lighter colour", async (session) => {
@@ -254,12 +289,13 @@ check("rules: entries may lack a language; a broken one is left out or always sh
           { en: "", ja: "" },
           "just text",
         ],
-        // A tip has no condition: whatever "when" says, it shows and nothing is noted.
+        // A tip carries a condition as a rule does.
         tips: [
           { ja: "コツは日本語だけ。" },
-          { en: "Not about walls.", ja: "壁とは関係なく。", when: "walls" },
-          { en: "Nor about the night.", ja: "夜とも関係なく。", when: "night" },
+          { en: "About walls.", ja: "壁について。", when: "walls" },
+          { en: "About the night.", ja: "夜について。", when: "night" },
           {},
+          { en: "Without black cells.", ja: "黒マスがなければ。", when: "open" },
         ],
       },
       // Nothing to show on a board without walls: no sentence holds and there is no tip.
@@ -277,14 +313,15 @@ check("rules: entries may lack a language; a broken one is left out or always sh
   const page = board.page;
 
   assert.deepEqual(await rules(board), ["両方。", "日本語だけ。", "English only.", "夜。"]);
-  assert.deepEqual(await tips(board), ["コツ：コツは日本語だけ。", "コツ：壁とは関係なく。", "コツ：夜とも関係なく。"]);
+  assert.deepEqual(await tips(board), ["コツ：コツは日本語だけ。", "コツ：夜について。", "コツ：黒マスがなければ。"]);
   await language(board, "en");
   assert.deepEqual(await rules(board), ["Both.", "日本語だけ。", "English only.", "Night."]);
-  assert.deepEqual(await tips(board), ["Tip: コツは日本語だけ。", "Tip: Not about walls.", "Tip: Nor about the night."]);
+  assert.deepEqual(await tips(board), ["Tip: コツは日本語だけ。", "Tip: About the night.", "Tip: Without black cells."]);
   assert.deepEqual((await page.$eval("#skipped pre", (node) => node.textContent)).split("\n"), [
     'variants[0] (v): rules[4]: unknown condition "night", always shown',
     "variants[0] (v): rules[5]: no text",
     "variants[0] (v): rules[6]: no text",
+    'variants[0] (v): tips[2]: unknown condition "night", always shown',
     "variants[0] (v): tips[3]: no text",
   ]);
 

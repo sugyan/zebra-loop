@@ -34,7 +34,7 @@ listed at the bottom of the page with the reason; if nothing is usable, the page
 says why instead of staying blank. `steps`, `meta`, `label` and `puzzle.clues` may
 be missing, a variant may have its name, rules and tips and a sample its label in
 one language only, and a sample may name a variant that is not declared (it then
-has no rule text). A rule or tip without text is left out, a rule with a
+has no rule text). A rule or tip without text is left out, one with a
 condition the page does not know is always shown, and both are listed at the
 bottom of the page as well. A stored solution that does not satisfy its own
 puzzle is pointed out in red under the controls.
@@ -58,7 +58,7 @@ only, by their label in the language of the page.
 A rule sentence can carry a condition and then shows only for a puzzle that meets
 it, so the rules never speak of walls, black cells or arrows on a board that has
 none. The tips of the variant stand under the rules in a lighter colour, each
-behind 「コツ：」 or "Tip:".
+behind 「コツ：」 or "Tip:"; a tip can carry a condition as a rule can.
 
 Example figures go with the sentences: tiny boards with a loop on them, drawn by
 the painter of the board, so a figure looks like the board it explains. The first
@@ -333,7 +333,10 @@ The page reads version 2, shown here, and version 1 (below). Ids follow
         { "en": "...", "ja": "..." },
         { "en": "...", "ja": "...", "when": "walls" }   // only for a puzzle that meets the condition
       ],
-      "tips": [{ "en": "...", "ja": "..." }]   // optional; shown under the rules, never conditional
+      "tips": [                            // optional; shown under the rules
+        { "en": "...", "ja": "..." },
+        { "en": "...", "ja": "...", "when": "walls" }   // a tip takes a condition as a rule does
+      ]
     }
   ],
   "samples": [
@@ -379,7 +382,8 @@ clue; a sample always has its steps, and a step its `id` and its `focus`, and it
 `technique` and `note` in both languages; `meta` has the four entries `tier`,
 `clues`, `techniques` and `board` and no other.
 
-The conditions of a rule (`when`), which the page works out from the puzzle:
+The conditions of a rule or a tip (`when`), which the page works out from the
+puzzle:
 
 | `when` | The puzzle has |
 |---|---|
