@@ -900,10 +900,11 @@ check("layout: Japanese breaks its lines between phrases, and no line holds the 
 check("layout: a desktop window shows board and controls together", async (session) => {
   // A board with one kind of clue, as the puzzles of a variant are, fits a
   // small desktop window whole, rules and figures included. The board with
-  // every kind of clue at once has three rows of figures; it fits a larger
-  // window, and in the small one it must only keep its two columns.
+  // every kind of clue at once has three rows of figures, each with its
+  // words under it; it fits a high window, and in the small one it must
+  // only keep its two columns.
   for (const [id, width, height, whole] of [
-    ["demo-mixed-10", 1280, 860, true],
+    ["demo-mixed-10", 1280, 1100, true],
     ["demo-one-way-10", 1024, 768, true],
     ["demo-posts-10", 1024, 768, true],
     ["demo-mixed-10", 1024, 768, false],
@@ -939,16 +940,26 @@ check("layout: a desktop window of any height holds the whole page, down to cell
     ["demo-posts-6", 1280],
     ["demo-walls-10", 800],
   ]) {
-    const board = await session.open("demo.html", { sample: id, viewport: { width, height: 900 } });
+    const board = await session.open("demo.html", { sample: id, viewport: { width, height: 1000 } });
     let fitted = 0;
-    for (let height = 900; height >= 500; height -= 13) {
+    for (let height = 1000; height >= 500; height -= 13) {
       await board.page.setViewportSize({ width, height });
       // The board is drawn anew in the frame after the window changed.
       await board.page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
       const cell = (await board.sync()).cell;
-      const page = await board.page.evaluate(() => document.documentElement.scrollHeight);
+      const { page, column } = await board.page.evaluate(() => ({
+        page: document.documentElement.scrollHeight,
+        // Where the column of the board ends, with the padding under it,
+        // while the controls stand beside the board; under it they are
+        // part of what the board is fitted to.
+        column: matchMedia("(min-width: 980px)").matches
+          ? document.getElementById("main").getBoundingClientRect().bottom + scrollY + parseFloat(getComputedStyle(document.getElementById("app")).paddingBottom)
+          : Infinity,
+      }));
       assert.ok(cell >= 40, `${id} in ${width}x${height}: cells of ${cell} px`);
-      assert.ok(page <= height || cell === 40, `${id} in ${width}x${height}: the page is ${page} px high with cells of ${cell} px`);
+      // The board is fitted to the window. Smaller cells would not help
+      // where it is the controls beside the board that reach below it.
+      assert.ok(page <= height || cell === 40 || column <= height, `${id} in ${width}x${height}: the page is ${page} px high with cells of ${cell} px`);
       if (page <= height && cell > 40 && cell < 80) fitted++;
     }
     assert.ok(fitted >= 5, `${id} in a window ${width} px wide: the board was fitted to ${fitted} heights only`);

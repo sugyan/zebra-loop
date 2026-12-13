@@ -64,13 +64,30 @@ Example figures go with the sentences: tiny boards with a loop on them, drawn by
 the painter of the board, so a figure looks like the board it explains. The first
 shows the base rule as the puzzle has it (with a wall, round black cells, with
 the clockwise arrows of a puzzle with a direction); then every kind of clue on
-the board brings its own: a corner number of 3, two of 2 and one of 1; a ledge
-crossed the allowed way (✓) and the other way (✗, in the warning colour); two
-neighbouring lines that run in opposite directions; a grid line with its count;
-a region passed in one go (✓) and one entered twice (✗). Each figure has its
-meaning as a title and label in the language of the page. Where the window has
-room for both, the figures stand beside the sentences and cost no height; on a
-phone they stand under them in a row that wraps.
+the board brings its own:
+
+- corner numbers: a 3, two ways of a 2 and a 1; a 0 on a board that has a 0;
+  a 3 beside a wall on a board that has walls;
+- ledges: one crossed the allowed way (✓) and one the other way (✗, in the
+  warning colour), each with the four teeth of a ledge on the board;
+- a direction of travel: two neighbouring lines that run in opposite
+  directions;
+- arrows: an arrow as a piece of the loop, with the line going on at both ends;
+- line counts: a grid line with its count on a finished loop, and beside it a
+  loop in progress whose count reads `2/4`, which is where the page says how
+  to read that: 「2/4 ＝ 4回のうち、いま2回」 / "2/4 = two of four crossings
+  drawn". The same line stands under the board.
+- regions: one passed in one go (✓) and one entered twice (✗).
+
+What a figure shows is printed under it in the language of the page; the words
+of the first figure follow the board (「例：黒マス以外のすべてのマスを通る輪（時計回りに進む）」
+on a board with black cells and a direction). Every figure is a square drawing
+on a card of its own, 104 px wide in a window of 700 px and more and at least
+88 px on a phone, and its grid is darker than that of the board, so that one
+sees which border a line crosses. On a phone the figures stand under the
+sentences, four to a row on a screen of 390 px; a figure that is alone stands
+beside the sentences. From 980 px on they stand beside the sentences, up to five
+in a row and more of them in rows of equal length.
 
 The **Rules** button folds rules, tips and figures away and brings them back.
 Folded away, they stay so for the other puzzles of the variant and across a
@@ -123,7 +140,9 @@ On the board:
 - a **wall** is a thick dark bar, a **blocked cell** is dark;
 - a **post** is a disc with its number on a grid point;
 - a **one-way side** is a ledge: a lighter bar with teeth on the face the loop
-  arrives at, so it can only be crossed towards the teeth;
+  arrives at, so it can only be crossed towards the teeth. The four teeth stand
+  in two pairs that leave the middle of the side free, so a line that crosses
+  the ledge hides none of them;
 - an **arrow** is a given piece of the loop: a dark segment from the centre of
   its cell to the centre of the cell it points at, as wide as the loop, with an
   arrowhead on the side it crosses. That segment is on the board from the start

@@ -1,8 +1,10 @@
 // The example figures of the rules panel: which ones a board brings, what
-// they show, and how much room they take.
+// they show, what is printed under them, and how much room they take.
 
 import assert from "node:assert/strict";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { buildPage } from "../build.mjs";
 import { check } from "./harness.mjs";
 import * as M from "./model.mjs";
 
@@ -12,20 +14,74 @@ const near = (a, b, slack = 1) => Math.abs(a - b) <= slack;
 
 /** The figures a sample brings, worked out from its puzzle: the base rule, then the kinds of clue. */
 function expected(sample) {
-  const kinds = new Set((sample.puzzle.clues || []).map((clue) => clue.kind));
+  const clues = sample.puzzle.clues || [];
+  const kinds = new Set(clues.map((clue) => clue.kind));
   const keys = ["figBase"];
-  if (kinds.has("post")) keys.push("figPost3", "figPostCorner", "figPostPass", "figPost1");
+  if (kinds.has("post")) {
+    keys.push("figPost3", "figPostCorner", "figPostPass", "figPost1");
+    if (clues.some((clue) => clue.kind === "post" && clue.n === 0)) keys.push("figPost0");
+    if (kinds.has("wall")) keys.push("figPost3Wall");
+  }
   if (kinds.has("one-way")) keys.push("figLedgeYes", "figLedgeNo");
   if (kinds.has("one-way") || kinds.has("arrow")) keys.push("figOpposite");
-  if (kinds.has("line-count")) keys.push("figLine");
+  if (kinds.has("arrow")) keys.push("figArrow");
+  if (kinds.has("line-count")) keys.push("figLine", "figLineTally");
   if (kinds.has("lake")) keys.push("figLakeYes", "figLakeNo");
   return keys;
 }
 
+// What is printed under a figure, per language. That of the base rule says
+// what the board has: black cells, a direction of travel.
+const CAPTIONS = {
+  ja: {
+    figBase: (black, clockwise) => `例：${black ? "黒マス以外の" : ""}すべてのマスを通る輪${clockwise ? "（時計回りに進む）" : ""}`,
+    figPost3: "3：輪が交点を回り込む",
+    figPostCorner: "2：輪が角を曲がる",
+    figPostPass: "2：2本の線が並んで通る",
+    figPost1: "1：線が1本だけ横切る",
+    figPost0: "0：4本とも横切らない",
+    figPost3Wall: "壁に接した3：残りの3本をすべて横切る",
+    figLedgeYes: "越えられる：ギザギザのとがっている向き",
+    figLedgeNo: "越えられない：その逆の向き",
+    figOpposite: "例：となり合って並ぶ2本の線は逆向き",
+    figArrow: "矢印：はじめから引いてある線",
+    figLine: "例：格子線を2回横切る輪",
+    figLineTally: "2/4 ＝ 4回のうち、いま2回",
+    figLakeYes: "正しい例：領域に1回入り、中をすべて通って出る",
+    figLakeNo: "まちがいの例：領域に2回入っている",
+  },
+  en: {
+    figBase: (black, clockwise) => `Example: a loop through every cell${black ? " except the black ones" : ""}${clockwise ? ", travelled clockwise" : ""}`,
+    figPost3: "3: the loop turns round the point",
+    figPostCorner: "2: the loop turns a corner",
+    figPostPass: "2: two lines pass side by side",
+    figPost1: "1: a single line crosses",
+    figPost0: "0: the loop crosses none of the four borders",
+    figPost3Wall: "3 beside a wall: the loop crosses the other three borders",
+    figLedgeYes: "Allowed: the way the teeth point",
+    figLedgeNo: "Not allowed: the other way",
+    figOpposite: "Example: two neighbouring parallel lines run in opposite directions",
+    figArrow: "Arrow: a line that is there from the start",
+    figLine: "Example: a loop that crosses the grid line twice",
+    figLineTally: "2/4 = two of four crossings drawn",
+    figLakeYes: "Right: the loop enters the region once and runs through all of it",
+    figLakeNo: "Wrong: the loop enters the region twice",
+  },
+};
+
+/** What is printed under figure `key` of a sample in a language. */
+function captionOf(lang, key, sample) {
+  const kinds = new Set((sample.puzzle.clues || []).map((clue) => clue.kind));
+  const text = CAPTIONS[lang][key];
+  return typeof text === "function" ? text(sample.puzzle.blocked.includes(true), kinds.has("one-way") || kinds.has("arrow")) : text;
+}
+
 /**
  * What the figures show, read from the page: per figure its texts, its box
- * and that of its drawing, and the shapes of the drawing in client
- * coordinates. Of a line the two ends are given, as [x1, y1, x2, y2].
+ * and those of its drawing and of the words under it, and the shapes of the
+ * drawing in client coordinates. Of a line the two ends are given, as
+ * [x1, y1, x2, y2]; of a ledge also its teeth, each as the two corners of
+ * its base and its tip.
  */
 function readFigures(board) {
   return board.page.$$eval("#figures figure", (nodes) =>
@@ -45,21 +101,44 @@ function readFigures(board) {
         const box = el.getBoundingClientRect();
         return [(box.left + box.right) / 2, (box.top + box.bottom) / 2];
       };
+      const teeth = (path) => {
+        const to = path.getScreenCTM();
+        return path
+          .getAttribute("d")
+          .split("M")
+          .slice(1)
+          .map((tooth) =>
+            tooth
+              .replace("Z", "")
+              .split("L")
+              .map((pair) => {
+                const [x, y] = pair.trim().split(/\s+/).map(Number);
+                const at = new DOMPoint(x, y).matrixTransform(to);
+                return [at.x, at.y];
+              }),
+          );
+      };
       const all = (selector) => [...svg.querySelectorAll(selector)];
       const caption = node.querySelector("figcaption");
-      const mark = caption && caption.querySelector(".mark");
+      const mark = caption.querySelector(".mark");
+      const css = getComputedStyle(svg);
       return {
         key: node.dataset.fig,
         role: svg.getAttribute("role"),
         label: svg.getAttribute("aria-label"),
         title: node.title,
-        caption: caption ? caption.textContent : "",
+        caption: caption.textContent,
+        captionBox: rect(caption),
+        captionFont: parseFloat(getComputedStyle(caption).fontSize),
+        captionShows: caption.offsetParent !== null,
         mark: mark ? [...mark.classList].filter((name) => name !== "mark").join(" ") : "",
         markStroke: mark ? getComputedStyle(mark).stroke : "",
         box: rect(node),
         drawing: rect(svg),
-        cut: svg.classList.contains("cut"),
+        card: `${css.borderTopWidth} ${css.borderTopStyle} ${css.borderTopColor} ${css.borderTopLeftRadius} ${css.backgroundColor}`,
+        grid: all("line.grid").length ? getComputedStyle(svg.querySelector("line.grid")).stroke : "",
         frame: rect(svg.querySelector("rect.frame")),
+        frameWidth: parseFloat(getComputedStyle(svg.querySelector("rect.frame")).strokeWidth) * (svg.getBoundingClientRect().width / svg.viewBox.baseVal.width),
         segments: all("line.seg").map((line) => ({
           ends: ends(line),
           side: Number(line.getAttribute("data-side")),
@@ -75,9 +154,23 @@ function readFigures(board) {
           n: Number(group.querySelector("text").textContent),
           fill: getComputedStyle(group.querySelector("circle")).fill,
         })),
-        ledges: all("g.ledge").map((group) => ({ ends: ends(group.querySelector("line")), teeth: centre(group.querySelector("path")) })),
+        ledges: all("g.ledge").map((group) => ({
+          ends: ends(group.querySelector("line")),
+          teeth: centre(group.querySelector("path")),
+          shape: teeth(group.querySelector("path")),
+        })),
+        arrows: all("g.arrow").map((group) => ({
+          ends: ends(group.querySelector("line.arrow-line")),
+          stroke: getComputedStyle(group.querySelector("line.arrow-line")).stroke,
+          head: centre(group.querySelector("path.arrow-head")),
+        })),
         flows: all("path.flow").map((path) => ({ at: centre(path), side: Number(path.getAttribute("data-side")), dir: path.getAttribute("data-dir") })),
-        counts: all("text.lc").map((label) => ({ text: label.textContent, fill: getComputedStyle(label.querySelector(".n")).fill })),
+        counts: all("text.lc").map((label) => ({
+          text: label.textContent,
+          fill: getComputedStyle(label.querySelector(".n")).fill,
+          size: parseFloat(getComputedStyle(label.querySelector(".n")).fontSize) * (svg.getBoundingClientRect().width / svg.viewBox.baseVal.width),
+          box: rect(label),
+        })),
         focus: all("line.focus-side").map(ends),
         lakes: all("g.lake").map((group) => ({ bad: group.classList.contains("bad"), stroke: getComputedStyle(group.querySelector("path")).stroke })),
         tints: all('rect[fill^="url(#lake-"]').map(rect),
@@ -110,6 +203,33 @@ function oneLoop(segments, cells) {
   return steps === cells;
 }
 
+/** A page with one 6×6 puzzle of corner numbers that has a 0, a 3 and a wall. */
+function zeroPage(env) {
+  // Four arms round the point in the middle, which no line passes.
+  const { n, blocked, lines } = M.fromAscii(`
+    ┌──┐┌┐
+    └─┐│││
+    ┌─┘└┘│
+    │┌┐┌─┘
+    │││└─┐
+    └┘└──┘`);
+  const g = new M.Grid(n);
+  const clues = [
+    { kind: "post", point: g.point(3, 3), n: 0 },
+    { kind: "post", point: g.point(2, 2), n: 3 },
+    { kind: "wall", side: g.vSide(0, 3) },
+  ];
+  for (const clue of clues) assert.ok(M.satisfies(n, lines, clue), `the loop breaks ${JSON.stringify(clue)}`);
+  assert.equal(M.loopFault(n, blocked, lines), null);
+  const doc = {
+    version: 2,
+    variants: [{ id: "zero", name: { en: "Zero", ja: "ゼロ" }, rules: [{ en: "Numbers.", ja: "数字。" }] }],
+    samples: [{ id: "zero-6", variant: "zero", label: { en: "Zero", ja: "ゼロ" }, puzzle: { n, blocked, clues }, solution: lines }],
+  };
+  writeFileSync(join(env.outDir, "zero.html"), buildPage(env.template, doc));
+  return doc.samples[0];
+}
+
 check("figures: a board brings the figure of the base rule and those of its kinds of clue", async (session) => {
   const board = await session.open("demo.html", { device: "phone" });
   const kinds = new Set();
@@ -120,7 +240,7 @@ check("figures: a board brings the figure of the base rule and those of its kind
     for (const key of expected(sample)) kinds.add(key);
 
     // The base rule as the board has it: with a wall, with black cells, with
-    // the clockwise arrows round the frame.
+    // the clockwise arrows round the frame, and the words under it say so.
     const [base] = figures;
     const clues = sample.puzzle.clues.map((clue) => clue.kind);
     const black = sample.puzzle.blocked.includes(true);
@@ -128,7 +248,7 @@ check("figures: a board brings the figure of the base rule and those of its kind
     assert.equal(base.walls.length, clues.includes("wall") ? 1 : 0, `${sample.id}: walls of the base figure`);
     assert.equal(base.blocked, black ? 2 : 0, `${sample.id}: black cells of the base figure`);
     assert.equal(base.clockwise, flow ? 8 : 0, `${sample.id}: clockwise arrows of the base figure`);
-    assert.equal(base.caption, flow ? "時計回り" : "", sample.id);
+    assert.equal(base.caption, CAPTIONS.ja.figBase(black, flow), sample.id);
     assert.ok(oneLoop(base.segments, black ? 14 : 16), `${sample.id}: the base figure is not one loop through every cell`);
     // The loop keeps clear of the wall.
     for (const wall of base.walls) {
@@ -139,7 +259,8 @@ check("figures: a board brings the figure of the base rule and those of its kind
       await board.page.locator("#rules").screenshot({ path: join(session.env.shotsDir, `figures-${sample.id}.png`) });
     }
   }
-  assert.equal(kinds.size, 11, "the demo boards do not bring every figure");
+  // Every figure but that of a 0, which no demo board has.
+  assert.deepEqual([...kinds].sort(), Object.keys(CAPTIONS.ja).filter((key) => key !== "figPost0").sort(), "the demo boards do not bring every figure");
 
   // A variant without a sentence has no panel, and no figures.
   const bare = await session.open("fixtures.html", { sample: "fx-stray" });
@@ -151,7 +272,7 @@ check("figures: a board brings the figure of the base rule and those of its kind
 check("figures: each shows its rule at work on a tiny puzzle, drawn like the board", async (session) => {
   const board = await session.open("demo.html", { sample: "demo-mixed-6", lang: "en" });
   const figures = Object.fromEntries((await readFigures(board)).map((figure) => [figure.key, figure]));
-  assert.equal(Object.keys(figures).length, 11);
+  assert.equal(Object.keys(figures).length, 14);
   for (const figure of Object.values(figures)) {
     assert.equal(figure.role, "img", figure.key);
     assert.equal(figure.marks, 0, `${figure.key}: x marks in a figure`);
@@ -159,10 +280,10 @@ check("figures: each shows its rule at work on a tiny puzzle, drawn like the boa
   }
 
   // Corner numbers: as many lines cross the four sides at the point as it says.
+  const sides = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] };
   const crossed = (figure) => {
     const [post] = figure.posts;
     const cell = length(figure.segments[0].ends);
-    const sides = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] };
     return Object.keys(sides).filter((dir) =>
       figure.segments.some((segment) => {
         const [mx, my] = middle(segment.ends);
@@ -171,7 +292,7 @@ check("figures: each shows its rule at work on a tiny puzzle, drawn like the boa
     );
   };
   const opposite = { N: "S", S: "N", E: "W", W: "E" };
-  for (const [key, n] of [["figPost3", 3], ["figPostCorner", 2], ["figPostPass", 2], ["figPost1", 1]]) {
+  for (const [key, n] of [["figPost3", 3], ["figPostCorner", 2], ["figPostPass", 2], ["figPost1", 1], ["figPost3Wall", 3]]) {
     const figure = figures[key];
     assert.equal(figure.posts.length, 1, key);
     assert.equal(figure.posts[0].n, n, key);
@@ -183,6 +304,16 @@ check("figures: each shows its rule at work on a tiny puzzle, drawn like the boa
   const pass = crossed(figures.figPostPass);
   assert.notEqual(opposite[corner[0]], corner[1], "the corner of a 2 is a straight pass");
   assert.equal(opposite[pass[0]], pass[1], "the two passes of a 2 are not parallel");
+  // A 3 beside a wall: the wall lies on the one side the loop does not cross.
+  {
+    const figure = figures.figPost3Wall;
+    const [free] = Object.keys(sides).filter((dir) => !crossed(figure).includes(dir));
+    const cell = length(figure.segments[0].ends);
+    assert.equal(figure.walls.length, 1, "the figure of a 3 beside a wall has no wall");
+    const [wx, wy] = middle(figure.walls[0].ends);
+    assert.ok(near(wx, figure.posts[0].at[0] + (sides[free][0] * cell) / 2) && near(wy, figure.posts[0].at[1] + (sides[free][1] * cell) / 2), `the wall is not on the ${free} side of the 3`);
+    assert.equal(figures.figPost3.walls.length, 0);
+  }
 
   // Ledges: the loop runs east over the ledge; that is right towards the
   // teeth and wrong against them, where the line is red.
@@ -192,6 +323,7 @@ check("figures: each shows its rule at work on a tiny puzzle, drawn like the boa
     const [ledge] = figure.ledges;
     const [lx, ly] = middle(ledge.ends);
     assert.ok(shows(figure, [lx, ly]), `${key}: the ledge is out of sight`);
+    assert.ok(shows(figure, ledge.ends.slice(0, 2)) && shows(figure, ledge.ends.slice(2)), `${key}: the ledge is cut off`);
     const over = figure.segments.filter((segment) => near(middle(segment.ends)[0], lx) && near(middle(segment.ends)[1], ly));
     assert.equal(over.length, 1, `${key}: nothing crosses the ledge`);
     const [chevron] = figure.flows.filter((flow) => flow.side === over[0].side);
@@ -215,17 +347,45 @@ check("figures: each shows its rule at work on a tiny puzzle, drawn like the boa
   for (const dirs of rows.values()) assert.equal(new Set(dirs).size, 1);
   assert.deepEqual([rows.get(upper)[0], rows.get(lower)[0]].sort(), ["E", "W"]);
 
+  // An arrow: a given piece of the loop, whole in the figure, with the
+  // line of the loop going on at both of its ends.
+  {
+    const figure = figures.figArrow;
+    assert.equal(figure.arrows.length, 1, "the figure of an arrow has no arrow");
+    const [arrow] = figure.arrows;
+    assert.ok(shows(figure, arrow.ends.slice(0, 2)) && shows(figure, arrow.ends.slice(2)) && shows(figure, arrow.head), "the arrow is cut off");
+    assert.ok(near(arrow.ends[1], arrow.ends[3]) && arrow.ends[2] > arrow.ends[0], "the arrow does not point east");
+    for (const end of [arrow.ends.slice(0, 2), arrow.ends.slice(2)]) {
+      const joined = figure.segments.filter((segment) => [segment.ends.slice(0, 2), segment.ends.slice(2)].some(([x, y]) => near(x, end[0]) && near(y, end[1])));
+      assert.equal(joined.length, 1, "the loop does not go on at an end of the arrow");
+    }
+    assert.ok(oneLoop([...figure.segments, { ends: arrow.ends }], 36), "arrow and lines are not one loop");
+  }
+
   // A line count: the grid line is traced from edge to edge, its number
   // reads drawn/wanted, and the loop crosses it that many times.
   const line = figures.figLine;
   assert.deepEqual(line.counts.map((label) => label.text), ["2/2"]);
-  const traced = line.focus;
-  assert.ok(traced.length > 0 && traced.every((part) => near(part[1], traced[0][1]) && near(part[3], traced[0][1])), "the grid line is not traced straight");
-  assert.ok(near(Math.min(...traced.map((part) => Math.min(part[0], part[2]))), line.frame.left, 2));
-  assert.ok(near(Math.max(...traced.map((part) => Math.max(part[0], part[2]))), line.frame.right, 2));
-  const crossings = line.segments.filter((segment) => near(middle(segment.ends)[1], traced[0][1]) && !near(segment.ends[1], segment.ends[3]));
-  assert.equal(crossings.length, 2, "the loop does not cross the traced line twice");
+  const crossings = (figure) => {
+    const traced = figure.focus;
+    assert.ok(traced.length > 0 && traced.every((part) => near(part[1], traced[0][1]) && near(part[3], traced[0][1])), `${figure.key}: the grid line is not traced straight`);
+    assert.ok(near(Math.min(...traced.map((part) => Math.min(part[0], part[2]))), figure.frame.left, 2), figure.key);
+    assert.ok(near(Math.max(...traced.map((part) => Math.max(part[0], part[2]))), figure.frame.right, 2), figure.key);
+    return figure.segments.filter((segment) => near(middle(segment.ends)[1], traced[0][1]) && !near(segment.ends[1], segment.ends[3])).length;
+  };
+  assert.equal(crossings(line), 2, "the loop does not cross the traced line twice");
   assert.ok(oneLoop(line.segments, 16));
+  // How a count reads while it is open: two of four crossings are drawn,
+  // on a loop that is not closed yet.
+  const tally = figures.figLineTally;
+  assert.deepEqual(tally.counts.map((label) => label.text), ["2/4"]);
+  assert.equal(crossings(tally), 2, "two crossings of four are not what is drawn");
+  assert.ok(tally.segments.length < 16 && !oneLoop(tally.segments, tally.segments.length), "the loop of the open count is closed");
+  for (const figure of [line, tally]) {
+    const [label] = figure.counts;
+    assert.ok(label.size >= 12, `${figure.key}: the number is ${label.size} px high`);
+    assert.ok(label.box.left >= figure.drawing.left && label.box.right <= figure.frame.left, `${figure.key}: the number is not in the margin`);
+  }
 
   // Lakes: the loop crosses the shore twice where it is right, four times
   // where it is wrong, and there the outline is red.
@@ -249,8 +409,8 @@ check("figures: each shows its rule at work on a tiny puzzle, drawn like the boa
   }
   assert.notEqual(figures.figLakeYes.lakes[0].stroke, figures.figLakeNo.lakes[0].stroke);
 
-  // The same shapes and colours as on the board: a line, a wall and a
-  // number look in a figure as they do there, a kept clue included.
+  // The same shapes and colours as on the board: a line, a wall, a number
+  // and an arrow look in a figure as they do there, a kept clue included.
   const sample = demo(session, "demo-mixed-6");
   const given = M.givenSides(sample.puzzle.n, sample.puzzle.blocked, sample.puzzle.clues);
   const lineOn = sample.solution.findIndex((on, side) => on && !given.includes(side));
@@ -258,46 +418,167 @@ check("figures: each shows its rule at work on a tiny puzzle, drawn like the boa
   await board.drag(board.grid.sideCells(lineOn));
   const onBoard = await board.page.evaluate(() => {
     const look = (selector, property) => getComputedStyle(document.querySelector(selector))[property];
-    return { line: look("#l-loop line.seg", "stroke"), wall: look("#l-bars line.wall", "stroke"), post: look("#l-labels g.post:not(.ok):not(.bad) circle", "fill"), count: look("#l-labels text.lc .n", "fill") };
+    return {
+      line: look("#l-loop line.seg", "stroke"),
+      wall: look("#l-bars line.wall", "stroke"),
+      post: look("#l-labels g.post:not(.ok):not(.bad) circle", "fill"),
+      count: look("#l-labels text.lc .n", "fill"),
+      arrow: look("#l-arrows line.arrow-line", "stroke"),
+    };
   });
   assert.equal(figures.figBase.segments[0].stroke, onBoard.line);
   assert.equal(figures.figBase.walls[0].stroke, onBoard.wall);
-  for (const key of ["figPost3", "figPostCorner", "figPostPass", "figPost1"]) assert.equal(figures[key].posts[0].fill, onBoard.post, `${key}: the number is not drawn as on the board`);
+  for (const key of ["figPost3", "figPostCorner", "figPostPass", "figPost1", "figPost3Wall"]) assert.equal(figures[key].posts[0].fill, onBoard.post, `${key}: the number is not drawn as on the board`);
+  assert.equal(figures.figPost3Wall.walls[0].stroke, onBoard.wall);
   assert.equal(line.counts[0].fill, onBoard.count);
+  assert.equal(figures.figArrow.arrows[0].stroke, onBoard.arrow);
   await board.shot("figures-mixed-desktop");
 });
 
-check("figures: each has a name in the language of the page, some a caption or a mark", async (session) => {
-  const board = await session.open("demo.html", { sample: "demo-mixed-6" });
-  const captions = {
-    ja: { figBase: "時計回り", figOpposite: "逆向き", figLine: "2回横切る" },
-    en: { figBase: "Clockwise", figOpposite: "Opposite", figLine: "2 crossings" },
+check("figures: a ledge has the same teeth in a figure as on the board, clear of the line that crosses it", async (session) => {
+  // Per tooth of a ledge on a side from `start`, `cell` px long: where it
+  // stands along the side, half the width of its base and its height, each
+  // as a share of the side.
+  const shape = (teeth, vertical, start, cell) => {
+    const [along, across] = vertical ? [1, 0] : [0, 1];
+    return teeth
+      .map(([a, b, tip]) => ({
+        at: ((a[along] + b[along]) / 2 - start) / cell,
+        base: Math.abs(a[along] - b[along]) / 2 / cell,
+        height: Math.abs(tip[across] - a[across]) / cell,
+      }))
+      .sort((x, y) => x.at - y.at);
   };
+  const same = (seen, where) => {
+    assert.equal(seen.length, 4, `${where}: ${seen.length} teeth`);
+    seen.forEach((tooth, k) => {
+      assert.ok(near(tooth.at, [0.12, 0.3, 0.7, 0.88][k], 0.012), `${where}: tooth ${k} stands at ${tooth.at}`);
+      assert.ok(near(tooth.base, 0.085, 0.012) && near(tooth.height, 0.15, 0.012), `${where}: tooth ${k} is ${JSON.stringify(tooth)}`);
+      // A line that crosses the side takes the middle of it: 0.19 of a cell at the most.
+      assert.ok(tooth.at + tooth.base <= 0.4 || tooth.at - tooth.base >= 0.6, `${where}: tooth ${k} stands where a line crosses`);
+    });
+  };
+
+  for (const device of ["desktop", "phone"]) {
+    const board = await session.open("demo.html", { device, sample: "demo-one-way-6" });
+    await board.sync();
+    const { left, top, cell } = board.view;
+    const g = board.grid;
+    // On the board.
+    const ledges = await board.page.$$eval("#l-bars g.ledge", (nodes) =>
+      nodes.map((node) => {
+        const path = node.querySelector("path");
+        const to = path.getScreenCTM();
+        const teeth = path
+          .getAttribute("d")
+          .split("M")
+          .slice(1)
+          .map((tooth) =>
+            tooth
+              .replace("Z", "")
+              .split("L")
+              .map((pair) => {
+                const [x, y] = pair.trim().split(/\s+/).map(Number);
+                const at = new DOMPoint(x, y).matrixTransform(to);
+                return [at.x, at.y];
+              }),
+          );
+        return { clue: Number(node.dataset.clue), teeth };
+      }),
+    );
+    const sample = demo(session, "demo-one-way-6");
+    assert.ok(ledges.length >= 3);
+    for (const ledge of ledges) {
+      const side = sample.puzzle.clues[ledge.clue].side;
+      const vertical = g.isVSide(side);
+      const [pr, pc] = g.pointRC(g.sidePoints(side)[0]);
+      same(shape(ledge.teeth, vertical, vertical ? top + pr * cell : left + pc * cell, cell), `${device}, ledge of clue ${ledge.clue} on the board`);
+    }
+    // In the two figures: the ledge is on a vertical side, one cell long.
+    for (const figure of (await readFigures(board)).filter((entry) => entry.key.startsWith("figLedge"))) {
+      const [ledge] = figure.ledges;
+      const side = length(figure.segments[0].ends);
+      const start = (ledge.ends[1] + ledge.ends[3]) / 2 - side / 2;
+      same(shape(ledge.shape, true, start, side), `${device}, ${figure.key}`);
+      // All four teeth show, none under the line.
+      for (const tooth of ledge.shape) for (const corner of tooth) assert.ok(shows(figure, corner), `${device}, ${figure.key}: a tooth is cut off`);
+    }
+    await session.close();
+  }
+});
+
+check("figures: a puzzle with a 0 brings the figure of a 0, where no line crosses at the point", async (session) => {
+  const sample = zeroPage(session.env);
+  const board = await session.open("zero.html", { device: "phone" });
+  const figures = await readFigures(board);
+  assert.deepEqual(figures.map((figure) => figure.key), expected(sample));
+  assert.deepEqual(figures.map((figure) => figure.key).slice(-2), ["figPost0", "figPost3Wall"]);
+  const zero = figures.find((figure) => figure.key === "figPost0");
+  assert.equal(zero.caption, CAPTIONS.ja.figPost0);
+  assert.deepEqual(zero.posts.map((post) => post.n), [0]);
+  const [post] = zero.posts;
+  assert.ok(near(post.at[0], (zero.drawing.left + zero.drawing.right) / 2, 1.5) && near(post.at[1], (zero.drawing.top + zero.drawing.bottom) / 2, 1.5), "the 0 is not in the middle");
+  // No line passes between two of the four cells round the point, and
+  // each of the four has its piece of the loop.
+  const cell = length(zero.segments[0].ends);
+  const beside = zero.segments.filter((segment) => Math.hypot(middle(segment.ends)[0] - post.at[0], middle(segment.ends)[1] - post.at[1]) < cell * 0.6);
+  assert.equal(beside.length, 0, "a line crosses a side at the 0");
+  const round = zero.segments.filter((segment) => shows(zero, middle(segment.ends)));
+  assert.ok(round.length >= 4, `only ${round.length} lines show round the 0`);
+  assert.ok(oneLoop(zero.segments, 36), "the loop of the figure is not one loop through every cell");
+  await board.shot("figures-zero-phone");
+  await language(board, "en");
+  assert.equal((await readFigures(board)).find((figure) => figure.key === "figPost0").caption, CAPTIONS.en.figPost0);
+});
+
+check("figures: each has what it shows printed under it in the language of the page, some with a mark", async (session) => {
+  const board = await session.open("demo.html", { sample: "demo-mixed-6" });
+  const sample = demo(session, "demo-mixed-6");
   const marks = { figLedgeYes: "yes", figLedgeNo: "no", figLakeYes: "yes", figLakeNo: "no" };
   const names = {};
   for (const lang of ["ja", "en"]) {
     await language(board, lang);
     const figures = await readFigures(board);
-    names[lang] = figures.map((figure) => figure.label);
+    names[lang] = figures.map((figure) => figure.caption);
     for (const figure of figures) {
-      assert.ok(figure.label.length > 3, `${lang} ${figure.key}: no name`);
-      assert.equal(figure.title, figure.label, `${lang} ${figure.key}`);
+      const where = `${lang} ${figure.key}`;
+      assert.equal(figure.caption, captionOf(lang, figure.key, sample), where);
+      // The same words name the drawing for a reader that does not see it; no tooltip repeats them.
+      assert.equal(figure.label, figure.caption, where);
+      assert.equal(figure.title, "", where);
       // English is plain ASCII; Japanese is not.
-      assert.equal(/^[\x20-\x7e]+$/.test(figure.label), lang === "en", `${lang} ${figure.key}: ${figure.label}`);
-      assert.equal(figure.caption, captions[lang][figure.key] || "", `${lang} ${figure.key}`);
-      assert.equal(figure.mark, marks[figure.key] || "", `${lang} ${figure.key}`);
+      assert.equal(/^[\x20-\x7e]+$/.test(figure.caption), lang === "en", `${where}: ${figure.caption}`);
+      assert.equal(figure.mark, marks[figure.key] || "", where);
+      // Printed: on show, under the drawing, in letters of 11 px at least.
+      assert.ok(figure.captionShows && figure.captionBox.height >= 12, `${where}: the words do not show`);
+      assert.ok(figure.captionBox.top >= figure.drawing.bottom, `${where}: the words are not under the drawing`);
+      assert.ok(figure.captionFont >= 11, `${where}: letters of ${figure.captionFont} px`);
     }
   }
-  assert.equal(new Set([...names.ja, ...names.en]).size, 22, "two figures share a name");
-  assert.equal(names.en[1], "3: the loop turns round the point");
-  assert.equal(names.ja[1], "3：輪が交点を回り込む");
+  assert.equal(new Set([...names.ja, ...names.en]).size, 28, "two figures share their words");
 
-  // Without a direction of travel the base figure needs no caption.
+  // The words of the base rule follow the board: no black cell and no
+  // direction of travel here.
   await board.choose("demo-posts-6");
-  assert.equal((await readFigures(board))[0].caption, "");
+  assert.equal((await readFigures(board))[0].caption, "Example: a loop through every cell");
+  await language(board, "ja");
+  assert.equal((await readFigures(board))[0].caption, "例：すべてのマスを通る輪");
+  await board.choose("demo-walls-6");
+  assert.equal((await readFigures(board))[0].caption, "例：黒マス以外のすべてのマスを通る輪");
+  await board.choose("demo-one-way-6");
+  assert.equal((await readFigures(board))[0].caption, "例：すべてのマスを通る輪（時計回りに進む）");
 });
 
-check("figures (phone): small, inside the screen, and folded away with the rules", async (session) => {
+/** The contrast ratio of a colour "rgb(r, g, b)" against white. */
+function onWhite(rgb) {
+  const [r, g, b] = rgb.match(/[\d.]+/g).map((part) => {
+    const c = Number(part) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05);
+}
+
+check("figures (phone): at least 88 px wide, inside the screen, and folded away with the rules", async (session) => {
   const board = await session.open("demo.html", { device: "phone" });
   // Where the parts of the page are, from the top of the page.
   const boxes = () =>
@@ -307,7 +588,14 @@ check("figures (phone): small, inside the screen, and folded away with the rules
         const rect = node.getBoundingClientRect();
         return { left: rect.left, top: rect.top + scrollY, right: rect.right, bottom: rect.bottom + scrollY, height: rect.height, shown: node.offsetParent !== null };
       };
-      return { rules: box("rules"), text: box("rules-text"), figures: box("figures"), board: box("board"), scrollWidth: document.documentElement.scrollWidth };
+      return {
+        rules: box("rules"),
+        text: box("rules-text"),
+        figures: box("figures"),
+        board: box("board"),
+        scrollWidth: document.documentElement.scrollWidth,
+        boardGrid: getComputedStyle(document.querySelector("#l-grid line")).stroke,
+      };
     });
 
   for (const sample of session.env.demo.samples.filter((entry) => entry.id.endsWith("-6"))) {
@@ -319,11 +607,26 @@ check("figures (phone): small, inside the screen, and folded away with the rules
       const seen = await boxes();
       assert.equal(seen.scrollWidth, 390, `${where}: the page scrolls sideways`);
       for (const figure of figures) {
-        assert.ok(figure.drawing.width >= 44 && figure.drawing.width <= 80, `${where}: ${figure.key} is ${figure.drawing.width} px wide`);
-        assert.ok(figure.drawing.height >= 44 && figure.drawing.height <= 60, `${where}: ${figure.key} is ${figure.drawing.height} px high`);
-        assert.ok(figure.box.height <= 74, `${where}: ${figure.key} takes ${figure.box.height} px with its caption`);
+        // A square drawing, large enough to read, with its words under it in the same column.
+        assert.ok(figure.drawing.width >= 88 && figure.drawing.width <= 130, `${where}: ${figure.key} is ${figure.drawing.width} px wide`);
+        assert.ok(near(figure.drawing.height, figure.drawing.width, 0.5), `${where}: ${figure.key} is ${figure.drawing.width} by ${figure.drawing.height} px`);
         assert.ok(figure.box.left >= 8 && figure.box.right <= 382, `${where}: ${figure.key} leaves the screen`);
+        assert.ok(figure.captionBox.left >= figure.box.left - 0.5 && figure.captionBox.right <= figure.box.right + 0.5, `${where}: the words of ${figure.key} leave its column`);
+        assert.ok(figure.captionBox.bottom <= figure.box.bottom + 0.5, `${where}: the words of ${figure.key} leave the figure`);
+        // Every figure stands on the same card, and the grid inside it is
+        // dark enough to show which border a line crosses.
+        assert.equal(figure.card, figures[0].card, `${where}: ${figure.key} has a card of its own kind`);
+        if (figure.grid) {
+          assert.ok(onWhite(figure.grid) >= 2.3, `${where}: the grid of ${figure.key} is ${figure.grid}`);
+          assert.ok(onWhite(figure.grid) > onWhite(seen.boardGrid) + 0.8, `${where}: the grid of ${figure.key} is no darker than that of the board`);
+        }
       }
+      // The first figure is a board like the others are parts of one: its
+      // frame stands inside the card, clear of the edge, and is no bar round it.
+      const [base] = figures;
+      const inset = Math.min(base.frame.left - base.drawing.left, base.drawing.right - base.frame.right, base.frame.top - base.drawing.top, base.drawing.bottom - base.frame.bottom);
+      assert.ok(inset >= 4, `${where}: the frame of the first figure is ${inset} px from the edge of its card`);
+      assert.ok(base.frameWidth <= 2.5, `${where}: the frame of the first figure is ${base.frameWidth} px thick`);
       // No two figures overlap.
       for (const a of figures) {
         for (const b of figures) {
@@ -332,12 +635,9 @@ check("figures (phone): small, inside the screen, and folded away with the rules
           assert.ok(apart, `${where}: ${a.key} and ${b.key} overlap`);
         }
       }
-      // The figures of one kind of clue are one row; a single figure stands
-      // beside the sentences and costs no line of its own.
-      if (sample.id !== "demo-mixed-6") {
-        assert.ok(figures.every((figure) => near(figure.box.top, figures[0].box.top)), `${where}: more than one row of figures`);
-        assert.ok(seen.figures.height <= 74, `${where}: the figures are ${seen.figures.height} px high`);
-      }
+      // Up to four figures are one row; a single figure stands beside the
+      // sentences and costs no line of its own.
+      if (figures.length <= 4) assert.ok(figures.every((figure) => near(figure.box.top, figures[0].box.top)), `${where}: more than one row of figures`);
       if (figures.length === 1) assert.ok(seen.figures.left >= seen.text.right && near(seen.figures.top, seen.text.top), `${where}: a single figure is not beside the sentences`);
       else assert.ok(seen.figures.top >= seen.text.bottom, `${where}: the figures are not under the sentences`);
       assert.ok(seen.figures.bottom <= seen.board.top, `${where}: the figures reach into the board`);
@@ -358,13 +658,16 @@ check("figures (phone): small, inside the screen, and folded away with the rules
   await board.press("#rules-toggle");
   assert.equal((await readFigures(board)).length, 3);
 
-  // A narrower phone: still inside the screen.
+  // A narrower phone: still inside the screen, and no smaller.
   const narrow = await session.open("demo.html", { device: "narrow", sample: "demo-mixed-10" });
   assert.equal(await narrow.page.evaluate(() => document.documentElement.scrollWidth), 375);
-  for (const figure of await readFigures(narrow)) assert.ok(figure.box.left >= 0 && figure.box.right <= 375, figure.key);
+  for (const figure of await readFigures(narrow)) {
+    assert.ok(figure.box.left >= 0 && figure.box.right <= 375, figure.key);
+    assert.ok(figure.drawing.width >= 88, `${figure.key} is ${figure.drawing.width} px wide on the narrow phone`);
+  }
 });
 
-check("figures (desktop): beside the sentences, where they cost no height", async (session) => {
+check("figures (desktop): at least 104 px wide, beside the sentences", async (session) => {
   const board = await session.open("demo.html", { sample: "demo-posts-10", viewport: { width: 1280, height: 860 } });
   const measure = () =>
     board.page.evaluate(() => {
@@ -374,14 +677,30 @@ check("figures (desktop): beside the sentences, where they cost no height", asyn
   for (const id of ["demo-walls-10", "demo-posts-10", "demo-one-way-10", "demo-line-counts-10", "demo-lakes-10"]) {
     await board.choose(id);
     const seen = await measure();
+    const figures = await readFigures(board);
     assert.ok(seen.figures.left >= seen.text.right + 10, `${id}: the figures are not beside the sentences`);
     assert.ok(near(seen.figures.top, seen.text.top), `${id}: the figures do not start with the sentences`);
     assert.ok(seen.figures.right <= seen.rules.right + 0.5, `${id}: the figures leave the panel`);
-    // The sentences keep their width, and the panel is as high as the higher of the two.
-    assert.ok(seen.text.width >= 600, `${id}: the sentences are ${seen.text.width} px wide`);
+    for (const figure of figures) {
+      assert.ok(figure.drawing.width >= 104 && near(figure.drawing.height, figure.drawing.width, 0.5), `${id}: ${figure.key} is ${figure.drawing.width} by ${figure.drawing.height} px`);
+      assert.ok(figure.captionFont >= 12, `${id}: the words of ${figure.key} are ${figure.captionFont} px high`);
+    }
+    // Up to five figures are one row.
+    assert.ok(figures.length <= 5 && figures.every((figure) => near(figure.box.top, figures[0].box.top)), `${id}: more than one row of figures`);
+    // The sentences keep a width to read, and the panel is as high as the higher of the two.
+    assert.ok(seen.text.width >= 420, `${id}: the sentences are ${seen.text.width} px wide`);
     assert.ok(near(seen.rules.height, Math.max(seen.text.height, seen.figures.height)), id);
-    assert.ok(seen.figures.height <= 74, `${id}: the figures are ${seen.figures.height} px high`);
     assert.ok(seen.page <= 860, `${id}: the page is ${seen.page} px high`);
   }
   await board.shot("figures-desktop-lakes");
+
+  // More than five stand in rows of equal length.
+  await board.choose("demo-mixed-10");
+  const many = await readFigures(board);
+  assert.equal(many.length, 14);
+  const tops = [...new Set(many.map((figure) => Math.round(figure.box.top)))];
+  assert.equal(tops.length, 3, `${tops.length} rows of figures`);
+  assert.deepEqual(tops.map((top) => many.filter((figure) => Math.round(figure.box.top) === top).length), [5, 5, 4]);
+  for (const figure of many) assert.ok(figure.drawing.width >= 104, `${figure.key} is ${figure.drawing.width} px wide`);
+  await board.shot("figures-desktop-mixed");
 });

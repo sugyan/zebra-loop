@@ -128,24 +128,34 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 
 /* Rules of the current variant, and example figures: beside the sentences
    where there is room for both, under them where there is not. */
-#rules { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 18px; margin: 0 10px 6px; font-size: 13px; line-height: 1.42; }
-#rules-text { flex: 1 1 min(30em, 75%); max-width: 46em; }
+#rules { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 12px; margin: 0 10px 6px; font-size: 13px; line-height: 1.42; }
+#rules-text { flex: 1 1 min(30em, 60%); max-width: 46em; min-width: 0; }
 #rule-list { margin: 0; padding: 0 0 0 1.5em; }
 #rule-list li { padding-left: 0.1em; }
 #rule-list li::marker { color: var(--faint); font-size: 11px; }
 /* Tips stand under the rules, lighter, each behind its lead word. */
 #tip-list p { margin: 4px 0 0; padding-left: 1.6em; color: var(--soft); }
 #tip-list .lead { font-weight: 600; }
-/* A figure is a tiny board with a loop on it, drawn like the board below;
-   some carry a mark (right or wrong) or a word under them. */
-#figures { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 10px; min-width: 0; max-width: 340px; }
-#figures figure { display: flex; flex-direction: column; align-items: center; margin: 0; }
-#figures svg { display: block; }
-#figures .board.cut { border: 1px solid var(--rule); border-radius: 3px; }
-#figures figcaption { font-size: 11px; line-height: 14px; white-space: nowrap; color: var(--soft); }
-#figures .mark { width: 12px; height: 12px; margin-top: 1px; fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+/* A figure is a tiny board with a loop on it, drawn like the board below, on
+   a card of its own, with what it shows printed under it; some carry a mark
+   (right or wrong) before the words. The figures stand in columns of equal
+   width, at least 88 px each; a figure that is alone stands beside the
+   sentences. */
+#figures { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); align-items: start; gap: 8px 6px; flex: 1 1 100%; min-width: 0; }
+#figures.single { flex: 0 0 88px; grid-template-columns: 88px; }
+#figures figure { margin: 0; min-width: 0; }
+#figures svg.board { display: block; width: 100%; height: auto; border: 1px solid var(--rule); border-radius: 6px; background: #fff; }
+/* The grid of a figure is darker than that of the board: at this size it has
+   to show which border a line crosses. */
+#figures .board .grid { stroke: #9aa1ad; }
+#figures figcaption { margin-top: 3px; font-size: 11px; line-height: 1.3; color: var(--soft); }
+#figures .mark { width: 12px; height: 12px; margin-right: 2px; vertical-align: -2px; fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 #figures .mark.yes { stroke: var(--ink-solved); }
 #figures .mark.no { stroke: var(--bad); }
+/* A line count as it stands in the margin of the board: a small tally, a
+   bold target. */
+.tally .t, .tally .s { font-size: 0.86em; color: var(--faint); }
+.tally .n { font-weight: 700; color: var(--text); }
 
 /* The board that is played. What is drawn on a board is styled by class, so
    that a drawing of a board anywhere on the page looks the same. */
@@ -234,8 +244,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 
 /* Under the board: how to read a line count in the margin. */
 #board-note { margin: 2px 10px 0; font-size: 12px; line-height: 18px; text-align: center; color: var(--soft); }
-#board-note .t, #board-note .s { font-size: 11px; color: var(--faint); }
-#board-note .n { font-size: 13px; font-weight: 700; color: var(--text); }
+#board-note .tally { font-size: 13px; }
 
 /* Controls. */
 .controls { display: flex; gap: 6px; padding: 6px 8px 0; }
@@ -390,7 +399,10 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   .bar { display: flex; flex-wrap: wrap; padding-top: 12px; }
   .bar select { width: auto; max-width: 100%; }
   .bar .lang { order: 1; margin-left: auto; }
-  #rules { font-size: 14px; line-height: 1.5; }
+  #rules { column-gap: 18px; font-size: 14px; line-height: 1.5; }
+  #figures { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px 8px; }
+  #figures.single { flex-basis: 104px; grid-template-columns: 104px; }
+  #figures figcaption { font-size: 12px; }
   .controls button { font-size: 14px; }
 }
 
@@ -408,6 +420,10 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   }
   .bar { grid-column: 1 / -1; padding-left: 0; padding-right: 0; }
   #rules { grid-column: 1 / -1; margin: 2px 2px 12px; }
+  /* The figures stand beside the sentences, in as many columns as the page
+     gives them (--cols). */
+  #rules-text { flex-basis: 30em; }
+  #figures { flex: 0 0 auto; grid-template-columns: repeat(var(--cols, 1), 104px); }
   #main { grid-column: 1; }
   #side { grid-column: 2; }
   #actions { display: grid; grid-template-columns: repeat(3, 1fr); padding: 0; }
@@ -547,18 +563,18 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       rules: "ルール",
       rulesFold: "ルールの表示・非表示",
       tip: "コツ：",
-      figBase: "例：すべてのマスを通る輪",
-      figClockwise: "時計回り",
+      figBase: (black, clockwise) => `例：${black ? "黒マス以外の" : ""}すべてのマスを通る輪${clockwise ? "（時計回りに進む）" : ""}`,
       figPost3: "3：輪が交点を回り込む",
       figPostCorner: "2：輪が角を曲がる",
       figPostPass: "2：2本の線が並んで通る",
       figPost1: "1：線が1本だけ横切る",
-      figLedgeYes: "越えられる向き（平らな側からギザギザの側へ）",
-      figLedgeNo: "越えられない向き（ギザギザの側から平らな側へ）",
+      figPost0: "0：4本とも横切らない",
+      figPost3Wall: "壁に接した3：残りの3本をすべて横切る",
+      figLedgeYes: "越えられる：ギザギザのとがっている向き",
+      figLedgeNo: "越えられない：その逆の向き",
       figOpposite: "例：となり合って並ぶ2本の線は逆向き",
-      figOppositeCaption: "逆向き",
+      figArrow: "矢印：はじめから引いてある線",
       figLine: "例：格子線を2回横切る輪",
-      figLineCaption: "2回横切る",
       figLakeYes: "正しい例：領域に1回入り、中をすべて通って出る",
       figLakeNo: "まちがいの例：領域に2回入っている",
       board: "盤面",
@@ -634,18 +650,19 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       rules: "Rules",
       rulesFold: "Show or hide the rules",
       tip: "Tip: ",
-      figBase: "Example: a loop through every cell",
-      figClockwise: "Clockwise",
+      figBase: (black, clockwise) =>
+        `Example: a loop through every cell${black ? " except the black ones" : ""}${clockwise ? ", travelled clockwise" : ""}`,
       figPost3: "3: the loop turns round the point",
       figPostCorner: "2: the loop turns a corner",
       figPostPass: "2: two lines pass side by side",
       figPost1: "1: a single line crosses",
-      figLedgeYes: "Allowed: from the flat face to the teeth",
-      figLedgeNo: "Not allowed: from the teeth to the flat face",
+      figPost0: "0: the loop crosses none of the four borders",
+      figPost3Wall: "3 beside a wall: the loop crosses the other three borders",
+      figLedgeYes: "Allowed: the way the teeth point",
+      figLedgeNo: "Not allowed: the other way",
       figOpposite: "Example: two neighbouring parallel lines run in opposite directions",
-      figOppositeCaption: "Opposite",
+      figArrow: "Arrow: a line that is there from the start",
       figLine: "Example: a loop that crosses the grid line twice",
-      figLineCaption: "2 crossings",
       figLakeYes: "Right: the loop enters the region once and runs through all of it",
       figLakeNo: "Wrong: the loop enters the region twice",
       board: "Board",
@@ -2221,6 +2238,9 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     "#d27f9f", "#4fa7a4", "#98aa4c", "#7d85cf", "#ad8d68", "#d5796c",
   ];
 
+  // Where the teeth of a ledge stand along its side, as shares of the side.
+  const LEDGE_TEETH = [0.12, 0.3, 0.7, 0.88];
+
   // The layers of a board, bottom to top.
   const LAYERS = ["bg", "grid", "blocked", "lakes", "hint", "points", "bars", "frame", "x", "loop", "ghost", "arrows", "labels"];
 
@@ -2491,7 +2511,8 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
         }
         bars += "</g>";
       }
-      const teeth = cs >= 30 ? 4 : 3;
+      // A ledge: a line with four teeth on its downstream face, in two pairs
+      // that leave the middle of the side to a line that crosses it.
       const toothH = cs * 0.15;
       const toothB = cs * 0.085;
       const ledgeW = clamp(cs * 0.055, 1.8, 3.4);
@@ -2505,8 +2526,8 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
         const sign = ow.forward ? 1 : -1;
         const [nx, ny] = v ? [sign, 0] : [0, sign];
         let d = "";
-        for (let k = 0; k < teeth; k++) {
-          const u = ((k + 0.5) / teeth) * cs;
+        for (const at of LEDGE_TEETH) {
+          const u = at * cs;
           const bx = x1 + tx * u;
           const by = y1 + ty * u;
           d += `M${q(bx - tx * toothB)} ${q(by - ty * toothB)}L${q(bx + tx * toothB)} ${q(by + ty * toothB)}L${q(bx + nx * toothH)} ${q(by + ny * toothH)}Z`;
@@ -2823,6 +2844,8 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     twice: "┌┐┌┐/│└┘│/│┌┐│/└┘└┘",
     // With a point the loop turns round, bends, parallel passes and a long straight.
     turns: "┌──┐┌┐/│┌─┘││/│└─┐││/│┌─┘││/│└──┘│/└────┘",
+    // Four arms round the point in the middle, which no line passes.
+    arms: "┌──┐┌┐/└─┐│││/┌─┘└┘│/│┌┐┌─┘/│││└─┐/└┘└──┘",
   };
 
   /** A sample made of the drawing of a loop and a list of clues. */
@@ -2842,41 +2865,60 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     return { puzzle: { n: g.n, blocked, clues }, solution };
   }
 
+  // The width and the height of the drawing of a figure, in px. The page
+  // scales the drawing to the room a figure has.
+  const FIGURE = 104;
+  // The fonts of a line count in the margin of a figure: larger than those
+  // of a board with cells that small, so that the number can be read.
+  const FIGURE_FONTS = { fontClue: 15, fontTally: 12 };
+
   /**
    * The figures for puzzle `p`: the base rule first, as the puzzle has it
    * (with a wall, with black cells, with the clockwise arrows round the
    * frame), then the rule of every kind of clue on the board. An entry holds
-   * `key`, the name of its text (and of its caption, `<key>Caption`, if
-   * `caption` is set); the `loop` and the `clues` of its tiny puzzle; the
-   * size of a cell (`cs`) and the room round the frame (`gutter`); and where
-   * wanted `cut`, the part to show as [left, top, width, height] in cells,
-   * `mark` ("yes" or "no"), `flow` (draw the direction of travel), `clockwise`
-   * (draw the arrows round the frame), `focus` (as that of a hint) and
-   * `sizes` that differ from those of a board that small.
+   * `key`, the name of the figure and of the text printed under it, and the
+   * arguments of that text if it takes any (`args`); the `loop` and the
+   * `clues` of its tiny puzzle; the room round the frame (`gutter`); and
+   * where wanted `cut`, the part to show as [left, top, width, height] in
+   * cells, in place of the whole board; `part`, the cells whose lines are
+   * drawn so far, as [left, top, right, bottom], in place of the whole loop;
+   * `mark` ("yes" or "no"); `flow` (draw the direction of travel);
+   * `clockwise` (draw the arrows round the frame); `focus` (as that of a
+   * hint) and `tally` (the text under it explains how a line count reads).
    */
   function figuresOf(p) {
     const g4 = makeGrid(4);
     const g6 = makeGrid(6);
     const black = p.nOpen < p.g.nCells;
     const wall = p.walls.length ? [{ kind: "wall", side: black ? g4.vSide(3, 1) : g4.vSide(1, 1) }] : [];
-    // Every drawing is 58 px high, or close to it.
     const list = [
-      p.hasFlow
-        ? { key: "figBase", loop: black ? LOOPS.round : LOOPS.comb, clues: wall, cs: 11, gutter: 7, clockwise: true, caption: "figClockwise" }
-        : { key: "figBase", loop: black ? LOOPS.round : LOOPS.comb, clues: wall, cs: 13, gutter: 3 },
+      {
+        key: "figBase",
+        args: [black, p.hasFlow],
+        loop: black ? LOOPS.round : LOOPS.comb,
+        clues: wall,
+        gutter: p.hasFlow ? 14 : 6,
+        clockwise: p.hasFlow,
+      },
     ];
     if (p.posts.length) {
       // The two cells on either side of a numbered point.
-      const post = (key, pr, pc, n) => ({
+      const post = (key, loop, pr, pc, n, more = []) => ({
         key,
-        loop: LOOPS.turns,
-        clues: [{ kind: "post", point: g6.point(pr, pc), n }],
-        cs: 29,
+        loop,
+        clues: [{ kind: "post", point: g6.point(pr, pc), n }, ...more],
         gutter: 3,
         cut: [pc - 1, pr - 1, 2, 2],
-        sizes: { postR: 8 },
       });
-      list.push(post("figPost3", 2, 2, 3), post("figPostCorner", 4, 4, 2), post("figPostPass", 3, 2, 2), post("figPost1", 2, 4, 1));
+      list.push(
+        post("figPost3", LOOPS.turns, 2, 2, 3),
+        post("figPostCorner", LOOPS.turns, 4, 4, 2),
+        post("figPostPass", LOOPS.turns, 3, 2, 2),
+        post("figPost1", LOOPS.turns, 2, 4, 1),
+      );
+      if (p.posts.some((one) => one.n === 0)) list.push(post("figPost0", LOOPS.arms, 3, 3, 0));
+      // The loop crosses three of the four sides at this point; the wall is on the fourth.
+      if (p.walls.length) list.push(post("figPost3Wall", LOOPS.turns, 2, 2, 3, [{ kind: "wall", side: g6.hSide(1, 2) }]));
     }
     if (p.oneWays.length) {
       // A straight piece of the loop that runs east over a ledge.
@@ -2884,28 +2926,32 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
         key,
         loop: LOOPS.turns,
         clues: [{ kind: "one-way", side: g6.vSide(4, 2), forward }],
-        cs: 44,
         gutter: 3,
-        cut: [2.35, 3.84, 1.3, 1.32],
+        cut: [2.35, 3.85, 1.3, 1.3],
         mark: forward ? "yes" : "no",
         flow: true,
-        sizes: { loopW: 9 },
       });
       list.push(ledge("figLedgeYes", true), ledge("figLedgeNo", false));
     }
     if (p.hasFlow) {
-      list.push({ key: "figOpposite", loop: LOOPS.turns, clues: [], cs: 29, gutter: 3, cut: [1.65, 1, 1.7, 2], flow: true, caption: "figOppositeCaption", sizes: { loopW: 7 } });
+      list.push({ key: "figOpposite", loop: LOOPS.turns, clues: [], gutter: 3, cut: [1.65, 1.15, 1.7, 1.7], flow: true });
+    }
+    if (p.arrows.length) {
+      // The same straight piece, with an arrow on it.
+      list.push({ key: "figArrow", loop: LOOPS.turns, clues: [{ kind: "arrow", cell: g6.cell(4, 2), dir: "E" }], gutter: 3, cut: [2.1, 3.6, 1.8, 1.8] });
     }
     if (p.lineV.length + p.lineH.length) {
-      list.push({
-        key: "figLine",
+      const count = (key, index, n, more) => ({
+        key,
         loop: LOOPS.comb,
-        clues: [{ kind: "line-count", vertical: false, index: 3, n: 2 }],
-        cs: 13,
-        gutter: 3,
-        focus: { cells: [], points: [], sides: g4.lineSides(false, 3) },
-        caption: "figLineCaption",
+        clues: [{ kind: "line-count", vertical: false, index, n }],
+        gutter: 6,
+        focus: { cells: [], points: [], sides: g4.lineSides(false, index) },
+        ...more,
       });
+      // The whole loop on a line it crosses twice; then half of the loop
+      // on a line it will cross four times, with two of them drawn.
+      list.push(count("figLine", 3, 2), count("figLineTally", 2, 4, { part: [0, 0, 1, 3], tally: true }));
     }
     if (p.lakes.length) {
       // The four cells in the middle of the board, and a little round them.
@@ -2913,7 +2959,6 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
         key,
         loop,
         clues: [{ kind: "lake", cells: [g4.cell(1, 1), g4.cell(1, 2), g4.cell(2, 1), g4.cell(2, 2)] }],
-        cs: 21,
         gutter: 3,
         cut: [0.62, 0.62, 2.76, 2.76],
         mark,
@@ -2928,16 +2973,24 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 
   /**
    * The drawing of a figure as an <svg> element: its tiny puzzle with the
-   * loop on it, laid out and painted as the board is. `clip` is the id for
-   * its clip path. A clue that the loop breaks is red, as on the board; a
-   * clue that it keeps is not faded, so that it stays easy to read.
+   * loop on it, laid out and painted as the board is, in a square of FIGURE
+   * px. `clip` is the id for its clip path. A clue that the loop breaks is
+   * red, as on the board; a clue that it keeps is not faded, so that it
+   * stays easy to read.
    */
   function drawFigure(spec, clip) {
     const sample = fromDrawing(spec.loop, spec.clues);
     const p = buildPuzzle(sample);
     if (spec.clockwise) p.hasFlow = true; // the frame of a puzzle with a direction
-    const l = { ...layoutFor(p, spec.cs, spec.gutter, clueFonts(spec.cs), false), ...spec.sizes };
-    const marks = Uint8Array.from(sample.solution, (on) => (on ? SEG : NONE));
+    const g = p.g;
+    // A part of the board fills the square; a whole board stands in the
+    // middle of it, with its margins.
+    const room = Math.max(leftMargin(p, spec.gutter, FIGURE_FONTS), topMargin(p, spec.gutter, FIGURE_FONTS, false)) + spec.gutter;
+    const cs = spec.cut ? FIGURE / spec.cut[2] : (FIGURE - room) / g.n;
+    const l = layoutFor(p, cs, spec.gutter, FIGURE_FONTS, false);
+    const within = ([left, top, right, bottom], cell) => g.cellC(cell) >= left && g.cellC(cell) <= right && g.cellR(cell) >= top && g.cellR(cell) <= bottom;
+    const drawn = (s) => !spec.part || (within(spec.part, g.sideA[s]) && within(spec.part, g.sideB[s]));
+    const marks = Uint8Array.from(sample.solution, (on, s) => (on && drawn(s) ? SEG : NONE));
     const derived = derive(p, marks, { cells: true, clues: true });
     const paint = painter(p, l);
     const art = {
@@ -2953,11 +3006,13 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
         chains: null,
       }),
     };
-    const box = spec.cut ? [l.ox + spec.cut[0] * l.cs, l.oy + spec.cut[1] * l.cs, spec.cut[2] * l.cs, spec.cut[3] * l.cs] : [0, 0, l.width, l.height];
+    const box = spec.cut
+      ? [l.ox + spec.cut[0] * cs, l.oy + spec.cut[1] * cs, FIGURE, FIGURE]
+      : [(l.width - FIGURE) / 2, (l.height - FIGURE) / 2, FIGURE, FIGURE];
     const bars = clipBox(l);
     const holder = document.createElement("div");
     holder.innerHTML =
-      `<svg class="board${spec.cut ? " cut" : ""}" role="img" width="${q(box[2])}" height="${q(box[3])}" viewBox="${box.map(q).join(" ")}">` +
+      `<svg class="board" role="img" width="${FIGURE}" height="${FIGURE}" viewBox="${box.map(q).join(" ")}">` +
       `<defs><clipPath id="${clip}"><rect x="${q(bars.x)}" y="${q(bars.y)}" width="${q(bars.width)}" height="${q(bars.height)}"/></clipPath></defs>` +
       LAYERS.map((name) => `<g${name === "bars" ? ` clip-path="url(#${clip})"` : ""}>${art[name] || ""}</g>`).join("") +
       "</svg>";
@@ -2971,21 +3026,30 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     return svg;
   }
 
-  /** The figures of the rules of puzzle `p`, as elements for the rules panel. */
+  /** How a line count reads while two of its four crossings are drawn, as it stands in the margin. */
+  function tallySample() {
+    const sample = document.createElement("span");
+    sample.className = "tally";
+    sample.innerHTML = '<span class="t">2</span><span class="s">/</span><span class="n">4</span>';
+    return sample;
+  }
+
+  /**
+   * The figures of the rules of puzzle `p`, as elements for the rules
+   * panel: each a drawing with what it shows printed under it.
+   */
   function figureNodes(p) {
     return figuresOf(p).map((spec, k) => {
       const node = document.createElement("figure");
       node.dataset.fig = spec.key;
-      node.title = t(spec.key);
+      const text = spec.tally ? `2/4${t("lineCountNote")}` : t(spec.key, ...(spec.args || []));
       const svg = drawFigure(spec, `fig-clip-${k}`);
-      svg.setAttribute("aria-label", t(spec.key));
-      node.append(svg);
-      if (spec.mark || spec.caption) {
-        const caption = document.createElement("figcaption");
-        if (spec.mark) caption.innerHTML = `<svg class="mark ${spec.mark}" viewBox="0 0 12 12" aria-hidden="true"><path d="${MARKS[spec.mark]}"/></svg>`;
-        if (spec.caption) caption.append(t(spec.caption));
-        node.append(caption);
-      }
+      svg.setAttribute("aria-label", text);
+      const caption = document.createElement("figcaption");
+      if (spec.mark) caption.innerHTML = `<svg class="mark ${spec.mark}" viewBox="0 0 12 12" aria-hidden="true"><path d="${MARKS[spec.mark]}"/></svg>`;
+      if (spec.tally) caption.append(tallySample(), t("lineCountNote"));
+      else caption.append(text);
+      node.append(svg, caption);
       return node;
     });
   }
@@ -3193,16 +3257,19 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     // Without a sentence there is nothing to fold away, and nothing to draw a figure for.
     const open = prefs.folded !== P.sample.variantRef.id;
     const empty = rules.length + tips.length === 0;
-    el.figures.replaceChildren(...(empty ? [] : figureNodes(P)));
+    const figures = empty ? [] : figureNodes(P);
+    el.figures.replaceChildren(...figures);
+    // One figure stands beside the sentences. Where the window is wide, so do
+    // up to five in a row, and more of them in rows of equal length.
+    el.figures.classList.toggle("single", figures.length === 1);
+    el.figures.style.setProperty("--cols", String(Math.ceil(figures.length / Math.ceil(figures.length / 5)) || 1));
     el.rulesToggle.hidden = empty;
     el.rulesToggle.setAttribute("aria-expanded", String(open));
     el.rules.hidden = empty || !open;
 
     // Line counts stand in the margin as "drawn/wanted"; one line says how to read that.
     el.boardNote.hidden = P.lineV.length + P.lineH.length === 0;
-    const sample = document.createElement("span");
-    sample.innerHTML = '<span class="t">2</span><span class="s">/</span><span class="n">4</span>';
-    el.boardNote.replaceChildren(sample, t("lineCountNote"));
+    el.boardNote.replaceChildren(tallySample(), t("lineCountNote"));
 
     // A stored solution that breaks the rules is said in the open; the sample's
     // id and its free-form meta are lab data and stay folded away.
