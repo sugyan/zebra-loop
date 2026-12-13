@@ -91,7 +91,11 @@ in a row and more of them in rows of equal length.
 
 The **Rules** button folds rules, tips and figures away and brings them back.
 Folded away, they stay so for the other puzzles of the variant and across a
-reload; they show again whenever the variant changes.
+reload. They show again by themselves whenever the variant changes, and
+whenever a puzzle brings a rule sentence, a tip or a figure that the panel has
+not shown yet: the sentence about walls on the first board with a wall, the
+figure of a 0 on the first board with a 0. For that the page remembers what the
+panel has shown while it was open, whichever language it was read in.
 
 On a phone the board takes the full width of the screen. In a wider window it is
 at most about 640 px wide with cells of at most 80 px, so a 6×6 board is 480 px
@@ -260,7 +264,10 @@ data)".
 
 A language chosen with the switch, the assists and the variant whose rules are
 folded away are remembered in `localStorage` (key `loop-player:prefs`) where the
-browser allows it.
+browser allows it. So is what the rules panel has shown (key `loop-player:seen`):
+a short fingerprint of every sentence, tip and caption of a figure, not the
+texts. Without storage the page remembers it for the visit; where the entry is
+missing or damaged, a panel that was folded away shows once more.
 
 A board is never lost. While the page is open, every puzzle keeps its marks,
 its undo history, its clock and its count of hints; choosing another puzzle and

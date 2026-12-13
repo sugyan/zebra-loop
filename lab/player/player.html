@@ -743,10 +743,14 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     },
   };
 
-  const t = (key, ...args) => {
-    const entry = TEXT[prefs.lang][key];
+  /** The text `key` in a language; an entry that is a function is given the arguments. */
+  const textIn = (lang, key, ...args) => {
+    const entry = TEXT[lang][key];
     return typeof entry === "function" ? entry(...args) : entry;
   };
+
+  /** The text `key` in the language of the page. */
+  const t = (key, ...args) => textIn(prefs.lang, key, ...args);
 
   // ------------------------------------------------------------------------
   // Preferences (remembered when localStorage is usable; otherwise per visit).
@@ -798,6 +802,42 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       storage.setItem(PREF_KEY, JSON.stringify(langChosen ? prefs : { ...prefs, lang: undefined }));
     } catch {
       // Storage full or revoked: the choice still holds for this visit.
+    }
+  }
+
+  /** A short fingerprint of a text: its length and a hash of its characters. */
+  function fingerprint(text) {
+    let hash = 0x811c9dc5;
+    for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193);
+    return `${text.length.toString(36)}-${(hash >>> 0).toString(36)}`;
+  }
+
+  // What the rules panel has shown while it was open: the fingerprint of
+  // every rule sentence, tip and caption of a figure, in both languages. A
+  // puzzle that brings one more opens a folded panel (see `selectSample`).
+  // Kept in storage where there is one, for this visit otherwise.
+  const SEEN_KEY = "loop-player:seen";
+  const seen = new Set();
+
+  function loadSeen() {
+    if (!storage) return;
+    try {
+      const saved = JSON.parse(storage.getItem(SEEN_KEY) || "[]");
+      for (const print of Array.isArray(saved) ? saved : []) if (typeof print === "string") seen.add(print);
+    } catch {
+      // A damaged entry counts for nothing: the panel shows its texts once more.
+    }
+  }
+
+  /** Notes that the panel has shown `texts`. */
+  function markSeen(texts) {
+    const before = seen.size;
+    for (const text of texts) seen.add(fingerprint(text));
+    if (seen.size === before || !storage) return;
+    try {
+      storage.setItem(SEEN_KEY, JSON.stringify([...seen]));
+    } catch {
+      // Storage full or revoked: what was shown is remembered for this visit.
     }
   }
 
@@ -1388,12 +1428,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
    * another puzzle that a rebuilt page shows under the same id.
    */
   function printOf(sample) {
-    if (sample.print === undefined) {
-      const text = JSON.stringify([sample.puzzle.n, sample.puzzle.blocked, sample.puzzle.clues]);
-      let hash = 0x811c9dc5;
-      for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193);
-      sample.print = `${text.length.toString(36)}-${(hash >>> 0).toString(36)}`;
-    }
+    if (sample.print === undefined) sample.print = fingerprint(JSON.stringify([sample.puzzle.n, sample.puzzle.blocked, sample.puzzle.clues]));
     return sample.print;
   }
 
@@ -3034,15 +3069,36 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     return sample;
   }
 
+  /** What is printed under a figure, in a language. */
+  const captionOf = (spec, lang) => (spec.tally ? `2/4${textIn(lang, "lineCountNote")}` : textIn(lang, spec.key, ...(spec.args || [])));
+
   /**
-   * The figures of the rules of puzzle `p`, as elements for the rules
-   * panel: each a drawing with what it shows printed under it.
+   * What the rules panel holds for puzzle `p` in a language: the rule
+   * sentences and the tips whose condition holds, and the figures. Figures
+   * go with sentences: a puzzle without a sentence has none.
    */
-  function figureNodes(p) {
-    return figuresOf(p).map((spec, k) => {
+  function panelOf(p, lang) {
+    const holds = (entry) => entry.when === "" || WHEN[entry.when](p);
+    const rules = p.sample.variantRef.rules[lang].filter(holds);
+    const tips = p.sample.variantRef.tips[lang].filter(holds);
+    return { rules, tips, figures: rules.length + tips.length ? figuresOf(p) : [] };
+  }
+
+  /** Every text of that panel: the sentences, the tips and what is printed under the figures. */
+  function panelTexts(p, lang) {
+    const { rules, tips, figures } = panelOf(p, lang);
+    return [...rules, ...tips].map((entry) => entry.text).concat(figures.map((spec) => captionOf(spec, lang)));
+  }
+
+  /**
+   * The figures `specs`, as elements for the rules panel: each a drawing
+   * with what it shows printed under it.
+   */
+  function figureNodes(specs) {
+    return specs.map((spec, k) => {
       const node = document.createElement("figure");
       node.dataset.fig = spec.key;
-      const text = spec.tally ? `2/4${t("lineCountNote")}` : t(spec.key, ...(spec.args || []));
+      const text = captionOf(spec, prefs.lang);
       const svg = drawFigure(spec, `fig-clip-${k}`);
       svg.setAttribute("aria-label", text);
       const caption = document.createElement("figcaption");
@@ -3234,9 +3290,8 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     el.puzzle.value = P.sample.id;
 
     // The rule sentences whose condition holds for this puzzle, then the tips.
-    const holds = (entry) => entry.when === "" || WHEN[entry.when](P);
-    const rules = P.sample.variantRef.rules[lang].filter(holds);
-    const tips = P.sample.variantRef.tips[lang].filter(holds);
+    const panel = panelOf(P, lang);
+    const { rules, tips } = panel;
     el.rulesTitle.textContent = t("rules");
     el.rulesToggle.title = t("rulesFold");
     el.ruleList.textContent = "";
@@ -3254,10 +3309,10 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       line.append(lead, tip.text);
       el.tipList.append(line);
     }
-    // Without a sentence there is nothing to fold away, and nothing to draw a figure for.
+    // Without a sentence there is nothing to fold away.
     const open = prefs.folded !== P.sample.variantRef.id;
     const empty = rules.length + tips.length === 0;
-    const figures = empty ? [] : figureNodes(P);
+    const figures = figureNodes(panel.figures);
     el.figures.replaceChildren(...figures);
     // One figure stands beside the sentences. Where the window is wide, so do
     // up to five in a row, and more of them in rows of equal length.
@@ -3266,6 +3321,8 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     el.rulesToggle.hidden = empty;
     el.rulesToggle.setAttribute("aria-expanded", String(open));
     el.rules.hidden = empty || !open;
+    // What shows now has been shown, in whichever language it is read.
+    if (open) markSeen(Object.keys(TEXT).flatMap((one) => panelTexts(P, one)));
 
     // Line counts stand in the margin as "drawn/wanted"; one line says how to read that.
     el.boardNote.hidden = P.lineV.length + P.lineH.length === 0;
@@ -3306,7 +3363,10 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     P = buildPuzzle(sample);
     if (sample.fault === undefined) sample.fault = puzzleFault(P, sample.solution);
     // The rules of another variant are new to the player: they show again.
-    if (prefs.folded !== "" && prefs.folded !== sample.variantRef.id) {
+    // So do those of this variant when the puzzle brings a sentence, a tip or
+    // a figure that the panel has not shown yet.
+    const fresh = () => panelTexts(P, prefs.lang).some((text) => !seen.has(fingerprint(text)));
+    if (prefs.folded !== "" && (prefs.folded !== sample.variantRef.id || fresh())) {
       prefs.folded = "";
       savePrefs();
     }
@@ -3520,6 +3580,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 
   function boot() {
     loadPrefs();
+    loadSeen();
     DATA = readSamples();
 
     const id = (name) => document.getElementById(name);

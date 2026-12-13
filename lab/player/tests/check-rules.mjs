@@ -224,7 +224,11 @@ check("rules: the panel shows again whenever the variant changes", async (sessio
   };
   const folded = () => page.evaluate(() => (JSON.parse(localStorage.getItem("loop-player:prefs") || "{}").folded));
 
+  // Both puzzles of the variant have had their rules on screen: the second
+  // has black cells, and with them a first figure of its own.
   assert.equal(await open(), true);
+  await board.choose("demo-posts-10");
+  await board.choose("demo-posts-6");
   await board.press("#rules-toggle");
   assert.equal(await open(), false);
   assert.equal(await folded(), "demo-posts");
@@ -252,23 +256,134 @@ check("rules: the panel shows again whenever the variant changes", async (sessio
   });
   await page.waitForFunction(() => window.loopPlayer.sample() === "demo-arrows-6");
   assert.equal(await open(), true);
-  // The same within the variant keeps the fold.
+  // The same within the variant keeps the fold, once both puzzles were shown.
+  const link = async (id) => {
+    await page.evaluate((hash) => {
+      location.hash = hash;
+    }, `#${id}`);
+    await page.waitForFunction((wanted) => window.loopPlayer.sample() === wanted, id);
+  };
+  await link("demo-arrows-10");
   await board.press("#rules-toggle");
-  await page.evaluate(() => {
-    location.hash = "#demo-arrows-10";
-  });
-  await page.waitForFunction(() => window.loopPlayer.sample() === "demo-arrows-10");
+  await link("demo-arrows-6");
   assert.equal(await open(), false);
   await session.close();
 
   // A visit that starts on another variant than the one that was folded.
   const init = () => localStorage.setItem("loop-player:prefs", JSON.stringify({ folded: "demo-walls" }));
-  const same = await session.open("demo.html", { sample: "demo-walls-10", init });
-  assert.equal(await same.page.getAttribute("#rules-toggle", "aria-expanded"), "false");
-  await session.close();
   const other = await session.open("demo.html", { sample: "demo-lakes-6", init });
   assert.equal(await other.page.getAttribute("#rules-toggle", "aria-expanded"), "true");
   assert.ok(await other.page.locator("#rule-list li").first().isVisible());
+});
+
+check("rules: a folded panel opens for a sentence, a tip or a figure that it has not shown, and only then", async (session) => {
+  const { env } = session;
+  const name = (en, ja) => ({ en, ja });
+  const as = (id, from, variant) => ({ ...env.fixtures.samples.find((sample) => sample.id === from), id, variant });
+  const doc = {
+    version: 2,
+    variants: [
+      // A sentence for a board with a wall, a tip for one, and numbers that bring figures.
+      { id: "sentence", name: name("Sentence", "文"), rules: [name("A rule.", "ルール。"), { ...name("Walls.", "壁。"), when: "walls" }] },
+      { id: "tip", name: name("Tip", "コツ"), rules: [name("A rule.", "ルール。")], tips: [{ ...name("About walls.", "壁について。"), when: "walls" }] },
+      { id: "figure", name: name("Figure", "図"), rules: [name("Numbers.", "数字。")] },
+    ],
+    samples: [
+      as("sentence-plain", "fx-plain", "sentence"),
+      as("sentence-wall", "fx-wall-only", "sentence"),
+      as("sentence-traced", "fx-traced", "sentence"),
+      as("tip-plain", "fx-plain", "tip"),
+      as("tip-wall", "fx-wall-only", "tip"),
+      as("figure-lake", "fx-lake-square", "figure"),
+      as("figure-numbers", "fx-counting", "figure"),
+    ],
+  };
+  const file = builtPage(env, "seen.html", doc);
+  const open = async (board) => {
+    const expanded = (await board.page.getAttribute("#rules-toggle", "aria-expanded")) === "true";
+    assert.equal(await board.page.locator("#rules").isVisible(), expanded, "the button and the panel disagree");
+    return expanded;
+  };
+  const stored = (board, key) => board.page.evaluate((name) => JSON.parse(localStorage.getItem(name) || "null"), `loop-player:${key}`);
+  const figures = (board) => board.page.$$eval("#figures figure", (nodes) => nodes.map((node) => node.dataset.fig));
+
+  // What the second puzzle of each variant brings that the first has not.
+  const cases = [
+    ["sentence-plain", "sentence-wall", async (board) => assert.deepEqual(await rules(board), ["ルール。", "壁。"])],
+    ["tip-plain", "tip-wall", async (board) => assert.deepEqual(await tips(board), ["コツ：壁について。"])],
+    ["figure-lake", "figure-numbers", async (board) => assert.ok((await figures(board)).includes("figPost3"), "no figure of a number")],
+  ];
+  for (const [first, second, shows] of cases) {
+    const board = await session.open(file, { device: "phone", sample: first });
+    assert.equal(await open(board), true, first);
+    await board.press("#rules-toggle");
+    assert.equal(await open(board), false, first);
+
+    // The second puzzle has something new: the panel opens, and the fold is gone.
+    await board.choose(second);
+    assert.equal(await open(board), true, `${second}: the panel stayed folded over something new`);
+    assert.equal((await stored(board, "prefs")).folded, "", second);
+    await shows(board);
+
+    // Now both have been shown: folded again, the panel stays folded for
+    // either, in either language, and after a reload.
+    await board.press("#rules-toggle");
+    for (const id of [first, second, first]) {
+      await board.choose(id);
+      assert.equal(await open(board), false, `${id}: the panel opened without anything new`);
+    }
+    await language(board, "en");
+    assert.equal(await open(board), false, `${first}: the panel opened for the other language`);
+    await board.choose(second);
+    assert.equal(await open(board), false, `${second} in English`);
+    await board.page.reload();
+    assert.equal(await open(board), false, `${second}: the panel opened after a reload`);
+    await board.choose(first);
+    assert.equal(await open(board), false, `${first} after a reload`);
+
+    // What was shown is kept as fingerprints, not as text.
+    const kept = await stored(board, "seen");
+    assert.ok(Array.isArray(kept) && kept.length >= 4 && kept.every((print) => /^[0-9a-z]+-[0-9a-z]+$/.test(print)), JSON.stringify(kept));
+    // Without that memory everything is new again: the panel opens once.
+    await board.page.evaluate(() => localStorage.removeItem("loop-player:seen"));
+    await board.page.reload();
+    assert.equal(await open(board), true, `${first}: a fold without a memory of what was shown`);
+    await session.close();
+  }
+
+  // A puzzle that brings nothing new leaves the fold alone from the start.
+  const same = await session.open(file, { sample: "sentence-plain" });
+  await same.press("#rules-toggle");
+  await same.choose("sentence-traced");
+  assert.equal(await open(same), false);
+  // What a folded panel did not show stays new: the wall opens it later too.
+  await same.page.reload();
+  await same.choose("sentence-wall");
+  assert.equal(await open(same), true);
+  await session.close();
+
+  // A fold that an earlier visit left, with no memory or a damaged one.
+  for (const memory of [null, "{", '{"a":1}', "[1,null]"]) {
+    // The script that runs before the page's own, with the memory written into it.
+    const init = `localStorage.setItem("loop-player:prefs", JSON.stringify({ folded: "sentence" }));
+      if (${JSON.stringify(memory)} !== null) localStorage.setItem("loop-player:seen", ${JSON.stringify(memory)});`;
+    const board = await session.open(file, { sample: "sentence-plain", init });
+    assert.equal(await open(board), true, `memory ${memory}`);
+    assert.deepEqual(await rules(board), ["ルール。"]);
+    await session.close();
+  }
+
+  // Without storage the page remembers for the visit.
+  const init = () => Object.defineProperty(window, "localStorage", { get: () => { throw new DOMException("denied", "SecurityError"); } });
+  const bare = await session.open(file, { sample: "sentence-plain", init });
+  await bare.press("#rules-toggle");
+  await bare.choose("sentence-wall");
+  assert.equal(await open(bare), true);
+  await bare.press("#rules-toggle");
+  for (const id of ["sentence-plain", "sentence-wall"]) {
+    await bare.choose(id);
+    assert.equal(await open(bare), false, `${id} without storage`);
+  }
 });
 
 check("rules: entries may lack a language; a broken one is left out or always shown, and listed", async (session) => {

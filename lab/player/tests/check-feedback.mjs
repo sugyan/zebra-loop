@@ -856,6 +856,10 @@ check("preferences: toggles, language and the folded rules are remembered", asyn
     lang: await page.getAttribute("html", "lang"),
   });
   assert.deepEqual(await read(), { autoX: true, flow: true, points: false, chains: false, rules: true, lang: "ja" });
+  // The other puzzle of the variant has had its rules on screen as well: it
+  // has black cells, and a panel that is folded away opens for what is new.
+  await board.choose("demo-one-way-10");
+  await board.choose("demo-one-way-6");
 
   const top = (await page.locator("#board").boundingBox()).y;
   for (const selector of ["#t-autox", "#t-flow", "#t-points", "#t-chains", "#rules-toggle", '#lang button[data-lang="en"]']) await board.press(selector);
