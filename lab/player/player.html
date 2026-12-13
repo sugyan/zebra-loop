@@ -1812,26 +1812,113 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     }
   }
 
-  // The colours of the chains, the first being the colour of a line. They are
-  // far apart from each other and keep clear of the colours that say something
-  // else: the warning, the hint, the solved loop and the given segments.
-  const CHAIN_COLOURS = ["#2160d4", "#df5fc8", "#820a73", "#963bf9", "#009edb", "#8c6c9b", "#b40eae", "#9980fe"];
-  // Two chains this many cells apart or less are within reach of each other.
-  const CHAIN_REACH = 2;
+  // ----- the colours of the chains -----
+
+  // The first colours for chains, picked by hand: the colour of a line, then
+  // a pink, a dark green, a wine red, a grey, violets, a brown and more blues,
+  // each far from all the others. Like every colour of a chain they keep
+  // clear of the colours that say something else (the warning, the hint, the
+  // solved loop, the given segments) and are dark enough for the white marks
+  // on a line and for the tints of the lakes.
+  const CHAIN_COLOURS = [
+    "#2160d4", "#ff2bc0", "#0f4400", "#6f0135", "#9e8893", "#a30cf9",
+    "#963788", "#9a7bf9", "#754614", "#009ad8", "#6206c5", "#0008de",
+  ];
+
+  /** The red, green and blue of "#rrggbb" as shares of light, each from 0 to 1. */
+  const lightOf = (hex) =>
+    [1, 3, 5].map((at) => {
+      const v = parseInt(hex.slice(at, at + 2), 16) / 255;
+      return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+    });
+
+  /** "#rrggbb" in the OKLab space, [lightness, a, b], where distances follow the eye. */
+  function oklabOf(hex) {
+    const [r, g, b] = lightOf(hex);
+    const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+    const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+    const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+    return [
+      0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+      1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+      0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
+    ];
+  }
+
+  /** The colour "#rrggbb" of a point of the OKLab space, or "" where a screen has none. */
+  function hexOfOklab([lightness, a, b]) {
+    const l = (lightness + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+    const m = (lightness - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+    const s = (lightness - 0.0894841775 * a - 1.291485548 * b) ** 3;
+    const light = [
+      4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+      -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+      -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
+    ];
+    if (light.some((v) => v < -0.0005 || v > 1.0005)) return "";
+    return `#${light
+      .map((v) => clamp(v, 0, 1))
+      .map((v) => Math.round((v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055) * 255))
+      .map((v) => v.toString(16).padStart(2, "0"))
+      .join("")}`;
+  }
+
+  const colourGap = (x, y) => Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]);
+
+  const chainColours = [...CHAIN_COLOURS]; // per number of a colour, as far as it was asked for
+  let chainPool = null; // the colours to generate from: { hex, lab, gap to the nearest colour in use }
+
+  /**
+   * The colour with number `k` for chains: one of CHAIN_COLOURS, and beyond
+   * those a generated one. No two numbers have the same colour. A generated
+   * colour is, of all the colours a chain may have, the one farthest from
+   * every colour before it; there are several hundred to take from, more
+   * than the largest board has chains.
+   */
+  function chainColour(k) {
+    if (!chainPool) {
+      const root = getComputedStyle(document.documentElement);
+      const others = ["--bad", "--hint", "--ink-solved", "--given"].map((name) => oklabOf(root.getPropertyValue(name).trim()));
+      const first = CHAIN_COLOURS.map(oklabOf);
+      const found = new Set(CHAIN_COLOURS);
+      chainPool = [];
+      // Steps of lightness, of colourfulness and of hue.
+      for (let i = 0; i <= 12; i++) {
+        for (let j = 1; j <= 10; j++) {
+          for (let h = 0; h < 360; h += 6) {
+            const turn = (h * Math.PI) / 180;
+            const hex = hexOfOklab([0.34 + 0.03 * i, 0.03 * j * Math.cos(turn), 0.03 * j * Math.sin(turn)]);
+            if (hex === "" || found.has(hex)) continue;
+            found.add(hex);
+            const [r, g, b] = lightOf(hex);
+            const lab = oklabOf(hex);
+            // Dark enough, and nothing like a colour that says something else.
+            if (0.2126 * r + 0.7152 * g + 0.0722 * b > 0.27 || others.some((other) => colourGap(lab, other) < 0.19)) continue;
+            chainPool.push({ hex, lab, gap: Math.min(...first.map((one) => colourGap(lab, one))) });
+          }
+        }
+      }
+    }
+    while (chainColours.length <= k) {
+      let best = chainPool[0];
+      for (const one of chainPool) if (one.gap > best.gap) best = one;
+      chainColours.push(best.hex);
+      for (const one of chainPool) one.gap = Math.min(one.gap, colourGap(one.lab, best.lab));
+    }
+    return chainColours[k];
+  }
 
   /**
    * The chains of the marks `m`: the groups of segments that are joined
-   * through cells, each with a number and a colour (an index into
-   * CHAIN_COLOURS). Returns { of, colour, next }: per side the number of its
+   * through cells, each with a number and a colour (a number for
+   * `chainColour`). Returns { of, colour, next }: per side the number of its
    * chain or -1, per number the colour, and the next number to give out.
    *
    * `before` is the result for the marks as they were, or null. A chain
    * keeps its number, and with it its colour, while it grows and when it
    * takes a smaller chain in; of two chains that were one, the bigger keeps
-   * them. A new chain takes a colour that no chain has; once all are in use
-   * it takes the one whose nearest chain is the farthest away. And when a
-   * chain grows to within reach of another of its colour, the other takes a
-   * new colour: ends that could be joined have one colour only if they are
+   * them. A new chain takes the first colour that no chain on the board
+   * has, so no two chains ever have one colour: two ends of one colour are
    * the two ends of one chain.
    */
   function chainsOf(p, m, before) {
@@ -1855,8 +1942,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
           }
         }
       }
-      // A chain has grown when it holds a segment that was not there before.
-      chains.push({ cells, sides, id: -1, colour: -1, grown: !before || sides.some((s) => before.of[s] < 0) });
+      chains.push({ sides, id: -1, colour: -1 });
     }
     // The bigger chain comes first; among equals the one found first.
     chains.sort((a, b) => b.sides.length - a.sides.length);
@@ -1865,6 +1951,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     // unless a bigger chain was that one.
     const out = { of: new Int32Array(g.nSides).fill(-1), colour: new Map(), next: before ? before.next : 0 };
     const taken = new Set();
+    const used = new Set();
     for (const chain of chains) {
       const votes = new Map();
       if (before) for (const s of chain.sides) if (before.of[s] >= 0) votes.set(before.of[s], (votes.get(before.of[s]) || 0) + 1);
@@ -1873,37 +1960,18 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       chain.id = was >= 0 ? was : out.next++;
       chain.colour = was >= 0 ? before.colour.get(was) : -1;
       taken.add(chain.id);
+      used.add(chain.colour);
     }
-
-    // The colours: the chains that have grown choose before the others, and
-    // so keep theirs. The distance of two chains is the smallest number of
-    // king's moves between their cells.
-    chains.sort((a, b) => Number(b.grown) - Number(a.grown));
-    const apart = (a, b) => {
-      let least = Infinity;
-      for (const x of a.cells) {
-        for (const y of b.cells) {
-          least = Math.min(least, Math.max(Math.abs(g.cellR(x) - g.cellR(y)), Math.abs(g.cellC(x) - g.cellC(y))));
-        }
-      }
-      return least;
-    };
-    chains.forEach((chain, k) => {
-      // Whether a chain that chose before this one holds its colour within reach.
-      const clash = chains.some((other, j) => j < k && other.colour === chain.colour && apart(chain, other) <= CHAIN_REACH);
-      if (chain.colour < 0 || clash) {
-        // Per colour, how far away the nearest other chain of that colour is.
-        const nearest = CHAIN_COLOURS.map(() => Infinity);
-        for (const other of chains) {
-          if (other !== chain && other.colour >= 0) nearest[other.colour] = Math.min(nearest[other.colour], apart(chain, other));
-        }
-        // A chain gives its colour up only for one that is farther from the others.
-        const far = Math.max(...nearest);
-        if (chain.colour < 0 || nearest[chain.colour] < far) chain.colour = nearest.indexOf(far);
+    let free = 0;
+    for (const chain of chains) {
+      if (chain.colour < 0) {
+        while (used.has(free)) free++;
+        chain.colour = free;
+        used.add(free);
       }
       for (const s of chain.sides) out.of[s] = chain.id;
       out.colour.set(chain.id, chain.colour);
-    });
+    }
     return out;
   }
 
@@ -2619,7 +2687,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
         casing += line("seg-case", x1, y1, x2, y2);
         const flagged = play.flagged.has(s);
         const wrong = warned(d, s, play.flow);
-        const tint = play.chains ? ` style="--chain:${CHAIN_COLOURS[play.chains.colour.get(play.chains.of[s])]}"` : "";
+        const tint = play.chains ? ` style="--chain:${chainColour(play.chains.colour.get(play.chains.of[s]))}"` : "";
         const markup = line(`seg${tint ? " chain" : ""}${flagged ? " bad" : ""}${wrong ? " wrong" : ""}`, x1, y1, x2, y2, ` data-side="${s}"${tint}`);
         if (flagged || wrong) late += markup;
         else segments += markup;
@@ -2727,7 +2795,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     P.clues.forEach((clue, i) => {
       const side = pieces.get(i);
       const piece = side !== undefined;
-      const tint = piece && chains ? CHAIN_COLOURS[chains.colour.get(chains.of[side])] : "";
+      const tint = piece && chains ? chainColour(chains.colour.get(chains.of[side])) : "";
       const look = piece && warned(D, side, flow) ? "bad" : clueLook(clue, D.state[i], D.tally[i]);
       for (const [node, base] of clueNodes[i]) {
         node.setAttribute("class", `${base}${tint ? " chain" : ""}${look ? ` ${look}` : ""}`);
@@ -3575,8 +3643,9 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       chains: () => ({
         of: Array.from(S.chains.of),
         colour: Array.from(S.chains.of, (id) => (id < 0 ? -1 : S.chains.colour.get(id))),
-        colours: [...CHAIN_COLOURS],
+        colours: Array.from({ length: Math.max(CHAIN_COLOURS.length, ...[...S.chains.colour.values()].map((k) => k + 1)) }, (_, k) => chainColour(k)),
       }),
+      chainColour,
       run: () => ({ ...S.run, elapsed: elapsed(), complete: S.complete }),
     };
   }

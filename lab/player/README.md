@@ -217,21 +217,23 @@ legend under the switches says how to read what it shows.
   of, so that the two ends of one chain are easy to tell from the ends of
   another. The legend says 「つながっている線は同じ色です。同じ色の端どうしをつなぐと輪が閉じます。」 /
   "Lines that are joined have one colour. Joining two ends of the same colour
-  closes a loop." A chain keeps its colour while it grows. When two chains are
-  joined, the smaller takes the colour of the bigger; when a chain is cut, the
-  bigger part keeps the colour. Undo and Redo bring the colours back with the
-  lines. There are eight colours, blues, violets and pinks, the first of them
-  the usual colour of a line; they keep clear of the red of a warning, the
-  orange of a hint and the green of the solved loop. A board with more chains
-  than colours uses a colour again, for a new chain the colour of the chain
-  farthest from it. When a chain then grows to within two cells of another of
-  its colour, the other one changes, so that two ends near each other have one
-  colour only if they are the ends of one chain; only a chain that has all
-  eight colours within two cells of it can keep a neighbour of its own colour.
-  A red line stays red: the warning colour goes before the colour of the
-  chain. The finished loop looks as it does without the assist: green when
-  solved, the plain colour of a line after the solution was shown, with dark
-  arrows.
+  closes a loop." No two chains on the board ever have one colour, so the
+  legend holds however many chains there are. A chain keeps its colour while
+  it grows. When two chains are joined, the smaller takes the colour of the
+  bigger; when a chain is cut, the bigger part keeps the colour. A new chain
+  takes the first colour that no chain has. Undo and Redo bring the colours
+  back with the lines. The first twelve colours are picked by hand, the first
+  of them the usual colour of a line: blues, a pink, a dark green, a wine
+  red, a grey, violets and a brown. Beyond twelve chains the colours are
+  generated: each is, of all the colours a chain may have, the one farthest
+  from every colour before it, and there are several hundred of them, more
+  than the largest board has chains. All of them keep clear of the red of a
+  warning, the orange of a hint, the green of the solved loop and the dark
+  blue of an arrow, and are dark enough to be read on white and on the tint
+  of a lake. A red line stays red: the warning colour goes before the colour
+  of the chain. The finished loop looks as it does without the assist: green
+  when solved, the plain colour of a line after the solution was shown, with
+  dark arrows.
 
 The id of the sample and its `meta` are lab data: they sit at the bottom of the
 page in a folded block, 「この問題のデータ（開発用）」 or "About this puzzle (lab
@@ -309,7 +311,8 @@ grid the page itself works with, which is not to be written to.
 | `given()` | Per side `1` where an arrow gives the segment, else `0`. |
 | `view()` | Where the board is on the screen, in viewport coordinates (CSS pixels from the top-left corner of the window, as `getBoundingClientRect` and the `clientX`/`clientY` of a pointer event give them, not page coordinates): `left` and `top` of the top-left corner of the grid (the corner of cell (0, 0)), `cell` the width of a cell, `n` the size of the board, `loop` the width of a line, `post` the radius of a post. The centre of cell (r, c) is at `left + (c + 0.5) * cell`, `top + (r + 0.5) * cell`. The values hold until the page scrolls or is laid out anew, so read them again after either. |
 | `derived()` | The bookkeeping on the marks. Per side: `auto` (`1` for an automatic ×), `flow` (`0` unknown, `1` travelled from the first cell of the side to the second, `2` the other way) and `wrong` (`1` for a line against a one-way side or an arrow) as the labels of the points tell them, `read` and `clash` for the same two as they are read off the board without the labels, `broken` (`1` for a line that breaks the base rule as it stands). Per point: `label` (`-1` unknown, `0` outside, `1` inside). Per clue: `state` (`""`, `"ok"` or `"bad"`) and `tally` (the drawn lines it counts). |
-| `chains()` | The chains of the lines, whether or not their colours are on show. Per side: `of` (the number of its chain, `-1` without a line) and `colour` (the place of the chain's colour in `colours`, `-1` without a line). `colours` are the colours for chains, as `#rrggbb`. |
+| `chains()` | The chains of the lines, whether or not their colours are on show. Per side: `of` (the number of its chain, `-1` without a line) and `colour` (the place of the chain's colour in `colours`, `-1` without a line). `colours` are the colours for chains, as `#rrggbb`: the twelve picked by hand, and further ones as far as the chains on the board use them. |
+| `chainColour(k)` | The colour of place `k` among the colours for chains, as `#rrggbb`: one of the twelve picked by hand for `k` below twelve, a generated one beyond. |
 | `run()` | The run of the puzzle on screen: `running`, `finished` (`""`, `"solved"` or `"revealed"`), `hints`, `elapsed` (milliseconds on the clock), `complete` (`""`, `"solution"`, or `"other"` for another loop that satisfies every clue), and the two numbers the clock is kept in (`since`, `banked`). |
 
 ## Sample file

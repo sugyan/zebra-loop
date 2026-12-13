@@ -1,6 +1,7 @@
 // The chains in colours: with the assist on, every chain of joined lines has a
-// colour of its own, which it keeps while it grows. The warning colour and the
-// colour of the finished loop come before it.
+// colour of its own, which it keeps while it grows and which no other chain on
+// the board has. The warning colour and the colour of the finished loop come
+// before it.
 
 import assert from "node:assert/strict";
 import { OTHER_LOOP } from "./fixtures.mjs";
@@ -16,8 +17,8 @@ const GIVEN = "rgb(22, 48, 106)";
 const WARNING = "rgb(215, 48, 31)";
 const SOLVED = "rgb(22, 134, 74)";
 const HINT = "rgb(242, 160, 7)";
-// Two chains this many cells apart or less are within reach of each other.
-const REACH = 2;
+// The colours picked by hand; a board with more chains has generated ones.
+const PICKED = 12;
 
 const LEGEND = {
   ja: "つながっている線は同じ色です。同じ色の端どうしをつなぐと輪が閉じます。",
@@ -48,26 +49,15 @@ function paint(board) {
 /** The lines on the board, all painted in one colour, as `paint` reports them. */
 const allIn = (sides, colour) => Object.fromEntries(sides.map((side) => [side, colour]));
 
-/** The smallest number of king's moves between a cell of one chain and a cell of another. */
-function apart(g, a, b) {
-  const cells = (chain) => [...new Set(chain.sides.flatMap((side) => g.sideCells(side)))].map((cell) => g.cellRC(cell));
-  let least = Infinity;
-  for (const [r1, c1] of cells(a)) {
-    for (const [r2, c2] of cells(b)) least = Math.min(least, Math.max(Math.abs(r1 - r2), Math.abs(c1 - c2)));
-  }
-  return least;
-}
-
 /**
  * Reads a board with the colours on and returns its chains, the chain of the
  * lowest side first, as { sides, colour }. On the way it makes sure of what
  * holds for any board: what the page takes for a chain is what the model
  * takes for one; all lines of a chain are painted in its colour, which is one
  * of the colours for chains, except the lines listed in `red`, which have the
- * warning colour; and two chains of one colour are out of each other's reach
- * (unless the board is too `crowded` for that).
+ * warning colour; and no two chains have one colour.
  */
-async function coloured(board, red = [], crowded = false) {
+async function coloured(board, red = []) {
   const g = board.grid;
   const painted = await paint(board);
   const account = await board.page.evaluate(() => window.loopPlayer.chains());
@@ -93,9 +83,7 @@ async function coloured(board, red = [], crowded = false) {
   }
   assert.deepEqual(sorted(Object.keys(painted).map(Number)), sorted(chains.flatMap((chain) => chain.sides)), "what is painted is not what is drawn");
   for (const [k, a] of chains.entries()) {
-    for (const b of chains.slice(k + 1)) {
-      if (a.colour === b.colour && !crowded) assert.ok(apart(g, a, b) > REACH, `the chains of sides ${a.sides[0]} and ${b.sides[0]} have one colour within reach of each other`);
-    }
+    for (const b of chains.slice(k + 1)) assert.notEqual(a.colour, b.colour, `the chains of sides ${a.sides[0]} and ${b.sides[0]} have one colour`);
   }
   return chains;
 }
@@ -301,113 +289,67 @@ check("chains: a stroke that begins along an arrow and then draws leaves the oth
   assert.deepEqual(await coloured(board), after);
 });
 
-check("chains: with more chains than colours, chains of one colour stay out of each other's reach", async (session) => {
-  const board = await session.open("fixtures.html", { sample: "fx-open" });
-  await board.sync();
-  const g = board.grid;
-  const [v, h] = [(r, c) => g.vSide(r, c), (r, c) => g.hSide(r, c)];
-  await board.press("#t-chains");
-  const palette = (await board.page.evaluate(() => window.loopPlayer.chains().colours)).length;
-  assert.equal(palette, 8);
+for (const [device, lang] of [["desktop", "en"], ["phone", "ja"]]) {
+  check(`chains (${device}): twelve chains have the twelve colours picked by hand, and thirty have thirty colours`, async (session) => {
+    const board = await session.open("fixtures.html", { device, sample: "fx-open", lang });
+    await board.sync();
+    const g = board.grid;
+    const [v, h] = [(r, c) => g.vSide(r, c), (r, c) => g.hSide(r, c)];
+    await board.press("#t-chains");
+    const picked = (await board.page.evaluate(() => window.loopPlayer.chains().colours)).map(rgb);
+    assert.equal(picked.length, PICKED);
+    assert.equal(new Set(picked).size, PICKED);
 
-  // A long chain down the first column and seven short ones further right:
-  // as many chains as there are colours, and every colour in use.
-  await board.drag(Array.from({ length: 10 }, (_, r) => g.cell(r, 0)));
-  for (const [r, c] of [[3, 3], [3, 6], [5, 3], [5, 6], [7, 3], [7, 6]]) await board.drag([g.cell(r, c), g.cell(r, c + 1)]);
-  await board.drag([g.cell(4, 9), g.cell(5, 9)]);
-  let chains = await coloured(board);
-  assert.equal(chains.length, palette);
-  assert.equal(new Set(chains.map((chain) => chain.colour)).size, palette);
-  const column = colourOf(chains, h(0, 0));
-  const far = colourOf(chains, h(4, 9));
-
-  // A ninth chain in the top right corner has to share a colour. It takes the
-  // colour of the chain that is farthest from it: the long one, eight cells away.
-  await board.drag([g.cell(0, 9), g.cell(0, 8)]);
-  chains = await coloured(board);
-  assert.equal(chains.length, palette + 1);
-  assert.equal(colourOf(chains, v(0, 8)), column);
-
-  // It grows along the top row towards the long chain. While the two are out
-  // of each other's reach, both keep the colour they share.
-  for (let c = 7; c >= 3; c--) {
-    await board.drag([g.cell(0, c + 1), g.cell(0, c)]);
+    // Chains of one line each, five to a row. Each takes the first colour that
+    // no chain has: the twelve picked by hand in their order, then generated ones.
+    const lines = [];
+    for (let r = 0; r < 6; r++) for (let c = 0; c < 10; c += 2) lines.push(v(r, c));
+    let chains = [];
+    for (const [k, side] of lines.entries()) {
+      await board.drag(g.sideCells(side));
+      if (k + 1 === PICKED) {
+        chains = await coloured(board);
+        assert.deepEqual(lines.slice(0, PICKED).map((line) => colourOf(chains, line)), picked);
+        await board.shot(`${device}-chains-twelve`);
+      }
+    }
     chains = await coloured(board);
-    assert.deepEqual([colourOf(chains, v(0, 8)), colourOf(chains, h(0, 0))], [column, column], `with the chain at column ${c}`);
-  }
-  await board.shot("chains-shared-colour");
+    assert.equal(chains.length, 30);
+    const thirty = lines.map((line) => colourOf(chains, line));
+    assert.equal(new Set(thirty).size, 30);
+    assert.deepEqual(thirty.slice(0, PICKED), picked);
+    const all = (await board.page.evaluate(() => window.loopPlayer.chains().colours)).map(rgb);
+    assert.deepEqual(thirty, all);
+    assert.deepEqual(await legend(board), [LEGEND[lang]]);
+    await board.shot(`${device}-chains-thirty`);
 
-  // Two cells apart, their ends could be joined by mistake for the ends of
-  // one chain. The chain that grows keeps its colour, although it is the
-  // smaller one; the other takes the colour of the chain farthest from it.
-  await board.drag([g.cell(0, 3), g.cell(0, 2)]);
-  chains = await coloured(board);
-  assert.equal(colourOf(chains, v(0, 8)), column);
-  assert.equal(colourOf(chains, h(0, 0)), far);
-  assert.deepEqual([chains.find((chain) => chain.sides.includes(v(0, 8))).sides.length, chains.find((chain) => chain.sides.includes(h(0, 0))).sides.length], [7, 9]);
-  await board.shot("chains-parted-colours");
+    // A chain that is taken away leaves its colour free, and the next new
+    // chain takes it. All the others keep theirs.
+    await board.tap(lines[4]);
+    await board.drag([g.cell(8, 4), g.cell(8, 5)]);
+    chains = await coloured(board);
+    assert.equal(colourOf(chains, v(8, 4)), thirty[4]);
+    for (const [k, line] of lines.entries()) if (k !== 4) assert.equal(colourOf(chains, line), thirty[k], `the chain of side ${line}`);
 
-  // Nothing changes on the last step towards the long chain; with the step
-  // into it the two are one, in the colour of the bigger.
-  await board.drag([g.cell(0, 2), g.cell(0, 1)]);
-  chains = await coloured(board);
-  assert.deepEqual([colourOf(chains, v(0, 8)), colourOf(chains, h(0, 0))], [column, far]);
-  await board.drag([g.cell(0, 1), g.cell(0, 0)]);
-  chains = await coloured(board);
-  assert.equal(chains.length, palette);
-  assert.deepEqual([colourOf(chains, v(0, 8)), colourOf(chains, h(0, 0))], [far, far]);
-});
+    // A chain grows on in its colour, and takes a smaller one in: the colour
+    // of the smaller is free again.
+    const [grows, small] = [lines[25], lines[26]];
+    await board.drag([g.cell(5, 0), g.cell(6, 0), g.cell(6, 1), g.cell(6, 2)]);
+    chains = await coloured(board);
+    assert.deepEqual([chains.length, colourOf(chains, h(5, 0)), colourOf(chains, small)], [30, thirty[25], thirty[26]]);
+    await board.drag([g.cell(6, 2), g.cell(5, 2)]);
+    chains = await coloured(board);
+    assert.deepEqual([chains.length, colourOf(chains, grows), colourOf(chains, small)], [29, thirty[25], thirty[25]]);
+    await board.drag([g.cell(9, 8), g.cell(9, 9)]);
+    assert.equal(colourOf(await coloured(board), v(9, 8)), thirty[26]);
 
-check("chains: where every colour has a chain within reach, a chain changes its colour only for a better one", async (session) => {
-  const board = await session.open("fixtures.html", { sample: "fx-open" });
-  await board.sync();
-  const g = board.grid;
-  const [v, h] = [(r, c) => g.vSide(r, c), (r, c) => g.hSide(r, c)];
-  await board.press("#t-chains");
-
-  // A chain of one line at the left edge, (5,0) to (6,0), with seven others
-  // of one line each within two cells of it: eight chains in eight colours.
-  const edge = h(5, 0);
-  const round = [h(2, 1), h(4, 1), h(6, 1), h(8, 1), h(2, 2), h(4, 2), h(6, 2)];
-  await board.drag(g.sideCells(round[0]));
-  await board.drag(g.sideCells(edge));
-  for (const side of round.slice(1)) await board.drag(g.sideCells(side));
-  let chains = await coloured(board);
-  assert.equal(new Set(chains.map((chain) => chain.colour)).size, 8);
-  const start = new Map([edge, ...round].map((side) => [side, colourOf(chains, side)]));
-  const still = async (crowded) => {
-    chains = await coloured(board, [], crowded);
-    return [...start.keys()].filter((side) => colourOf(chains, side) !== start.get(side));
-  };
-
-  // A ninth chain at the right edge takes the colour of the chain farthest
-  // from it, the one at the left edge, and grows round the board towards it:
-  // up, along the top row and down the first column.
-  await board.drag([g.cell(2, 9), g.cell(2, 8), g.cell(1, 8), g.cell(0, 8)]);
-  await board.drag([g.cell(0, 8), ...Array.from({ length: 8 }, (_, k) => g.cell(0, 7 - k)), g.cell(1, 0), g.cell(2, 0)]);
-  assert.deepEqual(await still(false), []);
-  assert.equal(colourOf(chains, v(2, 8)), start.get(edge));
-
-  // Two cells from the chain at the edge, the two are within reach. That
-  // chain has every colour within two cells of it by now, and none farther
-  // away than the colour it has: nothing changes.
-  await board.drag([g.cell(2, 0), g.cell(3, 0)]);
-  assert.deepEqual(await still(true), []);
-  assert.equal(colourOf(chains, v(2, 8)), start.get(edge));
-
-  // One cell from it, another colour is better than its own: one of those
-  // whose nearest chain is two cells away. All the others stay as they are.
-  await board.drag([g.cell(3, 0), g.cell(4, 0)]);
-  assert.deepEqual(await still(true), [edge]);
-  assert.equal(colourOf(chains, v(2, 8)), start.get(edge));
-  const now = colourOf(chains, edge);
-  const twin = chains.find((chain) => chain.colour === now && !chain.sides.includes(edge));
-  assert.equal(apart(g, twin, { sides: [edge] }), 2);
-  // And there it stays while the board is as it is.
-  await board.press("#t-autox");
-  await board.press("#t-autox");
-  assert.deepEqual([colourOf(await coloured(board, [], true), edge), colourOf(chains, v(2, 8))], [now, start.get(edge)]);
-});
+    // Undo brings every chain back in the colour it had.
+    await board.press("#undo");
+    await board.press("#undo");
+    chains = await coloured(board);
+    assert.deepEqual([chains.length, colourOf(chains, grows), colourOf(chains, small)], [30, thirty[25], thirty[26]]);
+  });
+}
 
 check("chains: a line that breaks a rule or contradicts the solution is red, the rest of its chain keeps the colour", async (session) => {
   const board = await session.open("fixtures.html", { sample: "fx-plain" });
@@ -651,8 +593,6 @@ check("chains: on any drawing, the lines of one colour are one chain, and a chai
         await board.drag(g.sideCells(side));
         const after = await read();
         const where = `${id}, round ${round}, step ${k}, side ${side}`;
-        // On a board this small there is a colour for every chain.
-        assert.equal(new Set(after.map((chain) => chain.colour)).size, after.length, where);
 
         // The chains that the stroke touched, and the chains they are now.
         const cells = g.sideCells(side);
@@ -704,34 +644,86 @@ check("chains: on any drawing, the lines of one colour are one chain, and a chai
   for (const [what, count] of Object.entries(tally)) assert.ok(count >= 10, `the drawings were too tame to say much: ${JSON.stringify(tally)} (${what})`);
 });
 
-check("chains: the colours are far apart from each other and from the colours that say something else", async (session) => {
-  const board = await session.open("fixtures.html", { sample: "fx-plain" });
-  const colours = await board.page.evaluate(() => window.loopPlayer.chains().colours);
-  // The first chain of a board looks like the lines of a board without the assist.
-  assert.equal(rgb(colours[0]), INK);
+// Distances in the OKLab colour space, times 100: about 2 is a difference
+// that can just be seen side by side.
+const channels = (colour) => colour.match(/\d+/g).map((part) => Number(part) / 255).map((part) => (part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4));
+function lab(colour) {
+  const [r, g, b] = channels(colour);
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s];
+}
+const distance = (a, b) => 100 * Math.hypot(...lab(a).map((part, k) => part - lab(b)[k]));
+const luminance = (colour) => {
+  const [r, g, b] = channels(colour);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+/** The contrast of a colour to a lighter one. */
+const contrast = (colour, light) => (luminance(light) + 0.05) / (luminance(colour) + 0.05);
 
-  // Distances in the OKLab colour space, times 100: about 2 is a difference
-  // that can just be seen side by side.
-  const lab = (colour) => {
-    const [r, g, b] = colour
-      .match(/\d+/g)
-      .map((part) => Number(part) / 255)
-      .map((part) => (part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4));
-    const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
-    const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
-    const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
-    return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s];
-  };
-  const distance = (a, b) => 100 * Math.hypot(...lab(a).map((part, k) => part - lab(b)[k]));
-  const chains = colours.map(rgb);
-  for (const [k, a] of chains.entries()) {
-    for (const b of chains.slice(k + 1)) assert.ok(distance(a, b) >= 12, `${a} and ${b} are ${distance(a, b).toFixed(1)} apart`);
-    for (const [name, other] of Object.entries({ WARNING, HINT, SOLVED, GIVEN })) {
-      assert.ok(distance(a, other) >= 18, `${a} is ${distance(a, other).toFixed(1)} from the colour ${name}`);
-    }
-    // A line, and the white marks of its direction on it, show against white.
-    const [r, g, b] = a.match(/\d+/g).map((part) => Number(part) / 255).map((part) => (part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4));
-    const contrast = 1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05);
-    assert.ok(contrast >= 2.9, `${a} has a contrast of ${contrast.toFixed(2)} to white`);
+/** What every colour of a chain has to keep to, whether picked by hand or generated. */
+function assertUsable(colour, tints) {
+  for (const [name, other] of Object.entries({ WARNING, HINT, SOLVED, GIVEN })) {
+    assert.ok(distance(colour, other) >= 18, `${colour} is ${distance(colour, other).toFixed(1)} from the colour ${name}`);
   }
+  // A line, and the white marks of its direction on it, show against white
+  // and against the tint of every lake.
+  assert.ok(contrast(colour, "rgb(255, 255, 255)") >= 2.9, `${colour} has a contrast of ${contrast(colour, "rgb(255, 255, 255)").toFixed(2)} to white`);
+  for (const tint of tints) assert.ok(contrast(colour, tint) >= 2.4, `${colour} has a contrast of ${contrast(colour, tint).toFixed(2)} to the tint ${tint}`);
+}
+
+/** The tints of the lakes: the ground of every pattern of the board. */
+const lakeTints = (board) => board.page.$$eval("#board pattern > rect", (nodes) => nodes.map((node) => getComputedStyle(node).fill));
+
+check("chains: the twelve colours picked by hand are far apart, of many hues, and clear of the colours that say something else", async (session) => {
+  const board = await session.open("fixtures.html", { sample: "fx-plain" });
+  const picked = (await board.page.evaluate(() => window.loopPlayer.chains().colours)).map(rgb);
+  assert.equal(picked.length, PICKED);
+  // The first chain of a board looks like the lines of a board without the assist.
+  assert.equal(picked[0], INK);
+  const tints = await lakeTints(board);
+  assert.equal(tints.length, 12);
+
+  for (const [k, a] of picked.entries()) {
+    for (const b of picked.slice(k + 1)) assert.ok(distance(a, b) >= 12, `${a} and ${b} are ${distance(a, b).toFixed(1)} apart`);
+    assertUsable(a, tints);
+  }
+
+  // Not one family of colours in twelve shades: no more than four of them
+  // are violets or purples, and four are neither blue, violet nor pink (a
+  // green, a wine red, a brown, a grey).
+  const hues = picked.map((colour) => {
+    const [, a, b] = lab(colour);
+    return { colour, chroma: Math.hypot(a, b), hue: ((Math.atan2(b, a) * 180) / Math.PI + 360) % 360 };
+  });
+  const purples = hues.filter((one) => one.chroma >= 0.05 && one.hue >= 280 && one.hue <= 340);
+  const others = hues.filter((one) => one.chroma < 0.05 || one.hue < 215 || one.hue > 350);
+  assert.ok(purples.length <= 4, `${purples.length} violets and purples: ${purples.map((one) => one.colour).join(", ")}`);
+  assert.ok(others.length >= 4, `only ${others.length} colours that are neither blue, violet nor pink`);
+});
+
+check("chains: beyond twelve the colours are generated, and no colour comes twice for as many chains as a board can hold", async (session) => {
+  const board = await session.open("fixtures.html", { sample: "fx-plain" });
+  const tints = await lakeTints(board);
+  // A board of 16 by 16, the largest the page takes, holds 128 chains at most.
+  const colours = (await board.page.evaluate(() => Array.from({ length: 128 }, (_, k) => window.loopPlayer.chainColour(k)))).map(rgb);
+  const picked = (await board.page.evaluate(() => window.loopPlayer.chains().colours)).map(rgb);
+  assert.deepEqual(colours.slice(0, PICKED), picked);
+  assert.equal(new Set(colours).size, colours.length, "a colour comes twice");
+  for (const colour of colours) assertUsable(colour, tints);
+
+  // Every colour is told from all before it: clearly among the first thirty,
+  // and still by more than a just visible difference among them all.
+  let [thirty, least] = [Infinity, Infinity];
+  for (const [k, a] of colours.entries()) {
+    for (const b of colours.slice(0, k)) {
+      least = Math.min(least, distance(a, b));
+      if (k < 30) thirty = Math.min(thirty, distance(a, b));
+    }
+  }
+  assert.ok(thirty >= 7, `two of the first thirty colours are ${thirty.toFixed(1)} apart`);
+  assert.ok(least >= 3, `two of the colours are ${least.toFixed(1)} apart`);
+  // The same colours whenever they are asked for.
+  assert.deepEqual((await board.page.evaluate(() => Array.from({ length: 128 }, (_, k) => window.loopPlayer.chainColour(k)))).map(rgb), colours);
 });
