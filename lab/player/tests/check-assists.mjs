@@ -74,7 +74,7 @@ check("assists: automatic x marks surround a cell with two segments and are neve
   assert.equal(await board.count("#l-x path.x.auto"), 0);
 });
 
-check("assists: a clue that has reached its number gets an automatic x on its other sides", async (session) => {
+check("assists: with its switch on, a clue that has reached its number gets an automatic x on its other sides", async (session) => {
   const board = await session.open("fixtures.html", { sample: "fx-counting" });
   await board.sync();
   const g = board.grid;
@@ -83,8 +83,16 @@ check("assists: a clue that has reached its number gets an automatic x on its ot
   const [POST, LINE_V, , COUNT_ONE, COUNT_NONE, LAKE] = [0, 1, 2, 3, 4, 5];
   const shown = () => board.numbers("#l-x path.x.auto");
 
-  // A count of nought is reached before anything is drawn.
+  // Crossing out what a full clue leaves is the player's to do, until the
+  // switch for it is on: a count of nought is muted from the start, and its
+  // sides stay open.
   const nought = [v(1, 0), v(1, 1), v(1, 2)];
+  assert.equal(await switchedOn(board, "t-autoclue"), false, "the x of a full clue is on by default");
+  assert.deepEqual([await automatic(board), await shown()], [[], []]);
+  assert.equal(await look(board, COUNT_NONE), "ok");
+  await board.press("#t-autoclue");
+
+  // A count of nought is reached before anything is drawn.
   assert.deepEqual([await automatic(board), await shown()], [nought, nought]);
   assert.equal(await look(board, COUNT_NONE), "ok");
   assert.deepEqual(await board.sides(CROSS), [], "an automatic x was stored as a mark");
@@ -116,11 +124,15 @@ check("assists: a clue that has reached its number gets an automatic x on its ot
   await board.press("#undo");
   assert.deepEqual([await board.sides(CROSS), await shown()], [[], sorted([...nought, v(0, 1), h(2, 1)])]);
 
-  // Switched off they are gone, switched on they are back.
-  await board.press("#t-autox");
+  // Switched off they are gone, switched on they are back. The switch for
+  // the cells has no say in them.
+  await board.press("#t-autoclue");
   assert.deepEqual([await automatic(board), await shown()], [[], []]);
+  await board.press("#t-autoclue");
+  assert.deepEqual(await shown(), sorted([...nought, v(0, 1), h(2, 1)]));
   await board.press("#t-autox");
   assert.deepEqual(await shown(), sorted([...nought, v(0, 1), h(2, 1)]));
+  await board.press("#t-autox");
 
   // A number at a grid point with its two lines: the other two sides round the point.
   await board.press("#reset");
@@ -146,10 +158,13 @@ check("assists: a lake crossed twice closes its shore, and a lake whose cells ar
   const shore = sorted([h(0, 1), h(0, 2), h(2, 1), h(2, 2), v(1, 0), v(2, 0), v(1, 2), v(2, 2)]);
   assert.deepEqual(await automatic(board), []);
 
-  // Into the lake and out of it: the six other sides of the shore are closed.
+  // Into the lake and out of it: the six other sides of the shore are closed,
+  // once the switch for the clues is on.
   await board.drag([g.cell(0, 1), g.cell(1, 1)]);
   assert.deepEqual(await automatic(board), []);
   await board.drag([g.cell(0, 2), g.cell(1, 2)]);
+  assert.deepEqual(await automatic(board), []);
+  await board.press("#t-autoclue");
   assert.deepEqual(await automatic(board), shore.filter((side) => side !== h(0, 1) && side !== h(0, 2)));
 
   // A third crossing is one too many: the lake is red and closes nothing.
@@ -179,6 +194,7 @@ check("assists: the automatic x of a full clue can leave another clue too few si
   const [v, h] = [(r, c) => g.vSide(r, c), (r, c) => g.hSide(r, c)];
   const [POST, , LINE_H] = [0, 1, 2];
   const nought = [v(1, 0), v(1, 1), v(1, 2)];
+  await board.press("#t-autoclue");
 
   // Two lines at the number 2 fill it. That closes the side east of the
   // point, which the grid line with the 4 needs: three of its four sides are left.
@@ -190,11 +206,11 @@ check("assists: the automatic x of a full clue can leave another clue too few si
   await board.shot("assist-auto-x-starves-a-clue");
 
   // The red comes from the automatic x: without it the line count has room.
-  await board.press("#t-autox");
+  await board.press("#t-autoclue");
   derived = await board.derived();
   assert.deepEqual([derived.state[POST], derived.state[LINE_H]], ["ok", ""]);
   assert.equal(await look(board, LINE_H), "live");
-  await board.press("#t-autox");
+  await board.press("#t-autoclue");
   assert.equal(await look(board, LINE_H), "bad");
 
   // With one of the two lines gone the number is open again, and so is the side.
@@ -213,6 +229,7 @@ check("assists: a hint never offers an x that is on the board as an automatic x"
   const row = [h(0, 0), h(0, 1), h(0, 2), h(0, 3)];
   const armed = async () => (await board.classes("#hint")).includes("armed");
   assert.deepEqual(sample.steps[0].marks.map((mark) => mark[0]), nought);
+  await board.press("#t-autoclue");
 
   // The first step of the trace crosses out the sides of the count of nought.
   // They carry an automatic x already, so the first hint is the second step.
@@ -233,17 +250,17 @@ check("assists: a hint never offers an x that is on the board as an automatic x"
 
   // Without the automatic marks the same steps are hints: each x has to be set.
   await board.press("#reset");
-  await board.press("#t-autox");
+  await board.press("#t-autoclue");
   await board.press("#hint");
   assert.deepEqual(await hinted(board), nought);
   assert.deepEqual(await board.numbers("#l-ghost .hint-cross"), nought);
   assert.equal(await board.text("#message"), "Hint [nought]Press Hint again to put it on the board.");
   // Switched on while the hint shows, the automatic marks take its place: nothing is left to show.
-  await board.press("#t-autox");
+  await board.press("#t-autoclue");
   assert.deepEqual([await hinted(board), await armed()], [[], false]);
   assert.deepEqual(await board.sides(CROSS), []);
   // Switched off again, the hint is asked for anew and put on the board: three marks of the player's.
-  await board.press("#t-autox");
+  await board.press("#t-autoclue");
   await board.press("#hint");
   await board.press("#hint");
   assert.deepEqual(await board.sides(CROSS), nought);
@@ -254,7 +271,7 @@ check("assists: a hint never offers an x that is on the board as an automatic x"
   // hand, the hint is the fourth line; and with the number at the grid point
   // full once more, the step after it is the fourth of the trace.
   await board.press("#reset");
-  await board.press("#t-autox");
+  await board.press("#t-autoclue");
   await board.drag([g.cell(0, 0), g.cell(1, 0)]);
   await board.drag([g.cell(0, 1), g.cell(1, 1)]);
   await board.drag([g.cell(0, 3), g.cell(1, 3)]);
@@ -530,6 +547,7 @@ check("assists: points known to be inside or outside can be shown", async (sessi
   await board.sync();
   const g = board.grid;
   assert.equal(await switchedOn(board, "t-points"), false, "points are on by default");
+  await board.press("#t-autoclue");
 
   // A segment at the top frame: the point below it is inside. An x carries a
   // label along, an automatic one as well: the count of nought in the next
@@ -539,11 +557,11 @@ check("assists: points known to be inside or outside can be shown", async (sessi
   await board.press("#t-points");
   assert.deepEqual(await points(board), { [g.point(1, 1)]: "pt-in", [g.point(2, 1)]: "pt-in" });
   // Without the automatic x the label goes no further, and with an x of the player's it does.
-  await board.press("#t-autox");
+  await board.press("#t-autoclue");
   assert.deepEqual(await points(board), { [g.point(1, 1)]: "pt-in" });
   await board.tap(g.vSide(1, 0));
   assert.deepEqual(await points(board), { [g.point(1, 1)]: "pt-in", [g.point(2, 1)]: "pt-in" });
-  await board.press("#t-autox");
+  await board.press("#t-autoclue");
 
   // Outside stays outside in the same way.
   await board.tap(g.vSide(0, 2));
@@ -577,13 +595,24 @@ const NAMES = {
   ja: { "t-autox": "×を自動でつける", "t-flow": "向きを表示", "t-points": "内側・外側を表示", "t-chains": "線を色分け" },
   en: { "t-autox": "Auto ×", "t-flow": "Show direction", "t-points": "Show inside/outside", "t-chains": "Colour chains" },
 };
+// The switch for the x of a full clue is named after the clues of the puzzle.
+const CLUE_NAMES = {
+  ja: { numbers: "数字がそろったら×", lakes: "領域が決まったら×" },
+  en: { numbers: "× when a number is met", lakes: "× when a region is settled" },
+};
 const LEGENDS = {
   ja: {
+    autoX: "うすい×は自動でついたものです。線が2本入ったマスの残りの辺につきます。",
+    numbers: "数字と同じ数の線がそろうと、その数字の残りの辺に、うすい×がつきます。",
+    lakes: "色のついた領域に出入りする線が2本そろうと、境界の残りの辺に、うすい×がつきます。領域の中のマスがすべてつながると、中の残りの辺にもつきます。",
     flow: "向き（矢羽）は、外枠・壁・×と線からわかったところに自動で表示されます。",
     points: "● 輪の内側　○ 輪の外側　色の違うとなり同士のあいだには線が通ります。",
     chains: "つながっている線は同じ色です。同じ色の端どうしをつなぐと輪が閉じます。",
   },
   en: {
+    autoX: "The light × marks are automatic: they go on the remaining sides of a cell that has two lines.",
+    numbers: "Once as many lines cross as a number says, its other sides get a light ×.",
+    lakes: "Once two lines cross the edge of a tinted region, the rest of its edge gets a light ×; once all its cells are joined, so do the other sides inside it.",
     flow: "Direction marks appear wherever the frame, walls, × marks and lines settle it.",
     points: "● inside the loop  ○ outside  A line passes between neighbours of different kinds.",
     chains: "Lines that are joined have one colour. Joining two ends of the same colour closes a loop.",
@@ -678,17 +707,20 @@ check("assists: a line of legend for each assist that is switched on", async (se
   await board.sync();
   const sample = demo(session, "demo-one-way-6");
 
-  // Direction is on from the start, inside/outside and the colours of the
-  // chains are not; automatic x needs no legend.
-  assert.deepEqual(await legend(board), { flow: LEGENDS.ja.flow });
+  // The automatic x and the direction are on from the start, inside/outside
+  // and the colours of the chains are not.
+  assert.deepEqual(Object.entries(await legend(board)), [
+    ["autoX", LEGENDS.ja.autoX],
+    ["flow", LEGENDS.ja.flow],
+  ]);
   await board.press("#t-points");
   assert.deepEqual(Object.entries(await legend(board)), [
+    ["autoX", LEGENDS.ja.autoX],
     ["flow", LEGENDS.ja.flow],
     ["points", LEGENDS.ja.points],
   ]);
   await board.press("#t-flow");
-  assert.deepEqual(await legend(board), { points: LEGENDS.ja.points });
-  await board.press("#t-autox");
+  assert.deepEqual(await legend(board), { autoX: LEGENDS.ja.autoX, points: LEGENDS.ja.points });
   await board.press("#t-autox");
   assert.deepEqual(await legend(board), { points: LEGENDS.ja.points });
   await board.press("#t-flow");
@@ -752,6 +784,108 @@ check("assists: a line of legend for each assist that is switched on", async (se
   assert.equal(await board.page.$eval("#legend", (node) => node.getBoundingClientRect().height), 0);
   await board.choose("demo-one-way-6");
   assert.deepEqual(await legend(board), { flow: LEGENDS.en.flow });
+});
+
+/** Switches an assist on or off, whatever it was. */
+async function setSwitch(board, id, on) {
+  if ((await switchedOn(board, id)) !== on) await board.press(`#${id}`);
+}
+
+check("assists: the x of a full clue has a switch of its own, off at first and named after the clues of the puzzle", async (session) => {
+  const board = await session.open("fixtures.html", { sample: "fx-counting" });
+  await board.sync();
+  const g = board.grid;
+  const POST = 0;
+
+  // Numbers and a lake: the switch stands behind the one for the cells, and is off.
+  let seen = await switches(board);
+  assert.deepEqual(seen.map((one) => one.id), ["t-autox", "t-autoclue", "t-points", "t-chains"]);
+  assert.deepEqual(seen.map((one) => one.on), [true, false, false, false]);
+  assert.deepEqual([seen[1].type, seen[1].role, seen[1].text], ["checkbox", "switch", CLUE_NAMES.ja.numbers]);
+  assert.notEqual(seen[1].tip, "", "the switch has no longer explanation");
+  assert.ok(seen[1].height >= 40, `the switch is ${seen[1].height} px high`);
+
+  // Each of the two has its line of legend while it is on. The first says
+  // which marks are the automatic ones.
+  assert.deepEqual(await legend(board), { autoX: LEGENDS.ja.autoX });
+  await board.press("#t-autoclue");
+  assert.deepEqual(Object.entries(await legend(board)), [
+    ["autoX", LEGENDS.ja.autoX],
+    ["autoClue", LEGENDS.ja.numbers + LEGENDS.ja.lakes],
+  ]);
+  await board.press("#t-autox");
+  assert.deepEqual(await legend(board), { autoClue: LEGENDS.ja.numbers + LEGENDS.ja.lakes });
+
+  // A puzzle whose only such clue is a lake: the switch speaks of regions.
+  await board.choose("fx-lake-square");
+  seen = await switches(board);
+  assert.deepEqual(seen.map((one) => [one.id, one.on]), [["t-autox", false], ["t-autoclue", true], ["t-points", false], ["t-chains", false]]);
+  assert.equal(seen[1].text, CLUE_NAMES.ja.lakes);
+  assert.deepEqual(await legend(board), { autoClue: LEGENDS.ja.lakes });
+  await board.press('#lang button[data-lang="en"]');
+  assert.equal((await switches(board))[1].text, CLUE_NAMES.en.lakes);
+  assert.deepEqual(await legend(board), { autoClue: LEGENDS.en.lakes });
+  await board.choose("fx-counting");
+  assert.equal((await switches(board))[1].text, CLUE_NAMES.en.numbers);
+  assert.deepEqual(await legend(board), { autoClue: `${LEGENDS.en.numbers} ${LEGENDS.en.lakes}` });
+
+  // Without a number and without a lake there is nothing to switch: no
+  // switch and no line of legend, although the choice is still on.
+  for (const id of ["fx-plain", "fx-one-way", "fx-walls"]) {
+    await board.choose(id);
+    assert.ok(await board.page.locator("#t-autoclue").isHidden(), `${id} offers the switch`);
+    assert.equal((await legend(board)).autoClue, undefined, id);
+  }
+
+  // The choice is remembered.
+  await board.choose("fx-counting");
+  await board.page.reload();
+  await board.sync();
+  assert.deepEqual([await switchedOn(board, "t-autox"), await switchedOn(board, "t-autoclue")], [false, true]);
+
+  // Whatever the two switches say, a number that is reached is muted and one
+  // that is passed is red.
+  const state = async () => {
+    const classes = await board.classes(`#board [data-clue="${POST}"]`);
+    return classes.includes("bad") ? "bad" : classes.includes("ok") ? "ok" : "";
+  };
+  for (const [cells, clues] of [[false, true], [false, false], [true, false], [true, true]]) {
+    const what = `cells ${cells}, clues ${clues}`;
+    await setSwitch(board, "t-autox", cells);
+    await setSwitch(board, "t-autoclue", clues);
+    assert.equal(await state(), "", what);
+    await board.drag([g.cell(0, 1), g.cell(1, 1)]);
+    await board.drag([g.cell(0, 2), g.cell(1, 2)]);
+    assert.equal(await state(), "ok", what);
+    await board.drag([g.cell(0, 1), g.cell(0, 2)]);
+    assert.equal(await state(), "bad", what);
+    await board.press("#reset");
+  }
+});
+
+check("assists (phone): five switches and their legends stay within the screen, in both languages", async (session) => {
+  const board = await session.open("demo.html", { device: "phone", sample: "demo-mixed-6" });
+  await board.sync();
+  const width = await board.page.evaluate(() => window.innerWidth);
+  for (const id of ["t-autoclue", "t-points", "t-chains"]) await board.press(`#${id}`);
+  for (const lang of ["ja", "en"]) {
+    if (lang === "en") await board.press('#lang button[data-lang="en"]');
+    const seen = await switches(board);
+    assert.deepEqual(seen.map((one) => one.id), ["t-autox", "t-autoclue", "t-flow", "t-points", "t-chains"]);
+    assert.ok(seen.every((one) => one.on), "a switch is off");
+    // Numbers and lakes: the switch is named after the numbers, and its legend speaks of both.
+    assert.equal(seen[1].text, CLUE_NAMES[lang].numbers);
+    for (const one of seen) assert.ok(one.left >= 0 && one.right <= width && one.height >= 40, `${one.id} (${lang}): ${one.left} to ${one.right}, ${one.height} px high`);
+    const lines = await legend(board);
+    assert.deepEqual(Object.keys(lines), ["autoX", "autoClue", "flow", "points", "chains"]);
+    assert.equal(lines.autoClue, lang === "ja" ? LEGENDS.ja.numbers + LEGENDS.ja.lakes : `${LEGENDS.en.numbers} ${LEGENDS.en.lakes}`);
+    const box = await board.page.evaluate(() => {
+      const rect = document.getElementById("legend").getBoundingClientRect();
+      return { left: rect.left, right: rect.right, page: document.documentElement.scrollWidth };
+    });
+    assert.ok(box.left >= 0 && box.right <= width && box.page <= width, `the legend leaves the screen (${lang})`);
+    await board.shot(`phone-five-switches-${lang}`);
+  }
 });
 
 check("assists: the hollow marker is dark, and markers lie under the walls", async (session) => {

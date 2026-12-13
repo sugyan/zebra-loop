@@ -875,11 +875,13 @@ check("layout: Japanese breaks its lines between phrases, and no line holds the 
     assert.equal(await wordBreak(page), "auto-phrase");
     await board.press("#t-points");
     await board.press("#t-chains");
-    assert.equal(await board.count("#legend p"), 3);
-    for (const id of ["demo-one-way-6", "demo-mixed-10"]) {
-      await board.choose(id);
-      await whole(page, `${device}, ${id}`);
-    }
+    assert.equal(await board.count("#legend p"), 4);
+    await whole(page, `${device}, demo-one-way-6`);
+    // The board with every kind of clue has the switch for the x of a full clue as well.
+    await board.choose("demo-mixed-10");
+    await board.press("#t-autoclue");
+    assert.equal(await board.count("#legend p"), 5);
+    await whole(page, `${device}, demo-mixed-10`);
     if (device === "phone") await board.shot("phone-phrases");
     // English keeps the line breaking of the browser.
     await board.press('#lang button[data-lang="en"]');

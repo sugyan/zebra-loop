@@ -160,14 +160,24 @@ on the board and never look at the solution. While an assist is on, a line of
 legend under the switches says how to read what it shows.
 
 - 「×を自動でつける」 / **Auto ×** (on): the remaining sides of a cell with two
-  segments get a light ×, and so do the remaining sides of a clue that has
-  reached its number: round a number at a grid point, on a grid line with its
-  count, under a count, on the shore of a lake that is crossed twice, and
+  segments get a light ×. These are not marks of yours: they are not stored
+  and not part of undo, and a tap makes one a mark of yours. The legend says
+  which marks they are: 「うすい×は自動でついたものです。線が2本入ったマスの残りの辺につきます。」 /
+  "The light × marks are automatic: they go on the remaining sides of a cell
+  that has two lines."
+- 「数字がそろったら×」 / **× when a number is met** (off; only for puzzles with a
+  number or a lake): the remaining sides of a clue that has reached its number
+  get a light × as well: round a number at a grid point, on a grid line with
+  its count, under a count, on the shore of a lake that is crossed twice, and
   inside a lake whose cells are all joined. A number of 0 is reached from the
-  start. These are not marks of yours: they are not stored and not part of
-  undo, and a tap makes one a mark of yours. They count as closed sides for
-  the other clues, so one can turn red because a full neighbour left it too
-  few sides; a hint never offers an × that stands there as an automatic one.
+  start. Crossing these out is a step of the solving, so the page leaves it to
+  the player until the switch is on. In a puzzle whose only such clue is a
+  lake the switch is called 「領域が決まったら×」 / **× when a region is
+  settled**. The automatic marks of both switches count as closed sides for
+  the clues, so with this one on a clue can turn red because a full neighbour
+  left it too few sides; a hint never offers an × that stands there as an
+  automatic one. Whatever the two switches say, a clue that has reached its
+  number fades and one that is over it turns red.
 - 「向きを表示」 / **Show direction** (on; only for puzzles with a one-way side or
   an arrow): a chevron on every segment whose direction of travel is known. Grid
   points are labelled inside or outside, starting from the frame, which is

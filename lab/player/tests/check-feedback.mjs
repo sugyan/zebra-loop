@@ -577,8 +577,9 @@ check("language: Japanese in a Japanese browser, English on request, remembered"
   const variant = session.env.demo.variants.find((v) => v.id === "demo-one-way");
   const page = board.page;
   const rules = () => page.$$eval("#rule-list li", (nodes) => nodes.map((node) => node.textContent));
+  // The buttons, and the switches that this puzzle has: one without a number or a lake has none for their x.
   const labels = () =>
-    page.$$eval("#actions button, #toggles .name", (nodes) => nodes.map((node) => node.textContent));
+    page.$$eval("#actions button, #toggles label:not([hidden]) .name", (nodes) => nodes.map((node) => node.textContent));
   const sample = demo(session, "demo-one-way-6");
   const g = new M.Grid(6);
 
@@ -861,9 +862,11 @@ check("preferences: toggles, language and the folded rules are remembered", asyn
   const changed = { autoX: false, flow: false, points: true, chains: true, rules: false, lang: "en" };
   assert.deepEqual(await read(), changed);
   assert.ok((await page.locator("#board").boundingBox()).y < top, "folding the rules did not move the board up");
-  // The rules are folded away for the variant on screen.
+  // The rules are folded away for the variant on screen. The switch for the
+  // x of a full clue is not offered here and stays as it was.
   assert.deepEqual(JSON.parse(await page.evaluate(() => localStorage.getItem("loop-player:prefs"))), {
     autoX: false,
+    autoClue: false,
     flow: false,
     points: true,
     chains: true,

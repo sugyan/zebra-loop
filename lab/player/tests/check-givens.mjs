@@ -89,7 +89,9 @@ check("givens: the segment of an arrow counts for the automatic x, the numbers a
 
   // Before anything is drawn the arrow's segment is counted: it is one of the
   // three lines at the point and one of the two crossings of the grid line,
-  // and the count of one is full, so that its other side has an automatic x.
+  // and the count of one is full, so that its other side has an automatic x
+  // (with the switch for the x of a full clue on).
+  await board.press("#t-autoclue");
   assert.deepEqual(await board.sides(SEG), [v(2, 1)]);
   let derived = await board.derived();
   assert.deepEqual([derived.tally[POST], derived.tally[LINE], derived.tally[COUNT]], [1, 1, 1]);

@@ -573,10 +573,23 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       flow: "向きを表示",
       points: "内側・外側を表示",
       chains: "線を色分け",
-      autoXTitle: "線が2本通ったマスと、数がそろった手がかりの、残りの辺に薄い×を自動で表示します",
+      autoClue: (p) => (p.hasNumbers ? "数字がそろったら×" : "領域が決まったら×"),
+      autoXTitle: "線が2本入ったマスの残りの辺に、うすい×を自動でつけます",
+      autoClueTitle: (p) =>
+        p.hasNumbers
+          ? "数字と同じ数の線がそろったら、その数字の残りの辺に、うすい×を自動でつけます"
+          : "領域に出入りする線が2本そろったら、境界の残りの辺に、うすい×を自動でつけます",
       flowTitle: "進む向きが決まった線に矢羽を表示します",
       pointsTitle: "輪の内側・外側とわかった格子点に印をつけます",
       chainsTitle: "つながっている線を、ひとつながりごとに違う色で表示します",
+      autoXLegend: "うすい×は自動でついたものです。線が2本入ったマスの残りの辺につきます。",
+      autoClueLegend: (p) =>
+        [
+          p.hasNumbers ? "数字と同じ数の線がそろうと、その数字の残りの辺に、うすい×がつきます。" : "",
+          p.lakes.length
+            ? "色のついた領域に出入りする線が2本そろうと、境界の残りの辺に、うすい×がつきます。領域の中のマスがすべてつながると、中の残りの辺にもつきます。"
+            : "",
+        ].join(""),
       flowLegend: "向き（矢羽）は、外枠・壁・×と線からわかったところに自動で表示されます。",
       pointsLegend: "● 輪の内側　○ 輪の外側　色の違うとなり同士のあいだには線が通ります。",
       chainsLegend: "つながっている線は同じ色です。同じ色の端どうしをつなぐと輪が閉じます。",
@@ -643,10 +656,25 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       flow: "Show direction",
       points: "Show inside/outside",
       chains: "Colour chains",
-      autoXTitle: "Show light × marks on the remaining sides of a cell that has two segments, and of a clue that has reached its number",
+      autoClue: (p) => (p.hasNumbers ? "× when a number is met" : "× when a region is settled"),
+      autoXTitle: "Put a light × on the remaining sides of a cell that has two lines",
+      autoClueTitle: (p) =>
+        p.hasNumbers
+          ? "Put a light × on the other sides of a number once as many lines cross as it says"
+          : "Put a light × on the rest of the edge of a region once two lines cross it",
       flowTitle: "Show chevrons on segments whose direction of travel is known",
       pointsTitle: "Mark the grid points known to be inside or outside the loop",
       chainsTitle: "Draw every chain of joined lines in a colour of its own",
+      autoXLegend: "The light × marks are automatic: they go on the remaining sides of a cell that has two lines.",
+      autoClueLegend: (p) =>
+        [
+          p.hasNumbers ? "Once as many lines cross as a number says, its other sides get a light ×." : "",
+          p.lakes.length
+            ? "Once two lines cross the edge of a tinted region, the rest of its edge gets a light ×; once all its cells are joined, so do the other sides inside it."
+            : "",
+        ]
+          .filter(Boolean)
+          .join(" "),
       flowLegend: "Direction marks appear wherever the frame, walls, × marks and lines settle it.",
       pointsLegend: "● inside the loop  ○ outside  A line passes between neighbours of different kinds.",
       chainsLegend: "Lines that are joined have one colour. Joining two ends of the same colour closes a loop.",
@@ -705,7 +733,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   }
 
   // `folded` names the variant whose rules are folded away, "" while they show.
-  const prefs = { lang: browserLang(), autoX: true, flow: true, points: false, chains: false, folded: "" };
+  const prefs = { lang: browserLang(), autoX: true, autoClue: false, flow: true, points: false, chains: false, folded: "" };
   // Whether the language was picked with the switch, on this visit or an earlier
   // one. Only then is it stored, so that the browser decides until somebody chooses.
   let langChosen = false;
@@ -1198,6 +1226,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       }
     });
     p.hasFlow = p.oneWays.length + p.arrows.length > 0;
+    p.hasNumbers = p.posts.length + p.lineV.length + p.lineH.length + p.counts.length > 0;
     for (const arrow of p.arrows) if (arrow.side >= 0 && !p.dead[arrow.side]) p.given[arrow.side] = 1;
 
     // Every lake gets a look of its own while there are looks left. After
@@ -1466,10 +1495,11 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   // ----- bookkeeping -----
 
   /**
-   * Everything the display derives from the marks `m` on puzzle `p`, with or
-   * without automatic x marks (`autoX`):
-   *  - auto:  sides that get an automatic x: the remaining sides of a cell
-   *           with two segments and of a clue that has reached its number;
+   * Everything the display derives from the marks `m` on puzzle `p`. `aids`
+   * says which automatic x marks there are: `cells`, on the remaining sides
+   * of a cell with two segments, and `clues`, on those of a clue that has
+   * reached its number.
+   *  - auto:  sides that get an automatic x;
    *  - label: per point -1 unknown, 0 outside, 1 inside;
    *  - flow:  per drawn segment 0 unknown, 1 travelled forward, 2 backward;
    *  - wrong: drawn segments that go against a one-way side or an arrow;
@@ -1479,7 +1509,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
    *  - state: per clue "" (open), "ok" (satisfied) or "bad" (already violated);
    *  - tally: per clue the number of drawn segments it counts.
    */
-  function derive(p, m, autoX) {
+  function derive(p, m, aids) {
     const g = p.g;
     const out = {
       auto: new Uint8Array(g.nSides),
@@ -1499,10 +1529,12 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       }
     }
     markBroken(p, m, degree, out.broken);
-    if (autoX) {
+    if (aids.cells) {
       for (let s = 0; s < g.nSides; s++) {
         if (m[s] === NONE && !p.dead[s] && (degree[g.sideA[s]] >= 2 || degree[g.sideB[s]] >= 2)) out.auto[s] = 1;
       }
+    }
+    if (aids.clues) {
       // A number that is reached leaves nothing for its other sides: those
       // round a grid point, on a grid line, under a count, on the shore of a
       // lake that is crossed twice, and inside a lake whose cells are joined.
@@ -1819,7 +1851,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 
   /** Works out anew what the board on the page derives from its marks. */
   function bookkeep() {
-    D = derive(P, S.marks, prefs.autoX);
+    D = derive(P, S.marks, { cells: prefs.autoX, clues: prefs.autoClue });
     S.chains = chainsOf(P, S.marks, S.chains);
   }
 
@@ -2019,10 +2051,12 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 
   // The assists, in the order of their switches. `key` is the preference a
   // switch sets and the name of its texts (`<key>Title` for the tooltip,
-  // `<key>Legend` for the line shown while it is on, if `legend` is set);
-  // `only` says for which puzzles the switch is there at all.
+  // `<key>Legend` for the line shown while it is on, if `legend` is set),
+  // each of which may depend on the puzzle; `only` says for which puzzles
+  // the switch is there at all.
   const ASSISTS = [
-    { key: "autoX", id: "t-autox" },
+    { key: "autoX", id: "t-autox", legend: true },
+    { key: "autoClue", id: "t-autoclue", legend: true, only: (p) => p.hasNumbers || p.lakes.length > 0 },
     { key: "flow", id: "t-flow", legend: true, only: (p) => p.hasFlow },
     { key: "points", id: "t-points", legend: true },
     { key: "chains", id: "t-chains", legend: true },
@@ -2715,7 +2749,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     if (spec.clockwise) p.hasFlow = true; // the frame of a puzzle with a direction
     const l = { ...layoutFor(p, spec.cs, spec.gutter, clueFonts(spec.cs), false), ...spec.sizes };
     const marks = Uint8Array.from(sample.solution, (on) => (on ? SEG : NONE));
-    const derived = derive(p, marks, true);
+    const derived = derive(p, marks, { cells: true, clues: true });
     const paint = painter(p, l);
     const art = {
       ...paint.fixed(),
@@ -2879,17 +2913,17 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       const offered = !assist.only || assist.only(P);
       row.hidden = !offered;
       input.checked = prefs[assist.key];
-      if (offered && assist.legend && prefs[assist.key]) lines.push(assist.key);
+      if (offered && assist.legend && prefs[assist.key]) lines.push([assist.key, t(`${assist.key}Legend`, P)]);
     }
-    const shown = `${prefs.lang} ${lines.join(" ")}`;
+    const shown = lines.map((line) => line.join(" ")).join("\n");
     if (shown === legendShown) return;
     legendShown = shown;
     el.legend.replaceChildren(
-      ...lines.map((key) => {
+      ...lines.map(([key, text]) => {
         const line = document.createElement("p");
         line.dataset.for = key;
         // The two dots of the inside/outside legend are drawn like the markers.
-        for (const part of t(`${key}Legend`).split(/([●○])/)) {
+        for (const part of text.split(/([●○])/)) {
           if (part !== "●" && part !== "○") {
             line.append(part);
             continue;
@@ -2930,8 +2964,8 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     el.toggles.setAttribute("aria-label", t("assists"));
     for (const assist of ASSISTS) {
       const { row, name } = switches.get(assist.key);
-      name.textContent = t(assist.key);
-      row.title = t(`${assist.key}Title`);
+      name.textContent = t(assist.key, P);
+      row.title = t(`${assist.key}Title`, P);
     }
 
     // Selectors: the variants, and the puzzles of the current one.

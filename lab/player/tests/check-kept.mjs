@@ -175,6 +175,8 @@ check("kept: a reload brings back all that the page works out from the marks, an
   const [v, h] = [(r, c) => g.vSide(r, c), (r, c) => g.hSide(r, c)];
   const state = async (kind, n) => (await board.derived()).state[sample.puzzle.clues.findIndex((clue) => clue.kind === kind && clue.n === n)];
   await board.press("#t-chains");
+  // The x of a full clue is worked out as well, once its switch is on.
+  await board.press("#t-autoclue");
 
   // A ring of four cells that begins and ends on the arrow, a line far from
   // it, and an x of the player on a side of the solution.
