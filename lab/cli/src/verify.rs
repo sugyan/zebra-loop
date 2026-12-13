@@ -1314,7 +1314,7 @@ mod tests {
         // Tips have both texts, too.
         assert_eq!(
             good["variants"][oneway]["tips"].as_array().map(Vec::len),
-            Some(1)
+            Some(2)
         );
         let mut doc = good.clone();
         doc["variants"][oneway]["tips"][0]["en"] = "".into();

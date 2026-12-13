@@ -127,7 +127,7 @@ pub fn rule_text(variant: VariantId) -> RuleText {
             "交点の数字",
             &[
                 Rule {
-                    en: "A number on a grid point tells how many of the four cell borders that meet at that point the loop crosses.",
+                    en: "Four cell borders meet at every grid point. A number on a grid point tells how many of those four the loop crosses.",
                     ja: "交点の数字は、その交点に集まる4本の辺（マスとマスの境目）のうち、輪が横切る本数です。",
                     when: None,
                 },
@@ -176,11 +176,18 @@ pub fn rule_text(variant: VariantId) -> RuleText {
                     when: Some(When::Arrows),
                 },
             ],
-            &[Tip {
-                en: "Two neighbouring parallel lines always run in opposite directions, because the strip between them is either inside the loop or outside it.",
-                ja: "となり合って並ぶ2本の線は、必ず逆向きに進みます。2本のあいだは、輪の内側か外側のどちらか一方だからです。",
-                when: None,
-            }],
+            &[
+                Tip {
+                    en: "Every cell has one way in and one way out, so a ledge works like a one-way door: a cell that already has its way out cannot use a ledge that only leads out of it, and a cell that already has its way in cannot use one that only leads into it.",
+                    ja: "どのマスにも、入口が1つと出口が1つあります。段差は一方通行のドアのようなものです。出口がもう決まっているマスでは、出る向きにしか越えられない段差は使えません。入口が決まっているマスでは、入る向きにしか越えられない段差は使えません。",
+                    when: None,
+                },
+                Tip {
+                    en: "Two neighbouring parallel lines always run in opposite directions, because the strip between them is either inside the loop or outside it.",
+                    ja: "となり合って並ぶ2本の線は、必ず逆向きに進みます。2本のあいだは、輪の内側か外側のどちらか一方だからです。",
+                    when: None,
+                },
+            ],
             false,
         ),
         VariantId::Fords => (
@@ -216,11 +223,22 @@ pub fn rule_text(variant: VariantId) -> RuleText {
             "Lakes",
             "ひと筆の領域",
             &[Rule {
-                en: "Each tinted region is passed in one go: the loop enters it once, runs through all of its cells and leaves it once.",
-                ja: "色のついた領域は、ひと筆で通り抜けます。輪は領域に1回だけ入り、中のマスをすべて通ってから、1回だけ出ます。",
+                en: "Each tinted region (a lake) is passed in one go: the loop enters it once, runs through all of its cells and leaves it once. Cells without a tint have no such condition.",
+                ja: "色のついた領域は、ひと筆で通り抜けます。輪は領域に1回だけ入り、中のマスをすべて通ってから、1回だけ出ます。色のついていないマスには、この決まりはありません。",
                 when: None,
             }],
-            &[],
+            &[
+                Tip {
+                    en: "The loop crosses the outline of a tinted region exactly twice, once on its way in and once on its way out. A region of k cells therefore has k - 1 lines between its cells.",
+                    ja: "輪が領域の輪郭を横切るのは、入るときと出るときのちょうど2回です。ですから k マスの領域では、中のマスどうしをつなぐ線はちょうど k−1 本になります。",
+                    when: None,
+                },
+                Tip {
+                    en: "A cell with only one way on to another cell of its region is an end of the visit: the loop enters or leaves the region there.",
+                    ja: "同じ領域のマスへ進める方向が1つしかないマスは、通り抜けの端になります。輪はそのマスで領域に入るか、領域から出ます。",
+                    when: None,
+                },
+            ],
             true,
         ),
     };
@@ -286,9 +304,9 @@ mod tests {
             let sizes = match variant {
                 VariantId::Walls => (0, 2),
                 VariantId::Posts => (2, 3),
-                VariantId::OneWay => (3, 1),
+                VariantId::OneWay => (3, 2),
                 VariantId::Fords => (2, 4),
-                VariantId::Lakes => (1, 2),
+                VariantId::Lakes => (1, 4),
             };
             assert_eq!((text.rules.len() - 3, text.tips.len()), sizes, "{variant}");
         }
@@ -328,9 +346,10 @@ mod tests {
             let tips = rule_text(variant).tips;
             let conditions: Vec<Option<When>> = tips.iter().map(|tip| tip.when).collect();
             let expected: &[Option<When>] = match variant {
-                VariantId::Walls | VariantId::Lakes => &[open, blocked],
+                VariantId::Walls => &[open, blocked],
+                VariantId::Lakes => &[None, None, open, blocked],
                 VariantId::Posts => &[None, walls, None],
-                VariantId::OneWay => &[None],
+                VariantId::OneWay => &[None, None],
                 VariantId::Fords => &[None, walls, open, blocked],
             };
             assert_eq!(conditions, expected, "{variant}");

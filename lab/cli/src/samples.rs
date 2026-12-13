@@ -653,8 +653,9 @@ mod tests {
                 .iter()
                 .all(|rule| rule["en"].is_string() && rule["ja"].is_string())
         );
-        assert_eq!(oneway["tips"].as_array().expect("a list").len(), 1);
-        assert!(oneway["tips"][0].get("when").is_none());
+        let tips = oneway["tips"].as_array().expect("a list");
+        assert_eq!(tips.len(), 2);
+        assert!(tips.iter().all(|tip| tip.get("when").is_none()));
         // A tip that is not for every puzzle has its condition, too.
         assert_eq!(doc["variants"][1]["id"], "walls");
         let tips = doc["variants"][1]["tips"].as_array().expect("a list");
