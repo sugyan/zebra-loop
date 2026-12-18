@@ -16,10 +16,10 @@ use lab_rate::{Cap, Deduction, SubKind, Technique, all_steps};
 use lab_variants::{OneWayProfile, Options, VariantId, thin_to};
 
 use super::{
-    Blocker, Leaving, Tally, Verdict, Window, barred_ledge, colour_count, flow_bank,
-    inside_outside_bank, interior_needs_all, interior_reached, junction_third_way, line_needs_all,
-    line_reached, note_of, outline_needs_all, outline_reached, post_needs_all, post_reached,
-    post_zero, two_exits, what_if, window,
+    Barred, Blocker, Door, Ends, Leaving, OneWayOnly, Tally, Verdict, Window, barred_ledge,
+    colour_count, door, flow_bank, inside_outside_bank, interior_needs_all, interior_reached,
+    junction_third_way, line_needs_all, line_reached, note_of, outline_needs_all, outline_reached,
+    post_needs_all, post_reached, post_zero, two_exits, what_if, window,
 };
 use crate::boards::{board, sample_board_seed, thin_seed};
 use crate::samples::{PLAN, Search, sample_file};
@@ -454,10 +454,8 @@ impl<'a> Board<'a> {
             ) => self.barred_ledge(step),
             (Technique::TwoWaysIn, None) => self.two_ways_in(step),
             (Technique::ColourCount, Some(kind)) => self.colour_count(step, kind),
-            (
-                Technique::CellPatterns | Technique::BlockPatterns | Technique::WidePatterns,
-                None,
-            ) => self.window(step),
+            (Technique::CellPatterns, None) => self.door(step).unwrap_or_else(|| self.window(step)),
+            (Technique::BlockPatterns | Technique::WidePatterns, None) => self.window(step),
             other => panic!("{}: a step of an unknown shape, {other:?}", self.at),
         }
     }
@@ -686,15 +684,30 @@ impl<'a> Board<'a> {
         assert_eq!(self.inside(p) != self.inside(q), differ, "{at}");
         let end = if differ { "line" } else { "cross" };
         // The sentences of "flow" and "inside-outside" say inside and
-        // outside: the technique knows which of the two each end is.
+        // outside: the technique knows which of the two each end is, and
+        // so it is on the loop of the solution.
         let labelled = banks.inside(p).is_some();
+        let known = match (banks.inside(p), banks.inside(q)) {
+            (Some(true), Some(true)) => Ends::Inside,
+            (Some(false), Some(false)) => Ends::Outside,
+            (Some(_), Some(_)) => Ends::Differ,
+            _ if differ => Ends::Differ,
+            _ => Ends::Same,
+        };
+        for point in [p, q] {
+            let inside = banks.inside(point);
+            assert!(
+                inside.is_none_or(|inside| inside == self.inside(point)),
+                "{at}"
+            );
+        }
         match step.technique {
             Technique::Flow => {
                 assert!(
                     labelled,
                     "{at}: neither end is known to be inside or outside"
                 );
-                (format!("flow/bank: {end}"), flow_bank(differ))
+                (format!("flow/bank: {end}"), flow_bank(known))
             }
             Technique::InsideOutside => {
                 assert!(
@@ -712,7 +725,7 @@ impl<'a> Board<'a> {
                 };
                 (
                     format!("inside-outside/bank: {end}{puzzle}"),
-                    inside_outside_bank(differ, walls, black_cells),
+                    inside_outside_bank(known, walls, black_cells),
                 )
             }
             technique => (
@@ -747,11 +760,23 @@ impl<'a> Board<'a> {
         let (from, to) = self.allowed(ledge).expect("a ledge has a direction");
         let (right, left) = self.hands(from, to);
         let banks = self.banks(step.technique);
-        assert!(
-            banks.inside(right) == Some(false) || banks.inside(left) == Some(true),
-            "{at}"
-        );
-        (format!("{}/one-way", step.technique.id()), barred_ledge())
+        // One end is known, and it is on the wrong hand; so it is on the
+        // loop of the solution.
+        let known = match (banks.inside(left), banks.inside(right)) {
+            (Some(true), None) => {
+                assert!(self.inside(left), "{at}");
+                Barred::InsideOnLeft
+            }
+            (None, Some(false)) => {
+                assert!(!self.inside(right), "{at}");
+                Barred::OutsideOnRight
+            }
+            other => panic!("{at}: the ends of the ledge are known as {other:?}"),
+        };
+        (
+            format!("{}/one-way", step.technique.id()),
+            barred_ledge(known),
+        )
     }
 
     /// The region is joined to the rest by two sides without a cross.
@@ -949,6 +974,144 @@ impl<'a> Board<'a> {
             format!("colour-count/{name}: {colours} colours{how}"),
             colour_count(n_dark, n_light, reason, tally, verdicts[0], verdicts[1]),
         )
+    }
+
+    /// A step at one cell that is "one way in, one way out": the roles that
+    /// the sides of the cell can still play are found here, from the ledges
+    /// and arrows and from what this proof knows of the grid points, and the
+    /// loop of the solution uses the sides as the sentence says. `None` for
+    /// a step that is none of the cases.
+    fn door(&self, step: &lab_rate::Step) -> Option<(String, Text)> {
+        let at = &self.at;
+        let &[cell] = step.focus.cells.as_slice() else {
+            panic!("{at}: one cell");
+        };
+        let banks = self.banks(Technique::CornerAudit);
+        // A side the loop may still use, the cell behind it, and whether
+        // the loop can come in or leave through it; `clue` if it is a ledge
+        // or an arrow that says no.
+        struct Way {
+            side: SideId,
+            next: CellId,
+            mark: Mark,
+            can: [bool; 2],
+            clue: [bool; 2],
+        }
+        let mut ways = Vec::new();
+        for d in Dir::ALL {
+            let Some(next) = self.grid.neighbor(cell, d) else {
+                continue;
+            };
+            let side = self.grid.side_between(cell, next).expect("neighbours");
+            if self.marks[side] == Mark::Cross {
+                continue;
+            }
+            let fixed = self
+                .puzzle
+                .clues
+                .iter()
+                .filter_map(|clue| self.allowed(clue))
+                .find(|&(from, to)| (from, to) == (cell, next) || (from, to) == (next, cell));
+            let role = |from: CellId, to: CellId| {
+                if fixed.is_some_and(|only| only != (from, to)) {
+                    return (false, true);
+                }
+                let (right, left) = self.hands(from, to);
+                let fits = banks.inside(right) != Some(false) && banks.inside(left) != Some(true);
+                (fits, false)
+            };
+            let (way_in, way_out) = (role(next, cell), role(cell, next));
+            ways.push(Way {
+                side,
+                next,
+                mark: self.marks[side],
+                can: [way_in.0, way_out.0],
+                clue: [way_in.1, way_out.1],
+            });
+        }
+        let marked = |way: &&Way| {
+            step.marks
+                .iter()
+                .any(|deduction| deduction.side == way.side)
+        };
+        let drawn: Vec<&Way> = ways.iter().filter(|way| way.mark == Mark::Line).collect();
+        let all = |mark: Mark| step.marks.iter().all(|deduction| deduction.mark == mark);
+        let why = |sides: &[&Way], role: usize| OneWayOnly {
+            ledge: sides.iter().any(|way| way.clue[role]),
+            point: sides.iter().any(|way| !way.clue[role]),
+        };
+        let crossings = self.crossings();
+        let goes = |from: CellId, to: CellId| crossings.contains(&(from, to));
+        if step.marks.len() == 1 && all(Mark::Line) && drawn.len() <= 1 {
+            let through = ways.iter().find(marked)?;
+            let others: Vec<&Way> = ways
+                .iter()
+                .filter(|way| way.mark == Mark::Unknown && way.side != through.side)
+                .collect();
+            for (role, case, name) in [(0, Door::In, "way in"), (1, Door::Out, "way out")] {
+                let only = through.can[role]
+                    && !others.is_empty()
+                    && others.iter().all(|way| !way.can[role])
+                    && drawn.iter().all(|way| !way.can[role]);
+                if !only {
+                    continue;
+                }
+                // The loop does come in (leave) through the marked side, and
+                // a line that is drawn plays the other role.
+                let (from, to) = if role == 0 {
+                    (through.next, cell)
+                } else {
+                    (cell, through.next)
+                };
+                assert!(goes(from, to), "{at}");
+                for line in &drawn {
+                    let (from, to) = if role == 0 {
+                        (cell, line.next)
+                    } else {
+                        (line.next, cell)
+                    };
+                    assert!(goes(from, to), "{at}");
+                }
+                let with = if drawn.is_empty() {
+                    ""
+                } else {
+                    ", a line drawn"
+                };
+                return Some((
+                    format!("cell-patterns: the only {name}{with}"),
+                    door(case, !drawn.is_empty(), 1, why(&others, role)),
+                ));
+            }
+            None
+        } else if all(Mark::Cross) {
+            let &[line] = drawn.as_slice() else {
+                return None;
+            };
+            let crossed: Vec<&Way> = ways.iter().filter(marked).collect();
+            if crossed.len() != step.marks.len() {
+                return None;
+            }
+            let cases = [(0, Door::OutTaken, "way out"), (1, Door::InTaken, "way in")];
+            for (role, case, name) in cases {
+                if line.can[role] || crossed.iter().any(|way| way.can[role]) {
+                    continue;
+                }
+                // The line that is drawn does leave (come into) the cell.
+                let (from, to) = if role == 0 {
+                    (cell, line.next)
+                } else {
+                    (line.next, cell)
+                };
+                assert!(goes(from, to), "{at}");
+                return Some((
+                    format!("cell-patterns: the {name} is taken"),
+                    door(case, true, crossed.len(), why(&crossed, role)),
+                ));
+            }
+            None
+        } else {
+            None
+        }
     }
 
     /// The cells of a pattern step are one cell, 2×2 cells or 2×3 cells
@@ -1266,13 +1429,17 @@ fn seen_in_generated(boards: u64) -> BTreeMap<String, usize> {
 /// cell, where the generator puts none; the inner sides of a tinted region
 /// never get a cross from its count, because "early-loop" is there first;
 /// and that only two sides of an outline are left is rare.
-const ON_A_TRACE: [&str; 61] = [
+const ON_A_TRACE: [&str; 65] = [
     "block-patterns",
     "block-patterns: ledge",
     "block-patterns: ledge, black cell",
     "block-patterns: number",
     "block-patterns: region",
     "cell-patterns: ledge",
+    "cell-patterns: the only way in",
+    "cell-patterns: the only way out",
+    "cell-patterns: the way in is taken",
+    "cell-patterns: the way out is taken",
     "colour-count/band: equal colours, has to leave",
     "colour-count/band: equal colours, one number",
     "colour-count/band: equal colours, two numbers",

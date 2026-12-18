@@ -14,7 +14,7 @@
 //! off the board.
 
 use lab_core::{CellId, Clue, Dir, SideId};
-use lab_engine::{Mark, State};
+use lab_engine::{Mark, Outcome, Rules, State, propagate_rounds};
 use lab_rate::{Deduction, SubKind, Technique};
 
 use crate::steps::Text;
@@ -266,26 +266,46 @@ pub(crate) fn interior_needs_all(cells: usize) -> Text {
     )
 }
 
-/// The second half of a sentence about a side whose end points are known to
-/// lie on different sides of the loop (`differ`) or on the same one.
-fn ends(differ: bool) -> (&'static str, &'static str) {
-    if differ {
-        (
+/// What a sentence says of the two ends of a side that the labels of the
+/// grid points decide.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Ends {
+    /// One is inside the loop and one outside: the loop crosses the side.
+    Differ,
+    /// Both are inside.
+    Inside,
+    /// Both are outside.
+    Outside,
+    /// Both on the same side, and it is not known which.
+    Same,
+}
+
+/// The second half of a sentence about a side whose two ends are known.
+fn ends(ends: Ends) -> (&'static str, &'static str) {
+    match ends {
+        Ends::Differ => (
             "The two ends of this side lie one inside and one outside, so the loop crosses it.",
             "この辺の両端は内側と外側に分かれているので、輪はここを横切ります。",
-        )
-    } else {
-        (
+        ),
+        Ends::Inside => (
+            "Both ends of this side are inside the loop, so the loop does not cross it.",
+            "この辺の両端はどちらも輪の内側なので、輪はここを横切りません。",
+        ),
+        Ends::Outside => (
+            "Both ends of this side are outside the loop, so the loop does not cross it.",
+            "この辺の両端はどちらも輪の外側なので、輪はここを横切りません。",
+        ),
+        Ends::Same => (
             "The two ends of this side lie on the same side of the loop, so the loop does not \
              cross it.",
             "この辺の両端はどちらも同じ側なので、輪はここを横切りません。",
-        )
+        ),
     }
 }
 
-/// "flow" at a side whose end points differ or agree.
-pub(crate) fn flow_bank(differ: bool) -> Text {
-    let (en, ja) = ends(differ);
+/// "flow" at a side whose two ends are known.
+pub(crate) fn flow_bank(known: Ends) -> Text {
+    let (en, ja) = ends(known);
     text(
         format!(
             "The loop runs clockwise, so the grid points on the right of a line whose direction \
@@ -302,7 +322,7 @@ pub(crate) fn flow_bank(differ: bool) -> Text {
 /// `black_cells`: the puzzle has some; their sides join grid points as a side
 /// with a × does. A point is known to be inside only across a line, so the
 /// sentence names both what joins and what parts.
-pub(crate) fn inside_outside_bank(differ: bool, walls: bool, black_cells: bool) -> Text {
+pub(crate) fn inside_outside_bank(known: Ends, walls: bool, black_cells: bool) -> Text {
     let (joined_en, joined_ja) = match (walls, black_cells) {
         (false, false) => ("a side with a cross", "×の辺"),
         (true, false) => ("a side with a cross or a wall", "×の辺や壁"),
@@ -315,7 +335,7 @@ pub(crate) fn inside_outside_bank(differ: bool, walls: bool, black_cells: bool) 
             "×の辺・壁・黒マスの辺",
         ),
     };
-    let (en, ja) = ends(differ);
+    let (en, ja) = ends(known);
     text(
         format!(
             "Grid points joined by {joined_en} lie on the same side of the loop, grid points \
@@ -328,18 +348,47 @@ pub(crate) fn inside_outside_bank(differ: bool, walls: bool, black_cells: bool) 
     )
 }
 
+/// What bars a ledge: the grid point that crossing it would leave on the
+/// wrong hand.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Barred {
+    /// A point known to be inside would lie on the left.
+    InsideOnLeft,
+    /// A point known to be outside would lie on the right.
+    OutsideOnRight,
+    /// One of the two, and it is not known which.
+    Either,
+}
+
 /// A ledge that could only be crossed against its direction, under any of
 /// the three techniques that read marks off the labels of grid points.
-pub(crate) fn barred_ledge() -> Text {
+pub(crate) fn barred_ledge(known: Barred) -> Text {
+    let (en, ja) = match known {
+        Barred::InsideOnLeft => (
+            "a grid point on the left that is known to be inside",
+            "内側だと分かっている交点が左手側に",
+        ),
+        Barred::OutsideOnRight => (
+            "a grid point on the right that is known to be outside",
+            "外側だと分かっている交点が右手側に",
+        ),
+        Barred::Either => (
+            "a grid point on the wrong hand, one known to be inside on the left or one known \
+             to be outside on the right",
+            "内側だと分かっている交点が左手側に、または外側だと分かっている交点が右手側に",
+        ),
+    };
     text(
-        "The loop runs clockwise, so wherever it crosses a side it has its inside on the right \
-         and its outside on the left. Crossing this ledge the allowed way would need the grid \
-         point on the right to be inside and the one on the left to be outside, and one of the \
-         two is already known to be the other way round: the loop does not cross this ledge.",
-        "輪は時計回りなので、辺を越えるときはいつも、進む向きの右側が輪の内側、左側が\
-         外側です。この段差を越えられる向きで越えるには、右側の交点が内側、左側の交点が\
-         外側でなければなりませんが、どちらかがすでに逆だと分かっています。\
-         ですから、輪はこの段差を越えません（×）。",
+        format!(
+            "The loop runs clockwise: where it crosses a side, the end of that side on its right \
+             is inside the loop and the end on its left is outside. Going over this ledge the \
+             way its teeth point would leave {en}. So the loop does not cross it."
+        ),
+        format!(
+            "輪は時計回りなので、辺を越えるとき、その辺の右手側の端は輪の内側、左手側の端は外側に\
+             なります。この段差をギザギザの向きに越えると、{ja}来てしまいます。\
+             ですから、輪はこの段差を越えません（×）。"
+        ),
     )
 }
 
@@ -578,8 +627,13 @@ pub(crate) fn colour_count(
                             " From {name_en} cells {there} already there, so every \
                              {boundary_en} side still open at a {name_en} cell gets a cross."
                         );
+                        let there_ja = if target == 1 {
+                            "出ている"
+                        } else {
+                            "出そろっている"
+                        };
                         ja += &format!(
-                            "{name_ja}マスからの{target}本はもう出そろっているので、{name_ja}マスの\
+                            "{name_ja}マスからの{target}本はもう{there_ja}ので、{name_ja}マスの\
                              側でまだ決まっていない辺はすべて×になります。"
                         );
                     }
@@ -734,6 +788,130 @@ impl Boundary {
             }
         };
         possible.then(|| [verdict(0), verdict(1)])
+    }
+}
+
+/// How a step at one cell follows from "one way in, one way out".
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Door {
+    /// The marked side is the only one the loop can come in by: a line.
+    In,
+    /// The marked side is the only one the loop can leave by: a line.
+    Out,
+    /// The line that is drawn leaves the cell, and the marked sides could
+    /// only be left by as well: crosses.
+    OutTaken,
+    /// The line that is drawn comes into the cell, and the marked sides
+    /// could only be come in by as well: crosses.
+    InTaken,
+}
+
+/// Why sides can be used one way only: a ledge lies on one of them, a grid
+/// point beside one of them is known to be inside or outside.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct OneWayOnly {
+    pub ledge: bool,
+    pub point: bool,
+}
+
+/// A step at one cell of a puzzle with directions. `drawn`: the cell has a
+/// line already; `marked`: how many sides the step marks.
+pub(crate) fn door(door: Door, drawn: bool, marked: usize, why: OneWayOnly) -> Text {
+    let (why_en, why_ja) = match (why.ledge, why.point) {
+        (true, false) => (
+            " (a ledge is crossed only the way its teeth point)",
+            "（段差はギザギザの向きにしか越えられません）",
+        ),
+        (false, true) => (
+            " (beside a grid point known to be inside or outside the direction is fixed)",
+            "（内側・外側の分かっている交点の横では、進む向きが決まります）",
+        ),
+        (true, true) => (
+            " (a ledge is crossed only the way its teeth point, and beside a grid point known \
+             to be inside or outside the direction is fixed)",
+            "（段差はギザギザの向きにしか越えられず、内側・外側の分かっている交点の横では\
+             進む向きが決まります）",
+        ),
+        (false, false) => ("", ""),
+    };
+    // The words of the two roles: what the other sides can only do, and
+    // what is left for the marked side.
+    let (only_en, only_ja, role_en, role_ja, drawn_en, drawn_ja) = match door {
+        Door::In | Door::OutTaken => (
+            "leave",
+            "出る向き",
+            "comes in",
+            "入口",
+            "leaves this cell",
+            "このマスから出ていきます",
+        ),
+        Door::Out | Door::InTaken => (
+            "come in",
+            "入る向き",
+            "leaves",
+            "出口",
+            "comes into this cell",
+            "このマスに入ってきます",
+        ),
+    };
+    match door {
+        Door::In | Door::Out => {
+            let (first_en, first_ja) = if drawn {
+                (
+                    format!(
+                        "The line that is drawn {drawn_en}, and through every other side still \
+                         open here the loop could only {only_en} as well{why_en}"
+                    ),
+                    format!(
+                        "引いてある線は{drawn_ja}。まだ通れるほかの辺も、どれも{only_ja}にしか\
+                         使えません{why_ja}。"
+                    ),
+                )
+            } else {
+                (
+                    format!(
+                        "Through every other side still open here the loop could only \
+                         {only_en}{why_en}"
+                    ),
+                    format!(
+                        "このマスでまだ通れるほかの辺は、どれも{only_ja}にしか使えません{why_ja}。"
+                    ),
+                )
+            };
+            text(
+                format!(
+                    "The loop goes into every cell it passes once and out of it once. \
+                     {first_en}, so it {role_en} through the marked side: a line."
+                ),
+                format!(
+                    "輪は、通るどのマスにも1回入り、1回出ます。{first_ja}\
+                     だから印のついた辺が{role_ja}になり、線になります。"
+                ),
+            )
+        }
+        Door::OutTaken | Door::InTaken => {
+            let (taken_en, taken_ja) = if door == Door::OutTaken {
+                ("way out", "出口")
+            } else {
+                ("way in", "入口")
+            };
+            let (sides_en, get_en) = if marked == 1 {
+                ("the marked side", "it gets a cross")
+            } else {
+                ("the marked sides", "they get a cross")
+            };
+            text(
+                format!(
+                    "This cell already has its {taken_en}: the line that is drawn {drawn_en}. \
+                     Through {sides_en} the loop could only {only_en} as well{why_en}, so \
+                     {get_en}."
+                ),
+                format!(
+                    "このマスの{taken_ja}はもう決まっています（引いてある線が{drawn_ja}）。\
+                     印のついた辺も{only_ja}にしか使えないので{why_ja}、×になります。"
+                ),
+            )
+        }
     }
 }
 
@@ -931,23 +1109,197 @@ fn junction_note(board: &State, step: &lab_rate::Step) -> Option<Text> {
     (board.cell_lines(cell) == 0 && open.len() == 3 && closes_early).then(junction_third_way)
 }
 
+/// The board with all that the bookkeeping of a label technique knows of
+/// its grid points; `None` if the board contradicts itself.
+fn with_labels(board: &State, technique: Technique) -> Option<State> {
+    let flow = Rules::LABEL_LINE
+        .union(Rules::LABEL_FULL)
+        .union(Rules::ONEWAY)
+        .union(Rules::BANK);
+    let rules = match technique {
+        Technique::Flow => flow,
+        Technique::InsideOutside => flow.union(Rules::LABEL_CROSS),
+        _ => flow.union(Rules::LABEL_CROSS).union(Rules::LABEL_DIAG),
+    };
+    let mut labelled = board.clone();
+    // No round: the labels are closed and no mark is set.
+    let sweep = propagate_rounds(&mut labelled, rules, 0);
+    (sweep.outcome != Outcome::Contradiction).then_some(labelled)
+}
+
 fn bank_note(board: &State, step: &lab_rate::Step) -> Option<Text> {
-    let &[Deduction { mark, .. }] = step.marks.as_slice() else {
+    let &[Deduction { side, mark }] = step.marks.as_slice() else {
         return None;
     };
-    let differ = mark == Mark::Line;
+    let labels = with_labels(board, step.technique)?;
+    let (p, q) = board.grid().side_points(side);
+    let known = match (labels.label(p), labels.label(q)) {
+        (Some(true), Some(true)) => Ends::Inside,
+        (Some(false), Some(false)) => Ends::Outside,
+        (Some(_), Some(_)) => Ends::Differ,
+        _ if mark == Mark::Line => Ends::Differ,
+        _ => Ends::Same,
+    };
+    // The sentence and the mark say the same of the two ends.
+    if (known == Ends::Differ) != (mark == Mark::Line) {
+        return None;
+    }
     let puzzle = board.puzzle();
     match step.technique {
-        Technique::Flow => Some(flow_bank(differ)),
+        Technique::Flow => Some(flow_bank(known)),
         Technique::InsideOutside => {
             let walls = puzzle
                 .clues
                 .iter()
                 .any(|clue| matches!(clue, Clue::Wall { .. }));
             let black_cells = puzzle.blocked.contains(&true);
-            Some(inside_outside_bank(differ, walls, black_cells))
+            Some(inside_outside_bank(known, walls, black_cells))
         }
         _ => None,
+    }
+}
+
+fn barred_note(board: &State, step: &lab_rate::Step) -> Text {
+    let ledge = match step.focus.clues.as_slice() {
+        &[clue] => board.puzzle().clues.get(clue),
+        _ => None,
+    };
+    let Some(&Clue::OneWay { side, forward }) = ledge else {
+        return barred_ledge(Barred::Either);
+    };
+    let grid = board.grid();
+    // The right and the left hand of someone who crosses the ledge the way
+    // it allows.
+    let (mut right, mut left) = (grid.side_right_point(side), grid.side_left_point(side));
+    if !forward {
+        std::mem::swap(&mut right, &mut left);
+    }
+    let known = with_labels(board, step.technique).map(|labels| {
+        (
+            labels.label(left) == Some(true),
+            labels.label(right) == Some(false),
+        )
+    });
+    barred_ledge(match known {
+        Some((true, false)) => Barred::InsideOnLeft,
+        Some((false, true)) => Barred::OutsideOnRight,
+        _ => Barred::Either,
+    })
+}
+
+/// A side of a cell that the loop may still use, with what it can be used
+/// for: to come into the cell, to leave it.
+struct Way {
+    side: SideId,
+    mark: Mark,
+    /// Whether the loop can come in, can leave, through the side.
+    can: [bool; 2],
+    /// Whether it is a ledge or an arrow that keeps it from doing so.
+    by_clue: [bool; 2],
+}
+
+/// The sides of `cell` without a cross, with what the directions of ledges
+/// and arrows and the labels of `labels` leave them to be used for.
+fn ways(labels: &State, cell: CellId) -> Vec<Way> {
+    let grid = labels.grid();
+    let puzzle = labels.puzzle();
+    // Whether a clue lets its side be crossed forward only, backward only.
+    let fixed = |side: SideId| {
+        puzzle.clues.iter().find_map(|clue| match *clue {
+            Clue::OneWay { side: on, forward } if on == side => Some(forward),
+            Clue::Arrow { cell: from, dir } if grid.cell_side(from, dir) == Some(side) => {
+                Some(grid.side_cells(side).0 == from)
+            }
+            _ => None,
+        })
+    };
+    let mut ways = Vec::new();
+    for d in Dir::ALL {
+        let Some(side) = grid.cell_side(cell, d) else {
+            continue;
+        };
+        let mark = labels.mark(side);
+        if mark == Mark::Cross {
+            continue;
+        }
+        let first = grid.side_cells(side).0 == cell;
+        let (mut can, mut by_clue) = ([true; 2], [false; 2]);
+        for (role, leaving) in [false, true].into_iter().enumerate() {
+            // Leaving the first cell of a side crosses it forward.
+            let forward = first == leaving;
+            if fixed(side).is_some_and(|only| only != forward) {
+                (can[role], by_clue[role]) = (false, true);
+                continue;
+            }
+            let (mut right, mut left) = (grid.side_right_point(side), grid.side_left_point(side));
+            if !forward {
+                std::mem::swap(&mut right, &mut left);
+            }
+            can[role] = labels.label(right) != Some(false) && labels.label(left) != Some(true);
+        }
+        ways.push(Way {
+            side,
+            mark,
+            can,
+            by_clue,
+        });
+    }
+    ways
+}
+
+/// A step of "cell-patterns" as "one way in, one way out", where it is that.
+fn door_note(board: &State, step: &lab_rate::Step) -> Option<Text> {
+    let &[cell] = step.focus.cells.as_slice() else {
+        return None;
+    };
+    let labels = with_labels(board, Technique::CornerAudit)?;
+    let ways = ways(&labels, cell);
+    let marked = |way: &&Way| {
+        step.marks
+            .iter()
+            .any(|deduction| deduction.side == way.side)
+    };
+    let drawn: Vec<&Way> = ways.iter().filter(|way| way.mark == Mark::Line).collect();
+    let all = |mark: Mark| step.marks.iter().all(|deduction| deduction.mark == mark);
+    let why = |sides: &[&Way], role: usize| OneWayOnly {
+        ledge: sides.iter().any(|way| way.by_clue[role]),
+        point: sides.iter().any(|way| !way.by_clue[role]),
+    };
+    if step.marks.len() == 1 && all(Mark::Line) && drawn.len() <= 1 {
+        // The marked side is the only one that can play a role.
+        let door = ways.iter().find(marked)?;
+        let others: Vec<&Way> = ways
+            .iter()
+            .filter(|way| way.mark == Mark::Unknown && way.side != door.side)
+            .collect();
+        for (role, case) in [Door::In, Door::Out].into_iter().enumerate() {
+            let only = door.can[role]
+                && !others.is_empty()
+                && others.iter().all(|way| !way.can[role])
+                && drawn.iter().all(|way| !way.can[role]);
+            if only {
+                return Some(self::door(case, !drawn.is_empty(), 1, why(&others, role)));
+            }
+        }
+        None
+    } else if all(Mark::Cross) {
+        // The role the marked sides could play is taken by the drawn line.
+        let &[line] = drawn.as_slice() else {
+            return None;
+        };
+        let crossed: Vec<&Way> = ways.iter().filter(marked).collect();
+        if crossed.len() != step.marks.len() {
+            return None;
+        }
+        // The line cannot come in (cannot leave), and nor can the sides.
+        for (role, case) in [Door::OutTaken, Door::InTaken].into_iter().enumerate() {
+            if !line.can[role] && crossed.iter().all(|way| !way.can[role]) {
+                return Some(self::door(case, true, crossed.len(), why(&crossed, role)));
+            }
+        }
+        None
+    } else {
+        None
     }
 }
 
@@ -1101,12 +1453,13 @@ pub fn note_of(board: &State, step: &lab_rate::Step) -> Text {
         (
             Technique::Flow | Technique::InsideOutside | Technique::CornerAudit,
             Some(SubKind::OneWay),
-        ) => Some(barred_ledge()),
+        ) => Some(barred_note(board, step)),
         (Technique::Flow | Technique::InsideOutside, Some(SubKind::Bank)) => bank_note(board, step),
         (Technique::ColourCount, Some(kind)) => colour_count_note(board, step, kind),
-        (Technique::CellPatterns | Technique::BlockPatterns | Technique::WidePatterns, None) => {
-            window_note(board, step)
+        (Technique::CellPatterns, None) => {
+            door_note(board, step).or_else(|| window_note(board, step))
         }
+        (Technique::BlockPatterns | Technique::WidePatterns, None) => window_note(board, step),
         _ => None,
     };
     specific.unwrap_or_else(|| step.technique.explanation().into())
@@ -1224,6 +1577,49 @@ mod tests {
                 .en
                 .contains("two lines, the number between them has to be met, and no loop")
         );
+    }
+
+    #[test]
+    fn a_step_at_one_cell_says_which_way_is_left() {
+        let why = |ledge: bool, point: bool| OneWayOnly { ledge, point };
+        // The only way in: every other open side can only be left by.
+        let text = door(Door::In, false, 1, why(true, false));
+        assert_eq!(
+            text.en,
+            "The loop goes into every cell it passes once and out of it once. Through every other side still open here the loop could only leave (a ledge is crossed only the way its teeth point), so it comes in through the marked side: a line."
+        );
+        assert_eq!(
+            text.ja,
+            "輪は、通るどのマスにも1回入り、1回出ます。このマスでまだ通れるほかの辺は、どれも出る向きにしか使えません（段差はギザギザの向きにしか越えられません）。だから印のついた辺が入口になり、線になります。"
+        );
+        // The only way out, in a cell whose line comes in.
+        let text = door(Door::Out, true, 1, why(false, true));
+        assert_eq!(
+            text.en,
+            "The loop goes into every cell it passes once and out of it once. The line that is drawn comes into this cell, and through every other side still open here the loop could only come in as well (beside a grid point known to be inside or outside the direction is fixed), so it leaves through the marked side: a line."
+        );
+        assert_eq!(
+            text.ja,
+            "輪は、通るどのマスにも1回入り、1回出ます。引いてある線はこのマスに入ってきます。まだ通れるほかの辺も、どれも入る向きにしか使えません（内側・外側の分かっている交点の横では、進む向きが決まります）。だから印のついた辺が出口になり、線になります。"
+        );
+        // The way out is taken by the line that is drawn.
+        let text = door(Door::OutTaken, true, 2, why(true, true));
+        assert_eq!(
+            text.en,
+            "This cell already has its way out: the line that is drawn leaves this cell. Through the marked sides the loop could only leave as well (a ledge is crossed only the way its teeth point, and beside a grid point known to be inside or outside the direction is fixed), so they get a cross."
+        );
+        assert_eq!(
+            text.ja,
+            "このマスの出口はもう決まっています（引いてある線がこのマスから出ていきます）。印のついた辺も出る向きにしか使えないので（段差はギザギザの向きにしか越えられず、内側・外側の分かっている交点の横では進む向きが決まります）、×になります。"
+        );
+        let text = door(Door::InTaken, true, 1, why(true, false));
+        assert!(text.en.starts_with(
+            "This cell already has its way in: the line that is drawn comes into this cell. Through the marked side the loop could only come in as well"
+        ));
+        assert!(text.en.ends_with(", so it gets a cross."));
+        assert!(text.ja.starts_with(
+            "このマスの入口はもう決まっています（引いてある線がこのマスに入ってきます）。印のついた辺も入る向きにしか使えないので"
+        ));
     }
 
     #[test]
@@ -1383,25 +1779,25 @@ mod tests {
     #[test]
     fn a_bank_says_where_the_knowledge_comes_from_and_then_the_case() {
         assert_eq!(
-            flow_bank(true).ja,
+            flow_bank(Ends::Differ).ja,
             "輪は時計回りなので、向きの分かっている線の右側の交点は内側、左側の交点は外側です（外枠は外側）。この辺の両端は内側と外側に分かれているので、輪はここを横切ります。"
         );
         assert_eq!(
-            flow_bank(false).en,
-            "The loop runs clockwise, so the grid points on the right of a line whose direction is known are inside and those on its left are outside (the frame is outside). The two ends of this side lie on the same side of the loop, so the loop does not cross it."
+            flow_bank(Ends::Inside).en,
+            "The loop runs clockwise, so the grid points on the right of a line whose direction is known are inside and those on its left are outside (the frame is outside). Both ends of this side are inside the loop, so the loop does not cross it."
         );
         assert_eq!(
-            inside_outside_bank(false, false, false).ja,
-            "×の辺でつながった交点どうしは輪の同じ側に、線の通る辺でつながった交点どうしは反対側にあり、外枠は外側です。この辺の両端はどちらも同じ側なので、輪はここを横切りません。"
+            inside_outside_bank(Ends::Outside, false, false).ja,
+            "×の辺でつながった交点どうしは輪の同じ側に、線の通る辺でつながった交点どうしは反対側にあり、外枠は外側です。この辺の両端はどちらも輪の外側なので、輪はここを横切りません。"
         );
         assert_eq!(
-            inside_outside_bank(true, true, true).en,
+            inside_outside_bank(Ends::Differ, true, true).en,
             "Grid points joined by a side with a cross, a wall or the side of a black cell lie on the same side of the loop, grid points joined by a side with a line lie on different sides, and the frame is outside. The two ends of this side lie one inside and one outside, so the loop crosses it."
         );
         // Walls and black cells are named where the puzzle has them.
         for walls in [false, true] {
             for black_cells in [false, true] {
-                let text = inside_outside_bank(true, walls, black_cells);
+                let text = inside_outside_bank(Ends::Differ, walls, black_cells);
                 assert_eq!(text.en.contains("wall"), walls, "{}", text.en);
                 assert_eq!(text.ja.contains('壁'), walls, "{}", text.ja);
                 assert_eq!(text.en.contains("black cell"), black_cells, "{}", text.en);
@@ -1425,7 +1821,17 @@ mod tests {
             Technique::CornerAudit,
         ]
         .map(|technique| note(technique, Some(SubKind::OneWay), &[(0, Mark::Cross)]));
-        assert_eq!(barred[0], barred_ledge());
+        // Without its ledge among the clues the step cannot say which point
+        // is on the wrong hand.
+        assert_eq!(barred[0], barred_ledge(Barred::Either));
+        assert_eq!(
+            barred_ledge(Barred::InsideOnLeft).en,
+            "The loop runs clockwise: where it crosses a side, the end of that side on its right is inside the loop and the end on its left is outside. Going over this ledge the way its teeth point would leave a grid point on the left that is known to be inside. So the loop does not cross it."
+        );
+        assert_eq!(
+            barred_ledge(Barred::OutsideOnRight).ja,
+            "輪は時計回りなので、辺を越えるとき、その辺の右手側の端は輪の内側、左手側の端は外側になります。この段差をギザギザの向きに越えると、外側だと分かっている交点が右手側に来てしまいます。ですから、輪はこの段差を越えません（×）。"
+        );
         assert!(barred.iter().all(|text| *text == barred[0]));
         assert!(barred[0].en.contains("ledge") && barred[0].ja.contains("段差"));
     }
@@ -1519,7 +1925,7 @@ mod tests {
             " so one leaves from a dark cell and one from a light cell. From light cells the 1 line is already there, so every outline side still open at a light cell gets a cross."
         ));
         assert!(text.ja.contains(
-            "濃いマスから1本、薄いマスから1本です。この領域の輪郭を見ます。薄いマスからの1本はもう出そろっているので、薄いマスの側でまだ決まっていない辺はすべて×になります。"
+            "濃いマスから1本、薄いマスから1本です。この領域の輪郭を見ます。薄いマスからの1本はもう出ているので、薄いマスの側でまだ決まっていない辺はすべて×になります。"
         ));
         // A band: the numbers of its grid lines give the lines that leave
         // it, and the difference splits them between the colours.
@@ -1623,6 +2029,8 @@ mod tests {
         let line = Some(Mark::Line);
         let cross = Some(Mark::Cross);
         let tally = |lines: [usize; 2], open: [usize; 2]| Tally { lines, open };
+        let why = |ledge: bool, point: bool| OneWayOnly { ledge, point };
+        let (both, ledge, point) = (why(true, true), why(true, false), why(false, true));
         let mut sentences = vec![
             what_if(Mark::Line, 0),
             what_if(Mark::Cross, 2),
@@ -1637,11 +2045,18 @@ mod tests {
             outline_needs_all(),
             interior_reached(3),
             interior_needs_all(3),
-            flow_bank(true),
-            flow_bank(false),
-            inside_outside_bank(true, true, true),
-            inside_outside_bank(false, false, false),
-            barred_ledge(),
+            flow_bank(Ends::Differ),
+            flow_bank(Ends::Same),
+            inside_outside_bank(Ends::Differ, true, true),
+            inside_outside_bank(Ends::Inside, false, false),
+            inside_outside_bank(Ends::Outside, false, false),
+            barred_ledge(Barred::InsideOnLeft),
+            barred_ledge(Barred::OutsideOnRight),
+            barred_ledge(Barred::Either),
+            door(Door::In, false, 1, both),
+            door(Door::Out, true, 1, point),
+            door(Door::OutTaken, true, 1, ledge),
+            door(Door::InTaken, true, 2, point),
             junction_third_way(),
             colour_count(
                 2,
