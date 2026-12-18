@@ -193,7 +193,12 @@ mark it stands for: 「交点：● 輪の内側　○ 輪の外側　◦ まだ
 points, as far as each kind shows, and 「■ 濃いマス　□ 薄いマス」 /
 "■ dark cells  □ light cells" for a checkerboard.
 
-Under the buttons is the status line with the clock beside it. While there is
+Under the buttons is the status line with the clock beside it. Whenever it has
+something new to say (a hint, what Check found, a solved puzzle), the page
+moves so that the line is in view, and with it the board that the line speaks
+of: where the page stands past the top of the board, because a longer line
+pushed it there or a finger did, the board comes back as far as the line
+stays in view. In a window too low for both, the line goes first. While there is
 nothing else to say, the line tells how to draw a line, how to set an × and how
 to take either away again, in the words of the pointer at hand: where a finger
 is the pointer (`pointer: coarse`) it reads 「なぞって線を引きます。辺をタップすると×がつきます。もう一度なぞるかタップすると消えます。」 /

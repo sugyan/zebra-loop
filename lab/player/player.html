@@ -3554,7 +3554,15 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     }
     // The page does not move under a finger that is drawing; the stroke's end catches up.
     if (stroke) return;
-    if (subject !== lastStatus && subject !== "" && subject !== "resetDone") box.scrollIntoView({ block: "nearest" });
+    if (subject !== lastStatus && subject !== "" && subject !== "resetDone") {
+      box.scrollIntoView({ block: "nearest" });
+      // What the line says is about the board. Where the page stands past
+      // the top of the board (a longer line pushed it there, or a finger
+      // did), the board comes back as far as the line stays in view.
+      const room = window.innerHeight - box.getBoundingClientRect().bottom;
+      const above = -el.svg.getBoundingClientRect().top;
+      if (room > 0 && above > 0) window.scrollBy(0, -Math.min(room, above));
+    }
     lastStatus = subject;
   }
 

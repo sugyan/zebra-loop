@@ -376,6 +376,55 @@ for (const device of ["phone", "desktop"]) {
   });
 }
 
+check("feedback (phone): what the page has to say brings the top of the board back into view, as far as both fit", async (session) => {
+  const board = await session.open("demo.html", { device: "phone", sample: "demo-mixed-10" });
+  const page = board.page;
+  await board.sync();
+  const where = () =>
+    page.evaluate(() => {
+      const box = document.getElementById("message").getBoundingClientRect();
+      return { top: document.getElementById("board").getBoundingClientRect().top, bottom: box.bottom, height: window.innerHeight };
+    });
+  // The page stands 40 px past the top of the board, where a finger left it
+  // or a long line of status pushed it; the status line is in view.
+  const past = (px) => page.evaluate((by) => window.scrollBy(0, document.getElementById("board").getBoundingClientRect().top + by), px);
+  await past(40);
+  let now = await where();
+  assert.ok(Math.abs(now.top + 40) <= 1 && now.bottom <= now.height - 40, `the page does not stand as the case needs it: ${JSON.stringify(now)}`);
+  // Check has something to say about the board: the whole board is in view
+  // again, and so is the line.
+  await board.press("#check");
+  now = await where();
+  assert.ok(now.top >= -0.5 && now.top <= 0.5, `the top of the board is at ${now.top}`);
+  assert.ok(now.bottom <= now.height + 0.5, "the line left the window");
+  // A hint is another thing to say: once more.
+  await past(30);
+  await board.press("#hint");
+  now = await where();
+  assert.ok(now.top >= -0.5 && now.bottom <= now.height + 0.5, JSON.stringify(now));
+  // The same words again move nothing: the page stays where a finger puts it.
+  await board.press("#hint");
+  await board.press("#check");
+  await past(30);
+  await board.press("#check");
+  now = await where();
+  assert.ok(Math.abs(now.top + 30) <= 1, `the page moved for words that were there already: ${JSON.stringify(now)}`);
+  // In a window too low for the board and the line together, the line goes
+  // first: the board comes back only as far as the line stays in view.
+  await page.setViewportSize({ width: 390, height: 420 });
+  await page.waitForTimeout(100);
+  await past(0);
+  await board.press("#hint");
+  now = await where();
+  assert.ok(now.bottom <= now.height + 0.5, "the line is cut off");
+  assert.ok(now.top < -1, `the board of this case fits the window: ${JSON.stringify(now)}`);
+  await past(200);
+  await board.press("#hint");
+  await board.press("#check");
+  const then = await where();
+  assert.ok(then.bottom <= then.height + 0.5 && then.bottom >= then.height - 1.5, `the board did not come back as far as the line allows: ${JSON.stringify(then)}`);
+});
+
 check("feedback: hints alone lead to the solution, with and without a trace", async (session) => {
   const board = await session.open("demo.html", { sample: "demo-walls-6" });
   const finish = async (sample, limit) => {
