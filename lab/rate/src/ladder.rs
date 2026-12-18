@@ -325,8 +325,8 @@ pub const LADDER: [Entry; Technique::COUNT] = [
             ja: "マスのパターン",
         },
         explanation: Text {
-            en: "Try every way the four corners of one cell can be inside or outside that fits what is known: a side crossed in all of them is a line, and a side crossed in none gets a cross.",
-            ja: "1つのマスの四隅の交点について、今わかっていることに合う内側・外側の分け方をすべて試すと、どの分け方でも輪が横切る辺は線、どの分け方でも横切らない辺は×になります。",
+            en: "Look at one cell alone, which needs exactly two lines: of all the ways to draw them that fit the board and what is known to be inside and outside, a side that every way uses is a line, and a side that no way uses gets a cross.",
+            ja: "1つのマスだけを見て、盤面と、内側・外側について分かっていることに合う2本の線の通り方をすべて調べると、どの通り方でも使う辺は線、どの通り方でも使わない辺は×になります。",
         },
     },
     Entry {
@@ -338,8 +338,8 @@ pub const LADDER: [Entry; Technique::COUNT] = [
             ja: "2×2のパターン",
         },
         explanation: Text {
-            en: "Try every way the nine grid points of a 2×2 block of cells can be inside or outside that fits what is known, a number in the middle included: a side crossed in all of them is a line, and a side crossed in none gets a cross.",
-            ja: "2×2マスのブロックにある9つの交点について、中央の数字なども含めて、今わかっていることに合う内側・外側の分け方をすべて試すと、どの分け方でも輪が横切る辺は線、どの分け方でも横切らない辺は×になります。",
+            en: "Look at the four cells of a 2×2 block together, each of which needs exactly two lines: of all the ways to draw their lines that fit the board, the rules for what lies inside the block and what is known to be inside and outside, a side that every way uses is a line, and a side that no way uses gets a cross.",
+            ja: "2×2の4マスをまとめて見て、盤面と、ブロックの中にあるものについてのルール、内側・外側について分かっていることに合う線の引き方をすべて調べると、どの引き方でも使う辺は線、どの引き方でも使わない辺は×になります。",
         },
     },
     Entry {
@@ -377,8 +377,8 @@ pub const LADDER: [Entry; Technique::COUNT] = [
             ja: "2×3のパターン",
         },
         explanation: Text {
-            en: "Try every way the twelve grid points of a 2×3 block of cells can be inside or outside that fits what is known: a side crossed in all of them is a line, and a side crossed in none gets a cross.",
-            ja: "2×3マスのブロックにある12の交点について、今わかっていることに合う内側・外側の分け方をすべて試すと、どの分け方でも輪が横切る辺は線、どの分け方でも横切らない辺は×になります。",
+            en: "Look at the six cells of a 2×3 block together, each of which needs exactly two lines: of all the ways to draw their lines that fit the board, the rules for what lies inside the block and what is known to be inside and outside, a side that every way uses is a line, and a side that no way uses gets a cross.",
+            ja: "2×3の6マスをまとめて見て、盤面と、ブロックの中にあるものについてのルール、内側・外側について分かっていることに合う線の引き方をすべて調べると、どの引き方でも使う辺は線、どの引き方でも使わない辺は×になります。",
         },
     },
     Entry {
