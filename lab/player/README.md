@@ -126,16 +126,53 @@ step of the sample's `steps` trace that is not on the board yet, as a ghost of
 every mark the step will put there, drawn over what is on the board: a
 see-through orange segment between two cell centres for a line, an × on an
 orange disc for an ×. With it come the technique and the note of the step, and
-under the marks what the step looks at (its `focus`): cells are tinted, further
-sides traced, grid points ringed. Pressing Hint again puts the step on the
-board. Without a trace, or after its last step, a hint is one segment of the
-solution. A step builds on what is on the board, so while the board holds marks
+a picture of what the step looks at (see "What a hint shows" below). Pressing
+Hint again puts the step on the board. Without a trace, or after its last step,
+a hint is one segment of the solution. A step builds on what is on the board, so while the board holds marks
 that contradict the solution, Hint shows no step: it marks them in red as Check
 does and says 「盤面にまちがった線や×が N か所あります（赤で表示）。先にそれを直しましょう。」 /
 "N marks on the board are wrong (shown in red). Fix them first." That uses up no
 hint. A hint on show goes away when Check or the question before the solution
 takes its place. **Solution** asks first, then shows the loop, stops the clock
 and marks the run as revealed.
+
+### What a hint shows
+
+The note of a step says why; the page shows it as written and draws what it
+speaks of, from the `focus` of the step. All of it is in the orange of a hint
+and lies under the marks of the player and under the ghosts of the hint, so it
+never hides what the hint proposes.
+
+- **Cells** are tinted and further **sides** traced. A side that the hint puts
+  a mark on is not traced as well.
+- **The clue the step rests on** (`focus.clues`) is marked: a ring round a
+  number at a grid point; a grid line with a count traced from frame to frame
+  in one piece, with the number in the margin on a mark of its own; a tinted
+  region outlined once more, wider; a glow under a wall, a ledge, an arrow or
+  a dashed bar. A file that names no clues (an older one) still has the number
+  ringed where a step with the id `count` looks at a single grid point that
+  has a number.
+- **Grid points** show on which side of the loop they lie, as far as the page
+  knows it from the marks at that moment, whether or not 「内側・外側を表示」 is
+  on: a filled dot for inside and a white dot with a dark edge for outside,
+  each on a disc of the hint's colour, and a smaller plain ring where the page
+  does not know. Points on the frame are outside. Round a number the mark is
+  a ring in the colour of its side, so that the number stays to be read. These
+  marks lie above the walls and the frame. They follow the board: a mark set
+  while the hint is on show can turn a ring into a dot.
+- **A region** (the cells of a step with the id `colour-count` or
+  `two-ways-in`) gets an outline round all of its cells. For `colour-count`
+  the cells are a checkerboard in two shades: a cell is dark when its row and
+  its column, both counted from 0, add up to an even number, so the top-left
+  cell of the board is dark. That is the convention of the notes, which give
+  the numbers of dark and light cells. A region that is a tinted region the
+  step rests on has one outline, that of the tinted region.
+
+Under the note a line names the marks that are on the board, each behind the
+mark it stands for: 「交点：● 輪の内側　○ 輪の外側　◦ まだ分からない」 /
+"Grid points: ● inside the loop  ○ outside the loop  ◦ not known yet" for grid
+points, as far as each kind shows, and 「■ 濃いマス　□ 薄いマス」 /
+"■ dark cells  □ light cells" for a checkerboard.
 
 Under the buttons is the status line with the clock beside it. While there is
 nothing else to say, the line tells how to draw a line, how to set an × and how
@@ -394,11 +431,15 @@ The page reads version 2, shown here, and version 1 (below). Ids follow
       "solution": [true, false, "..."],    // per side: the loop crosses it
       "steps": [                           // optional solver trace, in order
         {
-          "id": "two-exits",                 // optional, not shown
-          "technique": "Two exits",          // text, or { "en": "...", "ja": "..." }
+          "id": "count",                     // optional, not shown: the technique
+          "kind": "post",                    // optional, not read: the case of the technique
+          "technique": "Count reached",      // text, or { "en": "...", "ja": "..." }
           "marks": [[12, "line"], [13, "cross"]],
           "note": "optional explanation",    // text, or { "en": "...", "ja": "..." }
-          "focus": { "cells": [9], "points": [], "sides": [] }   // optional: what the step looks at
+          "focus": {                         // optional: what the step looks at
+            "cells": [], "points": [20], "sides": [],
+            "clues": [1]                     // the clues it rests on, as places in puzzle.clues
+          }
         }
       ],
       "meta": { "tier": "local", "board": 1 }   // free-form, shown with the lab data
@@ -415,6 +456,16 @@ for `oneway`, `line-count` for `fords`, `lake` for `lakes`) and never a `count`
 clue; a sample always has its steps, and a step its `id` and its `focus`, and its
 `technique` and `note` in both languages; `meta` has the four entries `tier`,
 `clues`, `techniques` and `board` and no other.
+
+Of a step the page shows `technique` and `note` and puts `marks` on the board.
+Its `id` decides how the focus is drawn in three cases: `colour-count` (the
+cells as a checkerboard with an outline), `two-ways-in` (the cells with an
+outline) and `count` (in a file that names no clues, the number at its one grid
+point is the clue). Every part of `focus` may be missing, and an id in it that
+the board does not have is left out. In a file of `lab samples` the cells of a
+region step are the whole region and its sides the boundary sides that carry no
+×; an older file gave only the shorter of the two lists, and the page then
+draws what it has.
 
 The conditions of a rule or a tip (`when`), which the page works out from the
 puzzle:

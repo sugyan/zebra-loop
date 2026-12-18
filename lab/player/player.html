@@ -234,9 +234,32 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .board .hint-line { stroke: var(--hint); stroke-linecap: round; }
 .board .hint-cross circle { fill: var(--hint); fill-opacity: 0.5; stroke: var(--hint); animation: hint-pulse 1.3s ease-in-out infinite; }
 .board .hint-cross path { fill: none; stroke: var(--hint-ink); stroke-linecap: round; }
+/* What the step of a hint looks at. The cells of a region that is counted by
+   colour are tinted as a checkerboard, in two shades. */
 .board .focus-cell { fill: var(--hint); fill-opacity: 0.13; }
+.board .focus-cell.dark { fill-opacity: 0.36; }
+.board .focus-cell.light { fill-opacity: 0.09; }
+.board .focus-region { fill: none; stroke: var(--hint-edge); stroke-linejoin: round; stroke-linecap: round; }
 .board .focus-side { stroke: var(--hint); stroke-opacity: 0.75; stroke-linecap: round; fill: none; }
+/* The clue it rests on: the grid line of a line count and the number in the
+   margin, the outline of a region, a glow under a ledge, an arrow or a wall,
+   a ring round a number on a grid point. */
+.board .focus-line { stroke: var(--hint); stroke-opacity: 0.75; }
+.board .focus-label { fill: var(--hint); fill-opacity: 0.4; }
+.board .focus-lake { fill: none; stroke: var(--hint); stroke-linecap: round; }
+.board .focus-bar { stroke: var(--hint); stroke-opacity: 0.5; stroke-linecap: round; }
+.board .focus-ring-case { fill: none; stroke: #fff; stroke-opacity: 0.9; }
+.board .focus-ring { fill: none; stroke: var(--hint); }
+/* Its grid points: inside or outside the loop on a disc of the hint's
+   colour, and a smaller plain ring where that is not known. Round a number
+   they are rings. */
+.board .focus-halo { fill: var(--hint); fill-opacity: 0.5; }
 .board .focus-point { fill: #fff; stroke: var(--hint); }
+.board .focus-point.in { fill: var(--inside); stroke: #fff; }
+.board .focus-point.out { fill: #fff; stroke: var(--outside); }
+.board .focus-point.ring { fill: none; }
+.board .focus-point.ring.in { stroke: var(--inside); }
+.board .focus-point.ring.out { stroke: var(--outside); }
 .board .pt-in { fill: var(--inside); stroke: #fff; }
 .board .pt-out { fill: #fff; stroke: var(--outside); }
 .board .pt-ring-in { fill: none; stroke: var(--inside); }
@@ -315,9 +338,11 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .switch input:focus-visible + .track { outline: 2px solid var(--ink); outline-offset: 2px; }
 #legend { padding: 0 10px; font-size: 12px; line-height: 1.45; color: var(--soft); }
 #legend p { margin: 5px 0 0; white-space: pre-wrap; }
-/* The two dots of the inside/outside legend are drawn like the markers on
-   the board; the character they stand for stays in the text. */
-#legend .dot-in, #legend .dot-out {
+/* The symbols of a legend are drawn like what they stand for on the board:
+   the dots of inside and outside, the ring of a grid point that is not
+   known, the two shades of a checkerboard. The character they stand for
+   stays in the text. */
+.dot-in, .dot-out, .dot-open, .shade-dark, .shade-light {
   display: inline-block;
   width: 10px;
   height: 10px;
@@ -325,16 +350,22 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   vertical-align: -1px;
   line-height: 10px;
   color: transparent;
-  border-radius: 50%;
 }
-#legend .dot-in { background: var(--inside); }
-#legend .dot-out { background: #fff; border: 1.6px solid var(--outside); }
+.dot-in, .dot-out, .dot-open { border-radius: 50%; }
+.dot-in { background: var(--inside); }
+.dot-out { background: #fff; border: 1.6px solid var(--outside); }
+.dot-open { width: 8px; height: 8px; vertical-align: 0; background: #fff; border: 1.6px solid var(--hint); }
+.shade-dark, .shade-light { width: 11px; height: 11px; border: 1px solid var(--hint-edge); }
+.shade-dark { background: rgb(242 160 7 / 0.36); }
+.shade-light { background: rgb(242 160 7 / 0.09); }
 
 /* Status: what the page has to say, and the clock beside it. */
 #status { display: flex; align-items: flex-start; gap: 12px; min-height: 46px; padding: 7px 10px 0; }
 #message { flex: 1 1 auto; min-width: 0; font-size: 13px; color: var(--soft); overflow-wrap: anywhere; }
 #message strong { color: var(--text); }
 #message .sub { display: block; color: var(--faint); font-size: 12px; }
+#message .key { color: var(--soft); white-space: pre-wrap; }
+#message .key span { white-space: nowrap; }
 #message.solved strong {
   display: inline-block;
   padding: 1px 10px;
@@ -623,6 +654,13 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       checkSome: (k) => `解答と食い違う線・×が ${k} か所あります（赤で表示）。`,
       hintStep: (tech) => (tech ? `ヒント［${tech}］` : "ヒント"),
       hintAgain: "もう一度「ヒント」を押すと盤面に反映します。",
+      hintKeyPoints: "交点：",
+      hintKeyIn: "● 輪の内側",
+      hintKeyOut: "○ 輪の外側",
+      hintKeyOpen: "◦ まだ分からない",
+      hintKeyDark: "■ 濃いマス",
+      hintKeyLight: "□ 薄いマス",
+      keyGap: "　",
       hintSegment: "印のついたところに線が通ります。",
       hintWrong: (k) => `盤面にまちがった線や×が ${k} か所あります（赤で表示）。先にそれを直しましょう。`,
       hintApplied: "ヒントを盤面に反映しました。",
@@ -720,6 +758,13 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
           : `${k} marks on the board contradict the solution (shown in red).`,
       hintStep: (tech) => (tech ? `Hint [${tech}]` : "Hint"),
       hintAgain: "Press Hint again to put it on the board.",
+      hintKeyPoints: "Grid points: ",
+      hintKeyIn: "● inside the loop",
+      hintKeyOut: "○ outside the loop",
+      hintKeyOpen: "◦ not known yet",
+      hintKeyDark: "■ dark cells",
+      hintKeyLight: "□ light cells",
+      keyGap: "  ",
       hintSegment: "The loop runs along the highlighted line.",
       hintWrong: (k) =>
         k === 1
@@ -1119,12 +1164,23 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
           // What to look at while the step is shown. Ids that are off the
           // board are dropped; the step itself stays.
           const focus = isObject(step.focus) ? step.focus : {};
-          const ids = (list, limit) => (Array.isArray(list) ? list.filter((id) => isId(id, limit)) : []);
+          const ids = (list, limit) => (Array.isArray(list) ? [...new Set(list.filter((id) => isId(id, limit)))] : []);
+          const id = typeof step.id === "string" ? step.id : "";
+          const points = ids(focus.points, g.nPoints);
+          // The clues the step rests on. A file that does not name them
+          // still tells the one of a "count" step that looks at a single
+          // grid point: the number at that point.
+          const rests = Array.isArray(focus.clues)
+            ? ids(focus.clues, clues.length)
+            : id === "count" && points.length === 1
+              ? clues.flatMap((clue, k) => (clue.kind === "post" && clue.point === points[0] ? [k] : []))
+              : [];
           return {
+            id,
             technique: typeof step.technique === "string" || isObject(step.technique) ? step.technique : "",
             note: typeof step.note === "string" || isObject(step.note) ? step.note : "",
             marks,
-            focus: { cells: ids(focus.cells, g.nCells), points: ids(focus.points, g.nPoints), sides: ids(focus.sides, g.nSides) },
+            focus: { cells: ids(focus.cells, g.nCells), points, sides: ids(focus.sides, g.nSides), clues: rests },
           };
         });
       } catch (err) {
@@ -1410,7 +1466,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       undo: [],
       redo: [],
       flagged: new Set(), // marks that Check found to contradict the solution
-      hint: null, // { kind, technique, note, marks } while a hint is highlighted
+      hint: null, // { kind, id, technique, note, marks, focus } while a hint is highlighted
       asking: false, // the "show the solution?" question is open
       note: null, // [text key, ...args] of the last one-off message
       complete: "", // "", "solution" or "other" (another loop that satisfies every clue)
@@ -2184,6 +2240,29 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     render();
   }
 
+  // A hint that looks at nothing in particular.
+  const NO_FOCUS = { cells: [], points: [], sides: [], clues: [] };
+
+  /**
+   * Whether a hint shows the cells of its focus as a region, with an outline
+   * round them: the steps that look at a part of the board as a whole.
+   */
+  const hintRegion = (hint) => (hint.id === "colour-count" || hint.id === "two-ways-in") && hint.focus.cells.length > 0;
+
+  /** Whether it shows them as a checkerboard: the step that counts the cells of each colour. */
+  const hintShades = (hint) => hint.id === "colour-count" && hint.focus.cells.length > 0;
+
+  /**
+   * The grid points a hint shows, as [point, kind]: "in" or "out" where the
+   * bookkeeping `d` knows on which side of the loop the point lies (the
+   * frame is outside), "" where it does not. A point with a number that the
+   * step rests on is left out: that number is ringed as its clue.
+   */
+  function hintPoints(p, hint, d) {
+    const ringed = new Set(hint.focus.clues.filter((i) => p.clues[i].kind === "post").map((i) => p.clues[i].point));
+    return hint.focus.points.filter((pt) => !ringed.has(pt)).map((pt) => [pt, d.label[pt] < 0 ? "" : d.label[pt] === 1 ? "in" : "out"]);
+  }
+
   /**
    * The next thing a hint would show, or null. Nothing on the board
    * contradicts the solution when this is asked.
@@ -2191,7 +2270,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   function nextHint() {
     for (const step of P.steps) {
       const marks = step.marks.filter((mark) => !P.dead[mark[0]] && !P.given[mark[0]] && !onBoard(mark));
-      if (marks.length) return { kind: "step", technique: step.technique, note: step.note, marks, focus: step.focus };
+      if (marks.length) return { kind: "step", id: step.id, technique: step.technique, note: step.note, marks, focus: step.focus };
     }
     // No trace, or the trace is used up: one segment of the solution,
     // preferably one that continues a drawn path.
@@ -2212,7 +2291,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       }
       if (missing < 0) missing = s;
     }
-    return missing >= 0 ? { kind: "segment", technique: "", note: "", marks: [[missing, "line"]] } : null;
+    return missing >= 0 ? { kind: "segment", id: "", technique: "", note: "", marks: [[missing, "line"]], focus: NO_FOCUS } : null;
   }
 
   function hint() {
@@ -2283,7 +2362,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   const LEDGE_TEETH = [0.12, 0.3, 0.7, 0.88];
 
   // The layers of a board, bottom to top.
-  const LAYERS = ["bg", "grid", "blocked", "lakes", "hint", "points", "bars", "frame", "x", "loop", "ghost", "arrows", "labels"];
+  const LAYERS = ["bg", "grid", "blocked", "lakes", "hint", "points", "bars", "frame", "focus", "x", "loop", "ghost", "arrows", "labels"];
 
   // The assists, in the order of their switches. `key` is the preference a
   // switch sets and the name of its texts (`<key>Title` for the tooltip,
@@ -2427,15 +2506,41 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       return `M${q(mx - a)} ${q(my - a)}L${q(mx + a)} ${q(my + a)}M${q(mx - a)} ${q(my + a)}L${q(mx + a)} ${q(my - a)}`;
     };
 
-    /** The inset outline of a lake as path data. */
-    function lakeOutline(lake, inset) {
-      const has = (r, c) => r >= 0 && c >= 0 && r < n && c < n && lake.member[g.cell(r, c)] === 1;
+    // How far the outline of a lake stays inside its cells.
+    const lakeInset = clamp(cs * 0.09, 2.5, 5);
+
+    /**
+     * Where the label of a line count stands: the point its text is anchored
+     * at (`x`, `y`) and the box round the widest it can get (`box`, as left,
+     * top, width, height). `lc` holds the `index` of the grid line and its
+     * number `n`.
+     */
+    function lineLabelAt(lc, vertical) {
+      const w = lineLabelW(n, lc, l);
+      const high = l.fontClue + 3;
+      if (vertical) {
+        const lift = l.stagger && lc.index % 2 === 0 ? l.fontClue + 1 : 0;
+        const x = ox + lc.index * cs;
+        const y = oy - l.gutter - 1 - lift;
+        return { x, y, box: [x - w / 2 - 3, y - l.fontClue * 0.86 - 1, w + 6, high] };
+      }
+      const x = ox - l.gutter - 1;
+      const y = oy + lc.index * cs;
+      return { x, y, box: [x - w - 3, y - high / 2, w + 6, high] };
+    }
+
+    /**
+     * The outline of a group of cells, drawn `inset` px inside it, as path
+     * data. `member` says per cell whether it belongs to the group.
+     */
+    function outlineOf(cells, member, inset) {
+      const has = (r, c) => r >= 0 && c >= 0 && r < n && c < n && member[g.cell(r, c)] === 1;
       // How far a line end stays away from its cell corner: the inset at an
       // outward corner, nothing where the shore runs straight on, and beyond the
       // corner where the shore turns inward.
       const end = (beside, diagonal) => (!beside ? inset : diagonal ? -inset : 0);
       let d = "";
-      for (const cell of lake.cells) {
+      for (const cell of cells) {
         const r = g.cellR(cell);
         const c = g.cellC(cell);
         const x0 = ox + c * cs;
@@ -2521,12 +2626,11 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       let blocked = "";
       for (let cell = 0; cell < g.nCells; cell++) if (p.blocked[cell]) blocked += cellRect(cell, 'class="blocked"');
 
-      const inset = clamp(cs * 0.09, 2.5, 5);
       const lakes = p.lakes
         .map(
           (lake) =>
             `<g class="clue lake" data-clue="${lake.clue}"><path class="lake-line" stroke="${LAKE_LINES[lake.style]}" ` +
-            `stroke-width="${q(clamp(cs * 0.035, 1.2, 2))}" d="${lakeOutline(lake, inset)}"/></g>`,
+            `stroke-width="${q(clamp(cs * 0.035, 1.2, 2))}" d="${outlineOf(lake.cells, lake.member, lakeInset)}"/></g>`,
         )
         .join("");
 
@@ -2659,11 +2763,12 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
         `<tspan class="t" data-tally="${lc.clue}" font-size="${l.fontTally}">0</tspan>` +
         `<tspan class="s" font-size="${l.fontTally}">/</tspan><tspan class="n">${lc.n}</tspan></text>`;
       for (const lc of p.lineV) {
-        const lift = l.stagger && lc.index % 2 === 0 ? l.fontClue + 1 : 0;
-        labels += lineLabel(lc, `text-anchor="middle" x="${q(ox + lc.index * cs)}" y="${q(oy - l.gutter - 1 - lift)}"`);
+        const at = lineLabelAt(lc, true);
+        labels += lineLabel(lc, `text-anchor="middle" x="${q(at.x)}" y="${q(at.y)}"`);
       }
       for (const lc of p.lineH) {
-        labels += lineLabel(lc, `text-anchor="end" x="${q(ox - l.gutter - 1)}" y="${q(oy + lc.index * cs)}" dy="0.36em"`);
+        const at = lineLabelAt(lc, false);
+        labels += lineLabel(lc, `text-anchor="end" x="${q(at.x)}" y="${q(at.y)}" dy="0.36em"`);
       }
 
       return { bg, grid, blocked, lakes, bars, frame, arrows, labels };
@@ -2682,24 +2787,80 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       const m = play.marks;
       const d = play.derived;
 
-      // Hint: what the step looks at (cells tinted, sides traced, grid points
-      // ringed), under everything that is on the board. Over the marks, as a
-      // ghost, what the hint will put there: a segment between two cell
-      // centres for a line, an x on the side for a cross.
+      // Hint: under everything that is on the board, what the step looks at
+      // (`hint`): its cells tinted, those of a region with an outline round
+      // them and for a count of colours as a checkerboard, dark where row
+      // and column add up to an even number; further sides traced; the clue
+      // it rests on marked. Above the walls and the frame (`focus`): its
+      // grid points, each inside, outside or not known, and a ring round
+      // the number it rests on. Over the marks, as a ghost, what the hint
+      // will put there: a segment between two cell centres for a line, an x
+      // on the side for a cross.
       let hint = "";
+      let focused = "";
       let ghost = "";
       if (play.hint) {
-        const focus = play.hint.focus || { cells: [], points: [], sides: [] };
+        const focus = play.hint.focus;
         const marked = new Set(play.hint.marks.map((mark) => mark[0]));
+        const traceW = q(clamp(cs * 0.09, 2.5, 5));
+        const shades = hintShades(play.hint);
         for (const c of focus.cells) {
-          hint += `<rect class="focus-cell" data-cell="${c}" x="${q(cellX(c) - cs / 2)}" y="${q(cellY(c) - cs / 2)}" width="${q(cs)}" height="${q(cs)}"/>`;
+          const shade = shades ? ((g.cellR(c) + g.cellC(c)) % 2 === 0 ? " dark" : " light") : "";
+          hint += cellRect(c, `class="focus-cell${shade}" data-cell="${c}"`);
+        }
+        // A region that is a tinted region the step rests on is outlined as that.
+        const sameCells = (lake) => lake.cells.length === focus.cells.length && focus.cells.every((c) => lake.member[c] === 1);
+        const outlined = focus.clues.some((i) => p.clues[i].kind === "lake" && sameCells(p.lakes.find((one) => one.clue === i)));
+        if (hintRegion(play.hint) && !outlined) {
+          const member = new Uint8Array(g.nCells);
+          for (const c of focus.cells) member[c] = 1;
+          hint += `<path class="focus-region" stroke-width="${q(clamp(cs * 0.05, 1.6, 2.6))}" d="${outlineOf(focus.cells, member, clamp(cs * 0.04, 1.2, 2))}"/>`;
+        }
+
+        // The clues. A grid line with a count is traced from end to end in
+        // one piece, so its sides are not traced one by one as well.
+        const lined = new Set();
+        for (const i of focus.clues) {
+          const clue = p.clues[i];
+          const tag = ` data-clue="${i}"`;
+          if (clue.kind === "post") {
+            const at = `cx="${q(pointX(clue.point))}" cy="${q(pointY(clue.point))}" r="${q(l.postR + clamp(cs * 0.07, 2.6, 3.6))}"`;
+            const ringW = clamp(cs * 0.06, 2, 3);
+            focused += `<circle class="focus-ring-case" ${at} stroke-width="${q(ringW + 2)}"/><circle class="focus-ring"${tag} ${at} stroke-width="${q(ringW)}"/>`;
+          } else if (clue.kind === "line-count") {
+            const at = clue.index * cs;
+            const [bx, by, bw, bh] = lineLabelAt(clue, clue.vertical).box;
+            hint +=
+              (clue.vertical ? line("focus-line", ox + at, oy, ox + at, oy + size, `${tag} stroke-width="${traceW}"`) : line("focus-line", ox, oy + at, ox + size, oy + at, `${tag} stroke-width="${traceW}"`)) +
+              `<rect class="focus-label"${tag} x="${q(bx)}" y="${q(by)}" width="${q(bw)}" height="${q(bh)}" rx="3"/>`;
+            for (const s of g.lineSides(clue.vertical, clue.index)) lined.add(s);
+          } else if (clue.kind === "lake") {
+            const lake = p.lakes.find((one) => one.clue === i);
+            hint += `<path class="focus-lake"${tag} stroke-width="${q(clamp(cs * 0.07, 2.2, 3.6))}" d="${outlineOf(lake.cells, lake.member, lakeInset)}"/>`;
+          } else if (clue.kind === "arrow") {
+            // A glow under the arrow, from end to end.
+            const dir = DIRS.indexOf(clue.dir);
+            const reach = g.cellSides[clue.cell][dir] >= 0 ? cs : cs / 2;
+            const [cx, cy] = [cellX(clue.cell), cellY(clue.cell)];
+            hint += line("focus-bar", cx, cy, cx + DC[dir] * reach, cy + DR[dir] * reach, `${tag} stroke-width="${q(l.loopW + 7)}"`);
+          } else {
+            // A ledge, a wall, a dashed bar: a glow under it.
+            for (const s of clue.kind === "count" ? clue.sides : [clue.side]) hint += sideLine("focus-bar", s, `${tag} stroke-width="${q(clamp(cs * 0.22, 7, 12))}"`);
+          }
         }
         for (const s of focus.sides) {
-          if (marked.has(s)) continue;
-          hint += sideLine("focus-side", s, ` data-side="${s}" stroke-width="${q(clamp(cs * 0.09, 2.5, 5))}"`);
+          if (marked.has(s) || lined.has(s)) continue;
+          hint += sideLine("focus-side", s, ` data-side="${s}" stroke-width="${traceW}"`);
         }
-        for (const pt of focus.points) {
-          hint += `<circle class="focus-point" data-point="${pt}" cx="${q(pointX(pt))}" cy="${q(pointY(pt))}" r="${q(clamp(cs * 0.13, 4, 8))}" stroke-width="${q(clamp(cs * 0.05, 1.5, 3))}"/>`;
+
+        const dot = clamp(cs * 0.13, 4, 8);
+        for (const [pt, kind] of hintPoints(p, play.hint, d)) {
+          const at = `cx="${q(pointX(pt))}" cy="${q(pointY(pt))}"`;
+          // Round a number the mark is a ring, so that the number stays to be read.
+          const post = p.postAt[pt] >= 0;
+          const r = post ? l.postR + 2.4 : kind ? dot : dot * 0.72;
+          if (kind) focused += `<circle class="focus-halo" ${at} r="${q(r + clamp(cs * 0.07, 2.4, 4))}"/>`;
+          focused += `<circle class="focus-point${post ? " ring" : ""}${kind ? ` ${kind}` : ""}" data-point="${pt}" ${at} r="${q(r)}" stroke-width="${q(post ? 2 : clamp(cs * 0.05, 1.5, 3))}"/>`;
         }
         let edges = "";
         let lines = "";
@@ -2783,7 +2944,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
         }
       }
 
-      return { hint, points, x, loop, ghost };
+      return { hint, points, focus: focused, x, loop, ghost };
     }
 
     return { fixed, moving };
@@ -2924,8 +3085,9 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
    * cells, in place of the whole board; `part`, the cells whose lines are
    * drawn so far, as [left, top, right, bottom], in place of the whole loop;
    * `mark` ("yes" or "no"); `flow` (draw the direction of travel);
-   * `clockwise` (draw the arrows round the frame); `focus` (as that of a
-   * hint) and `tally` (the text under it explains how a line count reads).
+   * `clockwise` (draw the arrows round the frame); `focus` (what to mark,
+   * as the focus of a hint) and `tally` (the text under it explains how a
+   * line count reads).
    */
   function figuresOf(p) {
     const g4 = makeGrid(4);
@@ -2987,7 +3149,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
         loop: LOOPS.comb,
         clues: [{ kind: "line-count", vertical: false, index, n }],
         gutter: 6,
-        focus: { cells: [], points: [], sides: g4.lineSides(false, index) },
+        focus: { ...NO_FOCUS, clues: [0] },
         ...more,
       });
       // The whole loop on a line it crosses twice; then half of the loop
@@ -3040,7 +3202,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
         marks,
         derived,
         flagged: new Set(),
-        hint: spec.focus ? { marks: [], focus: spec.focus } : null,
+        hint: spec.focus ? { id: "", marks: [], focus: spec.focus } : null,
         bare: true,
         flow: spec.flow === true ? flowOnShow(derived, true) : null,
         points: false,
@@ -3187,6 +3349,22 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       add("strong", t("hintStep", say(S.hint.technique)));
       const body = S.hint.kind === "segment" ? t("hintSegment") : say(S.hint.note);
       if (body) add("span", ` ${body}`);
+      // How to read what the hint draws, in a line of its own for each
+      // kind of thing: the marks on its grid points, as far as each of them
+      // is on the board, and the two shades of a checkerboard. A line
+      // breaks between two entries, not inside one.
+      const key = (lead, texts) => {
+        const line = add("span", lead, "sub key");
+        texts.forEach((text, k) => {
+          const entry = document.createElement("span");
+          appendLegend(entry, text);
+          line.append(k ? t("keyGap") : "", entry);
+        });
+      };
+      const kinds = new Set(hintPoints(P, S.hint, D).map(([, kind]) => kind));
+      const points = [["in", "hintKeyIn"], ["out", "hintKeyOut"], ["", "hintKeyOpen"]].filter(([kind]) => kinds.has(kind));
+      if (points.length) key(t("hintKeyPoints"), points.map(([, name]) => t(name)));
+      if (hintShades(S.hint)) key("", [t("hintKeyDark"), t("hintKeyLight")]);
       add("span", t("hintAgain"), "sub");
     } else if (S.note) {
       // What Check and Hint say about wrong marks stands out.
@@ -3218,6 +3396,23 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     renderAssists();
   }
 
+  // The symbols a legend may use, and the class of what is drawn for each.
+  const SYMBOLS = { "●": "dot-in", "○": "dot-out", "◦": "dot-open", "■": "shade-dark", "□": "shade-light" };
+
+  /** Appends the text of a legend to `node`, with every symbol drawn like the mark it stands for. */
+  function appendLegend(node, text) {
+    for (const part of text.split(/([●○◦■□])/)) {
+      if (!(part in SYMBOLS)) {
+        node.append(part);
+        continue;
+      }
+      const symbol = document.createElement("span");
+      symbol.className = SYMBOLS[part];
+      symbol.textContent = part;
+      node.append(symbol);
+    }
+  }
+
   let legendShown = "";
 
   /** The switches of the assists, and a legend line for each one that is on. */
@@ -3237,17 +3432,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       ...lines.map(([key, text]) => {
         const line = document.createElement("p");
         line.dataset.for = key;
-        // The two dots of the inside/outside legend are drawn like the markers.
-        for (const part of text.split(/([●○])/)) {
-          if (part !== "●" && part !== "○") {
-            line.append(part);
-            continue;
-          }
-          const dot = document.createElement("span");
-          dot.className = part === "●" ? "dot-in" : "dot-out";
-          dot.textContent = part;
-          line.append(dot);
-        }
+        appendLegend(line, text);
         return line;
       }),
     );

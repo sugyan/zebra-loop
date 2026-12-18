@@ -6,7 +6,7 @@ import { Grid, fromAscii } from "./model.mjs";
 // The loop of most fixtures, travelled clockwise:
 // (0,0) east, down column 1, east, up column 2, east, down column 3, west along
 // the bottom row, up column 0.
-const COMB = `
+export const COMB = `
   ┌┐┌┐
   ││││
   │└┘│
@@ -16,7 +16,7 @@ const COMB = `
  * A loop for any even size: east along the top row, back and forth through the
  * rows below without touching column 0, home up column 0.
  */
-function snake(n) {
+export function snake(n) {
   const rows = ["┌" + "─".repeat(n - 2) + "┐"];
   for (let r = 1; r < n - 1; r++) {
     rows.push("│" + (r % 2 === 1 ? "┌" + "─".repeat(n - 3) + "┘" : "└" + "─".repeat(n - 3) + "┐"));

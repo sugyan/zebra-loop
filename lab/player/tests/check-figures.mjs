@@ -171,7 +171,8 @@ function readFigures(board) {
           size: parseFloat(getComputedStyle(label.querySelector(".n")).fontSize) * (svg.getBoundingClientRect().width / svg.viewBox.baseVal.width),
           box: rect(label),
         })),
-        focus: all("line.focus-side").map(ends),
+        focus: all("line.focus-line").map(ends),
+        focusLabels: all("rect.focus-label").map(rect),
         lakes: all("g.lake").map((group) => ({ bad: group.classList.contains("bad"), stroke: getComputedStyle(group.querySelector("path")).stroke })),
         tints: all('rect[fill^="url(#lake-"]').map(rect),
       };
@@ -362,15 +363,23 @@ check("figures: each shows its rule at work on a tiny puzzle, drawn like the boa
     assert.ok(oneLoop([...figure.segments, { ends: arrow.ends }], 36), "arrow and lines are not one loop");
   }
 
-  // A line count: the grid line is traced from edge to edge, its number
-  // reads drawn/wanted, and the loop crosses it that many times.
+  // A line count: the grid line is traced from edge to edge in one piece,
+  // as a hint marks the line it rests on, with the number in the margin
+  // marked as well; the number reads drawn/wanted, and the loop crosses the
+  // line that many times.
   const line = figures.figLine;
   assert.deepEqual(line.counts.map((label) => label.text), ["2/2"]);
   const crossings = (figure) => {
     const traced = figure.focus;
-    assert.ok(traced.length > 0 && traced.every((part) => near(part[1], traced[0][1]) && near(part[3], traced[0][1])), `${figure.key}: the grid line is not traced straight`);
-    assert.ok(near(Math.min(...traced.map((part) => Math.min(part[0], part[2]))), figure.frame.left, 2), figure.key);
-    assert.ok(near(Math.max(...traced.map((part) => Math.max(part[0], part[2]))), figure.frame.right, 2), figure.key);
+    assert.equal(traced.length, 1, `${figure.key}: the grid line is traced in ${traced.length} pieces`);
+    assert.ok(near(traced[0][1], traced[0][3]), `${figure.key}: the grid line is not traced straight`);
+    assert.ok(near(Math.min(traced[0][0], traced[0][2]), figure.frame.left, 2), figure.key);
+    assert.ok(near(Math.max(traced[0][0], traced[0][2]), figure.frame.right, 2), figure.key);
+    // The mark behind the number holds the number.
+    const [label] = figure.counts;
+    assert.equal(figure.focusLabels.length, 1, figure.key);
+    const [behind] = figure.focusLabels;
+    assert.ok(behind.left <= label.box.left + 0.5 && behind.right >= label.box.right - 0.5 && behind.top <= label.box.top + 2.5 && behind.bottom >= label.box.bottom - 2.5, `${figure.key}: the mark behind the number does not hold it`);
     return figure.segments.filter((segment) => near(middle(segment.ends)[1], traced[0][1]) && !near(segment.ends[1], segment.ends[3])).length;
   };
   assert.equal(crossings(line), 2, "the loop does not cross the traced line twice");

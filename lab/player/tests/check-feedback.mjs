@@ -167,7 +167,7 @@ check("feedback: a step's focus is drawn with the hint and goes with it", async 
   await board.sync();
   const g = board.grid;
   const [v, h] = [(r, c) => g.vSide(r, c), (r, c) => g.hSide(r, c)];
-  const focus = "#l-hint .focus-cell, #l-hint .focus-side, #l-hint .focus-point";
+  const focus = "#l-hint .focus-cell, #l-hint .focus-side, #l-focus .focus-point";
   assert.equal(await board.count(focus), 0);
 
   // Ids that are off the board are dropped, and a side that the hint puts a
@@ -175,14 +175,17 @@ check("feedback: a step's focus is drawn with the hint and goes with it", async 
   await board.press("#hint");
   assert.deepEqual(await hinted(board), sorted([v(0, 0), h(0, 0)]));
   assert.deepEqual(await board.numbers("#l-hint .focus-cell", "data-cell"), [0]);
-  assert.deepEqual(await board.numbers("#l-hint .focus-point", "data-point"), [0, 6]);
+  assert.deepEqual(await board.numbers("#l-focus .focus-point", "data-point"), [0, 6]);
   assert.deepEqual(await board.numbers("#l-hint .focus-side"), [v(0, 1)]);
-  // The focus lies under the marks of the player, the ghosts of the hint over them.
+  // The cells and sides of the focus lie under everything on the board and
+  // its grid points above the walls and the frame; both lie under the marks
+  // of the player, and the ghosts of the hint over those.
   const layers = await board.page.$$eval("#board > g", (nodes) => nodes.map((node) => node.id));
   const at = (id) => layers.indexOf(id);
-  assert.ok(at("l-hint") >= 0 && at("l-hint") < Math.min(at("l-x"), at("l-loop")), layers.join(" "));
+  assert.ok(at("l-hint") >= 0 && at("l-hint") < Math.min(at("l-bars"), at("l-frame")), layers.join(" "));
+  assert.ok(at("l-focus") > Math.max(at("l-bars"), at("l-frame")) && at("l-focus") < Math.min(at("l-x"), at("l-loop")), layers.join(" "));
   assert.ok(at("l-ghost") > Math.max(at("l-x"), at("l-loop")), layers.join(" "));
-  assert.equal(await board.count("#l-hint .hint, #l-ghost [class^=focus]"), 0);
+  assert.equal(await board.count("#l-hint .hint, #l-focus .hint, #l-ghost [class^=focus]"), 0);
   await board.shot("feedback-hint-focus");
 
   // Applying the hint clears the focus; a step whose focus is not an object

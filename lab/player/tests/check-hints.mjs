@@ -1,0 +1,600 @@
+// What a hint draws to show why: the clue its step rests on, its grid points
+// as inside or outside the loop, a region as a checkerboard, and none of it
+// over the marks that the hint proposes.
+
+import assert from "node:assert/strict";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { buildPage } from "../build.mjs";
+import { verifySample } from "./check-data.mjs";
+import { COMB, snake } from "./fixtures.mjs";
+import { CROSS, SEG, check } from "./harness.mjs";
+import * as M from "./model.mjs";
+
+const text = (en, ja) => ({ en, ja });
+const sorted = (list) => [...list].sort((a, b) => a - b);
+const near = (a, b, tolerance = 1) => Math.abs(a - b) <= tolerance;
+const HINT = "rgb(242, 160, 7)";
+const INSIDE = "rgb(14, 143, 131)";
+const OUTSIDE = "rgb(95, 107, 122)";
+const WHITE = "rgb(255, 255, 255)";
+
+/** A step of a trace as `lab samples` writes it; `kind` may be "". */
+const step = (id, kind, marks, focus) => ({
+  id,
+  ...(kind ? { kind } : {}),
+  technique: text(`T ${id}`, `技 ${id}`),
+  note: text("Why.", "理由。"),
+  marks,
+  focus,
+});
+
+/**
+ * A page of boards whose traces say what each step looks at, as a file of
+ * `lab samples` does and as an older file did. Returns its samples by id.
+ */
+function whyPage(env) {
+  const g = new M.Grid(4);
+  const [v, h, pt, cell] = [(r, c) => g.vSide(r, c), (r, c) => g.hSide(r, c), (r, c) => g.point(r, c), (r, c) => g.cell(r, c)];
+  const comb = M.fromAscii(COMB);
+  const board = (id, clues, steps) => ({
+    id,
+    variant: "why",
+    label: text(id, id),
+    puzzle: { n: comb.n, blocked: comb.blocked, clues },
+    solution: comb.lines,
+    steps,
+  });
+  const lake = { kind: "lake", cells: [cell(1, 3), cell(2, 3), cell(3, 3)] };
+
+  // Every kind of clue, and steps that rest on them. The last step also
+  // names a clue twice and clues that the puzzle does not have.
+  const clues = board(
+    "why-clues",
+    [
+      { kind: "post", point: pt(1, 2), n: 2 },
+      { kind: "line-count", vertical: true, index: 2, n: 2 },
+      { kind: "line-count", vertical: false, index: 1, n: 4 },
+      { kind: "count", sides: [v(1, 0), v(1, 1), v(1, 2)], n: 0 },
+      lake,
+      { kind: "wall", side: v(0, 1) },
+      { kind: "one-way", side: v(2, 1), forward: true },
+      { kind: "arrow", cell: cell(3, 3), dir: "W" },
+    ],
+    [
+      step("count", "post", [[h(0, 1), "line"], [h(0, 2), "line"]], { cells: [], points: [pt(1, 2)], sides: [], clues: [0] }),
+      step("count", "line-count", [[v(2, 1), "line"], [v(3, 1), "line"]], { cells: [], points: [], sides: [v(1, 1), v(2, 1), v(3, 1)], clues: [1] }),
+      step("count", "lake-outline", [[v(1, 2), "cross"], [v(2, 2), "cross"]], { cells: lake.cells, points: [], sides: [], clues: [4] }),
+      step("what-if-1", "", [[h(2, 1), "cross"]], { cells: [], points: [], sides: [], clues: [5, 6, 7, 3, 3, 99, -1, "x"] }),
+    ],
+  );
+
+  // An older file: no kinds, and no clues named. A "count" step that looks
+  // at one grid point with a number still rests on that number.
+  const old = board(
+    "why-old",
+    [{ kind: "post", point: pt(1, 2), n: 2 }],
+    [
+      { id: "count", marks: [[h(0, 1), "line"]], focus: { cells: [], points: [pt(1, 2)], sides: [] } },
+      { id: "count", marks: [[h(0, 2), "line"]], focus: { points: [pt(1, 2), pt(1, 3)] } },
+      { id: "count", marks: [[v(2, 1), "line"]], focus: { points: [pt(3, 3)] } },
+      { id: "flow", marks: [[v(3, 1), "line"]], focus: { points: [pt(1, 2)] } },
+      { id: "count", marks: [[v(3, 0), "line"]], focus: { points: [pt(1, 2)], clues: [] } },
+      { marks: [[v(0, 0), "line"]], focus: { points: [pt(1, 2)], clues: "none" } },
+    ],
+  );
+
+  // Grid points: one with a number, one on the frame, and two more.
+  const points = board(
+    "why-points",
+    [{ kind: "post", point: pt(3, 1), n: 2 }],
+    [
+      step("block-patterns", "", [[v(3, 1), "line"]], { cells: [cell(2, 1), cell(3, 1)], points: [pt(3, 1), pt(4, 1), pt(2, 2), pt(3, 2)], sides: [], clues: [] }),
+      step("inside-outside", "bank", [[h(2, 2), "cross"]], { cells: [], points: [pt(3, 2), pt(4, 2)], sides: [h(2, 2)], clues: [] }),
+      step("cell-patterns", "", [[v(0, 2), "line"]], { cells: [cell(0, 2)], points: [pt(1, 3)], sides: [], clues: [] }),
+    ],
+  );
+
+  // Regions: a rectangle counted by colour, a part with two ways in, a count
+  // of an older file that names only sides or only cells, and a tinted
+  // region counted by colour.
+  const regions = board(
+    "why-regions",
+    [lake],
+    [
+      step("colour-count", "rectangle", [[h(1, 0), "line"], [h(1, 1), "line"]], { cells: [cell(0, 0), cell(0, 1), cell(1, 0), cell(1, 1)], points: [], sides: [v(0, 1), v(1, 1), h(1, 0), h(1, 1)], clues: [] }),
+      step("two-ways-in", "", [[v(3, 0), "line"], [v(2, 0), "cross"]], { cells: [cell(2, 0), cell(3, 0)], points: [], sides: [v(2, 0), v(3, 0), h(1, 0)], clues: [] }),
+      { id: "colour-count", marks: [[v(0, 0), "line"]], focus: { cells: [], points: [], sides: [v(0, 0), v(0, 1)] } },
+      step("colour-count", "lake", [[v(1, 2), "cross"], [v(2, 2), "cross"]], { cells: lake.cells, points: [], sides: [v(1, 2), v(2, 2), v(3, 2), h(0, 3)], clues: [0] }),
+      { id: "colour-count", marks: [[v(0, 2), "line"]], focus: { cells: [cell(0, 2), cell(0, 3)], points: [], sides: [] } },
+    ],
+  );
+
+  // A board of ten by ten, for the sizes on a phone: twelve grid points
+  // round six cells, a number, a grid line with its count and a rectangle
+  // counted by colour.
+  const wide = M.fromAscii(snake(10));
+  const w = new M.Grid(10);
+  const mark = (side) => [side, wide.lines[side] ? "line" : "cross"];
+  const count = (sides) => sides.filter((side) => wide.lines[side]).length;
+  const block = [0, 1].flatMap((r) => [0, 1, 2].map((c) => w.cell(r, c)));
+  const square = [5, 6, 7].flatMap((r) => [4, 5, 6].map((c) => w.cell(r, c)));
+  const [, inner] = M.lakeSides(w, block);
+  const [edge] = M.lakeSides(w, square);
+  const large = {
+    id: "why-10",
+    variant: "why",
+    label: text("why-10", "why-10"),
+    puzzle: {
+      n: 10,
+      blocked: wide.blocked,
+      clues: [
+        { kind: "post", point: w.point(1, 1), n: count(w.pointSides(w.point(1, 1))) },
+        { kind: "line-count", vertical: true, index: 3, n: count(w.lineSides(true, 3)) },
+      ],
+    },
+    solution: wide.lines,
+    steps: [
+      step("wide-patterns", "", inner.map(mark), { cells: block, points: [0, 1, 2].flatMap((pr) => [0, 1, 2, 3].map((pc) => w.point(pr, pc))), sides: [], clues: [] }),
+      step("colour-count", "rectangle", edge.slice(0, 2).map(mark), { cells: square, points: [], sides: edge, clues: [] }),
+      step("count", "line-count", w.lineSides(true, 3).slice(4, 6).map(mark), { cells: [], points: [], sides: w.lineSides(true, 3).slice(4), clues: [1] }),
+    ],
+  };
+
+  const doc = {
+    version: 2,
+    variants: [{ id: "why", name: text("Why", "なぜ"), rules: [text("A loop.", "輪。")] }],
+    samples: [clues, old, points, regions, large],
+  };
+  for (const sample of doc.samples) verifySample(sample);
+  writeFileSync(join(env.outDir, "why.html"), buildPage(env.template, doc));
+  return Object.fromEntries(doc.samples.map((sample) => [sample.id, sample]));
+}
+
+/**
+ * What a hint draws for the things its step looks at, in the order of the
+ * page: per element its layer, what it is (the class behind "focus-"), its
+ * other classes, what it belongs to, and where and how it is painted. The
+ * board is brought into view first, as a hint may have moved the page:
+ * `board.view` says where it is for what this returns.
+ */
+async function drawn(board) {
+  await board.sync();
+  return board.page.evaluate(() => {
+    const number = (node, name) => (node.hasAttribute(name) ? Number(node.getAttribute(name)) : null);
+    return [...document.querySelectorAll('#board > g [class^="focus-"]')].map((node) => {
+      const to = node.getScreenCTM();
+      const at = (x, y) => new DOMPoint(Number(node.getAttribute(x)), Number(node.getAttribute(y))).matrixTransform(to);
+      const box = node.getBoundingClientRect();
+      const style = getComputedStyle(node);
+      const out = {
+        layer: node.closest("#board > g").id,
+        what: node.classList[0].slice("focus-".length),
+        classes: [...node.classList].slice(1),
+        clue: number(node, "data-clue"),
+        cell: number(node, "data-cell"),
+        point: number(node, "data-point"),
+        side: number(node, "data-side"),
+        left: box.left,
+        top: box.top,
+        right: box.right,
+        bottom: box.bottom,
+        d: node.getAttribute("d"),
+        fill: style.fill,
+        fillOpacity: Number(style.fillOpacity),
+        stroke: style.stroke,
+        width: parseFloat(style.strokeWidth),
+      };
+      if (node.tagName === "circle") {
+        const centre = at("cx", "cy");
+        Object.assign(out, { x: centre.x, y: centre.y, r: Number(node.getAttribute("r")) });
+      }
+      if (node.tagName === "line") {
+        const [p, q] = [at("x1", "y1"), at("x2", "y2")];
+        out.ends = [Math.min(p.x, q.x), Math.min(p.y, q.y), Math.max(p.x, q.x), Math.max(p.y, q.y)];
+      }
+      return out;
+    });
+  });
+}
+
+const of = (list, what) => list.filter((one) => one.what === what);
+
+/** The lines under the text of a hint that say how to read it: their text and the symbols drawn in them. */
+const keys = (board) =>
+  board.page.$$eval("#message .key", (lines) =>
+    lines.map((line) => ({
+      text: line.textContent,
+      symbols: [...line.querySelectorAll('[class^="dot-"], [class^="shade-"]')].map((node) => {
+        const style = getComputedStyle(node);
+        return { name: node.className, background: style.backgroundColor, border: style.borderTopColor, width: node.getBoundingClientRect().width };
+      }),
+    })),
+  );
+
+/** The sides a hint on show proposes a mark for. */
+const hinted = (board) => board.numbers("#l-ghost .hint");
+
+/** The order of the layers of the board. */
+const layers = (board) => board.page.$$eval("#board > g", (nodes) => nodes.map((node) => node.id));
+
+for (const device of ["phone", "desktop"]) {
+  check(`hints (${device}): the clue a step rests on is marked while the hint shows`, async (session) => {
+    whyPage(session.env);
+    const board = await session.open("why.html", { device, sample: "why-clues" });
+    await board.sync();
+    const g = board.grid;
+    const [v, h] = [(r, c) => g.vSide(r, c), (r, c) => g.hSide(r, c)];
+    assert.equal((await drawn(board)).length, 0);
+
+    // A number at a grid point: a ring round it, above the walls and the
+    // frame, wide enough to see and clear of the number itself. The point
+    // gets no other mark.
+    await board.press("#hint");
+    assert.deepEqual(await hinted(board), sorted([h(0, 1), h(0, 2)]));
+    let all = await drawn(board);
+    assert.deepEqual(all.map((one) => one.what), ["ring-case", "ring"]);
+    const [casing, ring] = all;
+    const { cell, post } = board.view;
+    assert.deepEqual([ring.layer, ring.clue, ring.stroke, ring.fill], ["l-focus", 0, HINT, "none"]);
+    const [px, py] = board.corner(g.point(1, 2));
+    assert.ok(near(ring.x, px) && near(ring.y, py), "the ring is not round the number");
+    assert.ok(ring.width >= 2, `the ring is ${ring.width} px wide`);
+    assert.ok(ring.r - ring.width / 2 >= post + 1, `the ring of ${ring.r} px lies on the number of ${post} px`);
+    assert.ok(ring.r + ring.width / 2 <= cell / 2 - 2, "the ring reaches the middle of a side, where a mark goes");
+    // A light casing keeps it clear of a wall or a line under it.
+    assert.deepEqual([casing.stroke, casing.r, casing.width > ring.width], [WHITE, ring.r, true]);
+    assert.equal((await keys(board)).length, 0);
+    await board.shot(`hints-${device}-number`);
+    await board.press("#hint");
+    assert.equal((await drawn(board)).length, 0, "the ring stays when the hint is on the board");
+
+    // A grid line with a count: the whole line in one piece, from frame to
+    // frame, and the number in the margin on a mark of its own. The sides
+    // of the line are not traced one by one as well.
+    await board.press("#hint");
+    all = await drawn(board);
+    assert.deepEqual(all.map((one) => one.what).sort(), ["label", "line"]);
+    const [line] = of(all, "line");
+    assert.deepEqual([line.layer, line.clue, line.stroke], ["l-hint", 1, HINT]);
+    const { left, top } = board.view;
+    const x = left + 2 * cell;
+    assert.ok(near(line.ends[0], x) && near(line.ends[2], x) && near(line.ends[1], top) && near(line.ends[3], top + 4 * cell), `the line runs ${line.ends}`);
+    assert.ok(line.width >= 2.5, `the line is ${line.width} px wide`);
+    const [label] = of(all, "label");
+    assert.deepEqual([label.layer, label.clue, label.fill], ["l-hint", 1, HINT]);
+    const number = await board.page.$eval('#l-labels text.lc[data-clue="1"]', (node) => node.getBoundingClientRect().toJSON());
+    assert.ok(label.left <= number.left + 0.5 && label.right >= number.right - 0.5, "the mark is narrower than the number");
+    assert.ok(label.top <= number.top + 3 && label.bottom >= number.bottom - 3, "the mark is lower than the number");
+    assert.ok(label.bottom <= top && label.left >= 0, "the mark leaves the margin");
+    // The other count of the board has none.
+    assert.equal(await board.count('#l-hint [data-clue="2"]'), 0);
+    await board.shot(`hints-${device}-grid-line`);
+    await board.press("#hint");
+
+    // A tinted region: its outline again, in the colour of a hint and wider.
+    await board.press("#hint");
+    all = await drawn(board);
+    const [lake] = of(all, "lake");
+    assert.equal(of(all, "lake").length, 1);
+    assert.deepEqual([lake.layer, lake.clue, lake.stroke, lake.fill], ["l-hint", 4, HINT, "none"]);
+    const own = await board.page.$eval('#l-lakes g[data-clue="4"] path', (node) => ({ d: node.getAttribute("d"), width: parseFloat(getComputedStyle(node).strokeWidth) }));
+    assert.equal(lake.d, own.d, "the mark does not follow the outline of the region");
+    assert.ok(lake.width >= 2 && lake.width > own.width, `the mark is ${lake.width} px wide, the outline ${own.width}`);
+    assert.deepEqual(sorted(of(all, "cell").map((one) => one.cell)), [7, 11, 15]);
+    assert.equal(of(all, "region").length, 0, "a step that is no region step outlines its cells");
+    await board.shot(`hints-${device}-tinted-region`);
+    await board.press("#hint");
+
+    // A wall, a ledge, an arrow and a dashed bar: a glow under each, as
+    // long as the clue and wider. A clue named twice is marked once, and
+    // what the puzzle does not have is left out.
+    await board.press("#hint");
+    all = await drawn(board);
+    assert.ok(all.every((one) => one.what === "bar" && one.layer === "l-hint" && one.stroke === HINT));
+    assert.deepEqual(sorted(all.map((one) => one.clue)), [3, 3, 3, 5, 6, 7]);
+    const along = (bar, side) => {
+      const [p, q] = g.sidePoints(side).map((point) => board.corner(point));
+      return near(bar.ends[0], Math.min(p[0], q[0])) && near(bar.ends[1], Math.min(p[1], q[1])) && near(bar.ends[2], Math.max(p[0], q[0])) && near(bar.ends[3], Math.max(p[1], q[1]));
+    };
+    const glow = (clue) => all.filter((one) => one.clue === clue);
+    assert.ok(along(glow(5)[0], v(0, 1)), "the glow is not under the wall");
+    assert.ok(along(glow(6)[0], v(2, 1)), "the glow is not under the ledge");
+    for (const side of [v(1, 0), v(1, 1), v(1, 2)]) assert.ok(glow(3).some((bar) => along(bar, side)), `no glow under the bar on side ${side}`);
+    // Under the arrow from end to end: from the centre of its cell to the next.
+    const [from, to] = [board.center(g.cell(3, 3)), board.center(g.cell(3, 2))];
+    assert.ok(near(glow(7)[0].ends[0], to[0]) && near(glow(7)[0].ends[2], from[0]) && near(glow(7)[0].ends[1], from[1]), "the glow is not under the arrow");
+    const widths = await board.page.evaluate(() => ({
+      wall: parseFloat(getComputedStyle(document.querySelector("#l-bars .wall")).strokeWidth),
+      arrow: parseFloat(getComputedStyle(document.querySelector("#l-arrows .arrow-line")).strokeWidth),
+    }));
+    assert.ok(glow(5)[0].width >= widths.wall + 3 && glow(7)[0].width >= widths.arrow + 4, "a glow does not show round its clue");
+    await board.shot(`hints-${device}-bars`);
+    await board.press("#hint");
+    assert.equal((await drawn(board)).length, 0);
+    // The marks of the four steps are on the board.
+    assert.deepEqual(await board.sides(CROSS), sorted([v(1, 2), v(2, 2), h(2, 1)]));
+  });
+}
+
+check("hints: a file that names no clues still has the number of a count at one grid point ringed", async (session) => {
+  whyPage(session.env);
+  const board = await session.open("why.html", { sample: "why-old" });
+  await board.sync();
+  const g = board.grid;
+  const pt = (r, c) => g.point(r, c);
+  const next = async () => {
+    await board.press("#hint");
+    const all = await drawn(board);
+    await board.press("#hint");
+    return all;
+  };
+  const marks = (all) => [of(all, "ring").map((one) => one.clue), of(all, "point").map((one) => [one.point, one.classes.includes("ring")])];
+
+  // One grid point with a number: the number is the clue.
+  assert.deepEqual(marks(await next()), [[0], []]);
+  // Two grid points, or a point without a number: grid points, no clue. Round
+  // the number the mark of a grid point is a ring as well.
+  assert.deepEqual(marks(await next()), [[], [[pt(1, 2), true], [pt(1, 3), false]]]);
+  assert.deepEqual(marks(await next()), [[], [[pt(3, 3), false]]]);
+  // Another technique, a list of clues that is empty, a trace without ids.
+  for (let k = 0; k < 3; k++) assert.deepEqual(marks(await next()), [[], [[pt(1, 2), true]]], `step ${3 + k}`);
+  assert.equal((await board.sides(SEG)).length, 6);
+});
+
+check("hints: grid points show as inside, outside or not known, as the page works them out, with a line that says so", async (session) => {
+  whyPage(session.env);
+  const board = await session.open("why.html", { device: "phone", sample: "why-points" });
+  await board.sync();
+  const g = board.grid;
+  const [v, h, pt] = [(r, c) => g.vSide(r, c), (r, c) => g.hSide(r, c), (r, c) => g.point(r, c)];
+  const KEY = {
+    ja: { lead: "交点：", in: "● 輪の内側", out: "○ 輪の外側", open: "◦ まだ分からない", gap: "　" },
+    en: { lead: "Grid points: ", in: "● inside the loop", out: "○ outside the loop", open: "◦ not known yet", gap: "  " },
+  };
+  const kindOf = (one) => ["in", "out"].find((kind) => one.classes.includes(kind)) || "";
+  const pointsOf = (all) => Object.fromEntries(of(all, "point").map((one) => [one.point, kindOf(one)]));
+
+  // A line from the frame: the grid point at its inner end is inside. The
+  // switch that shows such points is off, and stays off.
+  await board.drag(g.sideCells(v(3, 0)));
+  assert.equal(await board.page.locator("#t-points").isChecked(), false);
+  await board.press("#hint");
+  assert.deepEqual(await hinted(board), [v(3, 1)]);
+  let all = await drawn(board);
+  assert.deepEqual(pointsOf(all), { [pt(3, 1)]: "in", [pt(4, 1)]: "out", [pt(2, 2)]: "", [pt(3, 2)]: "" });
+  assert.equal(await board.count("#l-points *"), 0);
+  const order = await layers(board);
+  const at = (id) => order.indexOf(id);
+  assert.ok(of(all, "point").every((one) => one.layer === "l-focus") && of(all, "halo").every((one) => one.layer === "l-focus"));
+  assert.ok(at("l-focus") > Math.max(at("l-bars"), at("l-frame")) && at("l-focus") < Math.min(at("l-x"), at("l-loop"), at("l-ghost")), order.join(" "));
+
+  // Each on its grid point. Inside: a full disc. Outside: a white disc with
+  // a dark edge, also on the frame. Both on a disc of the hint's colour.
+  // Not known: a smaller ring in the hint's colour, without that disc.
+  const by = Object.fromEntries(of(all, "point").map((one) => [one.point, one]));
+  for (const one of of(all, "point")) {
+    const [x, y] = board.corner(one.point);
+    assert.ok(near(one.x, x) && near(one.y, y), `the mark of point ${one.point} is off it`);
+  }
+  const [outside, open] = [by[pt(4, 1)], by[pt(2, 2)]];
+  assert.deepEqual([outside.fill, outside.stroke], [WHITE, OUTSIDE]);
+  assert.deepEqual([open.fill, open.stroke], [WHITE, HINT]);
+  assert.ok(outside.r >= 4 && outside.width >= 1.5, `the mark of a point outside has a radius of ${outside.r} px`);
+  assert.ok(open.r >= 3 && open.r <= outside.r - 1, `a point that is not known has a mark of ${open.r} px, one that is known ${outside.r}`);
+  const halos = of(all, "halo");
+  assert.equal(halos.length, 2);
+  for (const halo of halos) {
+    const under = of(all, "point").find((one) => near(one.x, halo.x) && near(one.y, halo.y));
+    assert.ok(kindOf(under) !== "" && halo.r >= under.r + 2 && halo.fill === HINT, "a disc of the hint's colour lies under a point that is not known, or does not show round its mark");
+  }
+  // Round a number the mark is a ring in the colour of its side, and the
+  // number stays to be read.
+  const numbered = by[pt(3, 1)];
+  assert.deepEqual([numbered.classes.includes("ring"), numbered.fill, numbered.stroke], [true, "none", INSIDE]);
+  assert.ok(numbered.r - numbered.width / 2 >= board.view.post + 1 && numbered.width >= 2, "the ring lies on the number");
+  assert.equal(of(all, "ring").length, 0, "the number is marked as the clue of the step");
+
+  // The line under the text names what is on the board, each entry behind
+  // the mark it stands for.
+  const said = async (lang, names) => {
+    const lines = await keys(board);
+    assert.equal(lines.length, 1, `${lang}: ${lines.length} lines`);
+    assert.equal(lines[0].text, KEY[lang].lead + names.map((name) => KEY[lang][name]).join(KEY[lang].gap));
+    assert.deepEqual(lines[0].symbols.map((symbol) => symbol.name), names.map((name) => `dot-${name}`));
+    return lines[0].symbols;
+  };
+  const symbols = await said("ja", ["in", "out", "open"]);
+  assert.deepEqual([symbols[0].background, symbols[1].border, symbols[2].border], [INSIDE, OUTSIDE, HINT]);
+  assert.ok(symbols[2].width < symbols[1].width, "the ring of the legend is as large as its dots");
+  const message = await board.text("#message");
+  assert.ok(message.indexOf("理由。") < message.indexOf(KEY.ja.lead) && message.indexOf(KEY.ja.open) < message.indexOf("もう一度"), `the line is not between the text of the hint and what to do next: ${message}`);
+  await board.shot("hints-phone-grid-points");
+
+  // An x between a point that is inside and its neighbour: the neighbour is
+  // inside as well, and its mark follows at once.
+  await board.tap(h(2, 1));
+  assert.deepEqual(await hinted(board), [v(3, 1)]);
+  all = await drawn(board);
+  assert.deepEqual(pointsOf(all), { [pt(3, 1)]: "in", [pt(4, 1)]: "out", [pt(2, 2)]: "", [pt(3, 2)]: "in" });
+  const inside = of(all, "point").find((one) => one.point === pt(3, 2));
+  assert.deepEqual([inside.fill, inside.stroke, inside.r], [INSIDE, WHITE, outside.r]);
+  await board.press('#lang button[data-lang="en"]');
+  await said("en", ["in", "out", "open"]);
+
+  // Only what shows is named: both sides of the loop, then a point that is
+  // not known alone.
+  await board.press("#hint");
+  assert.equal((await keys(board)).length, 0);
+  await board.press("#hint");
+  assert.deepEqual(pointsOf(await drawn(board)), { [pt(3, 2)]: "in", [pt(4, 2)]: "out" });
+  await said("en", ["in", "out"]);
+  await board.press("#hint");
+  await board.press("#hint");
+  assert.deepEqual(pointsOf(await drawn(board)), { [pt(1, 3)]: "" });
+  await said("en", ["open"]);
+
+  // With the switch on, the points of the hint keep their marks above those
+  // of the switch.
+  await board.press("#t-points");
+  assert.ok((await board.count("#l-points *")) > 0);
+  assert.deepEqual(pointsOf(await drawn(board)), { [pt(1, 3)]: "" });
+});
+
+check("hints: a region is outlined, one that is counted by colour is a checkerboard with a line that names its shades", async (session) => {
+  whyPage(session.env);
+  const board = await session.open("why.html", { sample: "why-regions" });
+  await board.sync();
+  const g = board.grid;
+  const [v, h] = [(r, c) => g.vSide(r, c), (r, c) => g.hSide(r, c)];
+  const SHADES = { ja: "■ 濃いマス　□ 薄いマス", en: "■ dark cells  □ light cells" };
+  /** Whether the box of a drawing is the box of cells `r0..r1` by `c0..c1`, at most 3 px inside it. */
+  const boxOf = (one, [r0, c0, r1, c1]) => {
+    const { left, top, cell } = board.view;
+    const want = [left + c0 * cell, top + r0 * cell, left + (c1 + 1) * cell, top + (r1 + 1) * cell];
+    const have = [one.left, one.top, one.right, one.bottom];
+    return have.every((edge, k) => Math.abs(edge - want[k]) <= 3 + one.width / 2);
+  };
+  const shadeOf = (one) => ["dark", "light"].find((shade) => one.classes.includes(shade)) || "";
+  const shades = (all) => Object.fromEntries(of(all, "cell").map((one) => [one.cell, shadeOf(one)]));
+  const alpha = (colour) => {
+    const parts = colour.match(/[\d.]+/g).map(Number);
+    return parts.length > 3 ? parts[3] : 1;
+  };
+
+  // A rectangle counted by colour: the top-left cell of the board is dark,
+  // and so is every cell whose row and column add up to an even number.
+  await board.press("#hint");
+  assert.deepEqual(await hinted(board), sorted([h(1, 0), h(1, 1)]));
+  let all = await drawn(board);
+  assert.deepEqual(shades(all), { 0: "dark", 1: "light", 4: "light", 5: "dark" });
+  const [dark, light] = [of(all, "cell").find((one) => one.cell === 0), of(all, "cell").find((one) => one.cell === 1)];
+  assert.deepEqual([dark.fill, light.fill], [HINT, HINT]);
+  assert.ok(dark.fillOpacity >= light.fillOpacity + 0.2 && light.fillOpacity > 0 && dark.fillOpacity <= 0.5, `the shades are ${dark.fillOpacity} and ${light.fillOpacity}`);
+  // An outline round the region, and the boundary sides that are still open
+  // traced, but for those the hint puts a mark on.
+  assert.equal(of(all, "region").length, 1);
+  const [outline] = of(all, "region");
+  assert.ok(boxOf(outline, [0, 0, 1, 1]) && outline.width >= 1.5 && outline.fill === "none", "the outline is not round the region");
+  assert.deepEqual(sorted(of(all, "side").map((one) => one.side)), sorted([v(0, 1), v(1, 1)]));
+  assert.ok(all.every((one) => one.layer === "l-hint"));
+  // The line under the text: the two shades, drawn as the cells are.
+  let lines = await keys(board);
+  assert.deepEqual(lines.map((line) => line.text), [SHADES.ja]);
+  assert.deepEqual(lines[0].symbols.map((symbol) => symbol.name), ["shade-dark", "shade-light"]);
+  assert.deepEqual(lines[0].symbols.map((symbol) => alpha(symbol.background)), [dark.fillOpacity, light.fillOpacity]);
+  assert.ok(lines[0].symbols.every((symbol) => symbol.background.replace(/\s/g, "").startsWith("rgba(242,160,7,")), lines[0].symbols[0].background);
+  await board.shot("hints-desktop-checkerboard");
+  await board.press('#lang button[data-lang="en"]');
+  assert.deepEqual((await keys(board)).map((line) => line.text), [SHADES.en]);
+  await board.press("#hint");
+  assert.equal((await drawn(board)).length, 0);
+
+  // A part of the board with two ways in: one tint, an outline, no shades.
+  await board.press("#hint");
+  all = await drawn(board);
+  assert.deepEqual(shades(all), { 8: "", 12: "" });
+  assert.ok(of(all, "cell").every((one) => one.fillOpacity > 0 && one.fillOpacity < dark.fillOpacity));
+  assert.equal(of(all, "region").length, 1);
+  assert.ok(boxOf(of(all, "region")[0], [2, 0, 3, 0]));
+  assert.deepEqual(of(all, "side").map((one) => one.side), [h(1, 0)]);
+  assert.equal((await keys(board)).length, 0);
+  await board.shot("hints-desktop-two-ways-in");
+  await board.press("#hint");
+
+  // A count by colour that names no cells, as an older file may: its sides
+  // alone, and no line about shades.
+  await board.press("#hint");
+  all = await drawn(board);
+  assert.deepEqual(all.map((one) => [one.what, one.side]), [["side", v(0, 1)]]);
+  assert.equal((await keys(board)).length, 0);
+  await board.press("#hint");
+
+  // A tinted region counted by colour: a checkerboard, and one outline,
+  // that of the region the step rests on.
+  await board.press("#hint");
+  all = await drawn(board);
+  assert.deepEqual(shades(all), { 7: "dark", 11: "light", 15: "dark" });
+  assert.deepEqual([of(all, "lake").length, of(all, "region").length], [1, 0]);
+  assert.deepEqual(sorted(of(all, "side").map((one) => one.side)), sorted([v(3, 2), h(0, 3)]));
+  assert.deepEqual((await keys(board)).map((line) => line.text), [SHADES.en]);
+  await board.shot("hints-desktop-tinted-checkerboard");
+  await board.press("#hint");
+
+  // A count by colour that names only cells: the checkerboard and its outline.
+  await board.press("#hint");
+  all = await drawn(board);
+  assert.deepEqual(shades(all), { 2: "dark", 3: "light" });
+  assert.deepEqual([of(all, "region").length, of(all, "side").length], [1, 0]);
+  assert.equal((await keys(board)).length, 1);
+});
+
+check("hints (phone): on a board of ten by ten the marks of a hint can be read, and none lies on what the hint proposes", async (session) => {
+  whyPage(session.env);
+  const board = await session.open("why.html", { device: "phone", sample: "why-10" });
+  await board.sync();
+  const g = board.grid;
+  const { cell } = board.view;
+  assert.ok(cell < 40, `cells of ${cell} px are no small cells`);
+  const inScreen = async () => {
+    const seen = await board.page.evaluate(() => {
+      const box = document.getElementById("message").getBoundingClientRect();
+      return { left: box.left, right: box.right, scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth };
+    });
+    assert.ok(seen.scrollWidth <= seen.innerWidth && seen.left >= 0 && seen.right <= seen.innerWidth, "the page scrolls sideways with a hint on show");
+  };
+  /** Where the ghosts of the marks stand: the middle of the side of each. */
+  const proposals = async () => (await hinted(board)).map((side) => board.mid(side));
+
+  // Twelve grid points round six cells, four of them on the frame.
+  await board.press("#hint");
+  let all = await drawn(board);
+  const points = of(all, "point");
+  assert.equal(points.length, 12);
+  const known = points.filter((one) => one.classes.includes("out"));
+  assert.equal(known.length, 6, "the points on the frame are outside");
+  for (const one of points) {
+    const kind = one.classes.includes("out") || one.classes.includes("in");
+    assert.ok(one.r >= (kind ? 4 : 3) && one.width >= 1.5, `point ${one.point}: a mark of ${one.r} px with an edge of ${one.width} px`);
+  }
+  // Nothing that marks a grid point reaches the middle of a side, where a
+  // proposed line crosses and a proposed x stands; and all of it lies
+  // under the ghosts.
+  const order = await layers(board);
+  const marks = await proposals();
+  assert.ok(marks.length >= 5);
+  for (const one of [...points, ...of(all, "halo")]) {
+    for (const [x, y] of marks) assert.ok(Math.hypot(one.x - x, one.y - y) >= one.r + one.width / 2 + 3, `a mark on a grid point reaches a proposed mark at ${x}, ${y}`);
+  }
+  assert.ok(all.every((one) => order.indexOf(one.layer) < order.indexOf("l-ghost")), "a mark of the focus lies over the ghosts");
+  assert.equal(await board.count("#l-ghost [class^=focus]"), 0);
+  await inScreen();
+  await board.shot("hints-phone-ten-points");
+  await board.press("#hint");
+
+  // A checkerboard of nine cells: the shades differ, the outline shows, and
+  // the ghosts lie over both.
+  await board.press("#hint");
+  all = await drawn(board);
+  const cells = of(all, "cell");
+  assert.equal(cells.length, 9);
+  for (const one of cells) {
+    const [r, c] = g.cellRC(one.cell);
+    assert.equal(one.classes.includes("dark"), (r + c) % 2 === 0, `cell ${one.cell}`);
+    assert.ok(near(one.right - one.left, cell, 0.5) && near(one.bottom - one.top, cell, 0.5));
+  }
+  assert.ok(of(all, "region")[0].width >= 1.5);
+  assert.ok(all.every((one) => order.indexOf(one.layer) < order.indexOf("l-x")));
+  await inScreen();
+  await board.shot("hints-phone-ten-checkerboard");
+  await board.press("#hint");
+
+  // A grid line with its count: the mark behind the number can be seen.
+  await board.press("#hint");
+  all = await drawn(board);
+  const [label] = of(all, "label");
+  assert.ok(label.bottom - label.top >= 12 && label.right - label.left >= 16, "the mark behind the number is too small to see");
+  assert.ok(of(all, "line")[0].width >= 2.5);
+  await inScreen();
+  await board.shot("hints-phone-ten-grid-line");
+});

@@ -28,6 +28,7 @@ import "./check-warnings.mjs";
 import "./check-chains.mjs";
 import "./check-assists.mjs";
 import "./check-feedback.mjs";
+import "./check-hints.mjs";
 import "./check-kept.mjs";
 import "./check-rules.mjs";
 import "./check-figures.mjs";
