@@ -142,7 +142,11 @@ check("warnings: a loop through every open cell that breaks a clue is called tha
       (count) => Array.from({ length: count }, (_, i) => [...document.querySelectorAll(`#board [data-clue="${i}"]`)].some((node) => node.classList.contains("bad"))),
       clues.length,
     );
-  const said = async (board) => [await board.text("#message"), (await board.classes("#message")).includes("bad")];
+  /** What the status line says, whether that is an alarm, and the line about what is red under it. */
+  const said = async (board) => {
+    const status = await board.status();
+    return [status.said, (await board.classes("#message")).includes("bad"), status.alarm];
+  };
 
   // Numbers, a count of nought and a tinted region. The other loop of this
   // board passes through every cell as well; it breaks two of the clues.
@@ -160,29 +164,33 @@ check("warnings: a loop through every open cell that breaks a clue is called tha
   // that a line could not still mend, but for the count of nought.
   await board.drag(cycle);
   assert.deepEqual(await looks(board, sample.puzzle.clues), [false, false, false, false, true, false]);
-  assert.deepEqual(await said(board), [idle, false]);
+  assert.deepEqual(await said(board), [idle, false, "赤いところはルールに合っていません。数字に合わなくなっています。"]);
   assert.equal((await board.derived()).loop, false);
   await board.drag([cycle[cycle.length - 1], cycle[0]]);
   let run = await board.run();
   assert.deepEqual([run.complete, run.finished, run.running, (await board.derived()).loop], ["", "", true, true]);
-  assert.deepEqual(await said(board), [CLOSED.ja, true]);
+  // The line names the closed loop; the line under it adds which rule, and
+  // does not say twice that a rule is broken.
+  assert.deepEqual(await said(board), [CLOSED.ja, true, "数字に合わなくなっています。"]);
   assert.deepEqual(await looks(board, sample.puzzle.clues), broken);
   // The lines themselves break no rule, and the board is not shown as solved.
   assert.deepEqual([await redLines(board), await board.page.locator("#board.solved").count()], [[], 0]);
   await board.shot("warning-closed-loop-breaks-a-clue");
   await board.press('#lang button[data-lang="en"]');
-  assert.deepEqual(await said(board), [CLOSED.en, true]);
+  assert.deepEqual(await said(board), [CLOSED.en, true, "A number can no longer be met."]);
   // Check and Hint have their say as before; after them the line is back
   // with the next move that leaves the loop closed.
   await board.press("#check");
-  assert.match(await board.text("#message"), /^\d+ marks on the board contradict the solution/);
+  assert.match((await said(board))[0], /^\d+ marks on the board contradict the solution \(shown dashed\)\.$/);
+  assert.equal((await said(board))[2], "What is red breaks a rule. A number can no longer be met.");
   await board.tap(g.vSide(1, 0));
-  assert.deepEqual(await said(board), [CLOSED.en, true]);
+  assert.deepEqual(await said(board), [CLOSED.en, true, "A number can no longer be met."]);
   await board.tap(g.vSide(1, 0));
   // A line taken away: the loop is open, and the page says how to draw.
+  // The count of nought is as broken as before.
   await board.tap(g.sideBetween(cycle[0], cycle[1]));
   assert.equal((await board.derived()).loop, false);
-  assert.equal((await said(board))[1], false);
+  assert.deepEqual((await said(board)).slice(1), [false, "What is red breaks a rule. A number can no longer be met."]);
   assert.match(await board.text("#message"), /^Drag to draw a line/);
   await session.close();
 
@@ -199,7 +207,7 @@ check("warnings: a loop through every open cell that breaks a clue is called tha
   assert.deepEqual(await redLines(ledges), []);
   await ledges.drag([cycle[cycle.length - 1], cycle[0]]);
   assert.deepEqual(await redLines(ledges), against);
-  assert.deepEqual(await said(ledges), [CLOSED.en, true]);
+  assert.deepEqual(await said(ledges), [CLOSED.en, true, "A line runs the wrong way."]);
   assert.equal((await ledges.run()).complete, "");
   await ledges.shot("warning-closed-loop-against-a-ledge");
   // The stored loop is the one that goes down every ledge it crosses.
@@ -207,6 +215,125 @@ check("warnings: a loop through every open cell that breaks a clue is called tha
   const right = M.cycle(g.n, oneWay.puzzle.blocked, oneWay.solution);
   await ledges.drag([...right, right[0]]);
   assert.deepEqual([await redLines(ledges), (await ledges.run()).complete], [[], "solution"]);
+});
+
+check("warnings: while something is red for a broken rule, a line under the status says so, and which rule", async (session) => {
+  const SAID = {
+    ja: {
+      lead: "赤いところはルールに合っていません。",
+      crowded: "1つのマスに線が3本以上入っています。",
+      early: "すべてのマスを通る前に輪が閉じています。",
+      number: "数字に合わなくなっています。",
+      region: "色のついた領域をひと筆で通れなくなっています。",
+      direction: "線の向きが合っていません。",
+      gap: "",
+    },
+    en: {
+      lead: "What is red breaks a rule.",
+      crowded: "A cell has more than two lines.",
+      early: "A loop closes before every cell is visited.",
+      number: "A number can no longer be met.",
+      region: "A tinted region can no longer be passed in one go.",
+      direction: "A line runs the wrong way.",
+      gap: " ",
+    },
+  };
+  const line = (lang, ...kinds) => (kinds.length ? [SAID[lang].lead, ...kinds.map((kind) => SAID[lang][kind])].join(SAID[lang].gap) : "");
+  const alarm = async (board) => (await board.status()).alarm;
+
+  // The base rule, on a phone: three lines at a cell, a loop closed too
+  // early, and both at once, each said as long as it is red and no longer.
+  const board = await session.open("fixtures.html", { device: "phone", sample: "fx-plain" });
+  await board.sync();
+  const g = board.grid;
+  const [v, h] = [(r, c) => g.vSide(r, c), (r, c) => g.hSide(r, c)];
+  const help = (await board.status()).said;
+  await board.drag([g.cell(0, 1), g.cell(1, 1), g.cell(1, 2)]);
+  assert.deepEqual(await board.status(), { said: help, alarm: "" });
+  await board.drag([g.cell(2, 1), g.cell(1, 1)]);
+  assert.deepEqual(await board.status(), { said: help, alarm: line("ja", "crowded") });
+  await board.press("#undo");
+  assert.equal(await alarm(board), "");
+  const ring = [g.cell(2, 2), g.cell(2, 3), g.cell(3, 3), g.cell(3, 2), g.cell(2, 2)];
+  await board.drag(ring);
+  assert.equal(await alarm(board), line("ja", "early"));
+  await board.drag([g.cell(2, 1), g.cell(1, 1)]);
+  assert.equal(await alarm(board), line("ja", "crowded", "early"));
+  // It is a line of its own under what the page has to say, in the warning
+  // colour, inside the screen, and part of what a screen reader is told.
+  const seen = await board.page.evaluate(() => {
+    const node = document.querySelector("#message .alarm");
+    const [box, main] = [node.getBoundingClientRect(), node.previousElementSibling.getBoundingClientRect()];
+    return { colour: getComputedStyle(node).color, top: box.top, left: box.left, right: box.right, above: main.bottom, width: window.innerWidth, page: document.documentElement.scrollWidth, live: node.closest("[aria-live]").id };
+  });
+  assert.equal(seen.colour, WARNING);
+  assert.ok(seen.top >= seen.above - 0.5, "the line stands beside what the page says, not under it");
+  assert.ok(seen.left >= 0 && seen.right <= seen.width && seen.page <= seen.width, "the line leaves the screen");
+  assert.equal(seen.live, "message");
+  await board.shot("warning-line-phone");
+  await board.press('#lang button[data-lang="en"]');
+  assert.equal(await alarm(board), line("en", "crowded", "early"));
+  // Under the message of Check as well, which is about other marks.
+  await board.press("#check");
+  let status = await board.status();
+  assert.match(status.said, /^\d+ marks on the board contradict the solution \(shown dashed\)\.$/);
+  assert.equal(status.alarm, line("en", "crowded", "early"));
+  // Taken away, what was red is not said any more.
+  await board.tap(h(1, 1));
+  assert.equal(await alarm(board), line("en", "early"));
+  await board.tap(v(2, 2));
+  assert.deepEqual(await board.status(), { said: (await board.status()).said, alarm: "" });
+  assert.equal(await board.count("#message .alarm"), 0);
+  await session.close();
+
+  // Under a hint, whose text stays whole.
+  const traced = await session.open("fixtures.html", { sample: "fx-traced", lang: "en" });
+  await traced.press("#hint");
+  const hint = await traced.text("#message");
+  assert.equal(hint, "Hint [corner] A corner cell has only two sides.Press Hint again to put it on the board.");
+  await traced.drag(ring);
+  assert.deepEqual(await traced.status(), { said: hint, alarm: line("en", "early") });
+  assert.equal((await traced.numbers("#l-ghost .hint")).length, 2, "the hint went with the red loop");
+  await session.close();
+
+  // Numbers and a tinted region.
+  const counting = await session.open("fixtures.html", { sample: "fx-counting", lang: "en" });
+  // A line under the count of nought: one too many.
+  await counting.drag([g.cell(1, 0), g.cell(1, 1)]);
+  assert.equal(await alarm(counting), line("en", "number"));
+  await counting.press("#undo");
+  // Three of the four sides of the 2 crossed out: it can no longer be reached.
+  for (const side of [v(0, 1), h(0, 2), h(0, 1)]) await counting.tap(side);
+  assert.equal(await alarm(counting), line("en", "number"));
+  await counting.press("#reset");
+  assert.equal(await alarm(counting), "");
+  // The region entered and left three times.
+  for (const cells of [[g.cell(2, 2), g.cell(2, 3)], [g.cell(3, 2), g.cell(3, 3)]]) await counting.drag(cells);
+  assert.equal(await alarm(counting), "");
+  await counting.drag([g.cell(0, 3), g.cell(1, 3)]);
+  assert.equal(await alarm(counting), line("en", "region"));
+  await counting.drag([g.cell(1, 0), g.cell(1, 1)]);
+  assert.equal(await alarm(counting), line("en", "number", "region"));
+  await counting.shot("warning-line-number-and-region");
+  await session.close();
+
+  // A ledge crossed against the direction that its line shows: said while
+  // the direction marks are on show, as the line is red only then.
+  const ledges = await session.open("fixtures.html", { sample: "fx-one-way", lang: "en" });
+  await ledges.drag([g.cell(0, 0), g.cell(0, 1), g.cell(0, 2)]);
+  assert.deepEqual(await redLines(ledges), [v(0, 1)]);
+  assert.equal(await alarm(ledges), line("en", "direction"));
+  await ledges.press("#t-flow");
+  assert.deepEqual([await redLines(ledges), await alarm(ledges)], [[], ""]);
+  await ledges.press("#t-flow");
+  assert.equal(await alarm(ledges), line("en", "direction"));
+  // The solved board has nothing red and no such line.
+  await ledges.press("#reset");
+  const sample = fixture(session, "fx-one-way");
+  const cycle = M.cycle(g.n, sample.puzzle.blocked, sample.solution);
+  await ledges.drag([...cycle, cycle[0]]);
+  assert.deepEqual([(await ledges.run()).complete, await alarm(ledges)], ["solution", ""]);
+  assert.match((await ledges.status()).said, /^Solved!/);
 });
 
 check("warnings: a closed loop stays red when lines lead away from it; a line between two loops is not", async (session) => {

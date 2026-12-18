@@ -251,14 +251,15 @@ check("kept: a reload brings back all that the page works out from the marks, an
   await reload(board);
   assert.deepEqual(await board.marks(), marks);
   assert.deepEqual(await look(), before);
-  assert.equal(await board.text("#message"), IDLE);
+  // The page says how to draw, and under that what it says of the red ring and the red numbers.
+  assert.deepEqual(await board.status(), { said: IDLE, alarm: "赤いところはルールに合っていません。すべてのマスを通る前に輪が閉じています。数字に合わなくなっています。" });
   assert.equal(await board.page.locator("#t-chains").isChecked(), true);
   await colours();
   await board.shot("kept-looks-after-reload");
 
   // A hint finds the wrong marks again before it shows a step, and is not counted.
   await board.press("#hint");
-  assert.equal(await board.text("#message"), "盤面にまちがった線や×が 3 か所あります（点線で表示）。先にそれを直しましょう。");
+  assert.equal((await board.status()).said, "盤面にまちがった線や×が 3 か所あります（点線で表示）。先にそれを直しましょう。");
   assert.deepEqual((await look()).found, found);
   assert.equal(await hinted(board).then((list) => list.length), 0);
   assert.equal((await board.run()).hints, 0);

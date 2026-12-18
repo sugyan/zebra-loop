@@ -375,6 +375,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 #message .sub { display: block; color: var(--faint); font-size: 12px; }
 #message .key { color: var(--soft); white-space: pre-wrap; }
 #message .key span { white-space: nowrap; }
+#message .alarm { color: var(--bad); }
 #message.solved strong {
   display: inline-block;
   padding: 1px 10px;
@@ -683,6 +684,13 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       solved: "クリア！",
       solvedOther: "用意された解答とは別の輪ですが、すべてのルールを満たしています。",
       loopBroken: "輪はできていますが、ルールに合わないところがあります（赤で表示）。",
+      ruleBroken: "赤いところはルールに合っていません。",
+      ruleCrowded: "1つのマスに線が3本以上入っています。",
+      ruleEarly: "すべてのマスを通る前に輪が閉じています。",
+      ruleNumber: "数字に合わなくなっています。",
+      ruleRegion: "色のついた領域をひと筆で通れなくなっています。",
+      ruleDirection: "線の向きが合っていません。",
+      sentenceGap: "",
       solvedAfterReveal: "完成（解答を表示したあと）",
       hintsUsed: (k) => `ヒント ${k} 回`,
       resetDone: "盤面をリセットしました。「戻す」で取り消せます。",
@@ -792,6 +800,13 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       solved: "Solved!",
       solvedOther: "This loop differs from the stored solution, but it satisfies every clue.",
       loopBroken: "The loop is closed, but it breaks a rule (shown in red).",
+      ruleBroken: "What is red breaks a rule.",
+      ruleCrowded: "A cell has more than two lines.",
+      ruleEarly: "A loop closes before every cell is visited.",
+      ruleNumber: "A number can no longer be met.",
+      ruleRegion: "A tinted region can no longer be passed in one go.",
+      ruleDirection: "A line runs the wrong way.",
+      sentenceGap: " ",
       solvedAfterReveal: "Complete (after the solution was shown)",
       hintsUsed: (k) => (k === 1 ? "1 hint" : `${k} hints`),
       resetDone: "Board reset. Undo brings it back.",
@@ -1659,6 +1674,8 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
    *  - broken: drawn segments that break the base rule as they stand: those
    *           at a cell where three or more meet, and those on a closed loop
    *           that is not the one loop through every open cell;
+   *  - crowded, early: which of the two it is that `broken` holds: a cell
+   *           with three or more segments, a loop that is closed too early;
    *  - loop:  whether the drawn segments are that one loop. Nothing more can
    *           come then: a side without a segment counts as closed for the
    *           labels and the clues, so every clue holds or is violated and
@@ -1676,6 +1693,8 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       read: new Uint8Array(g.nSides),
       clash: new Uint8Array(g.nSides),
       broken: new Uint8Array(g.nSides),
+      crowded: false,
+      early: false,
       loop: false,
       state: new Array(p.clues.length).fill(""),
       tally: new Array(p.clues.length).fill(0),
@@ -1688,7 +1707,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
         degree[g.sideB[s]]++;
       }
     }
-    out.loop = markBroken(p, m, degree, out.broken);
+    markBroken(p, m, degree, out);
     readFlow(p, m, degree, out.read, out.clash);
     if (aids.cells) {
       for (let s = 0; s < g.nSides; s++) {
@@ -1818,12 +1837,15 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   }
 
   /**
-   * Sets in `broken` the segments of `m` that break the base rule as they
-   * stand. `degree` is the number of segments at every cell. Says whether
-   * the segments are the one loop through every open cell.
+   * Sets in `out.broken` the segments of `m` that break the base rule as
+   * they stand, and says in `out.crowded` and `out.early` which way they
+   * break it, and in `out.loop` whether the segments are the one loop
+   * through every open cell. `degree` is the number of segments at every
+   * cell.
    */
-  function markBroken(p, m, degree, broken) {
+  function markBroken(p, m, degree, out) {
     const g = p.g;
+    const broken = out.broken;
     let lines = 0;
     let crowded = false;
     for (let s = 0; s < g.nSides; s++) {
@@ -1864,9 +1886,11 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     }
     // One piece without a crowded cell and with a segment for every open
     // cell is the loop through all of them: the one closed loop in order.
-    if (parts === 1 && !crowded && lines === p.nOpen) return true;
+    out.crowded = crowded;
+    out.loop = parts === 1 && !crowded && lines === p.nOpen;
+    if (out.loop) return;
     for (const s of onLoop) broken[s] = 1;
-    return false;
+    out.early = onLoop.length > 0;
   }
 
   /**
@@ -3010,6 +3034,35 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
    */
   const warned = (d, s, flow) => d.broken[s] === 1 || (d.loop && d.wrong[s] === 1) || (flow !== null && flow.wrong[s] === 1);
 
+  /**
+   * The direction marks of the board on the page, or null while they are
+   * off: what is read off the board, and with the labels of the points on
+   * show all that those tell as well.
+   */
+  const flowShown = () => (prefs.flow && P.hasFlow ? flowOnShow(D, prefs.points) : null);
+
+  /**
+   * What is in the warning colour on the board of the page because it
+   * breaks a rule, as the kinds the page has a sentence for, in the order it
+   * says them: "Crowded" (a cell with three or more lines), "Early" (a loop
+   * closed before every cell is visited), "Number" (a number with too many
+   * lines, or one that can no longer be reached), "Region" (a tinted region
+   * that can no longer be passed in one go), "Direction" (a line against a
+   * direction that shows), and "" for anything else, which has none.
+   */
+  function ruleBreaks() {
+    const kinds = [];
+    if (D.crowded) kinds.push("Crowded");
+    if (D.early) kinds.push("Early");
+    const bad = (...clueKinds) => P.clues.some((clue, i) => clueKinds.includes(clue.kind) && clueLook(clue, D.state[i], D.tally[i]) === "bad");
+    if (bad("post", "line-count", "count")) kinds.push("Number");
+    if (bad("lake")) kinds.push("Region");
+    const flow = flowShown();
+    if (S.marks.some((mark, s) => mark === SEG && !D.broken[s] && warned(D, s, flow))) kinds.push("Direction");
+    if (bad("arrow")) kinds.push("");
+    return kinds;
+  }
+
   /** How a clue is drawn for the state the bookkeeping gives it: "bad", "ok", "live" or "". */
   function clueLook(clue, state, tally) {
     if (clue.kind === "arrow" || clue.kind === "lake") return state === "bad" ? "bad" : "";
@@ -3037,9 +3090,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 
   /** Marks, loop, assists and clue states of the board on the page. */
   function renderBoard() {
-    // The direction marks show what is read off the board, and with the
-    // labels of the points on show all that those tell as well.
-    const flow = prefs.flow && P.hasFlow ? flowOnShow(D, prefs.points) : null;
+    const flow = flowShown();
     // A finished board shows the loop alone, in the colour of the loop.
     const bare = S.complete !== "";
     const chains = prefs.chains && !bare ? S.chains : null;
@@ -3425,6 +3476,16 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     } else {
       // How to draw, in the words of the pointer at hand.
       add("span", t(COARSE.matches ? "idleTouch" : "idle"));
+    }
+    // What is red for a broken rule is said in words as well, in a line of
+    // its own under whatever else there is to say: that it breaks a rule,
+    // and which one where the page has a sentence for it. Under the line
+    // about the closed loop, which says the first already, only the second.
+    const breaks = S.complete || S.asking ? [] : ruleBreaks();
+    if (breaks.length) {
+      const said = !S.hint && !S.note && D.loop;
+      const parts = [said ? "" : t("ruleBroken"), ...breaks.map((kind) => (kind ? t(`rule${kind}`) : ""))].filter(Boolean);
+      if (parts.length) add("span", parts.join(t("sentenceGap")), "sub alarm");
     }
     // The page does not move under a finger that is drawing; the stroke's end catches up.
     if (stroke) return;

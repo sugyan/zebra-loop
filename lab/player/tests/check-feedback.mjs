@@ -123,8 +123,10 @@ check("feedback: what Check found is dashed and what breaks a rule is red, so th
   ]) {
     await board.press(`#lang button[data-lang="${lang}"]`);
     await board.press("#check");
-    assert.equal(await board.text("#message"), said);
+    assert.equal((await board.status()).said, said);
   }
+  // Under it, the page says of the red ring what it says of anything red.
+  assert.equal((await board.status()).alarm, "What is red breaks a rule. A loop closes before every cell is visited.");
   // The message stands out, and not in the colour of a broken rule.
   const message = await board.page.$eval("#message strong", (node) => ({ colour: getComputedStyle(node).color, weight: Number(getComputedStyle(node).fontWeight) }));
   assert.ok(message.colour !== WARNING && message.weight >= 600, `the message is ${message.colour}, weight ${message.weight}`);
@@ -151,7 +153,7 @@ check("feedback: what Check found is dashed and what breaks a rule is red, so th
 
   // Hint points at the same marks with the same marker, and says so.
   await board.press("#hint");
-  assert.equal(await board.text("#message"), WRONG.en(3));
+  assert.equal((await board.status()).said, WRONG.en(3));
   assert.deepEqual([(await paint(stray)).dashed, (await paint(wrongX)).ring.dashed], [true, true]);
   // A mark that is put right loses its marker; what breaks a rule stays red.
   await board.tap(stray);
@@ -538,7 +540,8 @@ check("feedback: with a line too many on the board, hints wait until it is taken
   await board.drag([...cycle, cycle[0]]);
   assert.equal((await board.run()).complete, "");
   await board.press("#hint");
-  assert.equal(await board.text("#message"), WRONG.en(1));
+  // (The loop with a line too many breaks the base rule as well, and the page says that under its message.)
+  assert.equal((await board.status()).said, WRONG.en(1));
   assert.deepEqual(await board.numbers("#l-loop line.seg.bad"), [stray]);
   assert.deepEqual(await hinted(board), []);
   await board.tap(stray);
@@ -709,13 +712,14 @@ check("language: Japanese in a Japanese browser, English on request, remembered"
   assert.equal(await board.text("#message"), "No segment or × on the board contradicts the solution.");
   await board.drag(g.sideCells(playable(sample).off[0]));
   await board.press("#check");
-  assert.equal(await board.text("#message"), "1 mark on the board contradicts the solution (shown dashed).");
+  // (The line that the loop does not have is a third at a cell, which the page says under its message.)
+  assert.deepEqual(await board.status(), { said: "1 mark on the board contradicts the solution (shown dashed).", alarm: "What is red breaks a rule. A cell has more than two lines." });
   await board.shot("language-en");
 
   await page.reload();
   assert.equal(await page.getAttribute("html", "lang"), "en");
   assert.deepEqual(await rules(), variant.rules.en);
-  assert.equal(await board.text("#message"), "Drag to draw a line; tap (click) a side for ×. Drag or tap again to erase.");
+  assert.equal((await board.status()).said, "Drag to draw a line; tap (click) a side for ×. Drag or tap again to erase.");
   await board.press('#lang button[data-lang="ja"]');
   assert.deepEqual(await rules(), variant.rules.ja);
 });

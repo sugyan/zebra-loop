@@ -239,6 +239,26 @@ closed loop that is not the one loop through every open cell (a loop closed
 too early, or one of several). An arrow that is part of such a cell or loop is
 red with it. This reads the marks only, never the solution.
 
+On the board red is the colour of a broken rule and of nothing else, and
+whatever is red is said in words as well. While something on the board is red,
+a line in the same colour stands under what the status line has to say (the
+help line, a message or a hint), never in its place: 「赤いところはルールに合っていません。」 / "What is red breaks a
+rule.", and after it which rule, one sentence for each kind that is on the
+board:
+
+| Red on the board | 日本語 | English |
+|---|---|---|
+| the lines of a cell where three or more meet | 1つのマスに線が3本以上入っています。 | A cell has more than two lines. |
+| a loop closed too early, or one of several | すべてのマスを通る前に輪が閉じています。 | A loop closes before every cell is visited. |
+| a number with too many lines, or one that can no longer be reached | 数字に合わなくなっています。 | A number can no longer be met. |
+| a tinted region | 色のついた領域をひと筆で通れなくなっています。 | A tinted region can no longer be passed in one go. |
+| a line that goes against a direction that shows | 線の向きが合っていません。 | A line runs the wrong way. |
+
+Under the message about a closed loop that breaks a clue, which says the first
+sentence already, only the rule follows. The line reads what is red on the
+screen, so a line against a ledge is named only while the direction marks, or
+the closed loop, make it red.
+
 Under the status line are the assists, a switch each, labelled with what it
 does. Each is switched on and off by itself; they only do bookkeeping on what is
 on the board and never look at the solution. While an assist is on, a line of

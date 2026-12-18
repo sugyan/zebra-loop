@@ -243,6 +243,20 @@ export class Board {
     return ((await this.page.locator(selector).textContent()) || "").trim();
   }
 
+  /**
+   * What the status line says, in two parts: what it has to say (`said`),
+   * and the line under it about what is red for a broken rule (`alarm`, ""
+   * when nothing is).
+   */
+  async status() {
+    return this.page.evaluate(() => {
+      const parts = [...document.getElementById("message").childNodes];
+      const alarm = (node) => node.nodeType === 1 && node.classList.contains("alarm");
+      const text = (nodes) => nodes.map((node) => node.textContent).join("").trim();
+      return { said: text(parts.filter((node) => !alarm(node))), alarm: text(parts.filter(alarm)) };
+    });
+  }
+
   /** The numeric value of an attribute for every element that matches, sorted. */
   async numbers(selector, attribute = "data-side") {
     const values = await this.page.$$eval(
