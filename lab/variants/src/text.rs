@@ -127,7 +127,7 @@ pub fn rule_text(variant: VariantId) -> RuleText {
             "交点の数字",
             &[
                 Rule {
-                    en: "Four cell borders meet at every grid point. A number on a grid point tells how many of those four the loop crosses.",
+                    en: "A number stands on a grid point where four cell borders meet. It tells how many of those four the loop crosses.",
                     ja: "交点の数字は、その交点に集まる4本の辺（マスとマスの境目）のうち、輪が横切る本数です。",
                     when: None,
                 },
@@ -150,7 +150,7 @@ pub fn rule_text(variant: VariantId) -> RuleText {
                 },
                 Tip {
                     en: "For harder puzzles: think of every grid point as lying inside or outside the loop. The frame is outside, and the two ends of a border lie on different sides exactly when the loop crosses it. So a number counts the neighbouring grid points that lie on the other side.",
-                    ja: "むずかしい問題のコツ：交点を「輪の内側」と「輪の外側」に分けて考えます。外枠は外側で、輪が横切る辺の両端は内側と外側に分かれます。つまり数字は、上下左右のとなりの交点のうち、自分と反対側にあるものの数です。",
+                    ja: "むずかしい問題のコツ：交点を「輪の内側」と「輪の外側」に分けて考えます。外枠は外側です。輪が横切る辺の両端は内側と外側に分かれ、横切らない辺の両端は同じ側になります。つまり数字は、上下左右のとなりの交点のうち、自分と反対側にあるものの数です。",
                     when: None,
                 },
             ],
@@ -178,8 +178,8 @@ pub fn rule_text(variant: VariantId) -> RuleText {
             ],
             &[
                 Tip {
-                    en: "Every cell has one way in and one way out, so a ledge works like a one-way door: a cell that already has its way out cannot use a ledge that only leads out of it, and a cell that already has its way in cannot use one that only leads into it.",
-                    ja: "どのマスにも、入口が1つと出口が1つあります。段差は一方通行のドアのようなものです。出口がもう決まっているマスでは、出る向きにしか越えられない段差は使えません。入口が決まっているマスでは、入る向きにしか越えられない段差は使えません。",
+                    en: "Every cell the loop passes through has one way in and one way out, so a ledge works like a one-way door: a cell that already has its way out cannot use a ledge that only leads out of it, and a cell that already has its way in cannot use one that only leads into it.",
+                    ja: "輪が通るどのマスにも、入口が1つと出口が1つあります。段差は一方通行のドアのようなものです。出口がもう決まっているマスでは、出る向きにしか越えられない段差は使えません。入口が決まっているマスでは、入る向きにしか越えられない段差は使えません。",
                     when: None,
                 },
                 Tip {
