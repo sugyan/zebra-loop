@@ -572,7 +572,7 @@ check("play: the timer starts with the first move and stops when the puzzle is s
   await sleep(1200);
   assert.equal((await board.run()).elapsed, run.elapsed, "the timer went on after the puzzle was solved");
   assert.equal(await board.text("#timer"), shown);
-  assert.equal(await board.text("#message"), "クリア！", "the solved message says more than that the puzzle is solved");
+  assert.equal(await board.text("#message"), "クリア！★ ヒントなし", "the solved message says more than that the puzzle is solved and what that earned");
   // The clock stands beside the message, in the same row.
   const [message, timer] = [await board.page.locator("#message").boundingBox(), await board.page.locator("#timer").boundingBox()];
   assert.ok(timer.x >= message.x + message.width - 1 && timer.y < message.y + message.height && timer.y + timer.height > message.y, "the clock is not beside the message");

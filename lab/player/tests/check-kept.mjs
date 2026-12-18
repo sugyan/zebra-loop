@@ -25,6 +25,9 @@ const KEY = (id) => `loop-player:board:${id}`;
 const stored = (board, id) => board.page.evaluate((key) => localStorage.getItem(key), KEY(id));
 const store = (board, id, text) => board.page.evaluate(([key, value]) => localStorage.setItem(key, value), [KEY(id), text]);
 
+/** A name in the selector that has a mark behind it: a star for a solve without hints, a tick for one with. */
+const MARKED = / [★✓]$/;
+
 /** The names of the puzzles in the selector, by id. */
 const names = (board) => board.page.$$eval("#puzzle option", (nodes) => Object.fromEntries(nodes.map((node) => [node.value, node.textContent])));
 
@@ -421,7 +424,8 @@ check("kept: a puzzle that the player has solved has a mark behind its name in t
   const plain = fixture(session, "fx-plain");
   await board.sync();
   const g = board.grid;
-  const marked = async () => Object.entries(await names(board)).flatMap(([id, name]) => (name.endsWith(" ✓") ? [id] : []));
+  // A puzzle solved without a hint has a star, as all of these but the last.
+  const marked = async () => Object.entries(await names(board)).flatMap(([id, name]) => (MARKED.test(name) ? [id] : []));
   const label = (id, lang) => fixture(session, id).label[lang];
 
   assert.deepEqual(await marked(), []);
@@ -431,14 +435,14 @@ check("kept: a puzzle that the player has solved has a mark behind its name in t
   assert.deepEqual(await marked(), []);
   await board.drag([cycle[cycle.length - 1], cycle[0]]);
   assert.deepEqual(await marked(), ["fx-plain"]);
-  assert.equal((await names(board))["fx-plain"], `${label("fx-plain", "ja")} ✓`);
-  assert.equal(await board.text("#puzzle option:checked"), `${label("fx-plain", "ja")} ✓`);
+  assert.equal((await names(board))["fx-plain"], `${label("fx-plain", "ja")} ★`);
+  assert.equal(await board.text("#puzzle option:checked"), `${label("fx-plain", "ja")} ★`);
   assert.equal((await names(board))["fx-traced"], label("fx-traced", "ja"));
   await board.shot("kept-solved-mark");
 
   // In the other language, and while another puzzle of the variant is on screen.
   await board.press('#lang button[data-lang="en"]');
-  assert.equal((await names(board))["fx-plain"], `${label("fx-plain", "en")} ✓`);
+  assert.equal((await names(board))["fx-plain"], `${label("fx-plain", "en")} ★`);
   await board.choose("fx-traced");
   assert.deepEqual(await marked(), ["fx-plain"]);
 
@@ -466,7 +470,7 @@ check("kept: a puzzle that the player has solved has a mark behind its name in t
   assert.deepEqual([run.finished, run.complete, run.elapsed, run.hints, run.best], ["", "", 0, 0, 2]);
   assert.equal((await board.sides(SEG)).length, 0);
   assert.deepEqual(await marked(), ["fx-plain"]);
-  assert.equal(await board.text("#puzzle option:checked"), `${label("fx-plain", "en")} ✓`);
+  assert.equal(await board.text("#puzzle option:checked"), `${label("fx-plain", "en")} ★`);
   // Storage keeps the mark with the empty board, for the next visit.
   let entry = JSON.parse(await stored(board, "fx-plain"));
   assert.deepEqual([/^0+$/.test(entry.marks), entry.ms, entry.hints, entry.finished, entry.best], [true, 0, 0, "", 2]);
@@ -493,6 +497,69 @@ check("kept: a puzzle that the player has solved has a mark behind its name in t
   await store(board, "fx-bilingual", JSON.stringify({ print: entry.print, marks: entry.marks, ms: 5000, hints: 4, finished: "revealed" }));
   await reload(board);
   assert.deepEqual(await marked(), ["fx-plain", "fx-focus"]);
+  assert.equal((await names(board))["fx-focus"], `${label("fx-focus", "ja")} ✓`);
+});
+
+check("kept: a solve with hints has another mark than one without, the better of the two stays, and the list says what they mean", async (session) => {
+  const TITLE = { ja: "★ ヒントなしでクリア　✓ ヒントを使ってクリア", en: "★ solved without hints  ✓ solved with hints" };
+  const board = await session.open("fixtures.html", { device: "phone", sample: "fx-traced" });
+  const plain = fixture(session, "fx-plain");
+  await board.sync();
+  const label = (id) => fixture(session, id).label.ja;
+  const name = async (id) => (await names(board))[id];
+  const byHints = async () => {
+    for (let presses = 0; (await board.run()).complete === ""; presses++) {
+      assert.ok(presses < 80, "the hints do not come to an end");
+      await board.press("#hint");
+    }
+    return (await board.run()).hints;
+  };
+
+  // Nothing solved: no mark, and the list says what the marks will mean.
+  assert.deepEqual([await name("fx-traced"), await name("fx-plain")], [label("fx-traced"), label("fx-plain")]);
+  assert.equal(await board.page.getAttribute("#puzzle", "title"), TITLE.ja);
+
+  // Solved with hints: a tick, and the line that says so shows the same mark.
+  let hints = await byHints();
+  assert.ok(hints > 0);
+  assert.equal(await name("fx-traced"), `${label("fx-traced")} ✓`);
+  assert.equal(await board.text("#message"), `クリア！✓ ヒント ${hints} 回`);
+  assert.equal((await board.run()).best, 1);
+  // Solved without one: a star.
+  await board.choose("fx-plain");
+  await solve(board, plain);
+  assert.equal(await name("fx-plain"), `${label("fx-plain")} ★`);
+  assert.equal(await board.text("#message"), "クリア！★ ヒントなし");
+  assert.equal((await board.run()).best, 2);
+  await board.shot("kept-marks-of-two-kinds");
+  await board.press('#lang button[data-lang="en"]');
+  assert.equal(await board.text("#message"), "Solved!★ no hints");
+  assert.equal(await board.page.getAttribute("#puzzle", "title"), TITLE.en);
+  await board.press('#lang button[data-lang="ja"]');
+
+  // The star stays when the puzzle is solved again with hints: the line
+  // speaks of this run, the list of the better one.
+  await board.press("#reset");
+  hints = await byHints();
+  assert.equal(await board.text("#message"), `クリア！✓ ヒント ${hints} 回`);
+  assert.deepEqual([(await board.run()).best, await name("fx-plain")], [2, `${label("fx-plain")} ★`]);
+  // The tick becomes a star when the puzzle is solved again without one.
+  await board.choose("fx-traced");
+  await board.press("#reset");
+  assert.equal(await name("fx-traced"), `${label("fx-traced")} ✓`);
+  await solve(board, plain);
+  assert.equal(await board.text("#message"), "クリア！★ ヒントなし");
+  assert.deepEqual([(await board.run()).best, await name("fx-traced")], [2, `${label("fx-traced")} ★`]);
+  // A solution that is shown earns nothing and takes nothing away.
+  await board.press("#reset");
+  await board.press("#solution");
+  await board.press("#confirm-yes");
+  assert.deepEqual([(await board.run()).finished, (await board.run()).best, await name("fx-traced")], ["revealed", 2, `${label("fx-traced")} ★`]);
+
+  // On the next visit the marks are as they were.
+  await reload(board);
+  assert.deepEqual([await name("fx-traced"), await name("fx-plain"), await name("fx-focus")], [`${label("fx-traced")} ★`, `${label("fx-plain")} ★`, label("fx-focus")]);
+  assert.deepEqual([JSON.parse(await stored(board, "fx-traced")).best, JSON.parse(await stored(board, "fx-plain")).best], [2, 2]);
 });
 
 check("kept: Reset clears what is kept of a puzzle that has earned nothing, and Undo brings it back", async (session) => {
@@ -592,7 +659,7 @@ check("kept: a rebuilt page gives a board back to the same puzzle only", async (
   assert.equal(await current(board), "same");
   assert.deepEqual(await board.marks(), solved);
   assert.equal((await board.run()).finished, "solved");
-  assert.equal(await board.text("#puzzle option:checked"), "The same again ✓");
+  assert.equal(await board.text("#puzzle option:checked"), "The same again ★");
   // Another puzzle under an old id starts empty, with no time on its clock and no mark by its name.
   for (const id of ["other-clues", "other-size", "new"]) {
     await board.choose(id);
@@ -669,7 +736,7 @@ check("kept: a damaged entry counts for nothing; marks never land on a wall or t
     assert.ok(await empty(), `restored from ${text}`);
     const run = await board.run();
     assert.deepEqual([run.elapsed, run.hints, run.finished], [0, 0, ""], text);
-    assert.equal((await names(board))["fx-plain"].endsWith("✓"), false, text);
+    assert.equal(MARKED.test((await names(board))["fx-plain"]), false, text);
     // The next move writes a good entry over it.
     await board.drag(g.sideCells(g.vSide(0, 0)));
     assert.equal(JSON.parse(await stored(board, "fx-plain")).marks, good.marks, text);
@@ -728,7 +795,7 @@ check("kept: a damaged entry counts for nothing; marks never land on a wall or t
   await board.sync();
   run = await board.run();
   assert.deepEqual([run.complete, run.finished, run.running], ["solution", "solved", false]);
-  assert.ok((await names(board))["fx-plain"].endsWith(" ✓"));
+  assert.ok((await names(board))["fx-plain"].endsWith(" ★"));
   await reload(board);
   assert.equal((await board.run()).finished, "solved");
 });
@@ -751,7 +818,7 @@ check("kept: without localStorage a board is kept for the visit", async (session
     // Kept while the page lives, mark in the selector included.
     await board.choose("fx-plain");
     assert.equal((await board.run()).finished, "solved");
-    assert.ok((await names(board))["fx-plain"].endsWith(" ✓"));
+    assert.ok((await names(board))["fx-plain"].endsWith(" ★"));
     await board.choose("fx-traced");
     assert.deepEqual(await board.marks(), marks);
     assert.equal(await disabled(board, "undo"), false);
@@ -759,7 +826,7 @@ check("kept: without localStorage a board is kept for the visit", async (session
     // And gone with it, without a word.
     await reload(board);
     assert.equal((await board.sides(SEG)).length + (await board.sides(CROSS)).length, 0);
-    assert.equal(Object.values(await names(board)).some((name) => name.endsWith("✓")), false);
+    assert.equal(Object.values(await names(board)).some((name) => MARKED.test(name)), false);
     await session.close();
   }
 });
@@ -789,7 +856,7 @@ check("kept: a storage that takes nothing more still gives back what it holds", 
   await reload(board);
   assert.equal(await current(board), "fx-traced");
   assert.deepEqual(await board.marks(), marks);
-  assert.ok((await names(board))["fx-plain"].endsWith(" ✓"));
+  assert.ok((await names(board))["fx-plain"].endsWith(" ★"));
   assert.equal(await board.page.locator("#t-chains").isChecked(), true);
   const entry = await stored(board, "fx-traced");
   assert.equal(JSON.parse(entry).marks, marks.join(""));

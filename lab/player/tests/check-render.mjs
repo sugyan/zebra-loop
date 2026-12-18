@@ -785,7 +785,7 @@ check("layout: the header wraps on a phone and cuts no name", async (session) =>
         // Solved, the puzzle has a mark behind its name, and still all of it shows.
         const cycle = M.cycle(sample.puzzle.n, sample.puzzle.blocked, sample.solution);
         await board.drag([...cycle, cycle[0]]);
-        await header(`${sample.label[lang]} ✓`, `${sample.id}, solved, in ${lang} at ${width} px`);
+        await header(`${sample.label[lang]} ★`, `${sample.id}, solved, in ${lang} at ${width} px`);
       }
       if (lang === "ja") await board.shot(`header-${device}`);
       await session.close();

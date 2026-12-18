@@ -196,7 +196,8 @@ is the pointer (`pointer: coarse`) it reads 「なぞって線を引きます。
 "Drag a finger to draw a line; tap a side for ×. Drag or tap again to erase.",
 and elsewhere it speaks of dragging, and of a tap or a click. The clock starts
 with the first mark and stops when the loop is complete; the line then says
-that the puzzle is solved, and the time shows once, on the clock. A loop that
+that the puzzle is solved and with how many hints, and the time shows once, on
+the clock. A loop that
 differs from the stored solution but satisfies every clue counts as solved too,
 and the page says so. A loop that passes through every open cell and breaks a
 clue is not solved, and the page says that as well:
@@ -400,12 +401,17 @@ that fails is passed over without a word: what was done after the last write
 that worked holds for the visit and is gone with the page, so a board can come
 back as it was when it was last written.
 
-A puzzle that the player has solved has a ✓ behind its name in the puzzle
-selector, on this visit and on later ones. Showing the solution does not earn
-it. Once earned it stays: it belongs to the puzzle and not to a run, so Reset,
-which starts a new run, leaves it. An entry in storage holds it as `best`
-beside the run; an entry of an earlier page, which has no `best`, has earned
-what its run says.
+A puzzle that the player has solved has a mark behind its name in the puzzle
+selector, on this visit and on later ones: ★ for a solve without a hint, ✓ for
+one with hints. The selector says what they mean in its title, 「★ ヒントなしでクリア　✓ ヒントを使ってクリア」 /
+"★ solved without hints  ✓ solved with hints", and so does the line that says
+that a puzzle is solved, which shows the mark of the run beside it:
+「クリア！ ★ ヒントなし」 or 「クリア！ ✓ ヒント 3 回」. Showing the solution earns no
+mark. A mark belongs to the puzzle and not to a run: Reset, which starts a new
+run, leaves it, and of several runs the better result stays, so a star is not
+lost to a later solve with hints and a tick becomes a star. An entry in
+storage holds it as `best` beside the run; an entry of an earlier page, which
+has no `best`, has earned what its run says.
 
 ## Checks
 

@@ -613,6 +613,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       title: "ループパズル 試遊ページ",
       variant: "ルールの種類",
       puzzle: "問題",
+      puzzleMarks: "★ ヒントなしでクリア　✓ ヒントを使ってクリア",
       language: "表示言語",
       rules: "ルール",
       rulesFold: "ルールの表示・非表示",
@@ -700,7 +701,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       ruleDirection: "線の向きが合っていません。",
       sentenceGap: "",
       solvedAfterReveal: "完成（解答を表示したあと）",
-      hintsUsed: (k) => `ヒント ${k} 回`,
+      hintsUsed: (k) => (k === 0 ? "★ ヒントなし" : `✓ ヒント ${k} 回`),
       resetDone: "盤面をリセットしました。「戻す」を押すと、線と×が元に戻ります。",
       timer: "経過時間",
       lineCountNote: " ＝ 4回のうち、いま2回",
@@ -717,6 +718,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       title: "Loop puzzle sample player",
       variant: "Variant",
       puzzle: "Puzzle",
+      puzzleMarks: "★ solved without hints  ✓ solved with hints",
       language: "Language",
       rules: "Rules",
       rulesFold: "Show or hide the rules",
@@ -816,7 +818,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       ruleDirection: "A line runs the wrong way.",
       sentenceGap: " ",
       solvedAfterReveal: "Complete (after the solution was shown)",
-      hintsUsed: (k) => (k === 1 ? "1 hint" : `${k} hints`),
+      hintsUsed: (k) => (k === 0 ? "★ no hints" : k === 1 ? "✓ 1 hint" : `✓ ${k} hints`),
       resetDone: "Board reset. Undo brings the lines and × marks back.",
       timer: "Elapsed time",
       lineCountNote: " = two of four crossings drawn",
@@ -3464,12 +3466,13 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
         add("strong", last && last.reveal ? t("revealed") : t("solvedAfterReveal"));
       } else {
         // The time is on the clock beside this line and is not said twice.
+        // What the run has earned is said with the mark that the list of
+        // puzzles shows for it.
         box.className = "solved";
         add("strong", t("solved"));
-        const extra = [];
-        if (S.run.hints > 0) extra.push(t("hintsUsed", S.run.hints));
+        const extra = [t("hintsUsed", S.run.hints)];
         if (S.complete === "other") extra.push(t("solvedOther"));
-        if (extra.length) add("span", extra.join(" · "), "sub");
+        add("span", extra.join(" · "), "sub");
       }
     } else if (S.hint) {
       // A step's technique and note are plain text or { en, ja }.
@@ -3602,8 +3605,12 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     renderTimer();
   }
 
+  // The mark behind the name of a puzzle in the selector, for what the
+  // player has earned on it: the better result of all runs.
+  const BEST_MARK = { [BEST.none]: "", [BEST.hinted]: " ✓", [BEST.clean]: " ★" };
+
   /** The name of a puzzle in the selector: its label, and a mark behind it once the player has solved it. */
-  const puzzleName = (sample) => sample.label[prefs.lang] + (bestOf(sample) !== BEST.none ? " ✓" : "");
+  const puzzleName = (sample) => sample.label[prefs.lang] + BEST_MARK[bestOf(sample)];
 
   /** Texts that depend on the language or on the puzzle. */
   function renderTexts() {
@@ -3614,6 +3621,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     el.lang.setAttribute("aria-label", t("language"));
     el.variant.setAttribute("aria-label", t("variant"));
     el.puzzle.setAttribute("aria-label", t("puzzle"));
+    el.puzzle.title = t("puzzleMarks");
     el.svg.setAttribute("aria-label", t("board"));
     el.timer.setAttribute("aria-label", t("timer"));
     el.timer.title = t("timer");
