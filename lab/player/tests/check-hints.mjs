@@ -60,12 +60,16 @@ function whyPage(env) {
       { kind: "wall", side: v(0, 1) },
       { kind: "one-way", side: v(2, 1), forward: true },
       { kind: "arrow", cell: cell(3, 3), dir: "W" },
+      { kind: "one-way", side: v(1, 1), forward: false },
+      { kind: "one-way", side: v(1, 0), forward: true },
     ],
     [
       step("count", "post", [[h(0, 1), "line"], [h(0, 2), "line"]], { cells: [], points: [pt(1, 2)], sides: [], clues: [0] }),
       step("count", "line-count", [[v(2, 1), "line"], [v(3, 1), "line"]], { cells: [], points: [], sides: [v(1, 1), v(2, 1), v(3, 1)], clues: [1] }),
       step("count", "lake-outline", [[v(1, 2), "cross"], [v(2, 2), "cross"]], { cells: lake.cells, points: [], sides: [], clues: [4] }),
       step("what-if-1", "", [[h(2, 1), "cross"]], { cells: [], points: [], sides: [], clues: [5, 6, 7, 3, 3, 99, -1, "x"] }),
+      // An x on a ledge that the step rests on, and one on a ledge that it does not name.
+      step("flow", "one-way", [[v(1, 1), "cross"], [v(1, 0), "cross"]], { cells: [], points: [], sides: [v(1, 1)], clues: [8] }),
     ],
   );
 
@@ -319,6 +323,48 @@ for (const device of ["phone", "desktop"]) {
     assert.deepEqual(await board.sides(CROSS), sorted([v(1, 2), v(2, 2), h(2, 1)]));
   });
 }
+
+check("hints: the ghost of an x on a ledge that the step rests on is a ring, and the teeth show through it", async (session) => {
+  whyPage(session.env);
+  const board = await session.open("why.html", { device: "phone", sample: "why-clues" });
+  await board.sync();
+  const g = board.grid;
+  const v = (r, c) => g.vSide(r, c);
+  // Four steps onto the board, then the step whose note is about a ledge.
+  for (let k = 0; k < 8; k++) await board.press("#hint");
+  await board.press("#hint");
+  assert.deepEqual(await hinted(board), sorted([v(1, 0), v(1, 1)]));
+  const ghosts = await board.page.$$eval("#l-ghost .hint-cross", (nodes) =>
+    nodes.map((node) => {
+      const disc = getComputedStyle(node.querySelector("circle"));
+      return {
+        side: Number(node.getAttribute("data-side")),
+        open: node.classList.contains("open"),
+        fill: Number(disc.fillOpacity),
+        edge: disc.stroke,
+        width: parseFloat(disc.strokeWidth),
+        pulse: disc.animationName,
+        cross: getComputedStyle(node.querySelector("path")).stroke,
+        r: Number(node.querySelector("circle").getAttribute("r")),
+      };
+    }),
+  );
+  const [named, other] = [ghosts.find((one) => one.side === v(1, 1)), ghosts.find((one) => one.side === v(1, 0))];
+  // On the ledge that the step names: a ring in the colour of a hint with
+  // next to nothing in it, which does not pulse, so the teeth under it stay
+  // to be read; the x in it is as dark as any.
+  assert.ok(named.open && named.fill <= 0.15 && named.width >= 1.5 && named.edge === HINT && named.pulse === "none", JSON.stringify(named));
+  // On a ledge that the step does not name, which way it leads is beside the
+  // point: the disc as on any side.
+  assert.ok(!other.open && other.fill >= 0.15 && other.pulse !== "none", JSON.stringify(other));
+  assert.deepEqual([named.cross, named.r], [other.cross, other.r]);
+  // The ledge it names has its glow, as any clue of a step.
+  const glow = of(await drawn(board), "bar");
+  assert.deepEqual(glow.map((one) => one.clue), [8]);
+  await board.shot("hints-phone-x-on-ledge");
+  await board.press("#hint");
+  assert.deepEqual(await board.sides(CROSS), sorted([v(1, 0), v(1, 1), v(1, 2), v(2, 2), g.hSide(2, 1)]));
+});
 
 check("hints: a file that names no clues still has the number of a count at one grid point ringed", async (session) => {
   whyPage(session.env);

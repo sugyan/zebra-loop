@@ -241,6 +241,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .board .hint-line { stroke: var(--hint); stroke-linecap: round; }
 .board .hint-cross circle { fill: var(--hint); fill-opacity: 0.5; stroke: var(--hint); animation: hint-pulse 1.3s ease-in-out infinite; }
 .board .hint-cross path { fill: none; stroke: var(--hint-ink); stroke-linecap: round; }
+.board .hint-cross.open circle { fill-opacity: 0.12; stroke-width: 2; animation: none; }
 /* What the step of a hint looks at. The cells of a region that is counted by
    colour are tinted as a checkerboard, in two shades. */
 .board .focus-cell { fill: var(--hint); fill-opacity: 0.13; }
@@ -2973,8 +2974,12 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
             edges += line("hint-edge", ...ends);
             lines += line("hint hint-line", ...ends, ` data-side="${s}"`);
           } else {
+            // On a ledge that the step rests on, the disc is a ring: the
+            // teeth under it say which way the ledge leads, which is what
+            // the note of the step is about.
+            const open = p.ledge[s] === 1 && focus.clues.some((i) => p.clues[i].kind === "one-way" && p.clues[i].side === s);
             ghost +=
-              `<g class="hint hint-cross" data-side="${s}">` +
+              `<g class="hint hint-cross${open ? " open" : ""}" data-side="${s}">` +
               `<circle cx="${q(sideMidX(s))}" cy="${q(sideMidY(s))}" r="${q(l.xR * 2.3)}" stroke-width="1.5"/>` +
               `<path stroke-width="${q(clamp(cs * 0.05, 1.6, 2.6))}" d="${xPath(s)}"/></g>`;
           }

@@ -137,7 +137,9 @@ from a whole line without telling colours apart, on white and on a tint.
 step of the sample's `steps` trace that is not on the board yet, as a ghost of
 every mark the step will put there, drawn over what is on the board: a
 see-through orange segment between two cell centres for a line, an × on an
-orange disc for an ×. With it come the technique and the note of the step, and
+orange disc for an ×. Where the × is proposed on a one-way side that the step
+rests on, the disc is a ring with next to nothing in it, so that the teeth
+under it, which the note of the step is about, stay to be read. With it come the technique and the note of the step, and
 a picture of what the step looks at (see "What a hint shows" below). Pressing
 Hint again puts the step on the board. Without a trace, or after its last step,
 a hint is one segment of the solution. A step builds on what is on the board, so while the board holds marks
