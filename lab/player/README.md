@@ -171,9 +171,11 @@ never hides what the hint proposes.
   on: a filled dot for inside and a white dot with a dark edge for outside,
   each on a disc of the hint's colour, and a smaller plain ring where the page
   does not know. Points on the frame are outside. Round a number the mark is
-  a ring in the colour of its side, so that the number stays to be read. These
-  marks lie above the walls and the frame. They follow the board: a mark set
-  while the hint is on show can turn a ring into a dot.
+  a ring in the colour of its side, so that the number stays to be read; a
+  number at a point of which the page knows nothing gets no mark, because a
+  ring in the colour of a hint round it would read as the ring of a clue the
+  step rests on. These marks lie above the walls and the frame. They follow
+  the board: a mark set while the hint is on show can turn a ring into a dot.
 - **A region** (the cells of a step with the id `colour-count` or
   `two-ways-in`) gets an outline round all of its cells. For `colour-count`
   the cells are a checkerboard in two shades: a cell is dark when its row and

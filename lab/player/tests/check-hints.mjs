@@ -336,13 +336,19 @@ check("hints: a file that names no clues still has the number of a count at one 
 
   // One grid point with a number: the number is the clue.
   assert.deepEqual(marks(await next()), [[0], []]);
-  // Two grid points, or a point without a number: grid points, no clue. Round
-  // the number the mark of a grid point is a ring as well.
-  assert.deepEqual(marks(await next()), [[], [[pt(1, 2), true], [pt(1, 3), false]]]);
+  // Two grid points, or a point without a number: grid points, no clue. The
+  // page knows nothing of the point with the number, and a ring in the
+  // colour of a hint round it would read as the ring of a clue: that point
+  // gets no mark at all.
+  assert.deepEqual(marks(await next()), [[], [[pt(1, 3), false]]]);
   assert.deepEqual(marks(await next()), [[], [[pt(3, 3), false]]]);
-  // Another technique, a list of clues that is empty, a trace without ids.
-  for (let k = 0; k < 3; k++) assert.deepEqual(marks(await next()), [[], [[pt(1, 2), true]]], `step ${3 + k}`);
+  // Another technique, a list of clues that is empty, a trace without ids:
+  // no clue, and still nothing known of the point.
+  for (let k = 0; k < 3; k++) assert.deepEqual(marks(await next()), [[], []], `step ${3 + k}`);
   assert.equal((await board.sides(SEG)).length, 6);
+  // Nothing in the colour of a hint was drawn round the number, and no line
+  // under the text spoke of a point that is not known.
+  assert.equal(await board.count("#l-focus *"), 0);
 });
 
 check("hints: grid points show as inside, outside or not known, as the page works them out, with a line that says so", async (session) => {
@@ -595,11 +601,15 @@ check("hints (phone): on a board of ten by ten the marks of a hint can be read, 
   /** Where the ghosts of the marks stand: the middle of the side of each. */
   const proposals = async () => (await hinted(board)).map((side) => board.mid(side));
 
-  // Twelve grid points round six cells, four of them on the frame.
+  // Twelve grid points round six cells, six of them on the frame. One has
+  // a number that the step does not rest on, and nothing is known of it: it
+  // gets no mark, so that no ring makes the number look like a clue.
   await board.press("#hint");
   let all = await drawn(board);
   const points = of(all, "point");
-  assert.equal(points.length, 12);
+  assert.equal(points.length, 11);
+  assert.ok(!points.some((one) => one.point === g.point(1, 1)) && of(all, "ring").length === 0, "a number that is no clue of the step has a ring");
+  assert.deepEqual(await keys(board).then((lines) => lines.map((line) => line.symbols.map((symbol) => symbol.name))), [["dot-out", "dot-open"]]);
   const known = points.filter((one) => one.classes.includes("out"));
   assert.equal(known.length, 6, "the points on the frame are outside");
   for (const one of points) {

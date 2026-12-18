@@ -264,7 +264,8 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .board .focus-ring { fill: none; stroke: var(--hint); }
 /* Its grid points: inside or outside the loop on a disc of the hint's
    colour, and a smaller plain ring where that is not known. Round a number
-   they are rings. */
+   they are rings in the colour of their side; a number of which nothing is
+   known has none. */
 .board .focus-halo { fill: var(--hint); fill-opacity: 0.5; }
 .board .focus-point { fill: #fff; stroke: var(--hint); }
 .board .focus-point.in { fill: var(--inside); stroke: #fff; }
@@ -2355,11 +2356,16 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
    * The grid points a hint shows, as [point, kind]: "in" or "out" where the
    * bookkeeping `d` knows on which side of the loop the point lies (the
    * frame is outside), "" where it does not. A point with a number that the
-   * step rests on is left out: that number is ringed as its clue.
+   * step rests on is left out: that number is ringed as its clue. So is a
+   * point with a number of which nothing is known: its mark would be a ring
+   * in the colour of a hint round the number, which reads as the ring of a
+   * clue.
    */
   function hintPoints(p, hint, d) {
     const ringed = new Set(hint.focus.clues.filter((i) => p.clues[i].kind === "post").map((i) => p.clues[i].point));
-    return hint.focus.points.filter((pt) => !ringed.has(pt)).map((pt) => [pt, d.label[pt] < 0 ? "" : d.label[pt] === 1 ? "in" : "out"]);
+    return hint.focus.points
+      .filter((pt) => !ringed.has(pt) && !(p.postAt[pt] >= 0 && d.label[pt] < 0))
+      .map((pt) => [pt, d.label[pt] < 0 ? "" : d.label[pt] === 1 ? "in" : "out"]);
   }
 
   /**
@@ -2952,7 +2958,8 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
         const dot = clamp(cs * 0.13, 4, 8);
         for (const [pt, kind] of hintPoints(p, play.hint, d)) {
           const at = `cx="${q(pointX(pt))}" cy="${q(pointY(pt))}"`;
-          // Round a number the mark is a ring, so that the number stays to be read.
+          // Round a number the mark is a ring in the colour of its side, so
+          // that the number stays to be read.
           const post = p.postAt[pt] >= 0;
           const r = post ? l.postR + 2.4 : kind ? dot : dot * 0.72;
           if (kind) focused += `<circle class="focus-halo" ${at} r="${q(r + clamp(cs * 0.07, 2.4, 4))}"/>`;
