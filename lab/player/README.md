@@ -119,7 +119,10 @@ controls beside it.
 | Right-click a side | Toggles an ×, also on a side with a segment. |
 | Ctrl/Cmd+Z, Shift+Ctrl/Cmd+Z or Ctrl+Y | Undo, redo. Every action is one step, a whole stroke included. |
 
-**Reset** clears the board and the clock and can be undone. **Check** marks the
+**Reset** clears the board and the clock, at once and without a question; the
+status line then says how to take it back: 「盤面をリセットしました。「戻す」を押すと、線と×が元に戻ります。」 /
+"Board reset. Undo brings the lines and × marks back." What a puzzle has earned
+stays (see below). **Check** marks the
 segments and × marks that contradict the stored solution and says how many
 there are; it says nothing about sides without a mark. Its marker is dashes,
 not a colour: a line that contradicts the solution is drawn dashed in the
@@ -388,7 +391,8 @@ only come back to the puzzle they were made on: a rebuilt page that has another
 puzzle under an old id starts that puzzle empty, and leaves the old entry alone
 until a mark is set. A damaged entry counts for nothing, and whatever an entry
 says, no mark lands on a wall and no arrow loses its segment. **Reset** clears
-the entry along with the board, and Undo brings both back.
+the entry along with the board, and Undo brings both back; of a puzzle that
+has earned its mark the entry stays, with an empty board and that mark.
 
 Storage counts as soon as it can be read. One that takes nothing more, because
 it has filled up, still gives back the boards and the choices it holds. A write
@@ -398,7 +402,10 @@ back as it was when it was last written.
 
 A puzzle that the player has solved has a ✓ behind its name in the puzzle
 selector, on this visit and on later ones. Showing the solution does not earn
-it, and Reset takes it away again.
+it. Once earned it stays: it belongs to the puzzle and not to a run, so Reset,
+which starts a new run, leaves it. An entry in storage holds it as `best`
+beside the run; an entry of an earlier page, which has no `best`, has earned
+what its run says.
 
 ## Checks
 
@@ -440,7 +447,7 @@ grid the page itself works with, which is not to be written to.
 | `derived()` | The bookkeeping on the marks. Per side: `auto` (`1` for an automatic ×), `flow` (`0` unknown, `1` travelled from the first cell of the side to the second, `2` the other way) and `wrong` (`1` for a line against a one-way side or an arrow) as the labels of the points tell them, `read` and `clash` for the same two as they are read off the board without the labels, `broken` (`1` for a line that breaks the base rule as it stands). Per point: `label` (`-1` unknown, `0` outside, `1` inside). Per clue: `state` (`""`, `"ok"` or `"bad"`) and `tally` (the drawn lines it counts). `loop` says whether the lines are the one loop through every open cell; every side without a line then counts as closed, so each clue is `"ok"` or `"bad"` and every point has its label. |
 | `chains()` | The chains of the lines, whether or not their colours are on show. Per side: `of` (the number of its chain, `-1` without a line) and `colour` (the place of the chain's colour in `colours`, `-1` without a line). `colours` are the colours for chains, as `#rrggbb`: the twelve picked by hand, and further ones as far as the chains on the board use them. |
 | `chainColour(k)` | The colour of place `k` among the colours for chains, as `#rrggbb`: one of the twelve picked by hand for `k` below twelve, a generated one beyond. |
-| `run()` | The run of the puzzle on screen: `running`, `finished` (`""`, `"solved"` or `"revealed"`), `hints`, `elapsed` (milliseconds on the clock), `complete` (`""`, `"solution"`, or `"other"` for another loop that satisfies every clue), and the two numbers the clock is kept in (`since`, `banked`). |
+| `run()` | The run of the puzzle on screen: `running`, `finished` (`""`, `"solved"` or `"revealed"`), `hints`, `elapsed` (milliseconds on the clock), `complete` (`""`, `"solution"`, or `"other"` for another loop that satisfies every clue), and the two numbers the clock is kept in (`since`, `banked`). With it `best`, which belongs to the puzzle and not to the run: what the player has earned on it so far (`0` nothing, `1` a solve with hints, `2` a solve without). |
 
 ## Sample file
 

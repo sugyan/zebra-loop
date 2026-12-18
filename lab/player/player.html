@@ -701,7 +701,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       sentenceGap: "",
       solvedAfterReveal: "完成（解答を表示したあと）",
       hintsUsed: (k) => `ヒント ${k} 回`,
-      resetDone: "盤面をリセットしました。「戻す」で取り消せます。",
+      resetDone: "盤面をリセットしました。「戻す」を押すと、線と×が元に戻ります。",
       timer: "経過時間",
       lineCountNote: " ＝ 4回のうち、いま2回",
       data: "この問題のデータ（開発用）",
@@ -817,7 +817,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       sentenceGap: " ",
       solvedAfterReveal: "Complete (after the solution was shown)",
       hintsUsed: (k) => (k === 1 ? "1 hint" : `${k} hints`),
-      resetDone: "Board reset. Undo brings it back.",
+      resetDone: "Board reset. Undo brings the lines and × marks back.",
       timer: "Elapsed time",
       lineCountNote: " = two of four crossings drawn",
       data: "About this puzzle (lab data)",
@@ -1510,6 +1510,14 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   // has closed the loop, and "revealed" once the solution was shown.
   const newRun = () => ({ since: 0, banked: 0, running: false, finished: "", hints: 0 });
 
+  // What a player has earned on a puzzle: nothing yet, a solve with hints, a
+  // solve without. It belongs to the puzzle, not to a run: Reset starts a
+  // new run and leaves it, and a later run can only better it.
+  const BEST = { none: 0, hinted: 1, clean: 2 };
+
+  /** What a run that the player has solved earns. */
+  const earned = (run) => (run.finished !== "solved" ? BEST.none : run.hints > 0 ? BEST.hinted : BEST.clean);
+
   function newPlay() {
     return {
       // Per side: NONE, SEG or CROSS. A given side holds SEG, always.
@@ -1522,6 +1530,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       note: null, // [text key, ...args] of the last one-off message
       complete: "", // "", "solution" or "other" (another loop that satisfies every clue)
       run: newRun(),
+      best: BEST.none, // what the player has earned on this puzzle so far
       kept: false, // storage holds an entry of this play
       chains: null, // the chains of the lines and their colours, see chainsOf
     };
@@ -1546,9 +1555,10 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   }
 
   /**
-   * What storage keeps for a sample, or null: { marks, ms, hints, finished },
-   * with the marks as one digit per side. An entry of another puzzle and a
-   * damaged one count for nothing.
+   * What storage keeps for a sample, or null: { marks, ms, hints, finished,
+   * best }, with the marks as one digit per side. An entry of another puzzle
+   * and a damaged one count for nothing. An entry written before the page
+   * kept `best` has earned what its run says.
    */
   function keptOf(sample) {
     if (!storage) return null;
@@ -1565,25 +1575,27 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
         kept.ms >= 0 &&
         Number.isInteger(kept.hints) &&
         kept.hints >= 0 &&
-        ["", "solved", "revealed"].includes(kept.finished);
-      return fits ? kept : null;
+        ["", "solved", "revealed"].includes(kept.finished) &&
+        (kept.best === undefined || Object.values(BEST).includes(kept.best));
+      return fits ? { ...kept, best: kept.best === undefined ? earned(kept) : kept.best } : null;
     } catch {
       return null;
     }
   }
 
   /**
-   * Writes the play on screen to storage. A board with nothing on it and no
-   * time on its clock needs no entry: one that this play wrote is removed,
-   * and one that it did not write (of another puzzle with this id) is left.
+   * Writes the play on screen to storage. A board with nothing on it, no
+   * time on its clock and nothing earned needs no entry: one that this play
+   * wrote is removed, and one that it did not write (of another puzzle with
+   * this id) is left.
    */
   function keepPlay() {
     if (!storage) return;
     const run = S.run;
-    const untouched = !run.running && run.banked === 0 && run.hints === 0 && !run.finished && !S.marks.some((mark, s) => mark !== NONE && !P.given[s]);
+    const untouched = !run.running && run.banked === 0 && run.hints === 0 && !run.finished && S.best === BEST.none && !S.marks.some((mark, s) => mark !== NONE && !P.given[s]);
     try {
       if (!untouched) {
-        const kept = { print: printOf(P.sample), marks: S.marks.join(""), ms: elapsed(), hints: run.hints, finished: run.finished };
+        const kept = { print: printOf(P.sample), marks: S.marks.join(""), ms: elapsed(), hints: run.hints, finished: run.finished, best: S.best };
         storage.setItem(BOARD_KEY + P.sample.id, JSON.stringify(kept));
       } else if (S.kept) {
         storage.removeItem(BOARD_KEY + P.sample.id);
@@ -1608,6 +1620,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
         // Dead sides hold no mark and given sides their segment, whatever the entry says.
         for (let s = 0; s < play.marks.length; s++) if (!P.dead[s] && !P.given[s]) play.marks[s] = Number(kept.marks[s]);
         play.run = { ...newRun(), banked: kept.ms, hints: kept.hints, finished: kept.finished };
+        play.best = kept.best;
         play.kept = true;
       }
       plays.set(sample, play);
@@ -1626,11 +1639,10 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     keepPlay();
   }
 
-  /** Whether the player has solved the puzzle of a sample, on this visit or as far as storage tells. */
-  function isSolved(sample) {
-    const play = plays.get(sample);
-    const run = play ? play.run : keptOf(sample);
-    return run !== null && run.finished === "solved";
+  /** What the player has earned on the puzzle of a sample (see BEST), on this visit or as far as storage tells. */
+  function bestOf(sample) {
+    const play = plays.get(sample) || keptOf(sample);
+    return play ? play.best : BEST.none;
   }
 
   // ----- timer -----
@@ -2226,6 +2238,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     if (S.complete && !S.run.finished) {
       stopTimer();
       S.run.finished = "solved";
+      S.best = Math.max(S.best, earned(S.run));
     }
     keepPlay();
     render();
@@ -3590,7 +3603,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   }
 
   /** The name of a puzzle in the selector: its label, and a mark behind it once the player has solved it. */
-  const puzzleName = (sample) => sample.label[prefs.lang] + (isSolved(sample) ? " ✓" : "");
+  const puzzleName = (sample) => sample.label[prefs.lang] + (bestOf(sample) !== BEST.none ? " ✓" : "");
 
   /** Texts that depend on the language or on the puzzle. */
   function renderTexts() {
@@ -3710,7 +3723,10 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     S = playOf(sample);
     bookkeep();
     S.complete = completeness();
-    if (S.complete && !S.run.finished) S.run.finished = "solved";
+    if (S.complete && !S.run.finished) {
+      S.run.finished = "solved";
+      S.best = Math.max(S.best, earned(S.run));
+    }
     renderTexts();
     relayout();
     try {
@@ -4116,7 +4132,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
         colours: Array.from({ length: Math.max(CHAIN_COLOURS.length, ...[...S.chains.colour.values()].map((k) => k + 1)) }, (_, k) => chainColour(k)),
       }),
       chainColour,
-      run: () => ({ ...S.run, elapsed: elapsed(), complete: S.complete }),
+      run: () => ({ ...S.run, elapsed: elapsed(), complete: S.complete, best: S.best }),
     };
   }
 

@@ -457,15 +457,45 @@ check("kept: a puzzle that the player has solved has a mark behind its name in t
   await board.choose("fx-plain");
   assert.deepEqual(await marked(), ["fx-plain"]);
 
-  // Reset makes the puzzle a new one, and Undo takes that back.
+  // Reset gives the puzzle a new run and an empty board. What was earned
+  // stays earned, and the page says how to get the marks back.
+  const loop = await board.marks();
   await board.press("#reset");
-  assert.deepEqual(await marked(), []);
-  assert.equal(await board.text("#puzzle option:checked"), label("fx-plain", "en"));
-  await board.press("#undo");
+  assert.equal(await board.text("#message"), "Board reset. Undo brings the lines and × marks back.");
+  let run = await board.run();
+  assert.deepEqual([run.finished, run.complete, run.elapsed, run.hints, run.best], ["", "", 0, 0, 2]);
+  assert.equal((await board.sides(SEG)).length, 0);
   assert.deepEqual(await marked(), ["fx-plain"]);
+  assert.equal(await board.text("#puzzle option:checked"), `${label("fx-plain", "en")} ✓`);
+  // Storage keeps the mark with the empty board, for the next visit.
+  let entry = JSON.parse(await stored(board, "fx-plain"));
+  assert.deepEqual([/^0+$/.test(entry.marks), entry.ms, entry.hints, entry.finished, entry.best], [true, 0, 0, "", 2]);
+  await reload(board);
+  assert.deepEqual([await marked(), (await board.sides(SEG)).length], [["fx-plain"], 0]);
+  assert.equal(await board.text("#message"), "Drag to draw a line; tap (click) a side for ×. Drag or tap again to erase.");
+  // Before the page went, Undo would have brought the loop back, and does so after another Reset.
+  await solve(board, plain);
+  await board.press("#reset");
+  await board.press("#undo");
+  assert.deepEqual(await board.marks(), loop);
+  run = await board.run();
+  assert.deepEqual([run.finished, run.complete, run.best], ["solved", "solution", 2]);
+  assert.deepEqual(await marked(), ["fx-plain"]);
+  // In Japanese the line after a Reset says the same.
+  await board.press('#lang button[data-lang="ja"]');
+  await board.press("#reset");
+  assert.equal(await board.text("#message"), "盤面をリセットしました。「戻す」を押すと、線と×が元に戻ります。");
+
+  // An entry of an earlier page, which did not keep what was earned apart
+  // from the run: a run that the player solved has earned the mark.
+  entry = JSON.parse(await stored(board, "fx-plain"));
+  await store(board, "fx-focus", JSON.stringify({ print: entry.print, marks: entry.marks, ms: 5000, hints: 4, finished: "solved" }));
+  await store(board, "fx-bilingual", JSON.stringify({ print: entry.print, marks: entry.marks, ms: 5000, hints: 4, finished: "revealed" }));
+  await reload(board);
+  assert.deepEqual(await marked(), ["fx-plain", "fx-focus"]);
 });
 
-check("kept: Reset clears what is kept, and Undo brings it back", async (session) => {
+check("kept: Reset clears what is kept of a puzzle that has earned nothing, and Undo brings it back", async (session) => {
   const board = await session.open("fixtures.html", { sample: "fx-traced" });
   await board.sync();
   const g = board.grid;
@@ -476,8 +506,8 @@ check("kept: Reset clears what is kept, and Undo brings it back", async (session
   await board.press("#hint");
   const marks = await board.marks();
   const entry = JSON.parse(await stored(board, "fx-traced"));
-  assert.deepEqual(Object.keys(entry).sort(), ["finished", "hints", "marks", "ms", "print"]);
-  assert.deepEqual([entry.marks, entry.hints, entry.finished], [marks.join(""), 1, ""]);
+  assert.deepEqual(Object.keys(entry).sort(), ["best", "finished", "hints", "marks", "ms", "print"]);
+  assert.deepEqual([entry.marks, entry.hints, entry.finished, entry.best], [marks.join(""), 1, "", 0]);
 
   // Reset: the board, the clock and the count of hints are those of a new puzzle, here and in storage.
   await board.press("#reset");
