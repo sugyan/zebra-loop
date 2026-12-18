@@ -144,7 +144,7 @@ pub fn rule_text(variant: VariantId) -> RuleText {
                     when: None,
                 },
                 Tip {
-                    en: "The loop cannot cross a border that carries a wall, so a wall never adds to a number: a 3 beside a wall crosses the other three borders.",
+                    en: "The loop cannot cross a border that carries a wall, so a wall never adds to a number: at a 3 beside a wall the loop crosses the other three borders.",
                     ja: "壁のある辺は横切れないので、本数には入りません。壁に接した 3 は、残りの3本すべてを横切ります。",
                     when: Some(When::Walls),
                 },
