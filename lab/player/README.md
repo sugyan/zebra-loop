@@ -58,7 +58,9 @@ only, by their label in the language of the page.
 A rule sentence can carry a condition and then shows only for a puzzle that meets
 it, so the rules never speak of walls, black cells or arrows on a board that has
 none. The tips of the variant stand under the rules in a lighter colour, each
-behind 「コツ：」 or "Tip:"; a tip can carry a condition as a rule can.
+behind 「コツ：」 or "Tip:"; a tip can carry a condition as a rule can. A tip
+whose own first words end in that lead word (「むずかしい問題のコツ：…」) is not
+given it a second time: its own opening stands as the lead.
 
 Between the rules and the tips the panel says 「どの問題も答えは1通りです。」 /
 "Every puzzle has exactly one answer." The page does not check that; it takes
@@ -407,8 +409,9 @@ selector, on this visit and on later ones: ★ for a solve without a hint, ✓ f
 one with hints. The selector says what they mean in its title, 「★ ヒントなしでクリア　✓ ヒントを使ってクリア」 /
 "★ solved without hints  ✓ solved with hints", and so does the line that says
 that a puzzle is solved, which shows the mark of the run beside it:
-「クリア！ ★ ヒントなし」 or 「クリア！ ✓ ヒント 3 回」. Showing the solution earns no
-mark. A mark belongs to the puzzle and not to a run: Reset, which starts a new
+「クリア！ ★ ヒントなし」 or 「クリア！ ✓ ヒント 3 回」. (A title shows only where a
+pointer can rest on the selector, so on a phone it is that line which says
+what a mark means.) Showing the solution earns no mark. A mark belongs to the puzzle and not to a run: Reset, which starts a new
 run, leaves it, and of several runs the better result stays, so a star is not
 lost to a later solve with hints and a tick becomes a star. An entry in
 storage holds it as `best` beside the run; an entry of an earlier page, which

@@ -162,6 +162,62 @@ check("rules: tips stand under the rules, behind a lead word and in a lighter co
   }
 });
 
+check("rules: a tip that opens with the lead word itself is not given it twice", async (session) => {
+  const { env } = session;
+  const variant = {
+    id: "v",
+    name: { en: "Variant", ja: "種類" },
+    rules: [{ en: "A rule.", ja: "ルール。" }],
+    tips: [
+      // Its opening ends in the lead word: that opening is the lead.
+      { en: "For harder puzzles: colour the cells like a checkerboard.", ja: "むずかしい問題のコツ：マスを市松模様に塗り分けます。" },
+      // It is the lead word that it opens with.
+      { en: "Tip: look at the corners first.", ja: "コツ：はじめに角を見ます。" },
+      // The word comes after the first sentence, or without its colon: the tip has no lead of its own.
+      { en: "Look at the corners. Tip: is a word here.", ja: "角を見ます。コツ：は、ここではただの言葉です。" },
+      { en: "A plain tip.", ja: "ふつうのコツです。" },
+    ],
+  };
+  const samples = [{ ...env.fixtures.samples.find((sample) => sample.id === "fx-plain"), variant: "v" }];
+  const board = await session.open(builtPage(env, "tips-lead.html", { version: 2, variants: [variant], samples }), { device: "phone" });
+  const leads = () =>
+    board.page.$$eval("#tip-list p", (nodes) =>
+      nodes.map((node) => {
+        const lead = node.querySelector(".lead");
+        return [lead === node.firstChild && node.querySelectorAll(".lead").length === 1, lead.textContent, Number(getComputedStyle(lead).fontWeight) > Number(getComputedStyle(node).fontWeight)];
+      }),
+    );
+
+  assert.deepEqual(await tips(board), [
+    "むずかしい問題のコツ：マスを市松模様に塗り分けます。",
+    "コツ：はじめに角を見ます。",
+    "コツ：角を見ます。コツ：は、ここではただの言葉です。",
+    "コツ：ふつうのコツです。",
+  ]);
+  assert.deepEqual(await leads(), [
+    [true, "むずかしい問題のコツ：", true],
+    [true, "コツ：", true],
+    [true, "コツ：", true],
+    [true, "コツ：", true],
+  ]);
+  await board.shot("rules-tip-own-lead");
+
+  // In English the first tip does not open with the word, so the page puts it there.
+  await language(board, "en");
+  assert.deepEqual(await tips(board), [
+    "Tip: For harder puzzles: colour the cells like a checkerboard.",
+    "Tip: look at the corners first.",
+    "Tip: Look at the corners. Tip: is a word here.",
+    "Tip: A plain tip.",
+  ]);
+  assert.deepEqual(await leads(), [
+    [true, "Tip: ", true],
+    [true, "Tip:", true],
+    [true, "Tip: ", true],
+    [true, "Tip: ", true],
+  ]);
+});
+
 check("rules: the panel says that every puzzle has exactly one answer, under the rules and above the tips", async (session) => {
   for (const device of ["phone", "desktop"]) {
     const board = await session.open("fixtures.html", { device, sample: "fx-counting" });

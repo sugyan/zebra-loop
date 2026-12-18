@@ -3623,6 +3623,23 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   /** The name of a puzzle in the selector: its label, and a mark behind it once the player has solved it. */
   const puzzleName = (sample) => sample.label[prefs.lang] + BEST_MARK[bestOf(sample)];
 
+  // How far into a tip the lead word of the page may stand and still be the
+  // tip's own lead, in characters.
+  const LEAD_REACH = 24;
+
+  /**
+   * The opening of a tip up to and with the lead word of the page, where the
+   * tip brings that word itself in its first words, before its first
+   * sentence ends (「むずかしい問題のコツ：…」 under the lead 「コツ：」);
+   * "" where it does not.
+   */
+  function ownLead(text, lead) {
+    const word = lead.trim();
+    const at = word ? text.indexOf(word) : -1;
+    if (at < 0 || at > LEAD_REACH || /[。．.！!？?]/.test(text.slice(0, at))) return "";
+    return text.slice(0, at + word.length);
+  }
+
   /** Texts that depend on the language or on the puzzle. */
   function renderTexts() {
     const lang = prefs.lang;
@@ -3673,8 +3690,10 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       const line = document.createElement("p");
       const lead = document.createElement("span");
       lead.className = "lead";
-      lead.textContent = t("tip");
-      line.append(lead, tip.text);
+      // A tip that opens with the lead word itself is not given it twice.
+      const own = ownLead(tip.text, t("tip"));
+      lead.textContent = own || t("tip");
+      line.append(lead, tip.text.slice(own.length));
       el.tipList.append(line);
     }
     // Without a sentence there is nothing to fold away.
