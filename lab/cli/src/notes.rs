@@ -581,6 +581,109 @@ impl Boundary {
     }
 }
 
+/// What a pattern step ("cell-patterns", "block-patterns", "wide-patterns")
+/// takes into account in its block of cells besides the lines and crosses.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Window {
+    /// The cells of the block: 1, 4 (2×2) or 6 (2×3 either way).
+    pub cells: usize,
+    /// One of them is black.
+    pub black_cell: bool,
+    /// The numbers on grid points whose borders all belong to the block.
+    pub numbers: usize,
+    /// A tinted region has its outline, or its inner sides, wholly in the
+    /// block.
+    pub region: bool,
+    /// A ledge lies on a side of one of the cells.
+    pub ledge: bool,
+}
+
+/// A pattern step: the cells to look at, the rules that hold among them, and
+/// that every way to draw their lines was gone through.
+pub(crate) fn window(window: Window) -> Text {
+    let Window {
+        cells,
+        black_cell,
+        numbers,
+        region,
+        ledge,
+    } = window;
+    let alone = cells == 1;
+    let (count_en, count_ja) = match cells {
+        4 => ("four", "4"),
+        _ => ("six", "6"),
+    };
+    let mut en = if alone {
+        "Look at this cell alone. It needs exactly two lines".to_string()
+    } else if black_cell {
+        format!(
+            "Look at these {count_en} cells together. Each of them that is not black needs \
+             exactly two lines"
+        )
+    } else {
+        format!("Look at these {count_en} cells together. Each of them needs exactly two lines")
+    };
+    let mut ja = if alone {
+        "このマスだけを見ます。線はちょうど2本通ります。".to_string()
+    } else if black_cell {
+        format!(
+            "この{count_ja}マスをまとめて見ます。黒マス以外のどのマスにも線はちょうど2本通ります。"
+        )
+    } else {
+        format!("この{count_ja}マスをまとめて見ます。どのマスにも線はちょうど2本通ります。")
+    };
+    // The other rules that hold in the block, each only where it applies.
+    let mut also_en: Vec<&str> = Vec::new();
+    match numbers {
+        0 => {}
+        1 => {
+            also_en.push("the number between them has to be met");
+            ja += "間にある数字の本数にも合わせます。";
+        }
+        _ => {
+            also_en.push("the numbers between them have to be met");
+            ja += "間にある数字の本数にも合わせます。";
+        }
+    }
+    if region {
+        also_en.push("a tinted region is passed in one go");
+        ja += "色のついた領域はひと筆で通り抜けます。";
+    }
+    if ledge {
+        also_en.push("a ledge can only be crossed in the direction its teeth point");
+        ja += "段差は決まった向きにしか越えられません。";
+    }
+    if !alone {
+        also_en.push("no loop may close before every cell has been visited");
+        ja += "すべてのマスを通る前に輪を閉じることもできません。";
+    }
+    match also_en.as_slice() {
+        [] => {}
+        [only] => en += &format!(", and {only}"),
+        [first @ .., last] => {
+            for clause in first {
+                en += &format!(", {clause}");
+            }
+            en += &format!(", and {last}");
+        }
+    }
+    let (them_en, ways_ja, way_ja) = if alone {
+        ("them", "通り方", "通り方")
+    } else {
+        ("their lines", "線の引き方", "引き方")
+    };
+    en += &format!(
+        ". Of all the ways to draw {them_en} that fit this, the lines and crosses on the board \
+         and what is known to be inside and outside, a side that every way uses is a line, and \
+         a side that no way uses gets a cross."
+    );
+    ja += &format!(
+        "そのうえで、盤面の線と×、内側・外側について分かっていることに合う{ways_ja}をすべて調べると、\
+         どの{way_ja}でも使う辺は線、どの{way_ja}でも使わない辺は×になります。"
+    );
+    text(en, ja)
+}
+
 fn two_exits_note(board: &State, step: &lab_rate::Step) -> Option<Text> {
     let &[cell] = step.focus.cells.as_slice() else {
         return None;
@@ -770,6 +873,56 @@ fn colour_count_note(board: &State, step: &lab_rate::Step, kind: SubKind) -> Opt
         .then(|| colour_count(dark, light, leaving, verdicts[0], verdicts[1]))
 }
 
+fn window_note(board: &State, step: &lab_rate::Step) -> Option<Text> {
+    let grid = board.grid();
+    let puzzle = board.puzzle();
+    let cells = &step.focus.cells;
+    let places: Vec<(usize, usize)> = cells.iter().map(|&cell| grid.cell_rc(cell)).collect();
+    let top = places.iter().map(|&(r, _)| r).min()?;
+    let bottom = places.iter().map(|&(r, _)| r).max()?;
+    let left = places.iter().map(|&(_, c)| c).min()?;
+    let right = places.iter().map(|&(_, c)| c).max()?;
+    let (rows, columns) = (bottom - top + 1, right - left + 1);
+    // One cell, 2×2 cells, or 2×3 cells either way, with every cell of it.
+    let block = matches!((rows, columns), (1, 1) | (2, 2) | (2, 3) | (3, 2));
+    // On a board of six cells or fewer a loop inside the block could be the
+    // whole loop, and the sentence says that none may close.
+    if !block || cells.len() != rows * columns || board.n_open() <= 6 {
+        return None;
+    }
+    // A side belongs to the block if both its ends are corners of its cells.
+    let in_block = |side: SideId| {
+        let (p, q) = grid.side_points(side);
+        [p, q].into_iter().all(|point| {
+            let (r, c) = grid.point_rc(point);
+            (top..=bottom + 1).contains(&r) && (left..=right + 1).contains(&c)
+        })
+    };
+    let mut seen = Window {
+        cells: cells.len(),
+        black_cell: cells.iter().any(|&cell| puzzle.blocked[cell]),
+        numbers: 0,
+        region: false,
+        ledge: false,
+    };
+    // The counts that the technique holds every way to: those of two sides
+    // or more that lie in the block with all their sides.
+    for counter in board.counters() {
+        if counter.sides.len() < 2 || !counter.sides.iter().all(|&side| in_block(side)) {
+            continue;
+        }
+        match puzzle.clues[counter.clue] {
+            Clue::Wall { .. } | Clue::Arrow { .. } => {}
+            Clue::Post { .. } => seen.numbers += 1,
+            Clue::Lake { .. } => seen.region = true,
+            _ => return None,
+        }
+    }
+    let mut clues = puzzle.clues.iter();
+    seen.ledge = clues.any(|clue| matches!(clue, Clue::OneWay { side, .. } if in_block(*side)));
+    Some(window(seen))
+}
+
 /// The sentence shown with a step that is taken on `board`: the marks of the
 /// puzzle and of the steps before it. It is the sentence of the case the
 /// step is, or the explanation of its technique where it is none of them.
@@ -787,6 +940,9 @@ pub fn note_of(board: &State, step: &lab_rate::Step) -> Text {
         ) => Some(barred_ledge()),
         (Technique::Flow | Technique::InsideOutside, Some(SubKind::Bank)) => bank_note(board, step),
         (Technique::ColourCount, Some(kind)) => colour_count_note(board, step, kind),
+        (Technique::CellPatterns | Technique::BlockPatterns | Technique::WidePatterns, None) => {
+            window_note(board, step)
+        }
         _ => None,
     };
     specific.unwrap_or_else(|| step.technique.explanation().into())
@@ -814,6 +970,96 @@ mod tests {
             depth: None,
         };
         note_of(&board, &step)
+    }
+
+    #[test]
+    fn a_pattern_step_names_the_rules_that_hold_in_its_block() {
+        let plain = Window {
+            cells: 4,
+            black_cell: false,
+            numbers: 0,
+            region: false,
+            ledge: false,
+        };
+        let ways = "Of all the ways to draw their lines that fit this, the lines and crosses on \
+                    the board and what is known to be inside and outside, a side that every way \
+                    uses is a line, and a side that no way uses gets a cross.";
+        let note = window(plain);
+        assert_eq!(
+            note.en,
+            format!(
+                "Look at these four cells together. Each of them needs exactly two lines, and \
+                 no loop may close before every cell has been visited. {ways}"
+            )
+        );
+        assert_eq!(
+            note.ja,
+            "この4マスをまとめて見ます。どのマスにも線はちょうど2本通ります。\
+             すべてのマスを通る前に輪を閉じることもできません。\
+             そのうえで、盤面の線と×、内側・外側について分かっていることに合う線の引き方を\
+             すべて調べると、どの引き方でも使う辺は線、どの引き方でも使わない辺は×になります。"
+        );
+        // A number, a tinted region, a ledge and a black cell are named
+        // where the block has one, in this order.
+        let full = Window {
+            cells: 6,
+            black_cell: true,
+            numbers: 2,
+            region: true,
+            ledge: true,
+        };
+        let note = window(full);
+        assert_eq!(
+            note.en,
+            format!(
+                "Look at these six cells together. Each of them that is not black needs exactly \
+                 two lines, the numbers between them have to be met, a tinted region is passed \
+                 in one go, a ledge can only be crossed in the direction its teeth point, and \
+                 no loop may close before every cell has been visited. {ways}"
+            )
+        );
+        assert_eq!(
+            note.ja,
+            "この6マスをまとめて見ます。黒マス以外のどのマスにも線はちょうど2本通ります。\
+             間にある数字の本数にも合わせます。色のついた領域はひと筆で通り抜けます。\
+             段差は決まった向きにしか越えられません。\
+             すべてのマスを通る前に輪を閉じることもできません。\
+             そのうえで、盤面の線と×、内側・外側について分かっていることに合う線の引き方を\
+             すべて調べると、どの引き方でも使う辺は線、どの引き方でも使わない辺は×になります。"
+        );
+        // One cell has no number between its cells and closes no loop.
+        let cell = Window {
+            cells: 1,
+            black_cell: false,
+            numbers: 0,
+            region: false,
+            ledge: true,
+        };
+        let note = window(cell);
+        assert_eq!(
+            note.en,
+            "Look at this cell alone. It needs exactly two lines, and a ledge can only be \
+             crossed in the direction its teeth point. Of all the ways to draw them that fit \
+             this, the lines and crosses on the board and what is known to be inside and \
+             outside, a side that every way uses is a line, and a side that no way uses gets a \
+             cross."
+        );
+        assert_eq!(
+            note.ja,
+            "このマスだけを見ます。線はちょうど2本通ります。\
+             段差は決まった向きにしか越えられません。\
+             そのうえで、盤面の線と×、内側・外側について分かっていることに合う通り方を\
+             すべて調べると、どの通り方でも使う辺は線、どの通り方でも使わない辺は×になります。"
+        );
+        let one = Window {
+            numbers: 1,
+            ..plain
+        };
+        assert!(
+            window(one)
+                .en
+                .contains("two lines, the number between them has to be met, and no loop")
+        );
     }
 
     #[test]

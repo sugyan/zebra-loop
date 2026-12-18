@@ -16,10 +16,10 @@ use lab_rate::{Cap, Deduction, SubKind, Technique, all_steps};
 use lab_variants::{OneWayProfile, Options, VariantId, thin_to};
 
 use super::{
-    Blocker, Leaving, Verdict, barred_ledge, colour_count, flow_bank, inside_outside_bank,
+    Blocker, Leaving, Verdict, Window, barred_ledge, colour_count, flow_bank, inside_outside_bank,
     interior_needs_all, interior_reached, junction_third_way, line_needs_all, line_reached,
     note_of, outline_needs_all, outline_reached, post_needs_all, post_reached, post_zero,
-    two_exits, what_if,
+    two_exits, what_if, window,
 };
 use crate::boards::{board, sample_board_seed, thin_seed};
 use crate::samples::{PLAN, Search, sample_file};
@@ -457,7 +457,7 @@ impl<'a> Board<'a> {
             (
                 Technique::CellPatterns | Technique::BlockPatterns | Technique::WidePatterns,
                 None,
-            ) => explained(step.technique),
+            ) => self.window(step),
             other => panic!("{}: a step of an unknown shape, {other:?}", self.at),
         }
     }
@@ -900,6 +900,118 @@ impl<'a> Board<'a> {
         )
     }
 
+    /// The cells of a pattern step are one cell, 2×2 cells or 2×3 cells
+    /// either way, as its technique has them. The sentence names a number, a
+    /// tinted region and a ledge exactly where the block has one: a number
+    /// whose borders are all sides of the block's cells, a region whose
+    /// outline or whose inner sides are, a ledge on one of those sides. What
+    /// the sentence holds every way to is true of the solution: two lines at
+    /// every cell of the block that is not black, none at a black one. And
+    /// the step marks sides of the block's cells only.
+    fn window(&self, step: &lab_rate::Step) -> (String, Text) {
+        let at = &self.at;
+        let cells = &step.focus.cells;
+        let mut member = vec![false; self.grid.n_cells()];
+        for &cell in cells {
+            member[cell] = true;
+        }
+        let places: Vec<(usize, usize)> =
+            cells.iter().map(|&cell| self.grid.cell_rc(cell)).collect();
+        let span = |of: fn(&(usize, usize)) -> usize| {
+            let low = places.iter().map(of).min().expect("a cell");
+            let high = places.iter().map(of).max().expect("a cell");
+            (low, high - low + 1)
+        };
+        let ((top, rows), (left, columns)) = (span(|place| place.0), span(|place| place.1));
+        let shapes: &[(usize, usize)] = match step.technique {
+            Technique::CellPatterns => &[(1, 1)],
+            Technique::BlockPatterns => &[(2, 2)],
+            _ => &[(2, 3), (3, 2)],
+        };
+        assert!(shapes.contains(&(rows, columns)), "{at}");
+        for r in top..top + rows {
+            for c in left..left + columns {
+                assert!(member[self.grid.cell(r, c)], "{at}");
+            }
+        }
+        assert_eq!(cells.len(), rows * columns, "{at}");
+        assert!(self.puzzle.n_open() > 6, "{at}");
+
+        // A side of the block is a side of one of its cells.
+        let mine = |side: &SideId| {
+            let (a, b) = self.grid.side_cells(*side);
+            member[a] || member[b]
+        };
+        let whole = |sides: &[SideId]| sides.len() >= 2 && sides.iter().all(mine);
+        let (mut numbers, mut region, mut ledge) = (0, false, false);
+        for clue in &self.puzzle.clues {
+            match clue {
+                Clue::Post { point, .. } => {
+                    let borders: Vec<SideId> = self
+                        .grid
+                        .point_sides(*point)
+                        .into_iter()
+                        .flatten()
+                        .collect();
+                    numbers += usize::from(whole(&borders));
+                }
+                Clue::Lake { cells } => {
+                    let (outline, inner) = self.sides_around(cells);
+                    region |= whole(&outline) || whole(&inner);
+                }
+                Clue::OneWay { side, .. } => ledge |= mine(side),
+                Clue::Wall { .. } | Clue::Arrow { .. } => {}
+                Clue::LineCount {
+                    vertical, index, ..
+                } => {
+                    assert!(!whole(&self.grid.line_sides(*vertical, *index)), "{at}");
+                }
+                Clue::Count { sides, .. } => assert!(!whole(sides), "{at}"),
+            }
+        }
+        let black_cell = cells.iter().any(|&cell| self.puzzle.blocked[cell]);
+
+        for &cell in cells {
+            let sides = self.sides_of(cell);
+            let lines = sides.iter().filter(|&&side| self.solution[side]).count();
+            let needs = if self.puzzle.blocked[cell] { 0 } else { 2 };
+            assert_eq!(lines, needs, "{at}");
+        }
+        for deduction in &step.marks {
+            assert!(mine(&deduction.side), "{at}");
+        }
+
+        let mut with = Vec::new();
+        match numbers {
+            0 => {}
+            1 => with.push("number"),
+            _ => with.push("two numbers"),
+        }
+        if region {
+            with.push("region");
+        }
+        if ledge {
+            with.push("ledge");
+        }
+        if black_cell {
+            with.push("black cell");
+        }
+        let id = step.technique.id();
+        let case = if with.is_empty() {
+            id.to_string()
+        } else {
+            format!("{id}: {}", with.join(", "))
+        };
+        let seen = Window {
+            cells: cells.len(),
+            black_cell,
+            numbers,
+            region,
+            ledge,
+        };
+        (case, window(seen))
+    }
+
     /// For a band that names line counts: their numbers, in the order of
     /// the clues. The band is the open cells between the grid lines of the
     /// clues, or between the one line and the frame; nothing but those
@@ -1091,21 +1203,25 @@ fn seen_in_generated(boards: u64) -> BTreeMap<String, usize> {
 
 /// Every case that a step of the generated puzzles is.
 ///
-/// Each step of "two-exits", "count", "junction" and "colour-count" and
-/// each step of "flow" and "inside-outside" has the sentence of a case: none
-/// of them falls back on the explanation of its technique. The what-ifs
-/// have their own sentence, and the steps of "full-cell", "early-loop",
-/// "two-ways-in" and the pattern techniques the explanation of the
-/// technique.
+/// Each step of "two-exits", "count", "junction" and "colour-count", each
+/// step of "flow" and "inside-outside" and each step of the pattern
+/// techniques has the sentence of a case: none of them falls back on the
+/// explanation of its technique. The what-ifs have their own sentence, and
+/// the steps of "full-cell", "early-loop" and "two-ways-in" the explanation
+/// of the technique.
 ///
 /// What these traces do not have is proved on boards made by hand below:
 /// "corner-audit" takes no step in them; no number stands beside a black
 /// cell, where the generator puts none; the inner sides of a tinted region
 /// never get a cross from its count, because "early-loop" is there first;
 /// and that only two sides of an outline are left is rare.
-const ON_A_TRACE: [&str; 52] = [
+const ON_A_TRACE: [&str; 61] = [
     "block-patterns",
-    "cell-patterns",
+    "block-patterns: ledge",
+    "block-patterns: ledge, black cell",
+    "block-patterns: number",
+    "block-patterns: region",
+    "cell-patterns: ledge",
     "colour-count/band: equal colours, has to leave",
     "colour-count/band: equal colours, one number",
     "colour-count/band: equal colours, two numbers",
@@ -1156,10 +1272,20 @@ const ON_A_TRACE: [&str; 52] = [
     "two-ways-in",
     "what-if",
     "wide-patterns",
+    "wide-patterns: ledge",
+    "wide-patterns: number",
+    "wide-patterns: region",
+    "wide-patterns: region, black cell",
+    "wide-patterns: two numbers",
 ];
 
-/// A case that the larger sample has next to those of [`ON_A_TRACE`].
-const RARE: &str = "count/lake-outline: needs all";
+/// The cases that the larger sample has next to those of [`ON_A_TRACE`].
+const RARE: [&str; 4] = [
+    "block-patterns: black cell",
+    "count/lake-outline: needs all",
+    "wide-patterns: ledge, black cell",
+    "wide-patterns: number, black cell",
+];
 
 #[test]
 fn the_sentences_of_the_samples_are_true() {
@@ -1194,7 +1320,7 @@ fn the_sentences_of_more_generated_puzzles_are_true() {
     let seen = seen_in_generated(24);
     let cases: Vec<&str> = seen.keys().map(String::as_str).collect();
     let mut expected = ON_A_TRACE.to_vec();
-    expected.push(RARE);
+    expected.extend(RARE);
     expected.sort_unstable();
     assert_eq!(cases, expected);
 }
