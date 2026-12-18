@@ -234,8 +234,8 @@ pub const LADDER: [Entry; Technique::COUNT] = [
             ja: "出口が2つだけ",
         },
         explanation: Text {
-            en: "A cell with only two sides left without a cross must use both of them, so both are lines.",
-            ja: "×のついていない辺が2本しか残っていないマスは、その2本とも線になります。",
+            en: "A cell from which the loop can only go two ways, because the frame, a wall, a black cell or a cross blocks the others, must use both of them, so both are lines.",
+            ja: "外枠・壁・黒マス・×のある方向を除くと、進める方向が2つしか残っていないマスは、その2つとも線になります。",
         },
     },
     Entry {
@@ -286,8 +286,8 @@ pub const LADDER: [Entry; Technique::COUNT] = [
             ja: "マスの通り方",
         },
         explanation: Text {
-            en: "Look at every way the loop can still pass through a cell: a side that all of them use is a line, and a side that none of them can use gets a cross.",
-            ja: "そのマスに残っている通り方をすべて調べると、どの通り方でも使う辺は線、どの通り方でも使えない辺は×になります。",
+            en: "A cell needs two lines, and a way through it is ruled out if it enters a cell that already has two lines or if it would close a loop before every cell has been visited: a side that every remaining way uses is a line, and a side that none of them uses gets a cross.",
+            ja: "そのマスの通り方のうち、すでに線が2本あるマスへ入るものと、すべてのマスを通る前に輪が閉じてしまうものは選べないので、残ったどの通り方でも使う辺は線、どの通り方でも使わない辺は×になります。",
         },
     },
     Entry {

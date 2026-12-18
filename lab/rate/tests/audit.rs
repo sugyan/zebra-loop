@@ -1801,6 +1801,115 @@ fn inside_outside_bars_a_ledge_that_flow_cannot_judge() {
     assert!(step.focus.cells.is_empty());
 }
 
+/// A way out of a cell is closed by the frame, by a wall and by a black cell
+/// as it is by a cross: on a board without a single × "two-exits" takes a
+/// step at a corner cell, and at the cell beside it once a cross, a wall or a
+/// black cell closes its way down. Its explanation has to name all four.
+#[test]
+fn two_exits_is_explained_with_what_blocks_a_way() {
+    let n = 4;
+    let grid = Grid::new(n);
+    let none = vec![Mark::Unknown; grid.n_sides()];
+    // The lines of the step at `cell`, if there is one.
+    let lines_at = |puzzle: &Puzzle, marks: &[Mark], cell: CellId| -> Option<Vec<SideId>> {
+        let steps =
+            all_steps(puzzle, marks, Technique::TwoExits).expect("the puzzle has solutions");
+        let step = steps.into_iter().find(|step| step.focus.cells == [cell])?;
+        assert!(step.marks.iter().all(|proved| proved.mark == Mark::Line));
+        Some(step.marks.iter().map(|proved| proved.side).collect())
+    };
+    let open = Puzzle::new(n, vec![false; n * n]);
+    // The frame alone, at a corner cell.
+    let corner = Some(vec![grid.v_side(0, 0), grid.h_side(0, 0)]);
+    assert_eq!(lines_at(&open, &none, grid.cell(0, 0)), corner);
+    // Beside the corner the frame closes one way and leaves three.
+    let cell = grid.cell(0, 1);
+    let (down, below) = (grid.h_side(0, 1), grid.cell(1, 1));
+    let across = Some(vec![grid.v_side(0, 0), grid.v_side(0, 1)]);
+    assert_eq!(lines_at(&open, &none, cell), None);
+    let mut crossed = none.clone();
+    crossed[down] = Mark::Cross;
+    assert_eq!(lines_at(&open, &crossed, cell), across);
+    let mut walled = open.clone();
+    walled.clues.push(Clue::Wall { side: down });
+    assert_eq!(lines_at(&walled, &none, cell), across);
+    let mut blocked = vec![false; n * n];
+    blocked[below] = true;
+    blocked[grid.cell(1, 2)] = true;
+    assert!(!loops_of(n, &blocked).is_empty());
+    assert_eq!(lines_at(&Puzzle::new(n, blocked), &none, cell), across);
+    let text = Technique::TwoExits.explanation();
+    for word in ["the frame", "a wall", "a black cell", "a cross"] {
+        assert!(text.en.contains(word), "{}", text.en);
+    }
+    for word in ["外枠", "壁", "黒マス", "×"] {
+        assert!(text.ja.contains(word), "{}", text.ja);
+    }
+}
+
+/// "junction" looks at the ways through one cell and drops two kinds: a way
+/// into a cell that already has two lines, and a way that closes a loop
+/// before every cell has been visited. It does not ask what a way leaves to
+/// the neighbours: every loop passes from a corner cell to the cell beside
+/// it, and the technique has no step at that cell. Its explanation gives the
+/// two reasons and no other.
+#[test]
+fn junction_is_explained_with_the_ways_it_rules_out() {
+    let n = 4;
+    let grid = Grid::new(n);
+    let puzzle = Puzzle::new(n, vec![false; n * n]);
+    // The marks of the step at `cell` with `lines` on the board.
+    let marks_at = |lines: &[SideId], cell: CellId| -> Vec<(SideId, Mark)> {
+        let mut marks = vec![Mark::Unknown; grid.n_sides()];
+        for &side in lines {
+            marks[side] = Mark::Line;
+        }
+        let steps = all_steps(&puzzle, &marks, Technique::Junction).expect("some loop agrees");
+        let step = steps.into_iter().find(|step| step.focus.cells == [cell]);
+        let proved = step.map(|step| step.marks).unwrap_or_default();
+        proved
+            .iter()
+            .map(|proved| (proved.side, proved.mark))
+            .collect()
+    };
+    // The second cell of the top row has its two lines: no way through the
+    // cell below it goes up.
+    let full = [grid.v_side(0, 0), grid.v_side(0, 1)];
+    assert_eq!(
+        marks_at(&full, grid.cell(1, 1)),
+        [(grid.h_side(0, 1), Mark::Cross)]
+    );
+    // A line of three cells ends on the left of that cell and below it: the
+    // way through it that joins the two ends closes a loop of four cells,
+    // and both other ways go on to the right.
+    let bent = [grid.h_side(0, 0), grid.v_side(1, 0)];
+    assert_eq!(
+        marks_at(&bent, grid.cell(0, 1)),
+        [(grid.v_side(0, 1), Mark::Line)]
+    );
+    // With nothing drawn, no way through that cell is ruled out on its own.
+    let corner = grid.v_side(0, 0);
+    assert!(
+        loops_of(n, &puzzle.blocked)
+            .iter()
+            .all(|lp| lp.lines[corner])
+    );
+    assert!(marks_at(&[], grid.cell(0, 1)).is_empty());
+    let text = Technique::Junction.explanation();
+    for reason in [
+        "enters a cell that already has two lines",
+        "close a loop before every cell has been visited",
+    ] {
+        assert!(text.en.contains(reason), "{}", text.en);
+    }
+    for reason in [
+        "すでに線が2本あるマスへ入る",
+        "すべてのマスを通る前に輪が閉じてしまう",
+    ] {
+        assert!(text.ja.contains(reason), "{}", text.ja);
+    }
+}
+
 /// Ids, serialized names and the words of the Japanese strings: one word per
 /// thing, as the sample page uses them.
 #[test]
