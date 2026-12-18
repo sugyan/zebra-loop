@@ -162,6 +162,52 @@ check("rules: tips stand under the rules, behind a lead word and in a lighter co
   }
 });
 
+check("rules: the panel says that every puzzle has exactly one answer, under the rules and above the tips", async (session) => {
+  for (const device of ["phone", "desktop"]) {
+    const board = await session.open("fixtures.html", { device, sample: "fx-counting" });
+    const page = board.page;
+    const note = page.locator("#rule-note");
+    assert.equal(await note.textContent(), "どの問題も答えは1通りです。");
+    const seen = await page.evaluate(() => {
+      const box = (node) => node.getBoundingClientRect().toJSON();
+      const line = document.getElementById("rule-note");
+      const rule = document.querySelector("#rule-list li:last-child");
+      return {
+        note: box(line),
+        rule: box(rule),
+        tip: box(document.querySelector("#tip-list p")),
+        panel: box(document.getElementById("rules")),
+        font: [line, rule].map((node) => parseFloat(getComputedStyle(node).fontSize)),
+        colour: [line, rule].map((node) => getComputedStyle(node).color),
+        scrollWidth: document.documentElement.scrollWidth,
+        innerWidth: window.innerWidth,
+      };
+    });
+    assert.ok(seen.note.top >= seen.rule.bottom && seen.note.bottom <= seen.tip.top, `${device}: the line is not between the rules and the tips`);
+    assert.ok(seen.note.left >= seen.panel.left && seen.note.right <= seen.panel.right, `${device}: the line leaves the panel`);
+    // It reads like a rule: the same size and colour.
+    assert.equal(seen.font[0], seen.font[1], device);
+    assert.equal(seen.colour[0], seen.colour[1], device);
+    assert.ok(seen.note.height >= 14, `${device}: the line is ${seen.note.height} px high`);
+    assert.ok(seen.scrollWidth <= seen.innerWidth, `${device}: the page scrolls sideways`);
+    await board.shot(`rules-one-answer-${device}`);
+
+    // In English, for every variant that has rules, and folded away with them.
+    await language(board, "en");
+    for (const id of ["fx-counting", "fx-plain", "fx-walls", "fx-one-way", "fx-loose"]) {
+      await board.choose(id);
+      assert.equal(await note.textContent(), "Every puzzle has exactly one answer.", id);
+      assert.ok(await note.isVisible(), id);
+    }
+    await board.press("#rules-toggle");
+    assert.equal(await note.isVisible(), false, `${device}: the line stays while the rules are folded away`);
+    // A puzzle without any rule text has no panel, and no such line either.
+    await board.choose("fx-stray");
+    assert.equal(await note.isVisible(), false, `${device}: the line shows without rules`);
+    await session.close();
+  }
+});
+
 for (const device of ["phone", "desktop"]) {
   check(`rules (${device}): a button of at least 40 px folds the rules away and says whether they show`, async (session) => {
     const board = await session.open("fixtures.html", { device, sample: "fx-counting" });

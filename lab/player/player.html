@@ -133,6 +133,9 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 #rule-list { margin: 0; padding: 0 0 0 1.5em; }
 #rule-list li { padding-left: 0.1em; }
 #rule-list li::marker { color: var(--faint); font-size: 11px; }
+/* What holds for every puzzle of the page stands under the list, in line
+   with its sentences. */
+#rule-note { margin: 3px 0 0; padding-left: 1.6em; }
 /* Tips stand under the rules, lighter, each behind its lead word. */
 #tip-list p { margin: 4px 0 0; padding-left: 1.6em; color: var(--soft); }
 #tip-list .lead { font-weight: 600; }
@@ -451,6 +454,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   <section id="rules">
     <div id="rules-text">
       <ol id="rule-list"></ol>
+      <p id="rule-note"></p>
       <div id="tip-list"></div>
     </div>
     <div id="figures"></div>
@@ -562,6 +566,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       language: "表示言語",
       rules: "ルール",
       rulesFold: "ルールの表示・非表示",
+      oneAnswer: "どの問題も答えは1通りです。",
       tip: "コツ：",
       figBase: (black, clockwise) => `例：${black ? "黒マス以外の" : ""}すべてのマスを通る輪${clockwise ? "（時計回りに進む）" : ""}`,
       figPost3: "3：輪が交点を回り込む",
@@ -649,6 +654,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       language: "Language",
       rules: "Rules",
       rulesFold: "Show or hide the rules",
+      oneAnswer: "Every puzzle has exactly one answer.",
       tip: "Tip: ",
       figBase: (black, clockwise) =>
         `Example: a loop through every cell${black ? " except the black ones" : ""}${clockwise ? ", travelled clockwise" : ""}`,
@@ -3300,6 +3306,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       li.textContent = rule.text;
       el.ruleList.append(li);
     }
+    el.ruleNote.textContent = t("oneAnswer");
     el.tipList.textContent = "";
     for (const tip of tips) {
       const line = document.createElement("p");
@@ -3593,6 +3600,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       rulesToggle: id("rules-toggle"),
       rulesTitle: id("rules-title"),
       ruleList: id("rule-list"),
+      ruleNote: id("rule-note"),
       tipList: id("tip-list"),
       figures: id("figures"),
       main: id("main"),

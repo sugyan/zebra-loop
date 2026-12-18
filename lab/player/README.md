@@ -60,6 +60,14 @@ it, so the rules never speak of walls, black cells or arrows on a board that has
 none. The tips of the variant stand under the rules in a lighter colour, each
 behind 「コツ：」 or "Tip:"; a tip can carry a condition as a rule can.
 
+Between the rules and the tips the panel says 「どの問題も答えは1通りです。」 /
+"Every puzzle has exactly one answer." The page does not check that; it takes
+it from where the samples come from. `lab verify` proves for every sample of a
+file that it has one solution, so the sentence holds for a file that passed
+it. It is not a promise of the hand-made demo samples or of the test boards:
+two loops fit the plain test board, and the page says so when the other one is
+drawn.
+
 Example figures go with the sentences: tiny boards with a loop on them, drawn by
 the painter of the board, so a figure looks like the board it explains. The first
 shows the base rule as the puzzle has it (with a wall, round black cells, with
