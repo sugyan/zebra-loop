@@ -226,6 +226,9 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .board.solved .seg { stroke: var(--ink-solved); }
 .board .flow { fill: none; stroke: #fff; stroke-linecap: round; stroke-linejoin: round; }
 .board .x-case { stroke: #fff; stroke-opacity: 0.9; stroke-linecap: round; fill: none; }
+/* On a ledge an x stands on a light disc that parts the bar under it: the
+   bar is about as dark as an automatic x, which would be lost on it. */
+.board .x-halo { fill: #fff; fill-opacity: 0.95; }
 .board .x { stroke: var(--x); stroke-linecap: round; fill: none; }
 .board .x.auto { stroke: var(--x-auto); }
 .board .x-ring-case { fill: none; stroke: #fff; stroke-opacity: 0.9; }
@@ -1340,6 +1343,8 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       arrowDir: new Int8Array(g.nCells).fill(-1),
       // Per cell: the place of its lake in `lakes`, -1 for a cell without a tint.
       lakeOf: new Int16Array(g.nCells).fill(-1),
+      // Per side: whether it carries a ledge.
+      ledge: new Uint8Array(g.nSides),
     };
     for (let s = 0; s < g.nSides; s++) {
       if (blocked[g.sideA[s]] || blocked[g.sideB[s]]) p.dead[s] = 1;
@@ -1357,6 +1362,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
           p.exact.push({ clue: i, sides: g.pointSides(clue.point).filter((s) => s >= 0), n: clue.n });
           break;
         case "one-way":
+          p.ledge[clue.side] = 1;
           p.oneWays.push({ clue: i, side: clue.side, forward: clue.forward });
           p.directed.push({ clue: i, side: clue.side, forward: clue.forward, mustCross: false });
           break;
@@ -2952,7 +2958,8 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       }
 
       // x marks: the user's, and lighter automatic ones. Each lies on a light
-      // casing, which keeps it clear of tints, outlines and bars under it.
+      // casing, which keeps it clear of tints and outlines under it, and one
+      // on a ledge on a light disc as well.
       const xW = clamp(cs * 0.045, 1.4, 2.4);
       const ringW = clamp(cs * 0.05, 1.6, 2.4);
       let x = "";
@@ -2961,6 +2968,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
         if (!user && !d.auto[s]) continue;
         const path = xPath(s);
         const flagged = user && play.flagged.has(s);
+        if (p.ledge[s]) x += `<circle class="x-halo" cx="${q(sideMidX(s))}" cy="${q(sideMidY(s))}" r="${q(l.xR * 1.8)}"/>`;
         x += `<path class="x-case" stroke-width="${q(xW + 2.4)}" d="${path}"/>`;
         x += `<path class="x${user ? "" : " auto"}${flagged ? " bad" : ""}" data-side="${s}" stroke-width="${q(xW)}" d="${path}"/>`;
         if (flagged) {

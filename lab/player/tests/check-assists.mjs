@@ -315,11 +315,23 @@ check("assists: an automatic x stays clear on tinted cells, outlines and ledges"
   const seen = await board.page.evaluate(() => {
     const marks = [...document.querySelectorAll("#l-x path.x.auto")].map((node) => {
       const under = node.previousElementSibling;
+      const below = under && under.previousElementSibling;
+      const disc = below && below.getAttribute("class") === "x-halo" ? below : null;
+      const [box, round] = [node.getBBox(), disc && disc.getBBox()];
       return {
         side: Number(node.dataset.side),
         stroke: getComputedStyle(node).stroke,
         width: parseFloat(getComputedStyle(node).strokeWidth),
         halo: under && under.getAttribute("class") === "x-case" && under.getAttribute("d") === node.getAttribute("d") ? getComputedStyle(under) : null,
+        // The disc under an x on a ledge: its paint, how far it reaches, and
+        // how far its centre is from that of the x.
+        disc: disc && {
+          fill: getComputedStyle(disc).fill,
+          opacity: Number(getComputedStyle(disc).fillOpacity),
+          r: Number(disc.getAttribute("r")),
+          off: Math.hypot(round.x + round.width / 2 - (box.x + box.width / 2), round.y + round.height / 2 - (box.y + box.height / 2)),
+        },
+        reach: Math.hypot(box.width, box.height) / 2,
       };
     });
     return {
@@ -327,6 +339,7 @@ check("assists: an automatic x stays clear on tinted cells, outlines and ledges"
         ...mark,
         halo: mark.halo && { stroke: mark.halo.stroke, width: parseFloat(mark.halo.strokeWidth), opacity: Number(mark.halo.strokeOpacity) },
       })),
+      ledge: getComputedStyle(document.querySelector("#l-bars .ledge line")).stroke,
       tints: [...document.querySelectorAll('#board pattern[id^="lake-"] rect:first-child')].map((node) => node.getAttribute("fill")),
     };
   });
@@ -349,6 +362,19 @@ check("assists: an automatic x stays clear on tinted cells, outlines and ledges"
     assert.ok(contrast(mark.stroke, "#ffffff") >= 3, `${what}: ${contrast(mark.stroke, "#ffffff").toFixed(2)} to 1 against white`);
     for (const tint of seen.tints) {
       assert.ok(contrast(mark.stroke, tint) >= 2.5, `${what}: ${contrast(mark.stroke, tint).toFixed(2)} to 1 against the tint ${tint}`);
+    }
+    // The bar of a ledge is about as dark as the mark, which is lost on it
+    // (not 1.5 to 1 between them). So a mark on a ledge stands on a light
+    // disc that reaches beyond the ends of its strokes and parts the bar;
+    // a mark elsewhere has none.
+    if (ledges.has(mark.side)) {
+      assert.ok(contrast(mark.stroke, seen.ledge) < 1.5, `${what}: the bar under it is no trouble any more, at ${contrast(mark.stroke, seen.ledge).toFixed(2)} to 1`);
+      assert.ok(mark.disc, `${what} has no disc under it`);
+      assert.ok(mark.disc.fill === "rgb(255, 255, 255)" && mark.disc.opacity >= 0.9 && mark.disc.off < 0.5, `${what}: ${JSON.stringify(mark.disc)}`);
+      assert.ok(mark.disc.r >= mark.reach + mark.width / 2 + 0.5, `${what}: a disc of ${mark.disc.r} px under strokes that reach ${mark.reach} px`);
+      assert.ok(mark.disc.r <= board.view.cell * 0.25, `${what}: the disc of ${mark.disc.r} px hides the ledge`);
+    } else {
+      assert.equal(mark.disc, null, `${what} stands on a disc`);
     }
   }
   await board.shot("phone-auto-x-on-tints");

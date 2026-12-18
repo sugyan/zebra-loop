@@ -274,7 +274,10 @@ legend under the switches says how to read what it shows.
   and not part of undo, and a tap makes one a mark of yours. The legend says
   which marks they are: 「うすい×は自動でついたものです。線が2本入ったマスの残りの辺につきます。」 /
   "The light × marks are automatic: they go on the remaining sides of a cell
-  that has two lines."
+  that has two lines." Every × lies on a light casing, which keeps it clear
+  of the tints and outlines under it. On a ledge an × stands on a light disc
+  as well, which parts the bar under it: the bar is about as dark as an
+  automatic ×, which was lost on it.
 - 「数字がそろったら×」 / **× when a number is met** (off; only for puzzles with a
   number or a lake): the remaining sides of a clue that has reached its number
   get a light × as well: round a number at a grid point, on a grid line with
