@@ -300,7 +300,8 @@ pub(crate) fn flow_bank(differ: bool) -> Text {
 
 /// "inside-outside" at a side whose end points differ or agree. `walls` and
 /// `black_cells`: the puzzle has some; their sides join grid points as a side
-/// with a × does.
+/// with a × does. A point is known to be inside only across a line, so the
+/// sentence names both what joins and what parts.
 pub(crate) fn inside_outside_bank(differ: bool, walls: bool, black_cells: bool) -> Text {
     let (joined_en, joined_ja) = match (walls, black_cells) {
         (false, false) => ("a side with a cross", "×の辺"),
@@ -317,10 +318,13 @@ pub(crate) fn inside_outside_bank(differ: bool, walls: bool, black_cells: bool) 
     let (en, ja) = ends(differ);
     text(
         format!(
-            "Grid points joined by {joined_en} lie on the same side of the loop, and the frame \
-             is outside. {en}"
+            "Grid points joined by {joined_en} lie on the same side of the loop, grid points \
+             joined by a side with a line lie on different sides, and the frame is outside. {en}"
         ),
-        format!("{joined_ja}でつながった交点どうしは輪の同じ側にあり、外枠は外側です。{ja}"),
+        format!(
+            "{joined_ja}でつながった交点どうしは輪の同じ側に、線の通る辺でつながった交点どうしは\
+             反対側にあり、外枠は外側です。{ja}"
+        ),
     )
 }
 
@@ -1213,11 +1217,11 @@ mod tests {
         );
         assert_eq!(
             inside_outside_bank(false, false, false).ja,
-            "×の辺でつながった交点どうしは輪の同じ側にあり、外枠は外側です。この辺の両端はどちらも同じ側なので、輪はここを横切りません。"
+            "×の辺でつながった交点どうしは輪の同じ側に、線の通る辺でつながった交点どうしは反対側にあり、外枠は外側です。この辺の両端はどちらも同じ側なので、輪はここを横切りません。"
         );
         assert_eq!(
             inside_outside_bank(true, true, true).en,
-            "Grid points joined by a side with a cross, a wall or the side of a black cell lie on the same side of the loop, and the frame is outside. The two ends of this side lie one inside and one outside, so the loop crosses it."
+            "Grid points joined by a side with a cross, a wall or the side of a black cell lie on the same side of the loop, grid points joined by a side with a line lie on different sides, and the frame is outside. The two ends of this side lie one inside and one outside, so the loop crosses it."
         );
         // Walls and black cells are named where the puzzle has them.
         for walls in [false, true] {
@@ -1227,6 +1231,13 @@ mod tests {
                 assert_eq!(text.ja.contains('壁'), walls, "{}", text.ja);
                 assert_eq!(text.en.contains("black cell"), black_cells, "{}", text.en);
                 assert_eq!(text.ja.contains("黒マス"), black_cells, "{}", text.ja);
+                // A point is inside only across a line: every form says
+                // what parts two grid points, not only what joins them.
+                assert!(
+                    text.en
+                        .contains("joined by a side with a line lie on different sides")
+                );
+                assert!(text.ja.contains("線の通る辺でつながった交点どうしは反対側"));
             }
         }
     }
