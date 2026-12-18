@@ -256,8 +256,8 @@ pub const LADDER: [Entry; Technique::COUNT] = [
         tier: Tier::Basic,
         id: "count",
         name: Text {
-            en: "Count reached",
-            ja: "本数がそろう",
+            en: "Exact count",
+            ja: "数がちょうど合う",
         },
         explanation: Text {
             en: "When a clue already has all the lines it asks for, its other sides get a cross, and when it needs every side it has left, they all become lines.",
