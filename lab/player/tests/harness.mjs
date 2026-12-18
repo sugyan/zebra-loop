@@ -263,19 +263,37 @@ export class Board {
    * page, or of the element that `selector` names.
    *
    * A screenshot that reaches beyond the window makes the browser lay the
-   * page out in a larger one for a moment, and an emulated phone comes back
-   * from that with a mouse for a pointer where it had a finger. The page
-   * follows its pointer, so the finger is given back at once: a check sees
-   * the same page with and without screenshots.
+   * page out in a larger one for a moment, and an emulated phone loses its
+   * finger over that: from then on it reports a mouse for a pointer
+   * (`pointer: coarse` no longer matches). The page follows its pointer. So
+   * that the picture shows the page of a phone, and a check sees the same
+   * page with and without screenshots, the answer to that one question is
+   * held while the picture is taken, and the finger is given back after it.
    */
   async shot(name, selector = "") {
     const dir = this.session.env.shotsDir;
     if (!dir) return;
     const path = join(dir, `${name}.png`);
+    if (this.touch) {
+      await this.page.evaluate(() => {
+        const real = Object.getOwnPropertyDescriptor(MediaQueryList.prototype, "matches");
+        window.__realMatches = real;
+        Object.defineProperty(MediaQueryList.prototype, "matches", {
+          configurable: true,
+          get() {
+            return /pointer:\s*coarse/.test(this.media) || real.get.call(this);
+          },
+        });
+      });
+    }
     if (selector) await this.page.locator(selector).screenshot({ path });
     else await this.page.screenshot({ path, fullPage: true });
     if (!this.touch) return;
     this.client = this.client || (await this.context.newCDPSession(this.page));
     await this.client.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });
+    await this.page.evaluate(() => {
+      Object.defineProperty(MediaQueryList.prototype, "matches", window.__realMatches);
+      delete window.__realMatches;
+    });
   }
 }
