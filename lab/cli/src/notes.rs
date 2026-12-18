@@ -65,11 +65,11 @@ pub(crate) fn what_if(proved: Mark, depth: u32) -> Text {
         ),
         1 => (
             "the moves this forces break a rule after one round".to_string(),
-            "決まるところを1回進めると矛盾します".to_string(),
+            "決まるところを1回進めただけで矛盾します".to_string(),
         ),
         rounds => (
             format!("the moves this forces break a rule after {rounds} rounds"),
-            format!("決まるところを{rounds}回進めると矛盾します"),
+            format!("決まるところを{rounds}回進めた時点で矛盾します"),
         ),
     };
     text(
@@ -220,8 +220,8 @@ pub(crate) fn outline_needs_all() -> Text {
 
 const INTERIOR_EN: &str = "A tinted region is passed in one go, so the sides between its cells \
                            carry one line fewer than it has cells.";
-const INTERIOR_JA: &str = "色のついた領域はひと筆で通り抜けるので、領域の中のマスどうしの間の辺には\
-                           「マス数より1本少ない」線が入ります。";
+const INTERIOR_JA: &str = "色のついた領域はひと筆で通り抜けるので、領域の中のマスどうしの間の辺\
+                           （内側の辺）に入る線は、マスの数より1本少なくなります。";
 
 /// "3 lines", "1 line".
 fn lines_en(count: usize) -> String {
@@ -339,7 +339,7 @@ pub(crate) fn barred_ledge() -> Text {
         "輪は時計回りなので、辺を越えるときはいつも、進む向きの右側が輪の内側、左側が\
          外側です。この段差を越えられる向きで越えるには、右側の交点が内側、左側の交点が\
          外側でなければなりませんが、どちらかがすでに逆だと分かっています。\
-         なので、この段差は越えません（×）。",
+         ですから、輪はこの段差を越えません（×）。",
     )
 }
 
@@ -1081,6 +1081,14 @@ mod tests {
         );
         assert!(line.ja.contains("×だと仮定") && line.ja.contains("3回"));
         assert!(what_if(Mark::Line, 1).en.contains("after one round"));
+        // The assumption is the one "if" of the Japanese sentence.
+        assert_eq!(
+            what_if(Mark::Cross, 1).ja,
+            "印のついた辺を線だと仮定すると、決まるところを1回進めただけで矛盾します。だからこの辺は×です。"
+        );
+        for depth in 0..4 {
+            assert_eq!(what_if(Mark::Line, depth).ja.matches("と、").count(), 1);
+        }
     }
 
     #[test]
@@ -1201,6 +1209,13 @@ mod tests {
         }
         assert!(outline.iter().all(|text| text.en.starts_with(OUTLINE_EN)));
         assert!(interior.iter().all(|text| text.ja.starts_with(INTERIOR_JA)));
+        // The rule names the inner sides that its two cases speak of.
+        assert!(INTERIOR_JA.contains("（内側の辺）"));
+        assert!(
+            interior.iter().all(
+                |text| text.ja.contains("内側の辺を全部") || text.ja.contains("残りの内側の辺")
+            )
+        );
         assert_ne!(outline[0], outline[1]);
         assert_ne!(interior[0], interior[1]);
     }
