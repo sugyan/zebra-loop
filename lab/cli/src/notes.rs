@@ -1967,6 +1967,33 @@ mod tests {
     }
 
     #[test]
+    fn a_barred_ledge_is_explained_in_the_words_of_its_tip() {
+        // The last tip of the one-way variant states what these sentences
+        // apply, and a player who has read it meets its words again: the
+        // end of a side on the right and on the left of the way across,
+        // inside and outside.
+        let tip = *rule_text(VariantId::OneWay).tips.last().expect("a tip");
+        for known in [Barred::InsideOnLeft, Barred::OutsideOnRight, Barred::Either] {
+            let text = barred_ledge(known);
+            for words in ["the end on its left is outside", "is inside", "ledge"] {
+                assert!(tip.en.contains(words), "{words}: {}", tip.en);
+                assert!(text.en.contains(words), "{words}: {}", text.en);
+            }
+            for words in ["右手側の端", "左手側の端", "内側", "外側", "段差"] {
+                assert!(tip.ja.contains(words), "{words}: {}", tip.ja);
+                assert!(text.ja.contains(words), "{words}: {}", text.ja);
+            }
+        }
+        // The tip ends with the two findings that bar a ledge.
+        assert!(tip.en.ends_with(
+            "So a ledge whose right-hand end is known to be outside, or whose left-hand end is known to be inside, stays uncrossed."
+        ));
+        assert!(tip.ja.ends_with(
+            "ですから、右手側の端が外側、または左手側の端が内側と分かっている段差は越えられません。"
+        ));
+    }
+
+    #[test]
     fn a_colour_count_gives_the_numbers_of_its_region() {
         let line = Some(Mark::Line);
         let cross = Some(Mark::Cross);

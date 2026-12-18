@@ -187,6 +187,11 @@ pub fn rule_text(variant: VariantId) -> RuleText {
                     ja: "となり合って並ぶ2本の線は、必ず逆向きに進みます。2本のあいだは、輪の内側か外側のどちらか一方だからです。",
                     when: None,
                 },
+                Tip {
+                    en: "For harder puzzles: think of every grid point as lying inside or outside the loop. The frame is outside. The two ends of a side lie on the same side when the loop does not cross it (a wall, an ×) and on different sides when it does. Going over a ledge, the end of the ledge on the right of the way across is inside and the end on its left is outside. So a ledge whose right-hand end is known to be outside, or whose left-hand end is known to be inside, stays uncrossed.",
+                    ja: "むずかしい問題のコツ：交点を「輪の内側」と「輪の外側」に分けて考えます。外枠は外側です。輪が横切らない辺（壁や×の辺）の両端は同じ側に、横切る辺の両端は内側と外側に分かれます。段差を越えるときは、越える向きの右手側の端が内側、左手側の端が外側になります。ですから、右手側の端が外側、または左手側の端が内側と分かっている段差は越えられません。",
+                    when: None,
+                },
             ],
             false,
         ),
@@ -273,9 +278,12 @@ mod tests {
             let all = texts(&rule_text(variant));
             for &(en, ja) in &all {
                 assert!(!en.is_empty() && !ja.is_empty(), "{variant}");
-                // English is plain ASCII and Japanese is not, so the two are
-                // not mixed up.
-                assert!(en.is_ascii(), "{variant}: {en}");
+                // English is plain ASCII but for the mark ×, and Japanese
+                // is not, so the two are not mixed up.
+                assert!(
+                    en.chars().all(|c| c.is_ascii() || c == '×'),
+                    "{variant}: {en}"
+                );
                 assert!(!ja.is_ascii(), "{variant}: {ja}");
             }
             // Rules and tips are whole sentences.
@@ -304,7 +312,7 @@ mod tests {
             let sizes = match variant {
                 VariantId::Walls => (0, 2),
                 VariantId::Posts => (2, 3),
-                VariantId::OneWay => (3, 2),
+                VariantId::OneWay => (3, 3),
                 VariantId::Fords => (2, 4),
                 VariantId::Lakes => (1, 4),
             };
@@ -349,12 +357,15 @@ mod tests {
                 VariantId::Walls => &[open, blocked],
                 VariantId::Lakes => &[None, None, open, blocked],
                 VariantId::Posts => &[None, walls, None],
-                VariantId::OneWay => &[None, None],
+                VariantId::OneWay => &[None, None, None],
                 VariantId::Fords => &[None, walls, open, blocked],
             };
             assert_eq!(conditions, expected, "{variant}");
-            for tip in &tips {
-                let of_walls = tip.when == walls;
+            for (place, tip) in tips.iter().enumerate() {
+                // One tip is about no wall and names one all the same: among
+                // the sides that the loop does not cross, in brackets.
+                let aside = variant == VariantId::OneWay && place == 2;
+                let of_walls = tip.when == walls || aside;
                 assert_eq!(tip.en.contains("wall"), of_walls, "{variant}: {}", tip.en);
                 assert_eq!(tip.ja.contains('壁'), of_walls, "{variant}: {}", tip.ja);
                 let of_black_cells = tip.when == blocked;
@@ -362,6 +373,33 @@ mod tests {
                 assert_eq!(tip.ja.contains("黒マス"), of_black_cells, "{variant}");
             }
         }
+        let aside = rule_text(VariantId::OneWay).tips[2];
+        assert!(
+            aside
+                .en
+                .contains("when the loop does not cross it (a wall, an ×) and")
+        );
+        assert!(aside.ja.contains("輪が横切らない辺（壁や×の辺）の両端"));
+        assert_eq!(aside.en.matches("wall").count(), 1);
+        assert_eq!(aside.ja.matches('壁').count(), 1);
+    }
+
+    #[test]
+    fn the_harder_tips_of_points_inside_and_outside_begin_alike() {
+        // Corner numbers and one-way both end their tips with the grid
+        // points inside and outside the loop, which a switch of the page
+        // draws; the two tips open with the same words.
+        let posts = *rule_text(VariantId::Posts).tips.last().expect("a tip");
+        let one_way = *rule_text(VariantId::OneWay).tips.last().expect("a tip");
+        let opening = "For harder puzzles: think of every grid point as lying inside or outside the loop. The frame is outside";
+        assert!(posts.en.starts_with(opening) && one_way.en.starts_with(opening));
+        let opening = "むずかしい問題のコツ：交点を「輪の内側」と「輪の外側」に分けて考えます。外枠は外側です。";
+        assert!(posts.ja.starts_with(opening) && one_way.ja.starts_with(opening));
+        // A ledge is what the one-way tip adds, and it has no word of a
+        // number.
+        assert!(one_way.en.contains("ledge") && one_way.ja.contains("段差"));
+        assert!(!one_way.en.contains("number") && !one_way.ja.contains("数字"));
+        assert!(!posts.en.contains("ledge") && !posts.ja.contains("段差"));
     }
 
     #[test]

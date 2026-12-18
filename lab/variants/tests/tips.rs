@@ -1,9 +1,11 @@
 //! What the tips say of every loop, tried on every loop of small boards.
 //!
 //! A tip is a consequence of the rules that is told to a newcomer, so it has
-//! to be true of every puzzle it is shown with: on an open board and on one
-//! with black cells. Each test takes one tip of [`rule_text`], finds its claim
-//! in the sentence, and checks the claim on all loops of three boards.
+//! to be true of every puzzle it is shown with: on an open board, on one
+//! with black cells and on one with walls. Each test takes one tip of
+//! [`rule_text`], finds its claim in the sentence, and checks the claim on
+//! all loops of three boards. A wall takes loops away from a board and adds
+//! none, so the loops of the boards without walls stand for those with.
 
 use lab_core::{CellId, Dir, Grid, Loop, PointId, SideId};
 use lab_frontier::{Board, LoopTable};
@@ -34,6 +36,31 @@ fn loops() -> Vec<Loop> {
     out
 }
 
+/// A wall is a side that the loop does not cross, and nothing else: a board
+/// with walls has the loops of the board without them that cross none. So
+/// what holds for every side that a loop does not cross holds for every
+/// wall, and the tests need no boards with walls of their own.
+#[test]
+fn the_loops_of_a_board_with_walls_are_those_that_cross_no_wall() {
+    let grid = Grid::new(6);
+    let walls = [grid.v_side(2, 2), grid.h_side(1, 4), grid.v_side(4, 1)];
+    let open = Board::open(6);
+    let mut walled = open.clone();
+    for side in walls {
+        walled.forbidden[side] = true;
+    }
+    let list = |board: &Board| -> Vec<Loop> {
+        let table = LoopTable::new(board);
+        (0..table.count()).map(|index| table.nth(index)).collect()
+    };
+    let crossing_none: Vec<Loop> = list(&open)
+        .into_iter()
+        .filter(|lp| walls.iter().all(|&side| !lp.lines[side]))
+        .collect();
+    assert!(!crossing_none.is_empty() && crossing_none.len() < 1072);
+    assert_eq!(list(&walled), crossing_none);
+}
+
 /// Some rule or tip of the variant has `words` in its English sentence.
 fn says(variant: VariantId, words: &str) {
     let text = rule_text(variant);
@@ -48,6 +75,67 @@ fn says(variant: VariantId, words: &str) {
 /// The sides that meet at an inner grid point.
 fn sides_at(grid: Grid, point: PointId) -> Vec<SideId> {
     grid.point_sides(point).into_iter().flatten().collect()
+}
+
+/// The steps of a loop from cell to cell in the order of a clockwise walk.
+/// The walk follows the lines from the first open cell, and its sense is
+/// that of the area it goes round: nothing here asks the loop which of its
+/// points are inside.
+fn clockwise(lp: &Loop) -> Vec<(CellId, CellId)> {
+    let grid = lp.grid();
+    let start = (0..grid.n_cells())
+        .find(|&cell| !lp.blocked[cell])
+        .expect("an open cell");
+    let mut walk = vec![start];
+    let (mut from, mut at) = (None, start);
+    loop {
+        let next = Dir::ALL
+            .into_iter()
+            .filter(|&d| grid.cell_side(at, d).is_some_and(|side| lp.lines[side]))
+            .filter_map(|d| grid.neighbor(at, d))
+            .find(|&next| Some(next) != from)
+            .expect("the loop goes on");
+        if next == start {
+            break;
+        }
+        walk.push(next);
+        (from, at) = (Some(at), next);
+    }
+    assert_eq!(walk.len(), lp.n_open());
+    let steps = |walk: &[CellId]| -> Vec<(CellId, CellId)> {
+        let next = walk.iter().cycle().skip(1);
+        walk.iter().copied().zip(next.copied()).collect()
+    };
+    // Twice the area the walk goes round. With columns for x and rows,
+    // which grow downwards, for y it is positive for a clockwise walk.
+    let area: isize = steps(&walk)
+        .into_iter()
+        .map(|(a, b)| {
+            let ((r0, c0), (r1, c1)) = (grid.cell_rc(a), grid.cell_rc(b));
+            (c0 * r1) as isize - (c1 * r0) as isize
+        })
+        .sum();
+    assert_ne!(area, 0);
+    if area < 0 {
+        walk.reverse();
+    }
+    steps(&walk)
+}
+
+/// The two ends of the side between two neighbouring cells: the one on the
+/// right and the one on the left of someone who steps from `from` to `to`.
+fn hands(grid: Grid, from: CellId, to: CellId) -> (PointId, PointId) {
+    let ((r0, c0), (r1, c1)) = (grid.cell_rc(from), grid.cell_rc(to));
+    // Twice the row and the column of the middle of the side, and the step
+    // across it. Rows grow downwards, so the right hand of a step
+    // `(dr, dc)` points to `(dc, -dr)`.
+    let (mid_r, mid_c) = ((r0 + r1 + 1) as isize, (c0 + c1 + 1) as isize);
+    let (dr, dc) = (r1 as isize - r0 as isize, c1 as isize - c0 as isize);
+    let end = |sign: isize| {
+        let (r, c) = ((mid_r + sign * dc) / 2, (mid_c - sign * dr) / 2);
+        grid.point(r as usize, c as usize)
+    };
+    (end(1), end(-1))
 }
 
 #[test]
@@ -184,6 +272,58 @@ fn a_cell_has_one_way_in_and_neighbouring_lines_run_opposite_ways() {
         }
     }
     assert!(pairs > 0);
+}
+
+#[test]
+fn a_ledge_is_crossed_with_the_inside_on_the_right() {
+    let tip = "The frame is outside. The two ends of a side lie on the same side when the loop does not cross it (a wall, an ×) and on different sides when it does.";
+    says(VariantId::OneWay, tip);
+    says(
+        VariantId::OneWay,
+        "Going over a ledge, the end of the ledge on the right of the way across is inside and the end on its left is outside.",
+    );
+    says(
+        VariantId::OneWay,
+        "So a ledge whose right-hand end is known to be outside, or whose left-hand end is known to be inside, stays uncrossed.",
+    );
+    let (mut crossed, mut barred) = (0, 0);
+    for lp in loops() {
+        let grid = lp.grid();
+        // A point is inside if a walk to it from the frame meets the loop
+        // an odd number of times.
+        let inside = lp.inside();
+        for point in (0..grid.n_points()).filter(|&point| grid.is_border_point(point)) {
+            assert!(!inside[point]);
+        }
+        // A wall and a side with an × are sides that the loop does not
+        // cross, and the loops of a board with walls are among these, so
+        // every side stands for them here.
+        for side in 0..grid.n_sides() {
+            let (p, q) = grid.side_points(side);
+            assert_eq!(inside[p] != inside[q], lp.lines[side], "side {side}");
+        }
+        // A ledge lies on a side and allows one way across. Whatever side
+        // and way: the loop goes that way only with the inside on its right
+        // and the outside on its left.
+        let steps = clockwise(&lp);
+        assert_eq!(steps.len(), lp.lines.iter().filter(|&&line| line).count());
+        for side in 0..grid.n_sides() {
+            let (first, second) = grid.side_cells(side);
+            for (from, to) in [(first, second), (second, first)] {
+                let (right, left) = hands(grid, from, to);
+                let fits = inside[right] && !inside[left];
+                if steps.contains(&(from, to)) {
+                    crossed += 1;
+                    assert!(fits, "{from} to {to} of\n{}", lp.to_ascii());
+                }
+                if !fits {
+                    barred += 1;
+                    assert!(!steps.contains(&(from, to)));
+                }
+            }
+        }
+    }
+    assert!(crossed > 0 && barred > crossed);
 }
 
 #[test]
