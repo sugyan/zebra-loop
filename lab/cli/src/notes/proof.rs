@@ -554,7 +554,8 @@ impl<'a> Board<'a> {
 
     /// The sides of the clue are counted here: either it has its lines and
     /// what is open gets a cross, or the open sides are exactly as many as
-    /// it still needs and all of them are lines.
+    /// it still needs and all of them are lines. The sentence of a number
+    /// that needs every open side quotes both counts.
     fn count(&self, step: &lab_rate::Step, kind: SubKind) -> (String, Text) {
         let at = &self.at;
         let &[clue] = step.focus.clues.as_slice() else {
@@ -577,10 +578,12 @@ impl<'a> Board<'a> {
         let (lines, open) = self.tally(&sides);
         assert!(!open.is_empty(), "{at}");
         let reached = lines == needed;
+        // The crossings the clue is short of.
+        let missing = needed.saturating_sub(lines);
         if reached {
             self.proves(step, &open, Mark::Cross);
         } else {
-            assert_eq!(lines + open.len(), needed, "{at}");
+            assert_eq!(missing, open.len(), "{at}");
             self.proves(step, &open, Mark::Line);
         }
         // An open side is neither a wall nor the side of a black cell; the
@@ -602,12 +605,12 @@ impl<'a> Board<'a> {
             (SubKind::Post, true) => ("count/post: reached".into(), post_reached()),
             (SubKind::Post, false) => (
                 format!("count/post: needs all{beside}"),
-                post_needs_all(wall, black_cell),
+                post_needs_all(missing, open.len(), wall, black_cell),
             ),
             (SubKind::LineCount, true) => ("count/line-count: reached".into(), line_reached()),
             (SubKind::LineCount, false) => (
                 format!("count/line-count: needs all{beside}"),
-                line_needs_all(wall, black_cell),
+                line_needs_all(missing, open.len(), wall, black_cell),
             ),
             (SubKind::LakeOutline, true) => {
                 ("count/lake-outline: reached".into(), outline_reached())

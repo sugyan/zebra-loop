@@ -160,19 +160,26 @@ pub(crate) fn post_reached() -> Text {
     )
 }
 
-/// "count" at a number on a grid point that needs every open side. `wall`
-/// and `black_cell`: one of the sides at the point is a wall, is the side
-/// of a black cell.
-pub(crate) fn post_needs_all(wall: bool, black_cell: bool) -> Text {
-    let (en, ja) = not_open(wall, black_cell);
+/// "count" at a number on a grid point that `needs` that many crossings
+/// more, with as many sides `open` at the point: the loop crosses every one.
+/// `wall` and `black_cell`: one of the sides at the point is a wall, is the
+/// side of a black cell.
+pub(crate) fn post_needs_all(needs: usize, open: usize, wall: bool, black_cell: bool) -> Text {
+    let (why_en, why_ja) = not_open(wall, black_cell);
+    let crossings = if needs == 1 { "crossing" } else { "crossings" };
+    let (sides, all_en, all_ja) = match open {
+        1 => ("side at its grid point is", "it", "その辺を"),
+        2 => ("sides at its grid point are", "both of them", "その両方を"),
+        _ => ("sides at its grid point are", "all of them", "その全部を"),
+    };
     text(
         format!(
-            "The sides still open at this grid point are exactly as many as the number \
-             still needs{en}, so the loop crosses all of them."
+            "This number still needs {needs} {crossings} and exactly {open} {sides} still \
+             open{why_en}, so the loop crosses {all_en}."
         ),
         format!(
-            "この交点でまだ横切れる辺は、数字に足りない本数とちょうど同じです{ja}。\
-             輪はその全部を横切ります。"
+            "この数字にはあと{needs}本必要で、この交点でまだ横切れる辺もちょうど{open}本です{why_ja}。\
+             輪は{all_ja}横切ります。"
         ),
     )
 }
@@ -186,18 +193,25 @@ pub(crate) fn line_reached() -> Text {
     )
 }
 
-/// "count" at a grid line that needs every open place. `wall` and
+/// "count" at a grid line that `needs` that many crossings more, with as
+/// many places `open` on it: the loop crosses at every one. `wall` and
 /// `black_cell`: a wall lies on the line, the line passes a black cell.
-pub(crate) fn line_needs_all(wall: bool, black_cell: bool) -> Text {
-    let (en, ja) = not_open(wall, black_cell);
+pub(crate) fn line_needs_all(needs: usize, open: usize, wall: bool, black_cell: bool) -> Text {
+    let (why_en, why_ja) = not_open(wall, black_cell);
+    let crossings = if needs == 1 { "crossing" } else { "crossings" };
+    let (places, all_en, all_ja) = match open {
+        1 => ("place on it is", "there", "そこで"),
+        2 => ("places on it are", "at both of them", "その両方で"),
+        _ => ("places on it are", "at every one of them", "その全部で"),
+    };
     text(
         format!(
-            "The places still open on this grid line are exactly as many as its number still \
-             needs{en}, so the loop crosses at every one of them."
+            "This grid line still needs {needs} {crossings} and exactly {open} {places} still \
+             open{why_en}, so the loop crosses {all_en}."
         ),
         format!(
-            "この格子線でまだ横切れる場所は、数字に足りない回数とちょうど同じです{ja}。\
-             輪はその全部で横切ります。"
+            "この格子線はあと{needs}回横切る必要があり、まだ横切れる場所もちょうど{open}か所です{why_ja}。\
+             輪は{all_ja}横切ります。"
         ),
     )
 }
@@ -1087,12 +1101,16 @@ fn count_note(board: &State, step: &lab_rate::Step, kind: SubKind) -> Option<Tex
         sides.any(|&side| blocker_of(board, side) == Some(blocker))
     };
     let (wall, black_cell) = (blocked_by(Blocker::Wall), blocked_by(Blocker::BlackCell));
+    // What the clue still needs, and the sides that are left for it.
+    let (needs, open) = (counter.n.saturating_sub(counter.lines), counter.unknown);
     match (kind, &board.puzzle().clues[clue]) {
         (SubKind::Post, Clue::Post { n: 0, .. }) if reached => Some(post_zero()),
         (SubKind::Post, Clue::Post { .. }) if reached => Some(post_reached()),
-        (SubKind::Post, Clue::Post { .. }) => Some(post_needs_all(wall, black_cell)),
+        (SubKind::Post, Clue::Post { .. }) => Some(post_needs_all(needs, open, wall, black_cell)),
         (SubKind::LineCount, Clue::LineCount { .. }) if reached => Some(line_reached()),
-        (SubKind::LineCount, Clue::LineCount { .. }) => Some(line_needs_all(wall, black_cell)),
+        (SubKind::LineCount, Clue::LineCount { .. }) => {
+            Some(line_needs_all(needs, open, wall, black_cell))
+        }
         (SubKind::LakeOutline, Clue::Lake { .. }) if reached => Some(outline_reached()),
         (SubKind::LakeOutline, Clue::Lake { .. }) => Some(outline_needs_all()),
         (SubKind::LakeInterior, Clue::Lake { cells }) if cells.len() == counter.n + 1 => {
@@ -1771,26 +1789,73 @@ mod tests {
     }
 
     #[test]
+    fn a_count_that_needs_every_side_quotes_both_numbers() {
+        // A grid line: the crossings it is short of, and the places left.
+        let line = line_needs_all(5, 5, false, false);
+        assert_eq!(
+            line.en,
+            "This grid line still needs 5 crossings and exactly 5 places on it are still open, so the loop crosses at every one of them."
+        );
+        assert_eq!(
+            line.ja,
+            "この格子線はあと5回横切る必要があり、まだ横切れる場所もちょうど5か所です。輪はその全部で横切ります。"
+        );
+        // A number on a grid point: the same two counts, of its sides.
+        let post = post_needs_all(3, 3, false, false);
+        assert_eq!(
+            post.en,
+            "This number still needs 3 crossings and exactly 3 sides at its grid point are still open, so the loop crosses all of them."
+        );
+        assert_eq!(
+            post.ja,
+            "この数字にはあと3本必要で、この交点でまだ横切れる辺もちょうど3本です。輪はその全部を横切ります。"
+        );
+        // One and two are said as one and two.
+        let one = line_needs_all(1, 1, false, false);
+        assert_eq!(
+            one.en,
+            "This grid line still needs 1 crossing and exactly 1 place on it is still open, so the loop crosses there."
+        );
+        assert_eq!(
+            one.ja,
+            "この格子線はあと1回横切る必要があり、まだ横切れる場所もちょうど1か所です。輪はそこで横切ります。"
+        );
+        let two = line_needs_all(2, 2, false, false);
+        assert!(two.en.ends_with(", so the loop crosses at both of them."));
+        assert!(two.ja.ends_with("輪はその両方で横切ります。"));
+        let one = post_needs_all(1, 1, false, false);
+        assert_eq!(
+            one.en,
+            "This number still needs 1 crossing and exactly 1 side at its grid point is still open, so the loop crosses it."
+        );
+        assert_eq!(
+            one.ja,
+            "この数字にはあと1本必要で、この交点でまだ横切れる辺もちょうど1本です。輪はその辺を横切ります。"
+        );
+        let two = post_needs_all(2, 2, false, false);
+        assert!(two.en.ends_with(", so the loop crosses both of them."));
+        assert!(two.ja.ends_with("輪はその両方を横切ります。"));
+        // Each number stands where it is counted.
+        let odd = line_needs_all(4, 6, false, false);
+        assert!(odd.en.contains("needs 4 crossings and exactly 6 places"));
+        assert!(odd.ja.contains("あと4回") && odd.ja.contains("ちょうど6か所"));
+        let odd = post_needs_all(2, 3, false, false);
+        assert!(odd.en.contains("needs 2 crossings and exactly 3 sides"));
+        assert!(odd.ja.contains("あと2本") && odd.ja.contains("ちょうど3本"));
+    }
+
+    #[test]
     fn a_count_says_why_a_side_is_not_open_only_where_there_is_one() {
-        let plain = post_needs_all(false, false);
-        assert_eq!(
-            plain.en,
-            "The sides still open at this grid point are exactly as many as the number still needs, so the loop crosses all of them."
-        );
-        assert_eq!(
-            plain.ja,
-            "この交点でまだ横切れる辺は、数字に足りない本数とちょうど同じです。輪はその全部を横切ります。"
-        );
-        let wall = line_needs_all(true, false);
+        let wall = line_needs_all(5, 5, true, false);
         assert_eq!(
             wall.en,
-            "The places still open on this grid line are exactly as many as its number still needs (a wall cannot be crossed), so the loop crosses at every one of them."
+            "This grid line still needs 5 crossings and exactly 5 places on it are still open (a wall cannot be crossed), so the loop crosses at every one of them."
         );
         assert_eq!(
             wall.ja,
-            "この格子線でまだ横切れる場所は、数字に足りない回数とちょうど同じです（壁は越えられません）。輪はその全部で横切ります。"
+            "この格子線はあと5回横切る必要があり、まだ横切れる場所もちょうど5か所です（壁は越えられません）。輪はその全部で横切ります。"
         );
-        let both = post_needs_all(true, true);
+        let both = post_needs_all(1, 1, true, true);
         assert!(
             both.en
                 .contains(" (a wall cannot be crossed and a black cell cannot be entered),")
@@ -1802,8 +1867,8 @@ mod tests {
         for wall in [false, true] {
             for black_cell in [false, true] {
                 for text in [
-                    post_needs_all(wall, black_cell),
-                    line_needs_all(wall, black_cell),
+                    post_needs_all(2, 2, wall, black_cell),
+                    line_needs_all(4, 4, wall, black_cell),
                 ] {
                     assert_eq!(text.en.contains("wall"), wall, "{}", text.en);
                     assert_eq!(text.ja.contains('壁'), wall, "{}", text.ja);
@@ -1813,14 +1878,14 @@ mod tests {
             }
         }
         // A number on a grid point counts sides, one on a grid line
-        // crossings: 本数 and 回数, as the rules have it.
-        for text in [post_reached(), post_needs_all(false, false)] {
+        // crossings: 本 and 回, as the 本数 and 回数 of the rules.
+        for text in [post_reached(), post_needs_all(2, 2, false, false)] {
             assert!(text.en.contains("grid point") && text.ja.contains("交点"));
-            assert!(text.ja.contains("本数") && !text.ja.contains("回数"));
+            assert!(text.ja.contains('本') && !text.ja.contains('回'));
         }
-        for text in [line_reached(), line_needs_all(false, false)] {
+        for text in [line_reached(), line_needs_all(4, 4, false, false)] {
             assert!(text.en.contains("grid line") && text.ja.contains("格子線"));
-            assert!(text.ja.contains("回数") && !text.ja.contains("本数"));
+            assert!(text.ja.contains('回') && !text.ja.contains('本'));
         }
         assert!(post_zero().en.starts_with("A 0 means") && post_zero().ja.starts_with("0 は"));
         // What meets at a grid point are sides (辺), as everywhere else.
@@ -2135,9 +2200,9 @@ mod tests {
             two_exits([BlackCell, Cross]),
             post_zero(),
             post_reached(),
-            post_needs_all(true, true),
+            post_needs_all(2, 2, true, true),
             line_reached(),
-            line_needs_all(true, true),
+            line_needs_all(3, 3, true, true),
             outline_reached(),
             outline_needs_all(),
             interior_reached(3),
