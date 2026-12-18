@@ -58,26 +58,38 @@ pub(crate) fn what_if(proved: Mark, depth: u32) -> Text {
         Mark::Cross => ("were a line", "線", "it gets a cross", "×"),
         _ => ("had a cross", "×", "it is a line", "線"),
     };
-    let (fails_en, fails_ja) = match depth {
-        0 => (
-            "that breaks a rule at once".to_string(),
-            "すぐにルールに反します".to_string(),
+    match depth {
+        0 => text(
+            format!(
+                "Suppose the highlighted side {assumed_en}: that breaks a rule at once. So \
+                 {then_en}."
+            ),
+            format!(
+                "印のついた辺を{assumed_ja}だと仮定すると、すぐにルールに反します。\
+                 だからこの辺は{then_ja}です。"
+            ),
         ),
-        1 => (
-            "the moves this forces break a rule after one round".to_string(),
-            "決まるところを1回進めただけで矛盾します".to_string(),
+        1 => text(
+            format!(
+                "Suppose the highlighted side {assumed_en} and fill in everything that follows \
+                 from it at once: a rule is broken. So {then_en}."
+            ),
+            format!(
+                "印のついた辺を{assumed_ja}だと仮定して、そこからすぐに決まるところを全部うめると、\
+                 ルールに反するところが出ます。だからこの辺は{then_ja}です。"
+            ),
         ),
-        rounds => (
-            format!("the moves this forces break a rule after {rounds} rounds"),
-            format!("決まるところを{rounds}回進めた時点で矛盾します"),
+        rounds => text(
+            format!(
+                "Suppose the highlighted side {assumed_en} and fill in what follows from it, \
+                 {rounds} times over: a rule is broken. So {then_en}."
+            ),
+            format!(
+                "印のついた辺を{assumed_ja}だと仮定して、そこから決まるところをうめることを\
+                 {rounds}回くり返すと、ルールに反するところが出ます。だからこの辺は{then_ja}です。"
+            ),
         ),
-    };
-    text(
-        format!("Suppose the highlighted side {assumed_en}: {fails_en}. So {then_en}."),
-        format!(
-            "印のついた辺を{assumed_ja}だと仮定すると、{fails_ja}。だからこの辺は{then_ja}です。"
-        ),
-    )
+    }
 }
 
 /// "two-exits": the loop can leave the cell on two of its four sides only,
@@ -932,9 +944,11 @@ pub(crate) struct Window {
     pub ledge: bool,
 }
 
-/// A pattern step: the cells to look at, the rules that hold among them, and
-/// that every way to draw their lines was gone through.
-pub(crate) fn window(window: Window) -> Text {
+/// A pattern step: the cells to look at, the rules that hold among them,
+/// that every way to draw their lines was gone through, and what all those
+/// ways have in common. `lines` and `crosses`: how many sides the step marks
+/// with each.
+pub(crate) fn window(window: Window, lines: usize, crosses: usize) -> Text {
     let Window {
         cells,
         black_cell,
@@ -947,74 +961,81 @@ pub(crate) fn window(window: Window) -> Text {
         4 => ("four", "4"),
         _ => ("six", "6"),
     };
-    let mut en = if alone {
-        "Look at this cell alone. It needs exactly two lines".to_string()
+    let (mut en, mut ja) = if alone {
+        (
+            "Try every way to give this cell its two lines that ".to_string(),
+            "このマスに線を2本通す通り方のうち、".to_string(),
+        )
     } else if black_cell {
-        format!(
-            "Look at these {count_en} cells together. Each of them that is not black needs \
-             exactly two lines"
+        (
+            format!(
+                "Try every way to give each of these {count_en} cells that is not black its \
+                 two lines that "
+            ),
+            format!("この{count_ja}マス（黒マス以外）に線を2本ずつ通す引き方のうち、"),
         )
     } else {
-        format!("Look at these {count_en} cells together. Each of them needs exactly two lines")
-    };
-    let mut ja = if alone {
-        "このマスだけを見ます。線はちょうど2本通ります。".to_string()
-    } else if black_cell {
-        format!(
-            "この{count_ja}マスをまとめて見ます。黒マス以外のどのマスにも線はちょうど2本通ります。"
+        (
+            format!("Try every way to give each of these {count_en} cells its two lines that "),
+            format!("この{count_ja}マスに線を2本ずつ通す引き方のうち、"),
         )
-    } else {
-        format!("この{count_ja}マスをまとめて見ます。どのマスにも線はちょうど2本通ります。")
     };
-    // The other rules that hold in the block, each only where it applies.
-    let mut also_en: Vec<&str> = Vec::new();
+    // The rules that hold in the block, each only where it applies.
+    let mut rules_en: Vec<&str> = Vec::new();
     match numbers {
         0 => {}
         1 => {
-            also_en.push("the number between them has to be met");
-            ja += "間にある数字の本数にも合わせます。";
+            rules_en.push("meets the number between them");
+            ja += "間の数字に合い、";
         }
         _ => {
-            also_en.push("the numbers between them have to be met");
-            ja += "間にある数字の本数にも合わせます。";
+            rules_en.push("meets the numbers between them");
+            ja += "間の数字に合い、";
         }
     }
     if region {
-        also_en.push("a tinted region is passed in one go");
-        ja += "色のついた領域はひと筆で通り抜けます。";
+        rules_en.push("passes a tinted region in one go");
+        ja += "色のついた領域をひと筆で通り、";
     }
     if ledge {
-        also_en.push("a ledge can only be crossed in the direction its teeth point");
-        ja += "段差は決まった向きにしか越えられません。";
+        rules_en.push("crosses a ledge only the way its teeth point");
+        ja += "段差を決まった向きにだけ越え、";
     }
     if !alone {
-        also_en.push("no loop may close before every cell has been visited");
-        ja += "すべてのマスを通る前に輪を閉じることもできません。";
+        rules_en.push("closes no loop early");
+        ja += "輪を早く閉じず、";
     }
-    match also_en.as_slice() {
-        [] => {}
-        [only] => en += &format!(", and {only}"),
-        [first @ .., last] => {
-            for clause in first {
-                en += &format!(", {clause}");
-            }
-            en += &format!(", and {last}");
-        }
+    if !rules_en.is_empty() {
+        en += &rules_en.join(", ");
+        en += " and ";
     }
-    let (them_en, ways_ja, way_ja) = if alone {
-        ("them", "通り方", "通り方")
-    } else {
-        ("their lines", "線の引き方", "引き方")
+    en += "agrees with the board and with what is known to be inside and outside: ";
+    ja += "盤面と、内側・外側について分かっていることに合うものをすべて試します。";
+    let (end_en, end_ja) = match (lines, crosses) {
+        (1, 0) => (
+            "the marked side is a line in every one of them.",
+            "印のついた辺は、そのどれでも線になります。",
+        ),
+        (_, 0) => (
+            "the marked sides are lines in every one of them.",
+            "印のついた辺は、そのどれでも線になります。",
+        ),
+        (0, 1) => (
+            "the marked side is a line in none of them, so it gets a cross.",
+            "印のついた辺は、そのどれでも線にならないので、×になります。",
+        ),
+        (0, _) => (
+            "the marked sides are lines in none of them, so they get a cross.",
+            "印のついた辺は、そのどれでも線にならないので、×になります。",
+        ),
+        _ => (
+            "the sides marked as lines are lines in every one of them, the sides marked with a \
+             cross in none.",
+            "線の印のついた辺はそのどれでも線になり、×の印のついた辺はどれでも線になりません。",
+        ),
     };
-    en += &format!(
-        ". Of all the ways to draw {them_en} that fit this, the lines and crosses on the board \
-         and what is known to be inside and outside, a side that every way uses is a line, and \
-         a side that no way uses gets a cross."
-    );
-    ja += &format!(
-        "そのうえで、盤面の線と×、内側・外側について分かっていることに合う{ways_ja}をすべて調べると、\
-         どの{way_ja}でも使う辺は線、どの{way_ja}でも使わない辺は×になります。"
-    );
+    en += end_en;
+    ja += end_ja;
     text(en, ja)
 }
 
@@ -1436,7 +1457,11 @@ fn window_note(board: &State, step: &lab_rate::Step) -> Option<Text> {
     }
     let mut clues = puzzle.clues.iter();
     seen.ledge = clues.any(|clue| matches!(clue, Clue::OneWay { side, .. } if in_block(*side)));
-    Some(window(seen))
+    let marked = |mark: Mark| {
+        let marks = step.marks.iter();
+        marks.filter(|deduction| deduction.mark == mark).count()
+    };
+    Some(window(seen, marked(Mark::Line), marked(Mark::Cross)))
 }
 
 /// The sentence shown with a step that is taken on `board`: the marks of the
@@ -1498,23 +1523,14 @@ mod tests {
             region: false,
             ledge: false,
         };
-        let ways = "Of all the ways to draw their lines that fit this, the lines and crosses on \
-                    the board and what is known to be inside and outside, a side that every way \
-                    uses is a line, and a side that no way uses gets a cross.";
-        let note = window(plain);
+        let note = window(plain, 1, 0);
         assert_eq!(
             note.en,
-            format!(
-                "Look at these four cells together. Each of them needs exactly two lines, and \
-                 no loop may close before every cell has been visited. {ways}"
-            )
+            "Try every way to give each of these four cells its two lines that closes no loop early and agrees with the board and with what is known to be inside and outside: the marked side is a line in every one of them."
         );
         assert_eq!(
             note.ja,
-            "この4マスをまとめて見ます。どのマスにも線はちょうど2本通ります。\
-             すべてのマスを通る前に輪を閉じることもできません。\
-             そのうえで、盤面の線と×、内側・外側について分かっていることに合う線の引き方を\
-             すべて調べると、どの引き方でも使う辺は線、どの引き方でも使わない辺は×になります。"
+            "この4マスに線を2本ずつ通す引き方のうち、輪を早く閉じず、盤面と、内側・外側について分かっていることに合うものをすべて試します。印のついた辺は、そのどれでも線になります。"
         );
         // A number, a tinted region, a ledge and a black cell are named
         // where the block has one, in this order.
@@ -1525,24 +1541,14 @@ mod tests {
             region: true,
             ledge: true,
         };
-        let note = window(full);
+        let note = window(full, 2, 3);
         assert_eq!(
             note.en,
-            format!(
-                "Look at these six cells together. Each of them that is not black needs exactly \
-                 two lines, the numbers between them have to be met, a tinted region is passed \
-                 in one go, a ledge can only be crossed in the direction its teeth point, and \
-                 no loop may close before every cell has been visited. {ways}"
-            )
+            "Try every way to give each of these six cells that is not black its two lines that meets the numbers between them, passes a tinted region in one go, crosses a ledge only the way its teeth point, closes no loop early and agrees with the board and with what is known to be inside and outside: the sides marked as lines are lines in every one of them, the sides marked with a cross in none."
         );
         assert_eq!(
             note.ja,
-            "この6マスをまとめて見ます。黒マス以外のどのマスにも線はちょうど2本通ります。\
-             間にある数字の本数にも合わせます。色のついた領域はひと筆で通り抜けます。\
-             段差は決まった向きにしか越えられません。\
-             すべてのマスを通る前に輪を閉じることもできません。\
-             そのうえで、盤面の線と×、内側・外側について分かっていることに合う線の引き方を\
-             すべて調べると、どの引き方でも使う辺は線、どの引き方でも使わない辺は×になります。"
+            "この6マス（黒マス以外）に線を2本ずつ通す引き方のうち、間の数字に合い、色のついた領域をひと筆で通り、段差を決まった向きにだけ越え、輪を早く閉じず、盤面と、内側・外側について分かっていることに合うものをすべて試します。線の印のついた辺はそのどれでも線になり、×の印のついた辺はどれでも線になりません。"
         );
         // One cell has no number between its cells and closes no loop.
         let cell = Window {
@@ -1552,30 +1558,31 @@ mod tests {
             region: false,
             ledge: true,
         };
-        let note = window(cell);
+        let note = window(cell, 0, 1);
         assert_eq!(
             note.en,
-            "Look at this cell alone. It needs exactly two lines, and a ledge can only be \
-             crossed in the direction its teeth point. Of all the ways to draw them that fit \
-             this, the lines and crosses on the board and what is known to be inside and \
-             outside, a side that every way uses is a line, and a side that no way uses gets a \
-             cross."
+            "Try every way to give this cell its two lines that crosses a ledge only the way its teeth point and agrees with the board and with what is known to be inside and outside: the marked side is a line in none of them, so it gets a cross."
         );
         assert_eq!(
             note.ja,
-            "このマスだけを見ます。線はちょうど2本通ります。\
-             段差は決まった向きにしか越えられません。\
-             そのうえで、盤面の線と×、内側・外側について分かっていることに合う通り方を\
-             すべて調べると、どの通り方でも使う辺は線、どの通り方でも使わない辺は×になります。"
+            "このマスに線を2本通す通り方のうち、段差を決まった向きにだけ越え、盤面と、内側・外側について分かっていることに合うものをすべて試します。印のついた辺は、そのどれでも線にならないので、×になります。"
         );
         let one = Window {
             numbers: 1,
             ..plain
         };
+        let note = window(one, 3, 0);
+        assert!(note.en.contains(
+            "two lines that meets the number between them, closes no loop early and agrees"
+        ));
         assert!(
-            window(one)
+            note.en
+                .ends_with("the marked sides are lines in every one of them.")
+        );
+        assert!(
+            window(one, 0, 2)
                 .en
-                .contains("two lines, the number between them has to be met, and no loop")
+                .ends_with("the marked sides are lines in none of them, so they get a cross.")
         );
     }
 
@@ -1633,14 +1640,18 @@ mod tests {
         let line = what_if(Mark::Line, 3);
         assert_eq!(
             line.en,
-            "Suppose the highlighted side had a cross: the moves this forces break a rule after 3 rounds. So it is a line."
+            "Suppose the highlighted side had a cross and fill in what follows from it, 3 times over: a rule is broken. So it is a line."
         );
         assert!(line.ja.contains("×だと仮定") && line.ja.contains("3回"));
-        assert!(what_if(Mark::Line, 1).en.contains("after one round"));
+        assert!(
+            what_if(Mark::Line, 1)
+                .en
+                .contains("fill in everything that follows from it at once")
+        );
         // The assumption is the one "if" of the Japanese sentence.
         assert_eq!(
             what_if(Mark::Cross, 1).ja,
-            "印のついた辺を線だと仮定すると、決まるところを1回進めただけで矛盾します。だからこの辺は×です。"
+            "印のついた辺を線だと仮定して、そこからすぐに決まるところを全部うめると、ルールに反するところが出ます。だからこの辺は×です。"
         );
         for depth in 0..4 {
             assert_eq!(what_if(Mark::Line, depth).ja.matches("と、").count(), 1);

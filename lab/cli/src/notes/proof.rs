@@ -1223,7 +1223,11 @@ impl<'a> Board<'a> {
             region,
             ledge,
         };
-        (case, window(seen))
+        let marked = |mark: Mark| {
+            let marks = step.marks.iter();
+            marks.filter(|deduction| deduction.mark == mark).count()
+        };
+        (case, window(seen, marked(Mark::Line), marked(Mark::Cross)))
     }
 
     /// For a band that names line counts: their numbers, in the order of
