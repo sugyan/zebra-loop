@@ -558,7 +558,7 @@ check("feedback: Check and the question before the solution take the place of a 
   assert.deepEqual([(await hinted(board)).length, await armed()], [2, true]);
   await board.press("#check");
   assert.deepEqual([await hinted(board), await armed()], [[], false]);
-  assert.equal(await board.text("#message"), "No segment or × on the board contradicts the solution.");
+  assert.equal(await board.text("#message"), "No line or × on the board contradicts the solution.");
 
   // The question: the hint is gone at once, and does not come back with "No".
   await board.press("#hint");
@@ -709,7 +709,7 @@ check("language: Japanese in a Japanese browser, English on request, remembered"
   assert.equal(await board.text("#puzzle option:checked"), sample.label);
   assert.deepEqual(await board.marks(), marks);
   await board.press("#check");
-  assert.equal(await board.text("#message"), "No segment or × on the board contradicts the solution.");
+  assert.equal(await board.text("#message"), "No line or × on the board contradicts the solution.");
   await board.drag(g.sideCells(playable(sample).off[0]));
   await board.press("#check");
   // (The line that the loop does not have is a third at a cell, which the page says under its message.)

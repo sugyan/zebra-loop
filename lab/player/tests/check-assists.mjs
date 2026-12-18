@@ -770,7 +770,7 @@ const LEGENDS = {
   ja: {
     autoX: "うすい×は自動でついたものです。線が2本入ったマスの残りの辺につきます。",
     numbers: "数字と同じ数の線がそろうと、その数字の残りの辺に、うすい×がつきます。",
-    lakes: "色のついた領域に出入りする線が2本そろうと、境界の残りの辺に、うすい×がつきます。領域の中のマスがすべてつながると、中の残りの辺にもつきます。",
+    lakes: "色のついた領域に出入りする線が2本そろうと、輪郭の残りの辺に、うすい×がつきます。領域の中のマスがすべてつながると、中の残りの辺にもつきます。",
     // Which lines get a direction mark: for a puzzle with ledges, with
     // arrows, with both; and with the points inside and outside on show too.
     flow: {
@@ -779,9 +779,9 @@ const LEGENDS = {
       both: "向き（矢羽）がつくのは、外枠に沿った線、段差を越えた線と、それらや矢印につながっている線です。向きが合わないところは赤になります。",
     },
     flowFull: {
-      ledges: "向き（矢羽）は、外枠・段差と、内側・外側の印からわかる線すべてにつきます。向きが合わないところは赤になります。",
-      arrows: "向き（矢羽）は、外枠・矢印と、内側・外側の印からわかる線すべてにつきます。向きが合わないところは赤になります。",
-      both: "向き（矢羽）は、外枠・段差・矢印と、内側・外側の印からわかる線すべてにつきます。向きが合わないところは赤になります。",
+      ledges: "向き（矢羽）は、外枠・段差と、内側・外側の印から分かる線すべてにつきます。向きが合わないところは赤になります。",
+      arrows: "向き（矢羽）は、外枠・矢印と、内側・外側の印から分かる線すべてにつきます。向きが合わないところは赤になります。",
+      both: "向き（矢羽）は、外枠・段差・矢印と、内側・外側の印から分かる線すべてにつきます。向きが合わないところは赤になります。",
     },
     points: "交点：● 輪の内側　○ 輪の外側　となり合う交点で印が違えば、そのあいだに線が通ります。",
     chains: "つながっている線は同じ色です。同じ色の端どうしをつなぐと輪が閉じます。",
@@ -789,7 +789,7 @@ const LEGENDS = {
   en: {
     autoX: "The light × marks are automatic: they go on the remaining sides of a cell that has two lines.",
     numbers: "Once as many lines cross as a number says, its other sides get a light ×.",
-    lakes: "Once two lines cross the edge of a tinted region, the rest of its edge gets a light ×; once all its cells are joined, so do the other sides inside it.",
+    lakes: "Once two lines cross the outline of a tinted region, the rest of its outline gets a light ×; once all its cells are joined, so do the other sides inside it.",
     flow: {
       ledges: "Direction marks go on lines along the frame, on lines across a ledge and on every line joined to one of them. Where directions clash, the lines turn red.",
       arrows: "Direction marks go on lines along the frame and on every line joined to one of them or to an arrow. Where directions clash, the lines turn red.",

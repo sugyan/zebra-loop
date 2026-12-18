@@ -181,7 +181,7 @@ check("givens: Check, Hint and Solution leave the segments of the arrows alone",
 
   // Check has nothing to say about the arrows.
   await board.press("#check");
-  assert.equal(await board.text("#message"), "No segment or × on the board contradicts the solution.");
+  assert.equal(await board.text("#message"), "No line or × on the board contradicts the solution.");
   assert.equal(await board.count("#board .bad"), 0);
 
   // The first step of the trace is the side of an arrow and nothing else: it
@@ -300,7 +300,7 @@ check("givens: an arrow that cannot be crossed, or that the stored solution does
   // does not take it away, and Solution leaves it standing beside the loop.
   await board.choose("not-in-solution");
   await board.press("#check");
-  assert.equal(await board.text("#message"), "No segment or × on the board contradicts the solution.");
+  assert.equal(await board.text("#message"), "No line or × on the board contradicts the solution.");
   await board.press("#hint");
   const [first] = await hinted(board);
   assert.ok(plain.solution[first] && first !== v(1, 1));

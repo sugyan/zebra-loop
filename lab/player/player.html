@@ -659,21 +659,21 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       autoClueTitle: (p) =>
         p.hasNumbers
           ? "数字と同じ数の線がそろったら、その数字の残りの辺に、うすい×を自動でつけます"
-          : "領域に出入りする線が2本そろったら、境界の残りの辺に、うすい×を自動でつけます",
+          : "領域に出入りする線が2本そろったら、輪郭の残りの辺に、うすい×を自動でつけます",
       flowTitle: (p) => `外枠${p.oneWays.length ? "・段差" : ""}${p.arrows.length ? "・矢印" : ""}から向きが読み取れる線に、矢羽を表示します`,
-      pointsTitle: "輪の内側・外側とわかった交点に印をつけます",
+      pointsTitle: "輪の内側・外側と分かった交点に印をつけます",
       chainsTitle: "つながっている線を、ひとつながりごとに違う色で表示します",
       autoXLegend: "うすい×は自動でついたものです。線が2本入ったマスの残りの辺につきます。",
       autoClueLegend: (p) =>
         [
           p.hasNumbers ? "数字と同じ数の線がそろうと、その数字の残りの辺に、うすい×がつきます。" : "",
           p.lakes.length
-            ? "色のついた領域に出入りする線が2本そろうと、境界の残りの辺に、うすい×がつきます。領域の中のマスがすべてつながると、中の残りの辺にもつきます。"
+            ? "色のついた領域に出入りする線が2本そろうと、輪郭の残りの辺に、うすい×がつきます。領域の中のマスがすべてつながると、中の残りの辺にもつきます。"
             : "",
         ].join(""),
       flowLegend: (p, full) =>
         (full
-          ? `向き（矢羽）は、外枠${p.oneWays.length ? "・段差" : ""}${p.arrows.length ? "・矢印" : ""}と、内側・外側の印からわかる線すべてにつきます。`
+          ? `向き（矢羽）は、外枠${p.oneWays.length ? "・段差" : ""}${p.arrows.length ? "・矢印" : ""}と、内側・外側の印から分かる線すべてにつきます。`
           : `向き（矢羽）がつくのは、外枠に沿った線${p.oneWays.length ? "、段差を越えた線" : ""}と、${p.oneWays.length ? "それら" : "それ"}${p.arrows.length ? "や矢印" : ""}につながっている線です。`) +
         "向きが合わないところは赤になります。",
       pointsLegend: "交点：● 輪の内側　○ 輪の外側　となり合う交点で印が違えば、そのあいだに線が通ります。",
@@ -765,7 +765,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       autoClueTitle: (p) =>
         p.hasNumbers
           ? "Put a light × on the other sides of a number once as many lines cross as it says"
-          : "Put a light × on the rest of the edge of a region once two lines cross it",
+          : "Put a light × on the rest of the outline of a region once two lines cross it",
       flowTitle: (p) =>
         `Show chevrons on the lines whose direction can be read off the frame${
           p.oneWays.length && p.arrows.length ? ", a ledge or an arrow" : p.oneWays.length ? " or a ledge" : p.arrows.length ? " or an arrow" : ""
@@ -777,7 +777,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
         [
           p.hasNumbers ? "Once as many lines cross as a number says, its other sides get a light ×." : "",
           p.lakes.length
-            ? "Once two lines cross the edge of a tinted region, the rest of its edge gets a light ×; once all its cells are joined, so do the other sides inside it."
+            ? "Once two lines cross the outline of a tinted region, the rest of its outline gets a light ×; once all its cells are joined, so do the other sides inside it."
             : "",
         ]
           .filter(Boolean)
@@ -791,7 +791,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       chainsLegend: "Lines that are joined have one colour. Joining two ends of the same colour closes a loop.",
       idle: "Drag to draw a line; tap (click) a side for ×. Drag or tap again to erase.",
       idleTouch: "Drag a finger to draw a line; tap a side for ×. Drag or tap again to erase.",
-      checkNone: "No segment or × on the board contradicts the solution.",
+      checkNone: "No line or × on the board contradicts the solution.",
       checkSome: (k) =>
         k === 1
           ? "1 mark on the board contradicts the solution (shown dashed)."
@@ -817,7 +817,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       cancel: "Cancel",
       revealed: "Solution shown.",
       solved: "Solved!",
-      solvedOther: "This loop differs from the stored solution, but it satisfies every clue.",
+      solvedOther: "This loop differs from the stored solution, but it satisfies every rule.",
       loopBroken: "The loop is closed, but it breaks a rule (shown in red).",
       ruleBroken: "What is red breaks a rule.",
       ruleCrowded: "A cell has more than two lines.",
