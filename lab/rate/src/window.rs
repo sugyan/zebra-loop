@@ -576,10 +576,45 @@ pub(crate) fn evaluate(
     Ok(Some(found))
 }
 
+/// The clues that the window of `h` by `w` cells at row `r` and column `c`
+/// holds every labelling to, in ascending order: the counting clues that
+/// lie in the window with all their sides, as the [`Registry`] has them, and
+/// the one-way sides among the sides of the window. A side lies in the
+/// window if both its end points are points of the window.
+fn window_clues(state: &State, r: usize, c: usize, h: usize, w: usize) -> Vec<usize> {
+    let grid = state.grid();
+    let clues = &state.puzzle().clues;
+    let inside = |side: SideId| {
+        let (p, q) = grid.side_points(side);
+        [p, q].into_iter().all(|point| {
+            let (pr, pc) = grid.point_rc(point);
+            (r..=r + h).contains(&pr) && (c..=c + w).contains(&pc)
+        })
+    };
+    let mut found = Vec::new();
+    for counter in state.counters() {
+        let registered = (2..=MAX_SIDES).contains(&counter.sides.len())
+            && !matches!(clues[counter.clue], Clue::Wall { .. } | Clue::Arrow { .. });
+        if registered && counter.sides.iter().all(|&side| inside(side)) {
+            found.push(counter.clue);
+        }
+    }
+    for requirement in state.requirements() {
+        let one_way = matches!(clues[requirement.clue], Clue::OneWay { .. });
+        if one_way && inside(requirement.directed.side) {
+            found.push(requirement.clue);
+        }
+    }
+    found.sort_unstable();
+    found.dedup();
+    found
+}
+
 /// The steps of a window technique.
 ///
 /// Places: the windows by their top-left cell in ascending order; for
-/// "wide-patterns" the 2×3 window of a cell before its 3×2 window.
+/// "wide-patterns" the 2×3 window of a cell before its 3×2 window. The focus
+/// of a step is the window, with the clues it holds every labelling to.
 pub(crate) fn window_steps(
     technique: Technique,
     fixed: &Fixed<'_>,
@@ -621,6 +656,7 @@ pub(crate) fn window_steps(
                     focus: Focus {
                         cells: sorted(cells),
                         points: sorted(points),
+                        clues: window_clues(state, r, c, h, w),
                         ..Focus::default()
                     },
                     depth: None,
