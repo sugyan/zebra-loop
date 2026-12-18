@@ -506,7 +506,7 @@ The page reads version 2, shown here, and version 1 (below). Ids follow
         {
           "id": "count",                     // optional, not shown: the technique
           "kind": "post",                    // optional, not read: the case of the technique
-          "technique": "Count reached",      // text, or { "en": "...", "ja": "..." }
+          "technique": "Exact count",        // text, or { "en": "...", "ja": "..." }
           "marks": [[12, "line"], [13, "cross"]],
           "note": "optional explanation",    // text, or { "en": "...", "ja": "..." }
           "focus": {                         // optional: what the step looks at
