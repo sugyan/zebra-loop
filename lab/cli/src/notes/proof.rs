@@ -16,10 +16,10 @@ use lab_rate::{Cap, Deduction, SubKind, Technique, all_steps};
 use lab_variants::{OneWayProfile, Options, VariantId, thin_to};
 
 use super::{
-    Blocker, Leaving, Verdict, Window, barred_ledge, colour_count, flow_bank, inside_outside_bank,
-    interior_needs_all, interior_reached, junction_third_way, line_needs_all, line_reached,
-    note_of, outline_needs_all, outline_reached, post_needs_all, post_reached, post_zero,
-    two_exits, what_if, window,
+    Blocker, Leaving, Tally, Verdict, Window, barred_ledge, colour_count, flow_bank,
+    inside_outside_bank, interior_needs_all, interior_reached, junction_third_way, line_needs_all,
+    line_reached, note_of, outline_needs_all, outline_reached, post_needs_all, post_reached,
+    post_zero, two_exits, what_if, window,
 };
 use crate::boards::{board, sample_board_seed, thin_seed};
 use crate::samples::{PLAN, Search, sample_file};
@@ -894,9 +894,60 @@ impl<'a> Board<'a> {
             other => panic!("{at}: a region of an unknown shape, {other:?}"),
         };
         let colours = if surplus == 0 { "equal" } else { "unequal" };
+        // What the sentence counts on the boundary, as counted here, and
+        // what it says of those counts.
+        let line = Some(Mark::Line);
+        let cross = Some(Mark::Cross);
+        match reason {
+            // Each colour has its number of lines: all open sides are
+            // needed for it, or it is there already.
+            Leaving::Lake | Leaving::Band(..) => {
+                let targets = [(total + 2 * surplus) / 2, (total - 2 * surplus) / 2];
+                assert_eq!(targets, leaving, "{at}");
+                for colour in 0..2 {
+                    match verdicts[colour] {
+                        Some(Mark::Line) => {
+                            assert_eq!(targets[colour] - lines[colour], open[colour], "{at}");
+                        }
+                        Some(_) => assert_eq!(targets[colour], lines[colour], "{at}"),
+                        None => {}
+                    }
+                }
+            }
+            // No line leaves yet, one has to from each colour, and a colour
+            // with one open side has to use it.
+            Leaving::AtLeastOnce => {
+                assert_eq!(lines, [0, 0], "{at}");
+                for colour in 0..2 {
+                    assert_ne!(verdicts[colour], cross, "{at}");
+                    assert_eq!(verdicts[colour] == line, open[colour] == 1, "{at}");
+                }
+            }
+            // The colour that is short needs every open side it has, and
+            // the other colour can add none.
+            Leaving::Difference => {
+                let short = 2 * surplus - (lines[0] - lines[1]);
+                if short == 0 {
+                    let closed = usize::from(open[0] != 0);
+                    assert_eq!(open[closed], 0, "{at}");
+                    assert_eq!(verdicts[closed], None, "{at}");
+                    assert_eq!(verdicts[1 - closed], cross, "{at}");
+                } else {
+                    let needy = usize::from(short < 0);
+                    assert_eq!(open[needy], short.abs(), "{at}");
+                    assert_eq!(verdicts[needy], line, "{at}");
+                    let other = if open[1 - needy] > 0 { cross } else { None };
+                    assert_eq!(verdicts[1 - needy], other, "{at}");
+                }
+            }
+        }
+        let tally = Tally {
+            lines: lines.map(|sides| sides as usize),
+            open: open.map(|sides| sides as usize),
+        };
         (
             format!("colour-count/{name}: {colours} colours{how}"),
-            colour_count(n_dark, n_light, reason, verdicts[0], verdicts[1]),
+            colour_count(n_dark, n_light, reason, tally, verdicts[0], verdicts[1]),
         )
     }
 
