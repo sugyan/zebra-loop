@@ -351,14 +351,16 @@ for (const [device, lang] of [["desktop", "en"], ["phone", "ja"]]) {
   });
 }
 
-check("chains: a line that breaks a rule or contradicts the solution is red, the rest of its chain keeps the colour", async (session) => {
+check("chains: a line that breaks a rule is red and the rest of its chain keeps the colour; one that contradicts the solution is dashed in the colour of its chain", async (session) => {
   const board = await session.open("fixtures.html", { sample: "fx-plain" });
   const sample = fixture(session, "fx-plain");
   await board.sync();
   const g = board.grid;
   const [v, h] = [(r, c) => g.vSide(r, c), (r, c) => g.hSide(r, c)];
   await board.press("#t-chains");
-  const redLines = () => board.numbers("#l-loop line.seg.wrong, #l-loop line.seg.bad");
+  const redLines = () => board.numbers("#l-loop line.seg.wrong");
+  const dashedLines = () =>
+    board.page.$$eval("#l-loop line.seg", (nodes) => nodes.filter((node) => getComputedStyle(node).strokeDasharray !== "none").map((node) => Number(node.getAttribute("data-side"))).sort((a, b) => a - b));
 
   // A chain of three lines through (1,1).
   await board.drag([g.cell(0, 1), g.cell(1, 1), g.cell(1, 2), g.cell(1, 3)]);
@@ -391,14 +393,16 @@ check("chains: a line that breaks a rule or contradicts the solution is red, the
   assert.deepEqual([colourOf(chains, h(0, 1)), colourOf(chains, v(2, 2))], [chain.colour, under]);
 
   // Check, and Hint after it, point at the lines that contradict the
-  // solution: those are red, the others keep the colours of their chains.
+  // solution: those are dashed, and every line keeps the colour of its
+  // chain, as none of them breaks a rule.
   const lines = await board.sides(SEG);
   const wrong = lines.filter((side) => !sample.solution[side]);
   assert.ok(wrong.length > 0 && wrong.length < lines.length);
+  assert.deepEqual(await dashedLines(), []);
   for (const button of ["#check", "#hint"]) {
     await board.press(button);
-    assert.deepEqual(await redLines(), wrong);
-    chains = await coloured(board, wrong);
+    assert.deepEqual([await dashedLines(), await board.numbers("#l-loop line.seg.bad"), await redLines()], [wrong, wrong, []]);
+    chains = await coloured(board);
     assert.deepEqual([colourOf(chains, h(0, 1)), colourOf(chains, v(2, 2))], [chain.colour, under]);
   }
   await board.shot("chains-with-wrong-marks");

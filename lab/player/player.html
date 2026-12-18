@@ -218,14 +218,18 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .board .seg-case { stroke: #fff; stroke-opacity: 0.85; stroke-linecap: round; fill: none; }
 .board .seg { stroke: var(--ink); stroke-linecap: round; fill: none; }
 .board .seg.chain { stroke: var(--chain); }
-.board .seg.bad, .board .seg.wrong { stroke: var(--bad); }
+.board .seg.wrong { stroke: var(--bad); }
+/* What Check found has a marker of its own, which is no colour: a line that
+   contradicts the solution is dashed, in the colour it has, and an x that
+   does stands in a dashed ring. Red is for what breaks a rule. */
+.board .seg.bad { stroke-linecap: butt; }
 .board.solved .seg { stroke: var(--ink-solved); }
 .board .flow { fill: none; stroke: #fff; stroke-linecap: round; stroke-linejoin: round; }
 .board .x-case { stroke: #fff; stroke-opacity: 0.9; stroke-linecap: round; fill: none; }
 .board .x { stroke: var(--x); stroke-linecap: round; fill: none; }
 .board .x.auto { stroke: var(--x-auto); }
-.board .x.bad { stroke: var(--bad); }
-.board .x-ring { fill: none; stroke: var(--bad); }
+.board .x-ring-case { fill: none; stroke: #fff; stroke-opacity: 0.9; }
+.board .x-ring { fill: none; stroke: var(--text); }
 /* A hint shows what it will put on the board: a ghost of a segment, a ghost
    of an x. The ghosts of the segments are see-through as one shape, edges
    under fills. */
@@ -380,6 +384,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   font-size: 14px;
 }
 #message.bad strong { color: var(--bad); }
+#message.flag strong { color: var(--text); }
 #message .ask { display: flex; gap: 12px; margin-top: 6px; }
 #message .ask button {
   height: 40px;
@@ -657,7 +662,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       idle: "ドラッグで線を引きます。辺をタップ（クリック）すると×。もう一度なぞるかタップすると消えます。",
       idleTouch: "なぞって線を引きます。辺をタップすると×がつきます。もう一度なぞるかタップすると消えます。",
       checkNone: "いまある線と×に、解答と食い違うものはありません。",
-      checkSome: (k) => `解答と食い違う線・×が ${k} か所あります（赤で表示）。`,
+      checkSome: (k) => `解答と食い違う線・×が ${k} か所あります（点線で表示）。`,
       hintStep: (tech) => (tech ? `ヒント［${tech}］` : "ヒント"),
       hintAgain: "もう一度「ヒント」を押すと盤面に反映します。",
       hintKeyPoints: "交点：",
@@ -668,7 +673,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       hintKeyLight: "□ 薄いマス",
       keyGap: "　",
       hintSegment: "印のついたところに線が通ります。",
-      hintWrong: (k) => `盤面にまちがった線や×が ${k} か所あります（赤で表示）。先にそれを直しましょう。`,
+      hintWrong: (k) => `盤面にまちがった線や×が ${k} か所あります（点線で表示）。先にそれを直しましょう。`,
       hintApplied: "ヒントを盤面に反映しました。",
       hintNone: "これ以上のヒントはありません。",
       confirmSolution: "解答を表示しますか？ タイマーは止まり、この回は「解答表示」として扱われます。",
@@ -762,8 +767,8 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       checkNone: "No segment or × on the board contradicts the solution.",
       checkSome: (k) =>
         k === 1
-          ? "1 mark on the board contradicts the solution (shown in red)."
-          : `${k} marks on the board contradict the solution (shown in red).`,
+          ? "1 mark on the board contradicts the solution (shown dashed)."
+          : `${k} marks on the board contradict the solution (shown dashed).`,
       hintStep: (tech) => (tech ? `Hint [${tech}]` : "Hint"),
       hintAgain: "Press Hint again to put it on the board.",
       hintKeyPoints: "Grid points: ",
@@ -776,8 +781,8 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       hintSegment: "The loop runs along the highlighted line.",
       hintWrong: (k) =>
         k === 1
-          ? "1 mark on the board is wrong (shown in red). Fix it first."
-          : `${k} marks on the board are wrong (shown in red). Fix them first.`,
+          ? "1 mark on the board is wrong (shown dashed). Fix it first."
+          : `${k} marks on the board are wrong (shown dashed). Fix them first.`,
       hintApplied: "The hint is on the board.",
       hintNone: "No further hints.",
       confirmSolution: "Show the solution? The timer stops and this run counts as revealed.",
@@ -2908,6 +2913,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       // x marks: the user's, and lighter automatic ones. Each lies on a light
       // casing, which keeps it clear of tints, outlines and bars under it.
       const xW = clamp(cs * 0.045, 1.4, 2.4);
+      const ringW = clamp(cs * 0.05, 1.6, 2.4);
       let x = "";
       for (let s = 0; s < g.nSides && !play.bare; s++) {
         const user = m[s] === CROSS;
@@ -2916,7 +2922,12 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
         const flagged = user && play.flagged.has(s);
         x += `<path class="x-case" stroke-width="${q(xW + 2.4)}" d="${path}"/>`;
         x += `<path class="x${user ? "" : " auto"}${flagged ? " bad" : ""}" data-side="${s}" stroke-width="${q(xW)}" d="${path}"/>`;
-        if (flagged) x += `<circle class="x-ring" cx="${q(sideMidX(s))}" cy="${q(sideMidY(s))}" r="${q(l.xR * 2.1)}" stroke-width="1.5"/>`;
+        if (flagged) {
+          // A ring of eight dashes, on a light casing as the x itself.
+          const ring = `cx="${q(sideMidX(s))}" cy="${q(sideMidY(s))}" r="${q(l.xR * 2.1)}"`;
+          const dash = (Math.PI * l.xR * 2.1) / 8;
+          x += `<circle class="x-ring-case" ${ring} stroke-width="${q(ringW + 2)}"/><circle class="x-ring" ${ring} stroke-width="${q(ringW)}" stroke-dasharray="${q(dash * 1.2)} ${q(dash * 0.8)}"/>`;
+        }
       }
 
       // The loop, with a thin light casing so it stays clear of the bars it crosses.
@@ -2937,7 +2948,9 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
         const flagged = play.flagged.has(s);
         const wrong = warned(d, s, play.flow);
         const tint = play.chains ? ` style="--chain:${chainColour(play.chains.colour.get(play.chains.of[s]))}"` : "";
-        const markup = line(`seg${tint ? " chain" : ""}${flagged ? " bad" : ""}${wrong ? " wrong" : ""}`, x1, y1, x2, y2, ` data-side="${s}"${tint}`);
+        // What Check found is dashed: three dashes from cell centre to cell centre.
+        const dashes = flagged ? ` stroke-dasharray="${q(cs * 0.24)} ${q(cs * 0.14)}"` : "";
+        const markup = line(`seg${tint ? " chain" : ""}${flagged ? " bad" : ""}${wrong ? " wrong" : ""}`, x1, y1, x2, y2, ` data-side="${s}"${tint}${dashes}`);
         if (flagged || wrong) late += markup;
         else segments += markup;
         if (play.flow && play.flow.dir[s]) {
@@ -3399,9 +3412,10 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       if (hintShades(S.hint)) key("", [t("hintKeyDark"), t("hintKeyLight")]);
       add("span", t("hintAgain"), "sub");
     } else if (S.note) {
-      // What Check and Hint say about wrong marks stands out.
+      // What Check and Hint say about wrong marks stands out, and names
+      // their marker; it is not in the colour of a broken rule.
       const alarm = S.note[0] === "checkSome" || S.note[0] === "hintWrong";
-      if (alarm) box.className = "bad";
+      if (alarm) box.className = "flag";
       add(alarm ? "strong" : "span", t(...S.note));
     } else if (D.loop) {
       // The loop is closed through every open cell and the puzzle is not

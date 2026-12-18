@@ -258,7 +258,7 @@ check("kept: a reload brings back all that the page works out from the marks, an
 
   // A hint finds the wrong marks again before it shows a step, and is not counted.
   await board.press("#hint");
-  assert.equal(await board.text("#message"), "盤面にまちがった線や×が 3 か所あります（赤で表示）。先にそれを直しましょう。");
+  assert.equal(await board.text("#message"), "盤面にまちがった線や×が 3 か所あります（点線で表示）。先にそれを直しましょう。");
   assert.deepEqual((await look()).found, found);
   assert.equal(await hinted(board).then((list) => list.length), 0);
   assert.equal((await board.run()).hints, 0);

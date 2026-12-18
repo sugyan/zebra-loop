@@ -51,8 +51,8 @@ check("feedback: Check marks what contradicts the solution, counts it and reveal
   const before = await board.marks();
 
   await board.press("#check");
-  assert.equal(await board.text("#message"), "解答と食い違う線・×が 2 か所あります（赤で表示）。");
-  assert.ok((await board.classes("#message")).includes("bad"));
+  assert.equal(await board.text("#message"), "解答と食い違う線・×が 2 か所あります（点線で表示）。");
+  assert.ok((await board.classes("#message")).includes("flag"));
   assert.deepEqual(await board.numbers("#l-loop line.seg.bad"), [wrongSegment]);
   assert.deepEqual(await board.numbers("#l-x path.x.bad"), [wrongX]);
   assert.equal(await board.count("#l-x circle.x-ring"), 1);
@@ -68,11 +68,96 @@ check("feedback: Check marks what contradicts the solution, counts it and reveal
   assert.equal(await board.count("#l-loop line.seg.bad"), 0);
   assert.deepEqual(await board.numbers("#l-x path.x.bad"), [wrongX]);
   await board.press("#check");
-  assert.equal(await board.text("#message"), "解答と食い違う線・×が 1 か所あります（赤で表示）。");
+  assert.equal(await board.text("#message"), "解答と食い違う線・×が 1 か所あります（点線で表示）。");
   await board.tap(wrongX);
   await board.press("#check");
   assert.equal(await board.text("#message"), "いまある線と×に、解答と食い違うものはありません。");
   assert.equal(await board.count("#board .bad"), 0);
+});
+
+check("feedback: what Check found is dashed and what breaks a rule is red, so that a mark can be told to be either or both", async (session) => {
+  const INK = "rgb(33, 96, 212)";
+  const WARNING = "rgb(215, 48, 31)";
+  const board = await session.open("fixtures.html", { sample: "fx-plain" });
+  const sample = fixture(session, "fx-plain");
+  await board.sync();
+  const g = board.grid;
+  const [v, h] = [(r, c) => g.vSide(r, c), (r, c) => g.hSide(r, c)];
+  /** How the line or the x of a side is painted, and the ring round the x if it has one. */
+  const paint = (side) =>
+    board.page.evaluate((s) => {
+      const node = document.querySelector(`#l-loop line.seg[data-side="${s}"], #l-x path.x[data-side="${s}"]`);
+      const style = getComputedStyle(node);
+      const box = node.getBoundingClientRect();
+      const ring = [...document.querySelectorAll("#l-x circle.x-ring")].find((circle) => {
+        const at = circle.getBoundingClientRect();
+        return Math.abs((at.left + at.right) / 2 - (box.left + box.right) / 2) < 1 && Math.abs((at.top + at.bottom) / 2 - (box.top + box.bottom) / 2) < 1;
+      });
+      const ringStyle = ring ? getComputedStyle(ring) : null;
+      return {
+        stroke: style.stroke,
+        dashed: style.strokeDasharray !== "none",
+        cap: style.strokeLinecap,
+        ring: ring ? { stroke: ringStyle.stroke, dashed: ringStyle.strokeDasharray !== "none", width: parseFloat(ringStyle.strokeWidth), r: Number(ring.getAttribute("r")), case: ring.previousElementSibling.getAttribute("class") } : null,
+      };
+    }, side);
+
+  // A ring of four cells, closed before every cell is visited: red at once.
+  // One of its lines is not a line of the loop. A line elsewhere that the
+  // loop does not have either, an x on a line of the loop and an x beside it.
+  const ring = sorted([v(0, 0), h(0, 1), v(1, 0), h(0, 0)]);
+  const [strayOnRing, stray, wrongX, rightX] = [v(1, 0), v(1, 2), h(1, 3), h(2, 1)];
+  assert.deepEqual([strayOnRing, stray, wrongX, rightX].map((side) => sample.solution[side]), [false, false, true, false]);
+  await board.drag([g.cell(0, 0), g.cell(0, 1), g.cell(1, 1), g.cell(1, 0), g.cell(0, 0)]);
+  await board.drag(g.sideCells(stray));
+  await board.tap(wrongX);
+  await board.tap(rightX);
+  assert.deepEqual(await board.numbers("#l-loop line.seg.wrong"), ring);
+  for (const side of ring) assert.deepEqual([(await paint(side)).stroke, (await paint(side)).dashed], [WARNING, false], `side ${side} before Check`);
+  assert.deepEqual([await paint(stray), await paint(wrongX)].map((one) => [one.dashed, one.ring]), [[false, null], [false, null]]);
+  const plainX = (await paint(rightX)).stroke;
+
+  for (const [lang, said] of [
+    ["ja", "解答と食い違う線・×が 3 か所あります（点線で表示）。"],
+    ["en", "3 marks on the board contradict the solution (shown dashed)."],
+  ]) {
+    await board.press(`#lang button[data-lang="${lang}"]`);
+    await board.press("#check");
+    assert.equal(await board.text("#message"), said);
+  }
+  // The message stands out, and not in the colour of a broken rule.
+  const message = await board.page.$eval("#message strong", (node) => ({ colour: getComputedStyle(node).color, weight: Number(getComputedStyle(node).fontWeight) }));
+  assert.ok(message.colour !== WARNING && message.weight >= 600, `the message is ${message.colour}, weight ${message.weight}`);
+  assert.deepEqual(await board.classes("#message"), ["flag"]);
+
+  // The line that only contradicts the solution: dashed, in the colour of a
+  // line. The one on the ring that does so too: dashed and red. The rest of
+  // the ring: red and whole.
+  assert.deepEqual(await board.numbers("#l-loop line.seg.bad"), sorted([strayOnRing, stray]));
+  let one = await paint(stray);
+  assert.deepEqual([one.stroke, one.dashed, one.cap], [INK, true, "butt"]);
+  one = await paint(strayOnRing);
+  assert.deepEqual([one.stroke, one.dashed], [WARNING, true]);
+  for (const side of ring.filter((s) => s !== strayOnRing)) assert.deepEqual([(await paint(side)).stroke, (await paint(side)).dashed], [WARNING, false], `side ${side} after Check`);
+  // The x on a line of the loop: an x like any other of the player's, in a
+  // dashed ring on a light casing. The x beside the loop has none.
+  one = await paint(wrongX);
+  assert.deepEqual([one.stroke, one.dashed], [plainX, false]);
+  assert.ok(one.ring && one.ring.dashed && one.ring.stroke !== WARNING && one.ring.width >= 1.5 && one.ring.case === "x-ring-case", JSON.stringify(one.ring));
+  assert.equal(contrastOf(one.ring.stroke) >= 7, true, `the ring is ${one.ring.stroke}`);
+  assert.equal((await paint(rightX)).ring, null);
+  assert.equal(await board.count("#l-x circle.x-ring"), 1);
+  await board.shot("feedback-check-marker");
+
+  // Hint points at the same marks with the same marker, and says so.
+  await board.press("#hint");
+  assert.equal(await board.text("#message"), WRONG.en(3));
+  assert.deepEqual([(await paint(stray)).dashed, (await paint(wrongX)).ring.dashed], [true, true]);
+  // A mark that is put right loses its marker; what breaks a rule stays red.
+  await board.tap(stray);
+  await board.tap(wrongX);
+  assert.deepEqual([await board.numbers("#l-loop line.seg.bad"), await board.count("#l-x circle.x-ring")], [[strayOnRing], 0]);
+  assert.deepEqual(await board.numbers("#l-loop line.seg.wrong"), ring);
 });
 
 check("feedback: a trace with texts in two languages follows the language switch", async (session) => {
@@ -329,9 +414,18 @@ check("feedback: hints alone lead to the solution, with and without a trace", as
   await finish(plain, 2 * plain.solution.filter(Boolean).length);
 });
 
+/** How far a colour stands out from white, as a contrast ratio. */
+function contrastOf(colour) {
+  const [r, g, b] = colour.match(/\d+/g).slice(0, 3).map((part) => {
+    const share = Number(part) / 255;
+    return share <= 0.04045 ? share / 12.92 : ((share + 0.055) / 1.055) ** 2.4;
+  });
+  return 1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05);
+}
+
 const WRONG = {
-  ja: (k) => `盤面にまちがった線や×が ${k} か所あります（赤で表示）。先にそれを直しましょう。`,
-  en: (k) => (k === 1 ? "1 mark on the board is wrong (shown in red). Fix it first." : `${k} marks on the board are wrong (shown in red). Fix them first.`),
+  ja: (k) => `盤面にまちがった線や×が ${k} か所あります（点線で表示）。先にそれを直しましょう。`,
+  en: (k) => (k === 1 ? "1 mark on the board is wrong (shown dashed). Fix it first." : `${k} marks on the board are wrong (shown dashed). Fix them first.`),
 };
 
 for (const [device, lang] of [
@@ -360,7 +454,7 @@ for (const [device, lang] of [
     // No step is shown on top of that: the two wrong marks are, as Check shows them.
     await board.press("#hint");
     assert.equal(await board.text("#message"), WRONG[lang](2));
-    assert.ok((await board.classes("#message")).includes("bad"));
+    assert.ok((await board.classes("#message")).includes("flag"));
     assert.deepEqual(await board.numbers("#l-loop line.seg.bad"), [wrongLine]);
     assert.deepEqual(await board.numbers("#l-x path.x.bad"), [wrongX]);
     assert.equal(await board.count("#l-x circle.x-ring"), 1);
@@ -393,7 +487,7 @@ for (const [device, lang] of [
     await board.press("#hint");
     assert.deepEqual(await hinted(board), [v(0, 0)]);
     assert.deepEqual([await armed(), (await board.run()).hints], [true, 1]);
-    assert.equal(await board.count("#message.bad"), 0);
+    assert.equal(await board.count("#message.flag"), 0);
 
     // A wrong line drawn while a hint is on show does not take the hint
     // back: the second press puts it on the board. The next press is about
@@ -433,7 +527,7 @@ check("feedback: with a line too many on the board, hints wait until it is taken
   for (let presses = 0; (await board.run()).complete === ""; presses++) {
     assert.ok(presses < 40, "the hints do not come to an end");
     await board.press("#hint");
-    assert.equal(await board.count("#message.bad"), 0);
+    assert.equal(await board.count("#message.flag"), 0);
   }
   assert.equal((await board.run()).complete, "solution");
 
@@ -615,7 +709,7 @@ check("language: Japanese in a Japanese browser, English on request, remembered"
   assert.equal(await board.text("#message"), "No segment or × on the board contradicts the solution.");
   await board.drag(g.sideCells(playable(sample).off[0]));
   await board.press("#check");
-  assert.equal(await board.text("#message"), "1 mark on the board contradicts the solution (shown in red).");
+  assert.equal(await board.text("#message"), "1 mark on the board contradicts the solution (shown dashed).");
   await board.shot("language-en");
 
   await page.reload();

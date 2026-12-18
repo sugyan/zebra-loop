@@ -119,9 +119,16 @@ controls beside it.
 | Right-click a side | Toggles an ×, also on a side with a segment. |
 | Ctrl/Cmd+Z, Shift+Ctrl/Cmd+Z or Ctrl+Y | Undo, redo. Every action is one step, a whole stroke included. |
 
-**Reset** clears the board and the clock and can be undone. **Check** marks in red
-the segments and × marks that contradict the stored solution and says how many
-there are; it says nothing about sides without a mark. **Hint** shows the next
+**Reset** clears the board and the clock and can be undone. **Check** marks the
+segments and × marks that contradict the stored solution and says how many
+there are; it says nothing about sides without a mark. Its marker is dashes,
+not a colour: a line that contradicts the solution is drawn dashed in the
+colour it has, and an × that does stands in a dashed ring. The message names
+the marker, 「解答と食い違う線・×が N か所あります（点線で表示）。」 / "N marks on the
+board contradict the solution (shown dashed)." Red stays the colour of what
+breaks a rule, so a line can be red, dashed, or both, and dashes can be told
+from a whole line without telling colours apart, on white and on a tint.
+**Hint** shows the next
 step of the sample's `steps` trace that is not on the board yet, as a ghost of
 every mark the step will put there, drawn over what is on the board: a
 see-through orange segment between two cell centres for a line, an × on an
@@ -129,9 +136,9 @@ orange disc for an ×. With it come the technique and the note of the step, and
 a picture of what the step looks at (see "What a hint shows" below). Pressing
 Hint again puts the step on the board. Without a trace, or after its last step,
 a hint is one segment of the solution. A step builds on what is on the board, so while the board holds marks
-that contradict the solution, Hint shows no step: it marks them in red as Check
-does and says 「盤面にまちがった線や×が N か所あります（赤で表示）。先にそれを直しましょう。」 /
-"N marks on the board are wrong (shown in red). Fix them first." That uses up no
+that contradict the solution, Hint shows no step: it marks them as Check does
+and says 「盤面にまちがった線や×が N か所あります（点線で表示）。先にそれを直しましょう。」 /
+"N marks on the board are wrong (shown dashed). Fix them first." That uses up no
 hint. A hint on show goes away when Check or the question before the solution
 takes its place. **Solution** asks first, then shows the loop, stops the clock
 and marks the run as revealed.
