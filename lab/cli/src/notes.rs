@@ -793,6 +793,9 @@ pub fn note_of(board: &State, step: &lab_rate::Step) -> Text {
 }
 
 #[cfg(test)]
+mod proof;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use lab_core::Puzzle;
