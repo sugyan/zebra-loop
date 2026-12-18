@@ -33,6 +33,21 @@ async function reload(board) {
   await board.sync();
 }
 
+/**
+ * Whether the board on the page holds `marks`, as an assertion. When it does
+ * not, the message says what storage holds for the puzzle and what it held
+ * before (`held`): a board that did not come back was lost on the way into
+ * storage, in it, or on the way out.
+ */
+async function cameBack(board, id, marks, held) {
+  const now = await board.marks();
+  if (JSON.stringify(now) === JSON.stringify(marks)) return;
+  assert.fail(
+    `the board of ${id} did not come back: it holds ${JSON.stringify(now)} instead of ${JSON.stringify(marks)}; ` +
+      `storage held ${held} before the page was loaded again and holds ${await stored(board, id)} now; the run is ${JSON.stringify(await board.run())}`,
+  );
+}
+
 /** One stroke along the whole loop of a sample. */
 async function solve(board, sample) {
   const cycle = M.cycle(sample.puzzle.n, sample.puzzle.blocked, sample.solution);
@@ -131,9 +146,10 @@ for (const device of ["desktop", "phone"]) {
     const before = await board.run();
     assert.ok(before.elapsed >= 1200);
 
+    const held = await stored(board, "fx-traced");
     await reload(board);
     assert.equal(await current(board), "fx-traced");
-    assert.deepEqual(await board.marks(), marks);
+    await cameBack(board, "fx-traced", marks, held);
     assert.deepEqual(await board.sides(SEG), sorted([v(0, 0), v(3, 0), h(0, 0), h(0, 1)]));
     // The x of the player is an x of the player; the automatic one is worked out anew.
     assert.deepEqual(await board.numbers("#l-x path.x:not(.auto)"), [v(1, 0)]);
