@@ -398,9 +398,9 @@ pub(crate) fn colour_count(
         )
     } else {
         (
-            "The highlighted area",
+            "The area coloured like a checkerboard",
             "the area",
-            "色をつけた範囲",
+            "市松模様に塗り分けた範囲",
             "この範囲",
             "この範囲の境目",
         )
@@ -1263,22 +1263,26 @@ mod tests {
         let text = colour_count(3, 3, Leaving::AtLeastOnce, line, None);
         assert_eq!(
             text.en,
-            "The highlighted area has 3 dark and 3 light cells. The loop alternates between dark and light cells, so as many lines leave the area from dark cells as from light cells. The loop has to leave the area, so at least one line leaves it from each colour. With the lines and crosses already known, every boundary side still open at a dark cell is a line."
+            "The area coloured like a checkerboard has 3 dark and 3 light cells. The loop alternates between dark and light cells, so as many lines leave the area from dark cells as from light cells. The loop has to leave the area, so at least one line leaves it from each colour. With the lines and crosses already known, every boundary side still open at a dark cell is a line."
         );
         assert_eq!(
             text.ja,
-            "色をつけた範囲には、濃いマスと薄いマスが3個ずつあります。輪は濃いマスと薄いマスを交互に通るので、この範囲から外へ出る線は、濃いマスからと薄いマスからで同じ本数になります。輪はこの範囲から必ず外へ出るので、濃いマスからも薄いマスからも1本以上出ます。すでに分かっている線と×に合わせると、この範囲の境目でまだ決まっていない辺のうち、濃いマスから出るものはすべて線になります。"
+            "市松模様に塗り分けた範囲には、濃いマスと薄いマスが3個ずつあります。輪は濃いマスと薄いマスを交互に通るので、この範囲から外へ出る線は、濃いマスからと薄いマスからで同じ本数になります。輪はこの範囲から必ず外へ出るので、濃いマスからも薄いマスからも1本以上出ます。すでに分かっている線と×に合わせると、この範囲の境目でまだ決まっていない辺のうち、濃いマスから出るものはすべて線になります。"
         );
         // One light cell more: two more lines from light cells.
         let text = colour_count(4, 5, Leaving::Difference, cross, line);
         assert_eq!(
             text.en,
-            "The highlighted area has 4 dark and 5 light cells. The loop alternates between dark and light cells, so 2 more lines leave the area from light cells than from dark cells. With the lines and crosses already known, every boundary side still open at a dark cell gets a cross, and every one at a light cell is a line."
+            "The area coloured like a checkerboard has 4 dark and 5 light cells. The loop alternates between dark and light cells, so 2 more lines leave the area from light cells than from dark cells. With the lines and crosses already known, every boundary side still open at a dark cell gets a cross, and every one at a light cell is a line."
         );
         assert_eq!(
             text.ja,
-            "色をつけた範囲には、濃いマスが4個、薄いマスが5個あります。輪は濃いマスと薄いマスを交互に通るので、この範囲から外へ出る線は、薄いマスからのほうが濃いマスからより2本多くなります。すでに分かっている線と×に合わせると、この範囲の境目でまだ決まっていない辺のうち、濃いマスから出るものはすべて×、薄いマスから出るものはすべて線になります。"
+            "市松模様に塗り分けた範囲には、濃いマスが4個、薄いマスが5個あります。輪は濃いマスと薄いマスを交互に通るので、この範囲から外へ出る線は、薄いマスからのほうが濃いマスからより2本多くなります。すでに分かっている線と×に合わせると、この範囲の境目でまだ決まっていない辺のうち、濃いマスから出るものはすべて×、薄いマスから出るものはすべて線になります。"
         );
+        // The area of a count is not called by the words of a tinted
+        // region, which a board of that variant has next to it.
+        assert!(!text.en.contains("tinted") && !text.ja.contains("色の"));
+        assert!(!text.ja.contains("色をつけた"));
         // A tinted region is left by exactly two lines.
         let text = colour_count(3, 4, Leaving::Lake, cross, None);
         assert_eq!(
