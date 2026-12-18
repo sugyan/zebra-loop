@@ -182,6 +182,10 @@ for (const device of ["desktop", "phone"]) {
           assert.ok(nodes.some((node) => node.classes.includes("count")) && number, what);
           assert.equal(number.text, String(clue.n), what);
           assert.ok(number.font >= 10, `${what}: number of ${number.font} px`);
+        } else if (clue.kind === "line-count") {
+          // Its grid line, and its number in the margin.
+          assert.deepEqual(nodes.map((node) => node.classes.includes("lc")), [false, true], what);
+          assert.ok(nodes[0].classes.includes("grid") && nodes[0].classes.includes("numbered"), `${what}: drawn as ${nodes[0].classes}`);
         } else {
           assert.equal(nodes.length, 1, what);
           assert.ok(nodes[0].classes.includes(CLASS_OF[clue.kind]), `${what}: drawn as ${nodes[0].classes}`);
@@ -192,10 +196,11 @@ for (const device of ["desktop", "phone"]) {
           assert.ok(nodes[0].box.width >= 10, `${what}: disc of ${nodes[0].box.width} px`);
         }
         if (clue.kind === "line-count") {
-          // The tally starts with the given segments that cross the line.
+          // The number alone, until a line crosses: the tally starts with
+          // the given segments that cross the line.
           const start = board.grid.lineSides(clue.vertical, clue.index).filter((side) => given.includes(side)).length;
-          assert.equal(nodes[0].text, `${start}/${clue.n}`, what);
-          assert.ok(nodes[0].font >= 11, `${what}: number of ${nodes[0].font} px`);
+          assert.equal(nodes[1].text, start ? `${start}/${clue.n}` : String(clue.n), what);
+          assert.ok(nodes[1].font >= 11, `${what}: number of ${nodes[1].font} px`);
         }
         if (clue.kind === "arrow") {
           assert.ok(Math.max(nodes[0].box.width, nodes[0].box.height) >= 10, `${what}: arrow too small`);
@@ -399,7 +404,7 @@ for (const device of ["desktop", "phone"]) {
       const labels = { true: [], false: [] };
       byId(session.env.demo, id).puzzle.clues.forEach((clue, i) => {
         if (clue.kind !== "line-count") return;
-        const { box } = seen.clues[i][0];
+        const { box } = seen.clues[i].find((node) => node.classes.includes("lc"));
         const what = `${id} on ${device}: line count ${i}`;
         if (clue.vertical) {
           assert.ok(Math.abs((box.left + box.right) / 2 - (left + clue.index * cell)) <= 1.5, `${what} is off its line`);
@@ -422,6 +427,142 @@ for (const device of ["desktop", "phone"]) {
     }
   });
 }
+
+const WARNING = "rgb(215, 48, 31)";
+
+/**
+ * The line counts of the board on the page, by clue: the label in the margin
+ * (its text and box), the tick that joins it to its grid line, and that grid
+ * line (their ends as [left, top, right, bottom], and how the line is
+ * drawn); with them how a grid line without a number is drawn, if there is
+ * one. All in the coordinates of the window.
+ */
+function lineCounts(board) {
+  return board.page.evaluate(() => {
+    const svg = document.getElementById("board");
+    const ends = (node) => {
+      const to = node.getScreenCTM();
+      const at = (x, y) => new DOMPoint(Number(node.getAttribute(x)), Number(node.getAttribute(y))).matrixTransform(to);
+      const [p, q] = [at("x1", "y1"), at("x2", "y2")];
+      return [Math.min(p.x, q.x), Math.min(p.y, q.y), Math.max(p.x, q.x), Math.max(p.y, q.y)];
+    };
+    const look = (node) => {
+      const css = getComputedStyle(node);
+      return { stroke: css.stroke, width: parseFloat(css.strokeWidth), classes: [...node.classList] };
+    };
+    const plain = svg.querySelector("#l-grid line.grid:not(.numbered)");
+    const out = { plain: plain ? look(plain) : null, ticks: [...svg.querySelectorAll("#l-frame line.tick")].map(ends), counts: {} };
+    for (const node of svg.querySelectorAll("#l-labels text.lc")) {
+      const box = node.getBoundingClientRect();
+      const line = svg.querySelector(`#l-grid line.numbered[data-clue="${node.dataset.clue}"]`);
+      out.counts[node.dataset.clue] = {
+        text: node.textContent,
+        classes: [...node.classList],
+        box: { left: box.left, top: box.top, right: box.right, bottom: box.bottom },
+        line: line ? { ends: ends(line), ...look(line) } : null,
+      };
+    }
+    return out;
+  });
+}
+
+for (const device of ["desktop", "phone"]) {
+  check(`render (${device}): a line count is its number alone, at the end of a tick, on a grid line that is drawn stronger`, async (session) => {
+    const near = (a, b, tolerance = 1) => Math.abs(a - b) <= tolerance;
+    for (const [file, id] of [["demo.html", "demo-line-counts-6"], ["demo.html", "demo-mixed-10"], ["fixtures.html", "fx-counting"], ["fixtures.html", "fx-wide"]]) {
+      const board = await session.open(file, { device, sample: id });
+      await board.sync();
+      const { n, blocked, clues } = byId(file === "demo.html" ? session.env.demo : session.env.fixtures, id).puzzle;
+      const given = M.givenSides(n, blocked, clues);
+      const directed = clues.some((clue) => clue.kind === "one-way" || clue.kind === "arrow");
+      const { left, top, cell } = board.view;
+      const size = n * cell;
+      const seen = await lineCounts(board);
+      const numbered = clues.filter((clue) => clue.kind === "line-count");
+      // Where the numbers above the board end: one row of them, or two.
+      seen.rows = sorted([...new Set(clues.flatMap((clue, i) => (clue.kind === "line-count" && clue.vertical ? [Math.round(seen.counts[i].box.bottom)] : [])))]);
+      assert.equal(seen.rows.length, id === "fx-wide" ? 2 : 1, `${id} on ${device}: rows of numbers above the board`);
+      assert.deepEqual([seen.ticks.length, Object.keys(seen.counts).length], [numbered.length, numbered.length], id);
+      clues.forEach((clue, i) => {
+        if (clue.kind !== "line-count") return;
+        const what = `${id} on ${device}: line count ${i}`;
+        const { text, box, line } = seen.counts[i];
+        // The number alone: no line of the player crosses yet.
+        const start = board.grid.lineSides(clue.vertical, clue.index).filter((side) => given.includes(side)).length;
+        assert.equal(text, start ? `${start}/${clue.n}` : String(clue.n), what);
+        // Its grid line runs from frame to frame and is stronger than a line without a number.
+        const at = (clue.vertical ? left : top) + clue.index * cell;
+        const want = clue.vertical ? [at, top, at, top + size] : [left, at, left + size, at];
+        assert.ok(line && line.ends.every((value, k) => near(value, want[k])), `${what}: its grid line runs ${line && line.ends}`);
+        if (seen.plain) {
+          assert.ok(line.width > seen.plain.width, `${what}: its grid line is ${line.width} px wide, others ${seen.plain.width}`);
+          assert.ok(luminance(line.stroke) <= luminance(seen.plain.stroke) - 25, `${what}: its grid line is ${line.stroke}, others ${seen.plain.stroke}`);
+        }
+        // The tick lies on that grid line and starts at the frame.
+        const tick = seen.ticks.find((one) => (clue.vertical ? near(one[0], at) && near(one[2], at) && near(one[3], top) : near(one[1], at) && near(one[3], at) && near(one[2], left)));
+        assert.ok(tick, `${what}: no tick on its grid line`);
+        const length = clue.vertical ? tick[3] - tick[1] : tick[2] - tick[0];
+        assert.ok(length >= 3, `${what}: a tick of ${length.toFixed(1)} px`);
+        // Where the clockwise arrows stand in the margin, the tick ends
+        // before them. Elsewhere it is about a quarter of a cell long and
+        // ends just before the number; up to a number on the second row
+        // above the board it is longer by that row.
+        if (directed) return;
+        const gap = clue.vertical ? tick[1] - box.bottom : tick[0] - box.right;
+        assert.ok(gap >= -4 && gap <= 6, `${what}: the tick ends ${gap.toFixed(1)} px from the number`);
+        const lifted = clue.vertical && seen.rows.length === 2 && near(box.bottom, seen.rows[0], 1);
+        const base = lifted ? length - (seen.rows[1] - seen.rows[0]) : length;
+        assert.ok(near(base, cell / 4, Math.max(2, cell * 0.06)), `${what}: a tick of ${length.toFixed(1)} px beside cells of ${cell} px`);
+      });
+      if (id === "demo-mixed-10") assert.ok(seen.plain, "the board of this case has no grid line without a number");
+      if (id === "fx-wide") await board.shot(`${device}-line-count-ticks-wide`);
+      await session.close();
+    }
+  });
+}
+
+check("render: the tally of a line count shows from its first crossing, and a grid line that cannot have its number any more is red from end to end", async (session) => {
+  const board = await session.open("fixtures.html", { sample: "fx-counting" });
+  await board.sync();
+  const g = board.grid;
+  const { left, top, cell } = board.view;
+  const [LINE_V, LINE_H] = [1, 2];
+  const read = async () => {
+    const { counts } = await lineCounts(board);
+    return [LINE_V, LINE_H].map((clue) => ({ text: counts[clue].text, bad: counts[clue].classes.includes("bad"), line: counts[clue].line }));
+  };
+  const draw = (a, b) => board.drag([g.cell(...a), g.cell(...b)]);
+  let [vertical, horizontal] = await read();
+  const calm = vertical.line;
+  assert.deepEqual([vertical.text, horizontal.text, vertical.bad, calm.classes.includes("bad")], ["2", "4", false, false]);
+  // The first crossing brings the tally, the second fills the number.
+  await draw([2, 1], [2, 2]);
+  assert.deepEqual((await read()).map((one) => one.text), ["1/2", "4"]);
+  await draw([3, 1], [3, 2]);
+  [vertical] = await read();
+  assert.deepEqual([vertical.text, vertical.bad, vertical.line.stroke, vertical.line.width], ["2/2", false, calm.stroke, calm.width]);
+  // A third crossing is one too many: the number is red, and so is its
+  // grid line, along the whole board.
+  await draw([0, 1], [0, 2]);
+  [vertical, horizontal] = await read();
+  assert.deepEqual([vertical.text, vertical.bad, horizontal.bad], ["3/2", true, false]);
+  assert.ok(vertical.line.classes.includes("bad") && vertical.line.stroke === WARNING, `the grid line is ${vertical.line.stroke}`);
+  assert.ok(vertical.line.width > calm.width, `the red grid line is ${vertical.line.width} px wide`);
+  const x = left + 2 * cell;
+  assert.ok([x, top, x, top + 4 * cell].every((value, k) => Math.abs(vertical.line.ends[k] - value) <= 1), `the red line runs ${vertical.line.ends}`);
+  assert.notEqual(horizontal.line.stroke, WARNING);
+  await board.shot("line-count-red-line");
+  // Taken back, the line is as it was.
+  await board.press("#undo");
+  [vertical] = await read();
+  assert.deepEqual([vertical.text, vertical.line.stroke, vertical.line.classes.includes("bad")], ["2/2", calm.stroke, false]);
+  // A grid line that can no longer be crossed often enough is red as
+  // well, and its number stands alone while nothing crosses.
+  await board.press("#reset");
+  for (const side of [g.vSide(0, 1), g.vSide(2, 1), g.vSide(3, 1)]) await board.tap(side);
+  [vertical] = await read();
+  assert.deepEqual([vertical.text, vertical.bad, vertical.line.stroke], ["2", true, WARNING]);
+});
 
 for (const device of ["desktop", "phone"]) {
   check(`render (${device}): one line under the board says how to read a line count`, async (session) => {
@@ -474,9 +615,9 @@ for (const device of ["desktop", "phone"]) {
       const above = [];
       clues.forEach((clue, i) => {
         if (clue.kind !== "line-count" || !clue.vertical) return;
-        const { box, font, text } = seen.clues[i][0];
+        const { box, font, text } = seen.clues[i].find((node) => node.classes.includes("lc"));
         const what = `${stage} board on ${device}: the label of line ${clue.index}`;
-        assert.equal(text, `${stage === "complete" ? clue.n : 0}/${clue.n}`, what);
+        assert.equal(text, stage === "complete" ? `${clue.n}/${clue.n}` : String(clue.n), what);
         assert.ok(Math.abs((box.left + box.right) / 2 - (left + clue.index * cell)) <= 1.5, `${what} is off its line`);
         assert.ok(box.bottom <= top + 1, `${what} is not above the board`);
         assert.ok(box.top >= seen.svg.top - 1 && box.left >= seen.svg.left - 1 && box.right <= seen.svg.right + 1, `${what} is cut off`);

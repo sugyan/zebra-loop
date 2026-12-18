@@ -1171,7 +1171,7 @@ check("clues: a violated clue turns red, a satisfied post, count or line count i
 
   assert.deepEqual([await state(POST), await state(LINE_V), await state(COUNT_ONE), await state(LAKE)], ["", "", "", ""]);
   assert.equal(await state(COUNT_NONE), "ok", "a count of zero is not satisfied on an empty board");
-  assert.deepEqual([await tally(LINE_V), await tally(LINE_H)], ["0/2", "0/4"]);
+  assert.deepEqual([await tally(LINE_V), await tally(LINE_H)], ["2", "4"]);
 
   // The post at (1,2) wants two of its four sides.
   await draw([0, 1], [1, 1]);

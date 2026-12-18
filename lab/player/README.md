@@ -86,7 +86,9 @@ the board brings its own:
 - line counts: a grid line with its count on a finished loop, and beside it a
   loop in progress whose count reads `2/4`, which is where the page says how
   to read that: 「2/4 ＝ 4回のうち、いま2回」 / "2/4 = two of four crossings
-  drawn". The same line stands under the board.
+  drawn". The same line stands under the board. The number stands in the
+  margin of a figure as it does beside the board, at the end of its tick;
+  the grid line it belongs to is traced in the colour of a hint.
 - regions: one passed in one go (✓) and one entered twice (✗).
 
 What a figure shows is printed under it in the language of the page; the words
@@ -236,10 +238,16 @@ On the board:
   numbers, the direction of travel, Check and Hint. It cannot be erased or
   crossed out, a stroke may run along it, Reset leaves it, and a hint never
   offers it;
-- a **line count** sits in the margin as `drawn/wanted`, centred on its grid
-  line; numbers above the board that would touch take turns on two rows, and a
-  line under the board says how to read them (「2/4 ＝ 4回のうち、いま2回」 /
-  "2/4 = two of four crossings drawn");
+- a **line count** sits in the margin, centred on its grid line and joined to
+  it by a tick of about a quarter of a cell, and that grid line is drawn a
+  shade stronger than those without a number, so that the number is seen to
+  belong to a line and not to a row of cells. It is the number alone (`2`)
+  until the loop crosses its grid line for the first time, and `drawn/wanted`
+  from then on (`1/2`, `2/2`). Numbers above the board that would touch take
+  turns on two rows, each at the end of its tick, and a line under the board
+  says how to read them (「2/4 ＝ 4回のうち、いま2回」 / "2/4 = two of four
+  crossings drawn"). Where the clockwise arrows stand in the margin, the tick
+  ends before them;
 - a **count** is a dashed bar over its sides with the number beside it;
 - a **lake** is a tinted group of cells with an inset outline. Every lake of a
   board has a look of its own, a tint with a pattern, as long as the twelve
@@ -254,7 +262,9 @@ On the board:
 
 While drawing, a post, count, line count or lake that can no longer be satisfied
 turns red (too many segments, or too few sides left), and a satisfied post, count
-or line count fades.
+or line count fades. A line count that turns red takes its grid line with it,
+which is red from frame to frame, so that the place to look at is on the board
+and not only in the margin.
 
 Lines that break the base rule turn red at once as well, whatever the assists
 say: all the lines of a cell where three or more meet, and every line of a

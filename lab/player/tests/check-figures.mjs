@@ -136,7 +136,8 @@ function readFigures(board) {
         box: rect(node),
         drawing: rect(svg),
         card: `${css.borderTopWidth} ${css.borderTopStyle} ${css.borderTopColor} ${css.borderTopLeftRadius} ${css.backgroundColor}`,
-        grid: all("line.grid").length ? getComputedStyle(svg.querySelector("line.grid")).stroke : "",
+        grid: all("line.grid:not(.numbered)").length ? getComputedStyle(svg.querySelector("line.grid:not(.numbered)")).stroke : "",
+        gridNumbered: all("line.grid.numbered").length ? getComputedStyle(svg.querySelector("line.grid.numbered")).stroke : "",
         frame: rect(svg.querySelector("rect.frame")),
         frameWidth: parseFloat(getComputedStyle(svg.querySelector("rect.frame")).strokeWidth) * (svg.getBoundingClientRect().width / svg.viewBox.baseVal.width),
         segments: all("line.seg").map((line) => ({
@@ -173,6 +174,8 @@ function readFigures(board) {
         })),
         focus: all("line.focus-line").map(ends),
         focusLabels: all("rect.focus-label").map(rect),
+        ticks: all("line.tick").map(ends),
+        numbered: all("line.grid.numbered").map(ends),
         lakes: all("g.lake").map((group) => ({ bad: group.classList.contains("bad"), stroke: getComputedStyle(group.querySelector("path")).stroke })),
         tints: all('rect[fill^="url(#lake-"]').map(rect),
       };
@@ -373,11 +376,15 @@ check("figures: each shows its rule at work on a tiny puzzle, drawn like the boa
     assert.ok(near(traced[0][1], traced[0][3]), `${figure.key}: the grid line is not traced straight`);
     assert.ok(near(Math.min(traced[0][0], traced[0][2]), figure.frame.left, 2), figure.key);
     assert.ok(near(Math.max(traced[0][0], traced[0][2]), figure.frame.right, 2), figure.key);
-    // The mark behind the number holds the number.
+    // The number stands as it does beside the board: nothing behind it, at
+    // the end of a tick on its grid line, which is the traced one.
     const [label] = figure.counts;
-    assert.equal(figure.focusLabels.length, 1, figure.key);
-    const [behind] = figure.focusLabels;
-    assert.ok(behind.left <= label.box.left + 0.5 && behind.right >= label.box.right - 0.5 && behind.top <= label.box.top + 2.5 && behind.bottom >= label.box.bottom - 2.5, `${figure.key}: the mark behind the number does not hold it`);
+    assert.equal(figure.focusLabels.length, 0, `${figure.key}: the number has a mark behind it`);
+    assert.deepEqual([figure.ticks.length, figure.numbered.length], [1, 1], figure.key);
+    const [tick] = figure.ticks;
+    assert.ok(near(tick[1], traced[0][1]) && near(tick[3], traced[0][1]) && near(tick[2], figure.frame.left, 2), `${figure.key}: the tick runs ${tick}`);
+    assert.ok(tick[2] - tick[0] >= 3 && tick[0] >= label.box.right - 1, `${figure.key}: the tick runs ${tick}, the number ends at ${label.box.right}`);
+    assert.ok(near(figure.numbered[0][1], traced[0][1]), `${figure.key}: another grid line has the number`);
     return figure.segments.filter((segment) => near(middle(segment.ends)[1], traced[0][1]) && !near(segment.ends[1], segment.ends[3])).length;
   };
   assert.equal(crossings(line), 2, "the loop does not cross the traced line twice");
@@ -595,13 +602,20 @@ check("figures (phone): at least 88 px wide, inside the screen, and folded away 
         const rect = node.getBoundingClientRect();
         return { left: rect.left, top: rect.top + scrollY, right: rect.right, bottom: rect.bottom + scrollY, height: rect.height, shown: node.offsetParent !== null };
       };
+      const stroke = (selector) => {
+        const node = document.querySelector(selector);
+        return node ? getComputedStyle(node).stroke : "";
+      };
       return {
         rules: box("rules"),
         text: box("rules-text"),
         figures: box("figures"),
         board: box("board"),
         scrollWidth: document.documentElement.scrollWidth,
-        boardGrid: getComputedStyle(document.querySelector("#l-grid line")).stroke,
+        // How the board draws a grid line without a number and one with a
+        // number, where it has one of the kind.
+        boardGrid: stroke("#l-grid line.grid:not(.numbered)"),
+        boardNumbered: stroke("#l-grid line.grid.numbered"),
       };
     });
 
@@ -625,7 +639,13 @@ check("figures (phone): at least 88 px wide, inside the screen, and folded away 
         assert.equal(figure.card, figures[0].card, `${where}: ${figure.key} has a card of its own kind`);
         if (figure.grid) {
           assert.ok(onWhite(figure.grid) >= 2.3, `${where}: the grid of ${figure.key} is ${figure.grid}`);
-          assert.ok(onWhite(figure.grid) > onWhite(seen.boardGrid) + 0.8, `${where}: the grid of ${figure.key} is no darker than that of the board`);
+          if (seen.boardGrid) assert.ok(onWhite(figure.grid) > onWhite(seen.boardGrid) + 0.8, `${where}: the grid of ${figure.key} is no darker than that of the board`);
+        }
+        // A grid line with a number is stronger than the others in a
+        // figure as on the board, and darker in the figure than on the board.
+        if (figure.gridNumbered) {
+          assert.ok(onWhite(figure.gridNumbered) > onWhite(figure.grid) + 0.8, `${where}: the numbered grid line of ${figure.key} is ${figure.gridNumbered}, the others ${figure.grid}`);
+          assert.ok(seen.boardNumbered && onWhite(figure.gridNumbered) > onWhite(seen.boardNumbered) + 0.8, `${where}: the numbered grid line of ${figure.key} is no darker than that of the board`);
         }
       }
       // The first figure is a board like the others are parts of one: its
