@@ -2767,10 +2767,13 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       for (const lc of p.lineV) frame += line("tick", ox + lc.index * cs, oy - tick, ox + lc.index * cs, oy, ' stroke-width="1.5"');
       for (const lc of p.lineH) frame += line("tick", ox - tick, oy + lc.index * cs, ox, oy + lc.index * cs, ' stroke-width="1.5"');
       if (p.hasFlow) {
-        // Arrows that run clockwise round the frame, along the middle of the
-        // gutter: a shaft with an open head, clear of the frame and of the edge.
+        // The loop runs clockwise: one arrow along the middle of each side of
+        // the frame says so, in the middle of the gutter, clear of the frame
+        // and of the edge. It is a good deal longer than a cell, so that it
+        // belongs to its side of the frame and is no clue for a column or a
+        // row: a shaft with an open head.
         const off = l.gutter / 2;
-        const half = clamp(cs * 0.2, 5, 8.5); // half the length of an arrow
+        const half = clamp(Math.max(size * 0.16, cs * 0.7), 14, 60); // half the length of an arrow
         const head = clamp(l.gutter * 0.2, 2.6, 4.4); // how far its head reaches back and to each side
         const stroke = q(clamp(l.gutter * 0.1, 1.5, 2.2));
         const arrow = (x, y, dx, dy) => {
@@ -2778,16 +2781,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
           const wing = (k) => `${q(x + dx * (half - head) - dy * head * k)} ${q(y + dy * (half - head) + dx * head * k)}`;
           return `<path class="cw" stroke-width="${stroke}" d="M${q(x - dx * half)} ${q(y - dy * half)}L${tip}M${wing(1)}L${tip}L${wing(-1)}"/>`;
         };
-        for (let k = 0; k < n; k++) {
-          const mid = (k + 0.5) * cs;
-          if (k % 2 === 1) {
-            frame += arrow(ox + mid, oy - off, 1, 0);
-            frame += arrow(ox + size + off, oy + mid, 0, 1);
-          } else {
-            frame += arrow(ox + size - mid, oy + size + off, -1, 0);
-            frame += arrow(ox - off, oy + size - mid, 0, -1);
-          }
-        }
+        frame += arrow(ox + size / 2, oy - off, 1, 0) + arrow(ox + size + off, oy + size / 2, 0, 1) + arrow(ox + size / 2, oy + size + off, -1, 0) + arrow(ox - off, oy + size / 2, 0, -1);
       }
 
       // Arrows: a given piece of the loop, from the centre of its cell to the

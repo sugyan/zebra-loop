@@ -248,7 +248,7 @@ check("figures: a board brings the figure of the base rule and those of its kind
     const flow = clues.includes("one-way") || clues.includes("arrow");
     assert.equal(base.walls.length, clues.includes("wall") ? 1 : 0, `${sample.id}: walls of the base figure`);
     assert.equal(base.blocked, black ? 2 : 0, `${sample.id}: black cells of the base figure`);
-    assert.equal(base.clockwise, flow ? 8 : 0, `${sample.id}: clockwise arrows of the base figure`);
+    assert.equal(base.clockwise, flow ? 4 : 0, `${sample.id}: clockwise arrows of the base figure`);
     assert.equal(base.caption, CAPTIONS.ja.figBase(black, flow), sample.id);
     assert.ok(oneLoop(base.segments, black ? 14 : 16), `${sample.id}: the base figure is not one loop through every cell`);
     // The loop keeps clear of the wall.

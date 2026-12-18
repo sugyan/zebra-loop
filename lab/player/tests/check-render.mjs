@@ -215,7 +215,7 @@ for (const device of ["desktop", "phone"]) {
 
       // The clockwise reminder and the flow toggle come with one-way sides and arrows only.
       const directed = clues.some((c) => c.kind === "one-way" || c.kind === "arrow");
-      assert.equal(seen.clockwise, directed ? 2 * n : 0, `${where}: clockwise chevrons`);
+      assert.equal(seen.clockwise, directed ? 4 : 0, `${where}: clockwise arrows, one for each side of the frame`);
       assert.equal(seen.flowToggle, directed, `${where}: flow toggle`);
 
       // A post disc stays clear of the loop, which passes half a cell away.
@@ -237,7 +237,7 @@ for (const device of ["desktop", "phone"]) {
 }
 
 for (const device of ["phone", "desktop"]) {
-  check(`render (${device}): the clockwise arrows of a one-way puzzle stand clear between frame and edge`, async (session) => {
+  check(`render (${device}): one clockwise arrow along the middle of each side of the frame, clear between frame and edge`, async (session) => {
     const board = await session.open("demo.html", { device });
     for (const id of ["demo-one-way-6", "demo-one-way-10", "demo-arrows-6", "demo-mixed-10"]) {
       await board.choose(id);
@@ -268,7 +268,9 @@ for (const device of ["phone", "desktop"]) {
           }),
         };
       });
-      assert.equal(seen.arrows.length, 2 * n, where);
+      // One for each side of the frame, and no more: arrows over single
+      // columns and rows read like clues for those.
+      assert.equal(seen.arrows.length, 4, where);
       const size = n * cell;
       const sides = { top: 0, right: 0, bottom: 0, left: 0 };
       for (const arrow of seen.arrows) {
@@ -283,8 +285,14 @@ for (const device of ["phone", "desktop"]) {
         sides[side]++;
         const [dx, dy] = { top: [1, 0], right: [0, 1], bottom: [-1, 0], left: [0, -1] }[side];
         const length = (tip[0] - tail[0]) * dx + (tip[1] - tail[1]) * dy;
-        assert.ok(length >= 10, `${where}: an arrow of ${length} px at the ${side}`);
         assert.ok(Math.abs((tip[0] - tail[0]) * dy - (tip[1] - tail[1]) * dx) < 0.01, `${where}: an arrow at the ${side} is not parallel to the frame`);
+        // It belongs to its side, not to a column or a row: it lies about
+        // the middle of the side, is a good deal longer than a cell, and
+        // leaves both ends of the side free.
+        const along = ((tail[0] + tip[0]) / 2 - left) * Math.abs(dx) + ((tail[1] + tip[1]) / 2 - top) * Math.abs(dy);
+        assert.ok(Math.abs(along - size / 2) <= 1, `${where}: the arrow at the ${side} is ${along.toFixed(1)} px along a side of ${size} px`);
+        assert.ok(length >= 1.25 * cell && length >= 28, `${where}: an arrow of ${length.toFixed(1)} px at the ${side}, with cells of ${cell} px`);
+        assert.ok(length <= 0.75 * size, `${where}: an arrow of ${length.toFixed(1)} px along a side of ${size} px`);
         // An open head at the tip: both wings behind it, one on each side of the shaft.
         const behind = (wing) => (tip[0] - wing[0]) * dx + (tip[1] - wing[1]) * dy;
         const aside = (wing) => (wing[0] - tip[0]) * dy - (wing[1] - tip[1]) * dx;
@@ -305,7 +313,7 @@ for (const device of ["phone", "desktop"]) {
           assert.ok(apart, `${where}: an arrow at the ${side} runs into a line count`);
         }
       }
-      assert.ok(Object.values(sides).every((count) => count >= Math.floor(n / 2)), `${where}: ${JSON.stringify(sides)}`);
+      assert.deepEqual(sides, { top: 1, right: 1, bottom: 1, left: 1 }, where);
       await board.shot(`${device}-frame-arrows-${id}`);
     }
   });

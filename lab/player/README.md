@@ -230,9 +230,12 @@ On the board:
   board has a look of its own, a tint with a pattern, as long as the twelve
   looks last; a board with more lakes uses a look again where the nearest lake
   of that look is farthest away;
-- arrows round the frame show that the loop runs clockwise whenever there is a
-  one-way side or an arrow; such a board has a wider margin round its frame, and
-  the arrows stand in the middle of it, clear of the frame and of the edge.
+- four arrows round the frame show that the loop runs clockwise whenever there
+  is a one-way side or an arrow: one along the middle of each side of the
+  frame, a good deal longer than a cell, so that it belongs to its side and is
+  not taken for a clue of a column or a row. Such a board has a wider margin
+  round its frame, and the arrows stand in the middle of it, clear of the
+  frame and of the edge. The first figure of the rules has the same four.
 
 While drawing, a post, count, line count or lake that can no longer be satisfied
 turns red (too many segments, or too few sides left), and a satisfied post, count
