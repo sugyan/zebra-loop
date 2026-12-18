@@ -2,7 +2,7 @@
 //! step goes by.
 //!
 //! A sentence says which case of its technique the step is, in the words of
-//! the rules: a clue is a number (数字) that counts borders at a grid point
+//! the rules: a clue is a number (数字) that counts sides at a grid point
 //! (本数) or crossings of a grid line (回数), a lake is a tinted region
 //! (色のついた領域), a one-way side is a ledge (段差). It is made for the
 //! marks that are on the board when the step is taken, and what it says of
@@ -142,11 +142,11 @@ fn not_open(wall: bool, black_cell: bool) -> (&'static str, &'static str) {
     }
 }
 
-/// "count" at a 0 on a grid point: its open borders get an ×.
+/// "count" at a 0 on a grid point: its open sides get an ×.
 pub(crate) fn post_zero() -> Text {
     text(
-        "A 0 means the loop crosses none of the borders at this grid point, so the borders \
-         still open here all get an ×.",
+        "A 0 means the loop crosses none of the sides at this grid point, so the sides still \
+         open here all get an ×.",
         "0 は、この交点の辺を輪が1本も横切らないという意味です。残りの辺はすべて×になります。",
     )
 }
@@ -154,20 +154,20 @@ pub(crate) fn post_zero() -> Text {
 /// "count" at a number on a grid point that has all its lines.
 pub(crate) fn post_reached() -> Text {
     text(
-        "This number already has all its crossings, so the borders still open at this grid \
+        "This number already has all its crossings, so the sides still open at this grid \
          point get an ×.",
         "この数字の本数はもうそろっているので、この交点の残りの辺は×になります。",
     )
 }
 
-/// "count" at a number on a grid point that needs every open border. `wall`
-/// and `black_cell`: one of the borders at the point is a wall, is the side
+/// "count" at a number on a grid point that needs every open side. `wall`
+/// and `black_cell`: one of the sides at the point is a wall, is the side
 /// of a black cell.
 pub(crate) fn post_needs_all(wall: bool, black_cell: bool) -> Text {
     let (en, ja) = not_open(wall, black_cell);
     text(
         format!(
-            "The borders still open at this grid point are exactly as many as the number \
+            "The sides still open at this grid point are exactly as many as the number \
              still needs{en}, so the loop crosses all of them."
         ),
         format!(
@@ -944,7 +944,7 @@ pub(crate) struct Window {
     pub cells: usize,
     /// One of them is black.
     pub black_cell: bool,
-    /// The numbers on grid points whose borders all belong to the block.
+    /// The numbers on grid points whose sides all belong to the block.
     pub numbers: usize,
     /// A tinted region has its outline, or its inner sides, wholly in the
     /// block.
@@ -1746,7 +1746,7 @@ mod tests {
         let plain = post_needs_all(false, false);
         assert_eq!(
             plain.en,
-            "The borders still open at this grid point are exactly as many as the number still needs, so the loop crosses all of them."
+            "The sides still open at this grid point are exactly as many as the number still needs, so the loop crosses all of them."
         );
         assert_eq!(
             plain.ja,
@@ -1783,7 +1783,7 @@ mod tests {
                 }
             }
         }
-        // A number on a grid point counts borders, one on a grid line
+        // A number on a grid point counts sides, one on a grid line
         // crossings: 本数 and 回数, as the rules have it.
         for text in [post_reached(), post_needs_all(false, false)] {
             assert!(text.en.contains("grid point") && text.ja.contains("交点"));
@@ -1794,6 +1794,15 @@ mod tests {
             assert!(text.ja.contains("回数") && !text.ja.contains("本数"));
         }
         assert!(post_zero().en.starts_with("A 0 means") && post_zero().ja.starts_with("0 は"));
+        // What meets at a grid point are sides (辺), as everywhere else.
+        assert_eq!(
+            post_zero().en,
+            "A 0 means the loop crosses none of the sides at this grid point, so the sides still open here all get an ×."
+        );
+        assert_eq!(
+            post_reached().en,
+            "This number already has all its crossings, so the sides still open at this grid point get an ×."
+        );
     }
 
     #[test]

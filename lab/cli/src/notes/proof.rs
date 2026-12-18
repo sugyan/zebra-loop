@@ -1119,7 +1119,7 @@ impl<'a> Board<'a> {
     /// The cells of a pattern step are one cell, 2×2 cells or 2×3 cells
     /// either way, as its technique has them. The sentence names a number, a
     /// tinted region and a ledge exactly where the block has one: a number
-    /// whose borders are all sides of the block's cells, a region whose
+    /// whose four sides are all sides of the block's cells, a region whose
     /// outline or whose inner sides are, a ledge on one of those sides. What
     /// the sentence holds every way to is true of the solution: two lines at
     /// every cell of the block that is not black, none at a black one. And
@@ -1165,13 +1165,13 @@ impl<'a> Board<'a> {
         for (index, clue) in self.puzzle.clues.iter().enumerate() {
             match clue {
                 Clue::Post { point, .. } => {
-                    let borders: Vec<SideId> = self
+                    let sides: Vec<SideId> = self
                         .grid
                         .point_sides(*point)
                         .into_iter()
                         .flatten()
                         .collect();
-                    if whole(&borders) {
+                    if whole(&sides) {
                         numbers += 1;
                         named.push(index);
                     }
@@ -1300,8 +1300,9 @@ fn explained(technique: Technique) -> (String, Text) {
 
 /// A sentence keeps to the words of the rules: a clue is a number there and
 /// a lake a tinted region, and ヒント is the button that shows the sentence.
-/// To cross is what the loop does to a side, and the mark on a side it does
-/// not cross is written ×, never called a cross.
+/// To cross is what the loop does to a side, which is never called a
+/// border, and the mark on a side it does not cross is written ×, never
+/// called a cross.
 pub(super) fn keeps_to_the_words_of_the_rules(note: &Text, at: &str) {
     for word in ["ヒント", "手がかり", "湖"] {
         assert!(!note.ja.contains(word), "{at}: {}", note.ja);
@@ -1318,6 +1319,8 @@ pub(super) fn keeps_to_the_words_of_the_rules(note: &Text, at: &str) {
         matches!(pair[0], "a" | "the" | "with") && matches!(pair[1], "cross" | "crosses")
     });
     assert!(!noun && !en.contains("crosses block"), "{at}: {}", note.en);
+    // What the loop crosses is a side, at a grid point as anywhere else.
+    assert!(!en.contains("border"), "{at}: {}", note.en);
 }
 
 impl Board<'_> {
@@ -1651,8 +1654,8 @@ fn the_counts_of_a_tinted_region_that_the_traces_miss_are_true() {
 
 #[test]
 fn a_number_beside_a_black_cell_says_why_fewer_sides_are_open() {
-    // Both numbers are 1, each with one open border: the other borders of
-    // the first are sides of the black cells, and so are two of the second,
+    // Both numbers are 1, each with one open side: the other sides at the
+    // first are sides of the black cells, and so are two at the second,
     // whose last one is a wall.
     let grid = Grid::new(4);
     let art = "
