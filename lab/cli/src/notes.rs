@@ -58,8 +58,8 @@ fn blocker_of(board: &State, side: SideId) -> Option<Blocker> {
 /// A what-if in words: what was assumed, how soon it failed, what follows.
 pub(crate) fn what_if(proved: Mark, depth: u32) -> Text {
     let (assumed_en, assumed_ja, then_en, then_ja) = match proved {
-        Mark::Cross => ("were a line", "線", "it gets a cross", "×"),
-        _ => ("had a cross", "×", "it is a line", "線"),
+        Mark::Cross => ("were a line", "線", "it gets an ×", "×"),
+        _ => ("had an ×", "×", "it is a line", "線"),
     };
     match depth {
         0 => text(
@@ -104,13 +104,13 @@ pub(crate) fn two_exits(blockers: [Blocker; 2]) -> Text {
         [Frame, Frame] => ("the frame blocks", "外枠"),
         [Frame, Wall] => ("the frame and a wall block", "外枠と壁"),
         [Frame, BlackCell] => ("the frame and a black cell block", "外枠と黒マス"),
-        [Frame, Cross] => ("the frame and a cross block", "外枠と×"),
+        [Frame, Cross] => ("the frame and an × block", "外枠と×"),
         [Wall, Wall] => ("walls block", "壁"),
         [Wall, BlackCell] => ("a wall and a black cell block", "壁と黒マス"),
-        [Wall, Cross] => ("a wall and a cross block", "壁と×"),
+        [Wall, Cross] => ("a wall and an × block", "壁と×"),
         [BlackCell, BlackCell] => ("black cells block", "黒マス"),
-        [BlackCell, Cross] => ("a black cell and a cross block", "黒マスと×"),
-        [Cross, Cross] => ("crosses block", "×"),
+        [BlackCell, Cross] => ("a black cell and an × block", "黒マスと×"),
+        [Cross, Cross] => ("× marks block", "×"),
         _ => unreachable!("the blockers are in ascending order"),
     };
     text(
@@ -142,11 +142,11 @@ fn not_open(wall: bool, black_cell: bool) -> (&'static str, &'static str) {
     }
 }
 
-/// "count" at a 0 on a grid point: its open borders get a cross.
+/// "count" at a 0 on a grid point: its open borders get an ×.
 pub(crate) fn post_zero() -> Text {
     text(
         "A 0 means the loop crosses none of the borders at this grid point, so the borders \
-         still open here all get a cross.",
+         still open here all get an ×.",
         "0 は、この交点の辺を輪が1本も横切らないという意味です。残りの辺はすべて×になります。",
     )
 }
@@ -155,7 +155,7 @@ pub(crate) fn post_zero() -> Text {
 pub(crate) fn post_reached() -> Text {
     text(
         "This number already has all its crossings, so the borders still open at this grid \
-         point get a cross.",
+         point get an ×.",
         "この数字の本数はもうそろっているので、この交点の残りの辺は×になります。",
     )
 }
@@ -181,7 +181,7 @@ pub(crate) fn post_needs_all(wall: bool, black_cell: bool) -> Text {
 pub(crate) fn line_reached() -> Text {
     text(
         "The loop already crosses this grid line as often as its number says, so the places \
-         still open on the line get a cross.",
+         still open on the line get an ×.",
         "輪はこの格子線を、もう数字の回数だけ横切っています。線上の残りの場所は×になります。",
     )
 }
@@ -212,7 +212,7 @@ pub(crate) fn outline_reached() -> Text {
     text(
         format!(
             "{OUTLINE_EN} Both crossings of this region are known, so the rest of its outline \
-             gets a cross."
+             gets an ×."
         ),
         format!("{OUTLINE_JA}この領域では2か所とも決まったので、輪郭の残りの辺は×になります。"),
     )
@@ -254,7 +254,7 @@ pub(crate) fn interior_reached(cells: usize) -> Text {
     text(
         format!(
             "{INTERIOR_EN} This region of {cells} cells has its {}, so its other inner sides \
-             get a cross.",
+             get an ×.",
             lines_en(lines)
         ),
         format!(
@@ -339,14 +339,14 @@ pub(crate) fn flow_bank(known: Ends) -> Text {
 /// sentence names both what joins and what parts.
 pub(crate) fn inside_outside_bank(known: Ends, walls: bool, black_cells: bool) -> Text {
     let (joined_en, joined_ja) = match (walls, black_cells) {
-        (false, false) => ("a side with a cross", "×の辺"),
-        (true, false) => ("a side with a cross or a wall", "×の辺や壁"),
+        (false, false) => ("a side with an ×", "×の辺"),
+        (true, false) => ("a side with an × or a wall", "×の辺や壁"),
         (false, true) => (
-            "a side with a cross or the side of a black cell",
+            "a side with an × or the side of a black cell",
             "×の辺や黒マスの辺",
         ),
         (true, true) => (
-            "a side with a cross, a wall or the side of a black cell",
+            "a side with an ×, a wall or the side of a black cell",
             "×の辺・壁・黒マスの辺",
         ),
     };
@@ -626,7 +626,7 @@ pub(crate) fn colour_count(
                     Some(_) if target == 0 => {
                         en += &format!(
                             " No line leaves from a {name_en} cell, so every {boundary_en} side \
-                             still open at a {name_en} cell gets a cross."
+                             still open at a {name_en} cell gets an ×."
                         );
                         ja += &format!(
                             "{name_ja}マスからは1本も出ないので、{name_ja}マスの側でまだ\
@@ -640,7 +640,7 @@ pub(crate) fn colour_count(
                         };
                         en += &format!(
                             " From {name_en} cells {there} already there, so every \
-                             {boundary_en} side still open at a {name_en} cell gets a cross."
+                             {boundary_en} side still open at a {name_en} cell gets an ×."
                         );
                         let there_ja = if target == 1 {
                             "出ている"
@@ -706,7 +706,7 @@ pub(crate) fn colour_count(
                     ", which is exactly that difference. No {boundary_en} side is open at a \
                      {closed_en} cell any more, so no further line can leave from a {other_en} \
                      cell either: every {boundary_en} side still open at a {other_en} cell gets \
-                     a cross."
+                     an ×."
                 );
                 ja += &format!(
                     "これでちょうどその差になっています。{closed_ja}マスの側には決まっていない辺が\
@@ -734,8 +734,8 @@ pub(crate) fn colour_count(
                 );
                 if open[1 - needy] > 0 {
                     en += &format!(
-                        ", and every {boundary_en} side still open at a {other_en} cell gets a \
-                         cross."
+                        ", and every {boundary_en} side still open at a {other_en} cell gets an \
+                         ×."
                     );
                     ja +=
                         &format!("、{other_ja}マスの側でまだ決まっていない辺はすべて×になります。");
@@ -917,9 +917,9 @@ pub(crate) fn door(door: Door, drawn: bool, marked: usize, why: OneWayOnly) -> T
                 ("way in", "入口")
             };
             let (sides_en, get_en) = if marked == 1 {
-                ("the marked side", "it gets a cross")
+                ("the marked side", "it gets an ×")
             } else {
-                ("the marked sides", "they get a cross")
+                ("the marked sides", "they get an ×")
             };
             text(
                 format!(
@@ -1030,16 +1030,16 @@ pub(crate) fn window(window: Window, lines: usize, crosses: usize) -> Text {
             "印のついた辺は、そのどれでも線になります。",
         ),
         (0, 1) => (
-            "the marked side is a line in none of them, so it gets a cross.",
+            "the marked side is a line in none of them, so it gets an ×.",
             "印のついた辺は、そのどれでも線にならないので、×になります。",
         ),
         (0, _) => (
-            "the marked sides are lines in none of them, so they get a cross.",
+            "the marked sides are lines in none of them, so they get an ×.",
             "印のついた辺は、そのどれでも線にならないので、×になります。",
         ),
         _ => (
-            "the sides marked as lines are lines in every one of them, the sides marked with a \
-             cross in none.",
+            "the sides marked as lines are lines in every one of them, the sides marked with an \
+             × in none.",
             "線の印のついた辺はそのどれでも線になり、×の印のついた辺はどれでも線になりません。",
         ),
     };
@@ -1576,7 +1576,7 @@ mod tests {
         let note = window(full, 2, 3);
         assert_eq!(
             note.en,
-            "Try every way to give each of these six cells that is not black its two lines that meets the numbers between them, passes a tinted region in one go, crosses a ledge only the way its teeth point, closes no loop early and agrees with the board and with what is known to be inside and outside: the sides marked as lines are lines in every one of them, the sides marked with a cross in none."
+            "Try every way to give each of these six cells that is not black its two lines that meets the numbers between them, passes a tinted region in one go, crosses a ledge only the way its teeth point, closes no loop early and agrees with the board and with what is known to be inside and outside: the sides marked as lines are lines in every one of them, the sides marked with an × in none."
         );
         assert_eq!(
             note.ja,
@@ -1593,7 +1593,7 @@ mod tests {
         let note = window(cell, 0, 1);
         assert_eq!(
             note.en,
-            "Try every way to give this cell its two lines that crosses a ledge only the way its teeth point and agrees with the board and with what is known to be inside and outside: the marked side is a line in none of them, so it gets a cross."
+            "Try every way to give this cell its two lines that crosses a ledge only the way its teeth point and agrees with the board and with what is known to be inside and outside: the marked side is a line in none of them, so it gets an ×."
         );
         assert_eq!(
             note.ja,
@@ -1614,7 +1614,7 @@ mod tests {
         assert!(
             window(one, 0, 2)
                 .en
-                .ends_with("the marked sides are lines in none of them, so they get a cross.")
+                .ends_with("the marked sides are lines in none of them, so they get an ×.")
         );
     }
 
@@ -1645,7 +1645,7 @@ mod tests {
         let text = door(Door::OutTaken, true, 2, why(true, true));
         assert_eq!(
             text.en,
-            "This cell already has its way out: the line that is drawn leaves this cell. Through the marked sides the loop could only leave as well (a ledge is crossed only the way its teeth point, and beside a grid point known to be inside or outside the direction is fixed), so they get a cross."
+            "This cell already has its way out: the line that is drawn leaves this cell. Through the marked sides the loop could only leave as well (a ledge is crossed only the way its teeth point, and beside a grid point known to be inside or outside the direction is fixed), so they get an ×."
         );
         assert_eq!(
             text.ja,
@@ -1655,7 +1655,7 @@ mod tests {
         assert!(text.en.starts_with(
             "This cell already has its way in: the line that is drawn comes into this cell. Through the marked side the loop could only come in as well"
         ));
-        assert!(text.en.ends_with(", so it gets a cross."));
+        assert!(text.en.ends_with(", so it gets an ×."));
         assert!(text.ja.starts_with(
             "このマスの入口はもう決まっています（引いてある線がこのマスに入ってきます）。印のついた辺も入る向きにしか使えないので"
         ));
@@ -1682,13 +1682,13 @@ mod tests {
         let cross = what_if(Mark::Cross, 0);
         assert_eq!(
             cross.en,
-            "Suppose the highlighted side were a line: that breaks a rule at once. So it gets a cross."
+            "Suppose the highlighted side were a line: that breaks a rule at once. So it gets an ×."
         );
         assert!(cross.ja.contains("線だと仮定") && cross.ja.ends_with("×です。"));
         let line = what_if(Mark::Line, 3);
         assert_eq!(
             line.en,
-            "Suppose the highlighted side had a cross and fill in what follows from it, 3 times over: a rule is broken. So it is a line."
+            "Suppose the highlighted side had an × and fill in what follows from it, 3 times over: a rule is broken. So it is a line."
         );
         assert!(line.ja.contains("×だと仮定") && line.ja.contains("3回"));
         assert!(
@@ -1712,7 +1712,7 @@ mod tests {
         let text = two_exits([Frame, Cross]);
         assert_eq!(
             text.en,
-            "From this cell the loop can only go two ways: the frame and a cross block the other two. It has to take both, so both are lines."
+            "From this cell the loop can only go two ways: the frame and an × block the other two. It has to take both, so both are lines."
         );
         assert_eq!(
             text.ja,
@@ -1732,7 +1732,7 @@ mod tests {
                 assert_eq!(text.ja.contains('壁'), named(Wall), "{}", text.ja);
                 assert_eq!(text.en.contains("black cell"), named(BlackCell));
                 assert_eq!(text.ja.contains("黒マス"), named(BlackCell));
-                assert_eq!(text.en.contains("cross"), named(Cross), "{}", text.en);
+                assert_eq!(text.en.contains('×'), named(Cross), "{}", text.en);
                 assert_eq!(text.ja.contains('×'), named(Cross), "{}", text.ja);
                 assert!(!seen.contains(&text));
                 seen.push(text);
@@ -1800,7 +1800,7 @@ mod tests {
     fn the_counts_of_a_tinted_region_give_its_numbers() {
         let reached = interior_reached(4);
         assert!(reached.en.ends_with(
-            " This region of 4 cells has its 3 lines, so its other inner sides get a cross."
+            " This region of 4 cells has its 3 lines, so its other inner sides get an ×."
         ));
         assert!(
             reached
@@ -1851,7 +1851,7 @@ mod tests {
         );
         assert_eq!(
             inside_outside_bank(Ends::Differ, true, true).en,
-            "Grid points joined by a side with a cross, a wall or the side of a black cell lie on the same side of the loop, grid points joined by a side with a line lie on different sides, and the frame is outside. The two ends of this side lie one inside and one outside, so the loop crosses it."
+            "Grid points joined by a side with an ×, a wall or the side of a black cell lie on the same side of the loop, grid points joined by a side with a line lie on different sides, and the frame is outside. The two ends of this side lie one inside and one outside, so the loop crosses it."
         );
         // Walls and black cells are named where the puzzle has them.
         for walls in [false, true] {
@@ -1944,7 +1944,7 @@ mod tests {
         );
         assert_eq!(
             text.en,
-            "The area coloured like a checkerboard has 4 dark and 5 light cells. The loop alternates between dark and light cells, so 2 more lines leave the area from light cells than from dark cells. So far 1 line leaves the area from dark cells and 0 from light cells, so from here on 3 more lines have to leave from light cells than from dark cells. Exactly 3 boundary sides are still open at light cells: they are all lines, and every boundary side still open at a dark cell gets a cross."
+            "The area coloured like a checkerboard has 4 dark and 5 light cells. The loop alternates between dark and light cells, so 2 more lines leave the area from light cells than from dark cells. So far 1 line leaves the area from dark cells and 0 from light cells, so from here on 3 more lines have to leave from light cells than from dark cells. Exactly 3 boundary sides are still open at light cells: they are all lines, and every boundary side still open at a dark cell gets an ×."
         );
         assert_eq!(
             text.ja,
@@ -1964,7 +1964,7 @@ mod tests {
             cross,
         );
         assert!(text.en.ends_with(
-            " So far 1 line leaves the area from dark cells and 1 from light cells, which is exactly that difference. No boundary side is open at a dark cell any more, so no further line can leave from a light cell either: every boundary side still open at a light cell gets a cross."
+            " So far 1 line leaves the area from dark cells and 1 from light cells, which is exactly that difference. No boundary side is open at a dark cell any more, so no further line can leave from a light cell either: every boundary side still open at a light cell gets an ×."
         ));
         assert!(text.ja.ends_with(
             "この範囲の境目を見ると、いまは濃いマスから1本、薄いマスから1本出ています。これでちょうどその差になっています。濃いマスの側には決まっていない辺がもうないので、薄いマスからもこれ以上は出られません。薄いマスの側でまだ決まっていない辺はすべて×になります。"
@@ -1973,7 +1973,7 @@ mod tests {
         let text = colour_count(3, 4, Leaving::Lake, tally([0, 1], [2, 2]), cross, None);
         assert_eq!(
             text.en,
-            "This tinted region has 3 dark and 4 light cells. The loop alternates between dark and light cells, so 2 more lines leave the region from light cells than from dark cells. Exactly two lines leave a tinted region, so both leave from light cells. No line leaves from a dark cell, so every outline side still open at a dark cell gets a cross."
+            "This tinted region has 3 dark and 4 light cells. The loop alternates between dark and light cells, so 2 more lines leave the region from light cells than from dark cells. Exactly two lines leave a tinted region, so both leave from light cells. No line leaves from a dark cell, so every outline side still open at a dark cell gets an ×."
         );
         assert_eq!(
             text.ja,
@@ -1981,7 +1981,7 @@ mod tests {
         );
         let text = colour_count(4, 4, Leaving::Lake, tally([0, 1], [2, 1]), None, cross);
         assert!(text.en.contains(
-            " so one leaves from a dark cell and one from a light cell. From light cells the 1 line is already there, so every outline side still open at a light cell gets a cross."
+            " so one leaves from a dark cell and one from a light cell. From light cells the 1 line is already there, so every outline side still open at a light cell gets an ×."
         ));
         assert!(text.ja.contains(
             "濃いマスから1本、薄いマスから1本です。この領域の輪郭を見ます。薄いマスからの1本はもう出ているので、薄いマスの側でまだ決まっていない辺はすべて×になります。"
@@ -2162,16 +2162,17 @@ mod tests {
         ];
         // No sentence of a case speaks of a clue, which is a number in the
         // rules, or of a lake, which is a tinted region there, or calls
-        // anything a hint: ヒント is the button that shows the sentence.
+        // anything a hint: ヒント is the button that shows the sentence. And
+        // none calls the mark a cross: it is × in both languages.
         for text in &sentences {
-            for word in ["ヒント", "手がかり", "湖"] {
-                assert!(!text.ja.contains(word), "{}", text.ja);
-            }
-            let en = text.en.to_lowercase();
-            for word in ["hint", "clue", "lake"] {
-                assert!(!en.contains(word), "{}", text.en);
-            }
+            proof::keeps_to_the_words_of_the_rules(text, "a case");
         }
+        let crossed: Vec<&Text> = sentences
+            .iter()
+            .filter(|text| text.en.contains('×'))
+            .collect();
+        assert!(crossed.len() > 12, "{}", crossed.len());
+        assert!(crossed.iter().all(|text| text.ja.contains('×')));
         // The explanations of the techniques, which the other steps keep,
         // speak of no lake and no hint either.
         sentences.extend(LADDER.iter().map(|entry| Text::from(entry.explanation)));
@@ -2184,6 +2185,7 @@ mod tests {
             );
             let en = text.en.to_lowercase();
             assert!(!en.contains("hint") && !en.contains("lake"), "{}", text.en);
+            assert!(!en.contains("a cross"), "{}", text.en);
         }
     }
 }

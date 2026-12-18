@@ -1300,7 +1300,9 @@ fn explained(technique: Technique) -> (String, Text) {
 
 /// A sentence keeps to the words of the rules: a clue is a number there and
 /// a lake a tinted region, and ヒント is the button that shows the sentence.
-fn keeps_to_the_words_of_the_rules(note: &Text, at: &str) {
+/// To cross is what the loop does to a side, and the mark on a side it does
+/// not cross is written ×, never called a cross.
+pub(super) fn keeps_to_the_words_of_the_rules(note: &Text, at: &str) {
     for word in ["ヒント", "手がかり", "湖"] {
         assert!(!note.ja.contains(word), "{at}: {}", note.ja);
     }
@@ -1308,6 +1310,14 @@ fn keeps_to_the_words_of_the_rules(note: &Text, at: &str) {
     for word in ["hint", "clue", "lake"] {
         assert!(!en.contains(word), "{at}: {}", note.en);
     }
+    let words: Vec<&str> = en
+        .split(|c: char| !c.is_ascii_alphabetic())
+        .filter(|word| !word.is_empty())
+        .collect();
+    let noun = words.windows(2).any(|pair| {
+        matches!(pair[0], "a" | "the" | "with") && matches!(pair[1], "cross" | "crosses")
+    });
+    assert!(!noun && !en.contains("crosses block"), "{at}: {}", note.en);
 }
 
 impl Board<'_> {
