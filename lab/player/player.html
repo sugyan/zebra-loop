@@ -281,9 +281,18 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .board .pt-out { fill: #fff; stroke: var(--outside); }
 .board .pt-ring-in { fill: none; stroke: var(--inside); }
 .board .pt-ring-out { fill: none; stroke: var(--outside); }
+/* A stroke that runs into a wall or a black cell draws nothing there. The
+   wall or the cell lights up for a moment instead, so that the gesture is
+   not taken to have failed. */
+.board .refused { stroke: var(--bad); fill: var(--bad); stroke-linecap: square; pointer-events: none; animation: refused 0.6s ease-out forwards; }
+.board rect.refused { stroke: none; }
+@keyframes refused { from { opacity: 0.9; } to { opacity: 0; } }
 @keyframes hint-fade { 50% { opacity: 0.36; } }
 @keyframes hint-pulse { 50% { fill-opacity: 0.18; } }
-@media (prefers-reduced-motion: reduce) { .board .hint-lines, .board .hint, .board .hint * { animation: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .board .hint-lines, .board .hint, .board .hint * { animation: none; }
+  .board .refused { animation: none; opacity: 0.6; }
+}
 
 /* Under the board: how to read a line count in the margin. */
 #board-note { margin: 2px 10px 0; font-size: 12px; line-height: 18px; text-align: center; color: var(--soft); }
@@ -2452,7 +2461,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   const LEDGE_TEETH = [0.12, 0.3, 0.7, 0.88];
 
   // The layers of a board, bottom to top.
-  const LAYERS = ["bg", "grid", "blocked", "lakes", "hint", "bars", "frame", "points", "focus", "x", "loop", "ghost", "arrows", "labels"];
+  const LAYERS = ["bg", "grid", "blocked", "lakes", "hint", "bars", "frame", "points", "focus", "x", "loop", "ghost", "arrows", "labels", "flash"];
 
   // The assists, in the order of their switches. `key` is the preference a
   // switch sets and the name of its texts (`<key>Title` for the tooltip,
@@ -3113,6 +3122,8 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     for (const [name, value] of Object.entries(clipBox(L))) clip.setAttribute(name, q(value));
     painted = painter(P, L);
     for (const [name, markup] of Object.entries(painted.fixed())) layer[name].innerHTML = markup;
+    // What lit up on the board as it was is gone with it.
+    layer.flash.textContent = "";
 
     clueNodes = P.clues.map(() => []);
     tallyNodes = P.clues.map(() => null);
@@ -3844,6 +3855,42 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     return strokeSet(s, SEG) || changed;
   }
 
+  // How long a wall or a black cell stays lit after it refused a stroke, in ms.
+  const REFUSED_MS = 600;
+
+  /**
+   * Lights up for a moment what refused the stroke on its way over side `s`
+   * into cell `next`: the wall on that side, or else the black cell on it.
+   * It draws on a layer of its own, above everything that follows the
+   * marks, and takes itself away again.
+   */
+  function refuse(s, next) {
+    const g = P.g;
+    const { cs, ox, oy } = L;
+    const cell = P.blocked[next] ? next : g.sideA[s] === next ? g.sideB[s] : g.sideA[s];
+    const at = P.wall[s] ? `side-${s}` : `cell-${cell}`;
+    // Still lit from a moment ago: once is enough.
+    if (layer.flash.querySelector(`[data-at="${at}"]`)) return;
+    const node = document.createElementNS("http://www.w3.org/2000/svg", P.wall[s] ? "line" : "rect");
+    const set = (attributes) => {
+      for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, typeof value === "number" ? q(value) : value);
+    };
+    if (P.wall[s]) {
+      set({
+        x1: ox + g.pointC(g.sideP[s]) * cs,
+        y1: oy + g.pointR(g.sideP[s]) * cs,
+        x2: ox + g.pointC(g.sideQ[s]) * cs,
+        y2: oy + g.pointR(g.sideQ[s]) * cs,
+        "stroke-width": L.wallW + 4,
+      });
+    } else {
+      set({ x: ox + g.cellC(cell) * cs, y: oy + g.cellR(cell) * cs, width: cs, height: cs });
+    }
+    set({ class: "refused", "data-at": at });
+    layer.flash.append(node);
+    setTimeout(() => node.remove(), REFUSED_MS);
+  }
+
   /** Moves the stroke towards a position, one neighbouring cell at a time. */
   function advance(x, y) {
     const g = P.g;
@@ -3872,8 +3919,10 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       const next = g.cellNb[stroke.cell][d];
       if (next < 0) break;
       const s = g.cellSides[stroke.cell][d];
-      // Walls and blocked cells refuse the step; the stroke carries on beyond them.
-      if (!P.dead[s] && strokeStep(s)) touched = true;
+      // Walls and blocked cells refuse the step, and show that they do; the
+      // stroke carries on beyond them.
+      if (P.dead[s]) refuse(s, next);
+      else if (strokeStep(s)) touched = true;
       stroke.cell = next;
     }
     return touched;

@@ -114,7 +114,7 @@ controls beside it.
 
 | Input | Effect |
 |---|---|
-| Drag from cell to cell | Draws segments along the way, in one stroke through as many cells as you like. A stroke that only runs along existing segments erases them. As soon as it steps over a side without a segment it is a drawing stroke: the segments it erased so far come back and it draws from there on, so a line is extended by starting anywhere on it. Walls and blocked cells take no segment; the stroke carries on behind them. Drawing over an × replaces it. |
+| Drag from cell to cell | Draws segments along the way, in one stroke through as many cells as you like. A stroke that only runs along existing segments erases them. As soon as it steps over a side without a segment it is a drawing stroke: the segments it erased so far come back and it draws from there on, so a line is extended by starting anywhere on it. Walls and blocked cells take no segment; the stroke carries on behind them, and the wall or the black cell that refused it lights up for a moment, so that the gesture is not taken to have failed. Drawing over an × replaces it. |
 | Tap or click the middle of a side | Toggles an ×. On a side with a segment it removes the segment. |
 | Right-click a side | Toggles an ×, also on a side with a segment. |
 | Ctrl/Cmd+Z, Shift+Ctrl/Cmd+Z or Ctrl+Y | Undo, redo. Every action is one step, a whole stroke included. |
@@ -251,8 +251,9 @@ closed loop that is not the one loop through every open cell (a loop closed
 too early, or one of several). An arrow that is part of such a cell or loop is
 red with it. This reads the marks only, never the solution.
 
-On the board red is the colour of a broken rule and of nothing else, and
-whatever is red is said in words as well. While something on the board is red,
+On the board red is the colour of a broken rule and of nothing else (but for
+the moment in which a wall or a black cell lights up because it refused a
+stroke), and whatever is red is said in words as well. While something on the board is red,
 a line in the same colour stands under what the status line has to say (the
 help line, a message or a hint), never in its place: 「赤いところはルールに合っていません。」 / "What is red breaks a
 rule.", and after it which rule, one sentence for each kind that is on the

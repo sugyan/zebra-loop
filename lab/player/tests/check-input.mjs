@@ -383,6 +383,110 @@ check("play: walls and blocked cells refuse the stroke and take no x", async (se
   assert.deepEqual(await board.sides(SEG), [v(3, 0), v(3, 2)]);
 });
 
+for (const device of ["desktop", "phone"]) {
+  check(`play (${device}): a wall or a black cell that refuses a stroke lights up for a moment`, async (session) => {
+    const WARNING = "rgb(215, 48, 31)";
+    const board = await session.open("fixtures.html", { device, sample: "fx-walls" });
+    await board.sync();
+    const g = board.grid;
+    const [v, h] = [(r, c) => g.vSide(r, c), (r, c) => g.hSide(r, c)];
+    // Everything that lights up is written down as it comes and as it goes,
+    // so that nothing depends on looking at the right moment.
+    await board.page.evaluate(() => {
+      window.lit = [];
+      new MutationObserver((records) => {
+        for (const record of records) {
+          for (const node of record.addedNodes) {
+            const box = node.getBoundingClientRect();
+            const style = getComputedStyle(node);
+            window.lit.push({
+              at: node.dataset.at,
+              tag: node.tagName,
+              box: [box.left, box.top, box.right, box.bottom],
+              paint: node.tagName === "line" ? style.stroke : style.fill,
+              width: parseFloat(style.strokeWidth),
+              pointer: style.pointerEvents,
+              animated: style.animationName !== "none",
+              opacity: Number(style.opacity),
+              came: performance.now(),
+              went: 0,
+            });
+          }
+          for (const node of record.removedNodes) window.lit.find((one) => one.at === node.dataset.at && one.went === 0).went = performance.now();
+        }
+      }).observe(document.getElementById("l-flash"), { childList: true });
+    });
+    const lit = () => board.page.evaluate(() => window.lit);
+    const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const near = (a, b, tolerance) => Math.abs(a - b) <= tolerance;
+
+    // A stroke that keeps to open sides lights nothing.
+    await board.drag([g.cell(0, 0), g.cell(0, 1)]);
+    assert.deepEqual(await lit(), []);
+
+    // Across the wall between (2,0) and (2,1): nothing is drawn, and the
+    // wall lights up from end to end, a little wider than itself.
+    await board.drag([g.cell(2, 0), g.cell(2, 1)]);
+    assert.deepEqual(await board.sides(SEG), [v(0, 0)]);
+    let seen = await lit();
+    assert.deepEqual(seen.map((one) => [one.at, one.tag]), [[`side-${v(2, 0)}`, "line"]]);
+    const [wall] = seen;
+    const [mx, my] = board.mid(v(2, 0));
+    const wallWidth = await board.page.$eval("#l-bars .wall", (node) => parseFloat(getComputedStyle(node).strokeWidth));
+    assert.ok(near((wall.box[0] + wall.box[2]) / 2, mx, 1) && near((wall.box[1] + wall.box[3]) / 2, my, 1), "what lights up is not on the wall");
+    assert.ok(wall.box[3] - wall.box[1] >= board.view.cell - 1, "the wall lights up in part");
+    assert.ok(wall.width >= wallWidth + 3, `a light of ${wall.width} px on a wall of ${wallWidth} px`);
+    assert.deepEqual([wall.paint, wall.pointer, wall.animated], [WARNING, "none", true]);
+    assert.ok(wall.opacity >= 0.5, `it comes at an opacity of ${wall.opacity}`);
+    // It lies over everything on the board, and under what takes the pointer.
+    const order = await board.page.$$eval("#board > *", (nodes) => nodes.map((node) => node.id));
+    assert.deepEqual(order.slice(-2), ["l-flash", "board-touch"]);
+    // (A picture may lay the board out anew, which takes what is lit with it:
+    // how long a light lasts is measured on those that come after this one.)
+    await board.shot(`input-${device}-wall-lit`);
+    await sleep(700);
+    const pictured = (await lit()).length;
+
+    // Into a black cell, through the one beside it, and out: each lights up
+    // once, the whole cell, and still nothing is drawn.
+    await board.drag([g.cell(0, 1), g.cell(1, 1), g.cell(1, 2), g.cell(0, 2)]);
+    assert.deepEqual(await board.sides(SEG), [v(0, 0)]);
+    seen = await lit();
+    assert.deepEqual(seen.slice(pictured).map((one) => [one.at, one.tag]), [[`cell-${g.cell(1, 1)}`, "rect"], [`cell-${g.cell(1, 2)}`, "rect"]]);
+    for (const one of seen.slice(pictured)) {
+      const [cx, cy] = board.center(Number(one.at.split("-")[1]));
+      const half = board.view.cell / 2;
+      assert.ok([cx - half, cy - half, cx + half, cy + half].every((edge, k) => near(edge, one.box[k], 1)), `${one.at} does not light up as a whole`);
+      assert.deepEqual([one.paint, one.pointer], [WARNING, "none"]);
+    }
+    // The board takes the next stroke while they are lit.
+    await board.drag([g.cell(0, 2), g.cell(0, 3)]);
+    assert.deepEqual(await board.sides(SEG), [v(0, 0), v(0, 2)]);
+
+    // The wall again, in the same stroke as a line beside it.
+    await board.drag([g.cell(2, 0), g.cell(2, 1), g.cell(2, 2)]);
+    assert.deepEqual(await board.sides(SEG), [v(0, 0), v(0, 2), v(2, 1)]);
+    // After a moment all of it is gone again, and was there long enough to see.
+    await sleep(900);
+    seen = (await lit()).slice(pictured);
+    assert.deepEqual(seen.map((one) => one.at), [`cell-${g.cell(1, 1)}`, `cell-${g.cell(1, 2)}`, `side-${v(2, 0)}`]);
+    assert.equal(await board.count("#l-flash *"), 0);
+    for (const one of seen) assert.ok(one.went - one.came >= 350 && one.went - one.came <= 1500, `${one.at} was lit for ${Math.round(one.went - one.came)} ms`);
+
+    // Where motion is not wanted it does not fade: it shows, and goes.
+    await board.page.emulateMedia({ reducedMotion: "reduce" });
+    await board.drag([g.cell(3, 1), g.cell(3, 2)]);
+    seen = await lit();
+    const still = seen[seen.length - 1];
+    assert.deepEqual([still.at, still.animated, still.paint], [`side-${v(3, 1)}`, false, WARNING]);
+    assert.ok(still.opacity >= 0.4 && still.opacity < 1);
+    // The board laid out anew takes what is lit with it.
+    await board.press('#lang button[data-lang="en"]');
+    assert.equal(await board.count("#l-flash *"), 0);
+    assert.deepEqual(await board.sides(SEG), [v(0, 0), v(0, 2), v(2, 1)]);
+  });
+}
+
 check("play: a tap toggles an x, a tap on a segment removes it, a right-click toggles an x", async (session) => {
   const board = await session.open("fixtures.html", { sample: "fx-plain" });
   await board.sync();
