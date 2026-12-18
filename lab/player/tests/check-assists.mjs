@@ -34,7 +34,7 @@ function flows(board) {
 
 /** { point: class } of the marked points. */
 function points(board) {
-  return board.page.$$eval("#l-points circle", (nodes) =>
+  return board.page.$$eval("#l-points circle[data-point]", (nodes) =>
     Object.fromEntries(nodes.map((node) => [node.getAttribute("data-point"), node.getAttribute("class")])),
   );
 }
@@ -757,7 +757,7 @@ const LEGENDS = {
       arrows: "向き（矢羽）は、外枠・矢印と、内側・外側の印からわかる線すべてにつきます。向きが合わないところは赤になります。",
       both: "向き（矢羽）は、外枠・段差・矢印と、内側・外側の印からわかる線すべてにつきます。向きが合わないところは赤になります。",
     },
-    points: "● 輪の内側　○ 輪の外側　色の違うとなり同士のあいだには線が通ります。",
+    points: "交点：● 輪の内側　○ 輪の外側　となり合う交点で印が違えば、そのあいだに線が通ります。",
     chains: "つながっている線は同じ色です。同じ色の端どうしをつなぐと輪が閉じます。",
   },
   en: {
@@ -774,7 +774,7 @@ const LEGENDS = {
       arrows: "Direction marks go wherever the frame, the arrows and the inside/outside marks settle the direction. Where directions clash, the lines turn red.",
       both: "Direction marks go wherever the frame, the ledges, the arrows and the inside/outside marks settle the direction. Where directions clash, the lines turn red.",
     },
-    points: "● inside the loop  ○ outside  A line passes between neighbours of different kinds.",
+    points: "Grid points: ● inside the loop  ○ outside the loop  A line passes between two neighbouring grid points of different kinds.",
     chains: "Lines that are joined have one colour. Joining two ends of the same colour closes a loop.",
   },
 };
@@ -1062,39 +1062,71 @@ check("assists (phone): five switches and their legends stay within the screen, 
   }
 });
 
-check("assists: the hollow marker is dark, and markers lie under the walls", async (session) => {
-  const board = await session.open("fixtures.html", { sample: "fx-wall-only" });
-  await board.sync();
-  const g = board.grid;
-  await board.press("#t-points");
-  // The wall runs from the frame to this point, so the point is outside like the frame.
-  const end = g.point(1, 2);
-  assert.deepEqual(await points(board), { [end]: "pt-out" });
+for (const device of ["desktop", "phone"]) {
+  check(`assists (${device}): the markers of the grid points lie above walls and ledges, each on a light halo`, async (session) => {
+    const board = await session.open("fixtures.html", { device, sample: "fx-wall-only" });
+    await board.sync();
+    const g = board.grid;
+    await board.press("#t-points");
+    await board.sync();
+    // The wall runs from the frame to this point, so the point is outside like the frame.
+    const end = g.point(1, 2);
+    assert.deepEqual(await points(board), { [end]: "pt-out" });
 
-  const seen = await board.page.evaluate(() => {
-    const marker = document.querySelector("#l-points circle");
-    const style = getComputedStyle(marker);
-    return {
-      layers: [...document.querySelectorAll("#board > g")].map((node) => node.id),
-      stroke: style.stroke,
-      strokeWidth: parseFloat(style.strokeWidth),
-      fill: style.fill,
-    };
+    const read = () =>
+      board.page.evaluate(() => {
+        const paint = (node) => {
+          const style = getComputedStyle(node);
+          return { name: node.getAttribute("class"), r: Number(node.getAttribute("r")), fill: style.fill, fillOpacity: Number(style.fillOpacity), stroke: style.stroke, strokeWidth: parseFloat(style.strokeWidth) };
+        };
+        return {
+          layers: [...document.querySelectorAll("#board > g")].map((node) => node.id),
+          circles: [...document.querySelectorAll("#l-points circle")].map(paint),
+          coarse: window.matchMedia("(pointer: coarse)").matches,
+        };
+      });
+    let seen = await read();
+    // At the end of the wall the marker is on top, with its halo between it
+    // and the wall. The frame is under both as well.
+    const stack = await board.stackAt(...board.corner(end));
+    const [halo, marker, wall] = [stack.indexOf("pt-halo"), stack.indexOf("pt-out"), stack.indexOf("clue wall")];
+    assert.ok(wall >= 0 && marker >= 0 && halo >= 0, `at the end of the wall: ${stack.join(", ")}`);
+    assert.ok(marker < halo && halo < wall, `the wall is drawn over the marker or its halo: ${stack.join(", ")}`);
+    const at = (id) => seen.layers.indexOf(id);
+    assert.ok(at("l-points") > Math.max(at("l-bars"), at("l-frame")) && at("l-points") < Math.min(at("l-x"), at("l-loop")), `layers: ${seen.layers.join(", ")}`);
+
+    // A white dot with a ring that stands out from the white of the board
+    // and of its halo (4.5 to 1 or more). The halo is light and shows round
+    // the dot, so that the dot stays a dot on the dark end of a wall.
+    const [under, dot] = seen.circles;
+    assert.deepEqual([under.name, dot.name], ["pt-halo", "pt-out"]);
+    assert.equal(dot.fill, "rgb(255, 255, 255)");
+    const ratio = contrast(dot.stroke, "#ffffff");
+    assert.ok(ratio >= 4.5, `the ring of the hollow marker has a contrast of ${ratio.toFixed(2)} to 1 against white`);
+    assert.ok(dot.strokeWidth >= 1.4, `the ring is ${dot.strokeWidth} px thick`);
+    assert.ok(under.fill === "rgb(255, 255, 255)" && under.fillOpacity >= 0.85, "the halo is not light");
+    assert.ok(under.r >= dot.r + dot.strokeWidth / 2 + 1, `a halo of ${under.r} px does not show round a marker of ${dot.r} px`);
+    // Where a finger is the pointer, the markers are larger.
+    assert.equal(seen.coarse, device === "phone");
+    assert.ok(device === "phone" ? dot.r >= 4.5 : dot.r < 4.5, `${device}: a marker of ${dot.r} px`);
+    await board.shot(`assist-points-above-wall-${device}`);
+
+    // A marker that is inside: a full dot on its halo. Round a number the
+    // marker is a ring with a light edge, in the same layer. (A line from
+    // the frame, and an x from the point at its end to the number.)
+    await board.choose("fx-counting");
+    await board.drag([g.cell(0, 0), g.cell(0, 1)]);
+    await board.tap(g.hSide(0, 1));
+    assert.deepEqual(await points(board), { [g.point(1, 1)]: "pt-in", [g.point(1, 2)]: "pt-ring-in" });
+    seen = await read();
+    assert.deepEqual(seen.circles.map((circle) => circle.name), ["pt-halo", "pt-in", "pt-ring-halo", "pt-ring-in"]);
+    const [, inside, edge, ring] = seen.circles;
+    assert.ok(inside.r >= dot.r, "the full dot is smaller than the hollow one");
+    assert.deepEqual([edge.r, edge.stroke, edge.strokeWidth > ring.strokeWidth + 1], [ring.r, "rgb(255, 255, 255)", true]);
+    assert.ok(ring.r - edge.strokeWidth / 2 >= board.view.post - 0.5, "the edge of the ring lies on the number");
+    await board.shot(`assist-points-ring-${device}`);
   });
-  // At the end of the wall the wall is on top, and the marker is under it.
-  const stack = await board.stackAt(...board.corner(end));
-  const [wall, marker] = [stack.indexOf("clue wall"), stack.indexOf("pt-out")];
-  assert.ok(wall >= 0 && marker >= 0, `at the end of the wall: ${stack.join(", ")}`);
-  assert.ok(wall < marker, "the marker is drawn on top of the wall");
-  assert.ok(seen.layers.indexOf("l-points") < seen.layers.indexOf("l-bars"), `layers: ${seen.layers.join(", ")}`);
-
-  // A white dot with a ring that stands out from the white of the board (4.5 to 1 or more).
-  assert.equal(seen.fill, "rgb(255, 255, 255)");
-  const ratio = contrast(seen.stroke, "#ffffff");
-  assert.ok(ratio >= 4.5, `the ring of the hollow marker has a contrast of ${ratio.toFixed(2)} to 1 against white`);
-  assert.ok(seen.strokeWidth >= 1.4, `the ring is ${seen.strokeWidth} px thick`);
-  await board.shot("assist-points-under-wall");
-});
+}
 
 check("clues: a violated clue turns red, a satisfied post, count or line count is muted", async (session) => {
   const board = await session.open("fixtures.html", { sample: "fx-counting" });

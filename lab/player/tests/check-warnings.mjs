@@ -130,6 +130,85 @@ check("warnings: the loop through every open cell is never red, loops that share
   assert.equal((await board.run()).complete, "solution");
 });
 
+check("warnings: a loop through every open cell that breaks a clue is called that, and what it breaks is red", async (session) => {
+  const CLOSED = {
+    ja: "輪はできていますが、ルールに合わないところがあります（赤で表示）。",
+    en: "The loop is closed, but it breaks a rule (shown in red).",
+  };
+  const other = M.fromAscii(OTHER_LOOP);
+  /** How every clue of the board is drawn: "bad" where it is in the warning colour. */
+  const looks = (board, clues) =>
+    board.page.evaluate(
+      (count) => Array.from({ length: count }, (_, i) => [...document.querySelectorAll(`#board [data-clue="${i}"]`)].some((node) => node.classList.contains("bad"))),
+      clues.length,
+    );
+  const said = async (board) => [await board.text("#message"), (await board.classes("#message")).includes("bad")];
+
+  // Numbers, a count of nought and a tinted region. The other loop of this
+  // board passes through every cell as well; it breaks two of the clues.
+  const board = await session.open("fixtures.html", { sample: "fx-counting" });
+  const sample = fixture(session, "fx-counting");
+  await board.sync();
+  const g = board.grid;
+  const broken = sample.puzzle.clues.map((clue) => !M.satisfies(g.n, other.lines, clue));
+  assert.deepEqual(broken, [false, false, true, false, true, false]);
+  // Without an automatic x nothing but the lines says that no more can come.
+  await board.press("#t-autox");
+  const idle = await board.text("#message");
+  const cycle = M.cycle(g.n, other.blocked, other.lines);
+  // Up to its last side the loop is an open line: no clue is broken yet
+  // that a line could not still mend, but for the count of nought.
+  await board.drag(cycle);
+  assert.deepEqual(await looks(board, sample.puzzle.clues), [false, false, false, false, true, false]);
+  assert.deepEqual(await said(board), [idle, false]);
+  assert.equal((await board.derived()).loop, false);
+  await board.drag([cycle[cycle.length - 1], cycle[0]]);
+  let run = await board.run();
+  assert.deepEqual([run.complete, run.finished, run.running, (await board.derived()).loop], ["", "", true, true]);
+  assert.deepEqual(await said(board), [CLOSED.ja, true]);
+  assert.deepEqual(await looks(board, sample.puzzle.clues), broken);
+  // The lines themselves break no rule, and the board is not shown as solved.
+  assert.deepEqual([await redLines(board), await board.page.locator("#board.solved").count()], [[], 0]);
+  await board.shot("warning-closed-loop-breaks-a-clue");
+  await board.press('#lang button[data-lang="en"]');
+  assert.deepEqual(await said(board), [CLOSED.en, true]);
+  // Check and Hint have their say as before; after them the line is back
+  // with the next move that leaves the loop closed.
+  await board.press("#check");
+  assert.match(await board.text("#message"), /^\d+ marks on the board contradict the solution/);
+  await board.tap(g.vSide(1, 0));
+  assert.deepEqual(await said(board), [CLOSED.en, true]);
+  await board.tap(g.vSide(1, 0));
+  // A line taken away: the loop is open, and the page says how to draw.
+  await board.tap(g.sideBetween(cycle[0], cycle[1]));
+  assert.equal((await board.derived()).loop, false);
+  assert.equal((await said(board))[1], false);
+  assert.match(await board.text("#message"), /^Drag to draw a line/);
+  await session.close();
+
+  // Ledges, with the direction marks switched off: the other loop crosses
+  // one of them against its teeth, and that line is red all the same.
+  const ledges = await session.open("fixtures.html", { sample: "fx-one-way", lang: "en" });
+  const oneWay = fixture(session, "fx-one-way");
+  await ledges.press("#t-flow");
+  assert.equal(await ledges.page.locator("#t-flow").isChecked(), false);
+  const forward = M.forwardSides(g.n, other.lines);
+  const against = oneWay.puzzle.clues.filter((clue) => other.lines[clue.side] && forward[clue.side] !== clue.forward).map((clue) => clue.side);
+  assert.deepEqual(against, [g.vSide(0, 1)]);
+  await ledges.drag(cycle);
+  assert.deepEqual(await redLines(ledges), []);
+  await ledges.drag([cycle[cycle.length - 1], cycle[0]]);
+  assert.deepEqual(await redLines(ledges), against);
+  assert.deepEqual(await said(ledges), [CLOSED.en, true]);
+  assert.equal((await ledges.run()).complete, "");
+  await ledges.shot("warning-closed-loop-against-a-ledge");
+  // The stored loop is the one that goes down every ledge it crosses.
+  await ledges.press("#reset");
+  const right = M.cycle(g.n, oneWay.puzzle.blocked, oneWay.solution);
+  await ledges.drag([...right, right[0]]);
+  assert.deepEqual([await redLines(ledges), (await ledges.run()).complete], [[], "solution"]);
+});
+
 check("warnings: a closed loop stays red when lines lead away from it; a line between two loops is not", async (session) => {
   const board = await session.open("fixtures.html", { sample: "fx-plain" });
   const sample = fixture(session, "fx-plain");

@@ -626,6 +626,51 @@ check("language: Japanese in a Japanese browser, English on request, remembered"
   assert.deepEqual(await rules(), variant.rules.ja);
 });
 
+check("help line: it speaks of a finger where a finger is the pointer, and says how a mark is taken away", async (session) => {
+  const HELP = {
+    desktop: {
+      ja: "ドラッグで線を引きます。辺をタップ（クリック）すると×。もう一度なぞるかタップすると消えます。",
+      en: "Drag to draw a line; tap (click) a side for ×. Drag or tap again to erase.",
+    },
+    phone: {
+      ja: "なぞって線を引きます。辺をタップすると×がつきます。もう一度なぞるかタップすると消えます。",
+      en: "Drag a finger to draw a line; tap a side for ×. Drag or tap again to erase.",
+    },
+  };
+  for (const device of ["desktop", "phone"]) {
+    const board = await session.open("demo.html", { device, sample: "demo-walls-6" });
+    assert.equal(await board.page.evaluate(() => window.matchMedia("(pointer: coarse)").matches), device === "phone");
+    for (const lang of ["ja", "en"]) {
+      await board.press(`#lang button[data-lang="${lang}"]`);
+      assert.equal(await board.text("#message"), HELP[device][lang], `${device} (${lang})`);
+    }
+    // No word of a click where there is no mouse, and in every case a word
+    // on how to take a mark away again.
+    assert.ok(!/click|クリック/i.test(HELP.phone.ja + HELP.phone.en));
+    for (const line of Object.values(HELP[device])) assert.match(line, /erase|消えます/);
+    // It is what the page says whenever it has nothing else to say: after a
+    // move as well, and what it promises holds.
+    const g = new M.Grid(6);
+    const sample = demo(session, "demo-walls-6");
+    const { on, off } = playable(sample);
+    await board.drag(g.sideCells(on[0]));
+    assert.equal(await board.text("#message"), HELP[device].en);
+    await board.drag(g.sideCells(on[0]));
+    await board.tap(off[0]);
+    assert.deepEqual([await board.sides(SEG), await board.sides(CROSS)], [[], [off[0]]]);
+    await board.tap(off[0]);
+    assert.deepEqual(await board.sides(CROSS), []);
+    await board.sync();
+    const box = await board.page.evaluate(() => {
+      const rect = document.getElementById("message").getBoundingClientRect();
+      return { left: rect.left, right: rect.right, width: window.innerWidth, page: document.documentElement.scrollWidth };
+    });
+    assert.ok(box.left >= 0 && box.right <= box.width && box.page <= box.width, `${device}: the help line leaves the screen`);
+    await board.shot(`help-line-${device}`);
+    await session.close();
+  }
+});
+
 check("language: a first visit follows the language of the browser, a choice made on the page wins", async (session) => {
   const stored = (board) => board.page.evaluate(() => JSON.parse(localStorage.getItem("loop-player:prefs") || "null"));
   const shown = async (board) => [await board.page.getAttribute("html", "lang"), await board.text("#undo")];
@@ -810,8 +855,21 @@ check("selectors: the label of a puzzle follows the page language", async (sessi
 });
 
 for (const device of ["phone", "desktop"]) {
-  check(`small print (${device}): the lab data of a puzzle is folded away behind a labelled summary`, async (session) => {
-    const board = await session.open("demo.html", { device, sample: "demo-walls-6" });
+  check(`small print (${device}): the lab data of a puzzle shows only where the address asks for it, folded away behind a labelled summary`, async (session) => {
+    // A player's page has no such block, whatever the puzzle and the language.
+    const plain = await session.open("demo.html", { device, sample: "demo-walls-6" });
+    for (const step of [() => {}, () => plain.choose("demo-walls-10"), () => plain.press('#lang button[data-lang="en"]'), () => plain.page.reload()]) {
+      await step();
+      assert.equal(await plain.page.locator("#data").isVisible(), false, "the lab data shows on a page that did not ask for it");
+      assert.equal(await plain.page.locator("#data summary").isVisible(), false);
+      const shown = await plain.page.evaluate(() => document.getElementById("app").innerText);
+      assert.ok(!/tier|seed|demo-walls-\d|開発用|lab data/.test(shown), "lab data is among the visible text of the page");
+    }
+    await session.close();
+
+    // With "?dev" in the address it is there.
+    const board = await session.open("demo.html", { device, sample: "demo-walls-6", query: "dev" });
+    assert.equal(new URL(board.page.url()).search, "?dev");
     const page = board.page;
     const summary = page.locator("#data summary");
     const line = page.locator("#meta");
@@ -844,6 +902,9 @@ for (const device of ["phone", "desktop"]) {
     assert.equal((await summary.textContent()).trim(), "About this puzzle (lab data)");
     await board.press("#data summary");
     assert.equal(await line.isVisible(), false);
+    // The address keeps the request when the puzzle changes.
+    assert.equal(new URL(page.url()).search, "?dev");
+    assert.equal(new URL(page.url()).hash, "#demo-walls-10");
   });
 }
 

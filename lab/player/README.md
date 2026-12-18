@@ -176,10 +176,20 @@ points, as far as each kind shows, and 「■ 濃いマス　□ 薄いマス」
 
 Under the buttons is the status line with the clock beside it. While there is
 nothing else to say, the line tells how to draw a line, how to set an × and how
-to erase. The clock starts with the first mark and stops when the loop is
-complete; the line then says that the puzzle is solved, and the time shows once,
-on the clock. A loop that differs from the stored solution but satisfies every
-clue counts as solved too, and the page says so. The clock follows the clock of
+to take either away again, in the words of the pointer at hand: where a finger
+is the pointer (`pointer: coarse`) it reads 「なぞって線を引きます。辺をタップすると×がつきます。もう一度なぞるかタップすると消えます。」 /
+"Drag a finger to draw a line; tap a side for ×. Drag or tap again to erase.",
+and elsewhere it speaks of dragging, and of a tap or a click. The clock starts
+with the first mark and stops when the loop is complete; the line then says
+that the puzzle is solved, and the time shows once, on the clock. A loop that
+differs from the stored solution but satisfies every clue counts as solved too,
+and the page says so. A loop that passes through every open cell and breaks a
+clue is not solved, and the page says that as well:
+「輪はできていますが、ルールに合わないところがあります（赤で表示）。」 / "The loop is
+closed, but it breaks a rule (shown in red)." What it breaks is in the warning
+colour whatever the assists say, because nothing more can come once the loop is
+closed: a number that is not met, a tinted region that is not passed in one go,
+a line that crosses a ledge against its teeth or runs against an arrow. The clock follows the clock of
 the system and goes on while the page is in the background. Should the system's
 clock be set back, the stretch that is being played counts for less or for
 nothing, never for less than nothing: the time on the page is not negative.
@@ -278,8 +288,14 @@ legend under the switches says how to read what it shows.
   itself where the lines on the board would have it travelled backwards, or
   set it against another arrow.
 - 「内側・外側を表示」 / **Show inside/outside** (off): shows those labels, a filled
-  dot for inside and a white dot with a dark ring for outside, drawn under the
-  walls. Points on the frame are always outside and stay unmarked.
+  dot for inside and a white dot with a dark ring for outside, and round a
+  number a ring in the same colours. The marks lie above the walls, the ledges
+  and the frame, each on a light halo, so that a dot stays a dot on the dark
+  end of a wall; where a finger is the pointer they are larger. Points on the
+  frame are always outside and stay unmarked. The legend says where the marks
+  sit and how to read them: 「交点：● 輪の内側　○ 輪の外側　となり合う交点で印が違えば、そのあいだに線が通ります。」 /
+  "Grid points: ● inside the loop  ○ outside the loop  A line passes between
+  two neighbouring grid points of different kinds."
 - 「線を色分け」 / **Colour chains** (off): every chain of joined lines is drawn in
   a colour of its own, and an arrow in the colour of the chain it is a piece
   of, so that the two ends of one chain are easy to tell from the ends of
@@ -303,9 +319,11 @@ legend under the switches says how to read what it shows.
   when solved, the plain colour of a line after the solution was shown, with
   dark arrows.
 
-The id of the sample and its `meta` are lab data: they sit at the bottom of the
-page in a folded block, 「この問題のデータ（開発用）」 or "About this puzzle (lab
-data)".
+The id of the sample and its `meta` are lab data, in the words of the lab and
+not of the page. They show only where the address asks for them with `?dev`
+before the fragment, as in `demo.html?dev#demo-posts-6`: then they sit at the
+bottom of the page in a folded block, 「この問題のデータ（開発用）」 or "About this
+puzzle (lab data)". Without `?dev` the page has no such block.
 
 A language chosen with the switch, the assists and the variant whose rules are
 folded away are remembered in `localStorage` (key `loop-player:prefs`) where the
@@ -359,7 +377,7 @@ non-zero if a check fails. It needs Node 22 and a Playwright installation that
 | Option | Effect |
 |---|---|
 | `--out <dir>` | Scratch directory for the built pages. Default: a fresh directory under the system's temporary directory (or `$LOOP_PLAYER_SCRATCH`), removed again when everything passes. |
-| `--shots <dir>` | Also save screenshots of what the checks look at. |
+| `--shots <dir>` | Also save screenshots of what the checks look at. A check sees the same page with and without them. |
 | `--only <text>` | Run only the checks whose name contains the text. |
 | `--list` | Print the names of the checks. |
 
@@ -381,7 +399,7 @@ grid the page itself works with, which is not to be written to.
 | `marks()` | Per side `0` (nothing), `1` (segment) or `2` (×). The side of an arrow holds `1` from the start. Automatic × marks are not in here. |
 | `given()` | Per side `1` where an arrow gives the segment, else `0`. |
 | `view()` | Where the board is on the screen, in viewport coordinates (CSS pixels from the top-left corner of the window, as `getBoundingClientRect` and the `clientX`/`clientY` of a pointer event give them, not page coordinates): `left` and `top` of the top-left corner of the grid (the corner of cell (0, 0)), `cell` the width of a cell, `n` the size of the board, `loop` the width of a line, `post` the radius of a post. The centre of cell (r, c) is at `left + (c + 0.5) * cell`, `top + (r + 0.5) * cell`. The values hold until the page scrolls or is laid out anew, so read them again after either. |
-| `derived()` | The bookkeeping on the marks. Per side: `auto` (`1` for an automatic ×), `flow` (`0` unknown, `1` travelled from the first cell of the side to the second, `2` the other way) and `wrong` (`1` for a line against a one-way side or an arrow) as the labels of the points tell them, `read` and `clash` for the same two as they are read off the board without the labels, `broken` (`1` for a line that breaks the base rule as it stands). Per point: `label` (`-1` unknown, `0` outside, `1` inside). Per clue: `state` (`""`, `"ok"` or `"bad"`) and `tally` (the drawn lines it counts). |
+| `derived()` | The bookkeeping on the marks. Per side: `auto` (`1` for an automatic ×), `flow` (`0` unknown, `1` travelled from the first cell of the side to the second, `2` the other way) and `wrong` (`1` for a line against a one-way side or an arrow) as the labels of the points tell them, `read` and `clash` for the same two as they are read off the board without the labels, `broken` (`1` for a line that breaks the base rule as it stands). Per point: `label` (`-1` unknown, `0` outside, `1` inside). Per clue: `state` (`""`, `"ok"` or `"bad"`) and `tally` (the drawn lines it counts). `loop` says whether the lines are the one loop through every open cell; every side without a line then counts as closed, so each clue is `"ok"` or `"bad"` and every point has its label. |
 | `chains()` | The chains of the lines, whether or not their colours are on show. Per side: `of` (the number of its chain, `-1` without a line) and `colour` (the place of the chain's colour in `colours`, `-1` without a line). `colours` are the colours for chains, as `#rrggbb`: the twelve picked by hand, and further ones as far as the chains on the board use them. |
 | `chainColour(k)` | The colour of place `k` among the colours for chains, as `#rrggbb`: one of the twelve picked by hand for `k` below twelve, a generated one beyond. |
 | `run()` | The run of the puzzle on screen: `running`, `finished` (`""`, `"solved"` or `"revealed"`), `hints`, `elapsed` (milliseconds on the clock), `complete` (`""`, `"solution"`, or `"other"` for another loop that satisfies every clue), and the two numbers the clock is kept in (`since`, `banked`). |

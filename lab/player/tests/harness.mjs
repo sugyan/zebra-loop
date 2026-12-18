@@ -59,8 +59,9 @@ export class Session {
    * Opens a page of the scratch directory and returns a Board for it.
    * Options: `device` ("desktop", "phone" or "narrow"), `viewport` (desktop
    * only), `locale` (the language of the browser, "ja-JP" unless given),
-   * `sample` (id put into the fragment), `lang` ("en" presses the EN button),
-   * `init` (a script that runs before the page's own).
+   * `sample` (id put into the fragment), `query` (what stands behind "?" in
+   * the address, as in "dev"), `lang` ("en" presses the EN button), `init`
+   * (a script that runs before the page's own).
    */
   async open(file, options = {}) {
     const { browser, devices } = this.env;
@@ -72,7 +73,7 @@ export class Session {
     if (options.init) await context.addInitScript(options.init);
     const page = await context.newPage();
     page.setDefaultTimeout(10_000);
-    const url = pathToFileURL(join(this.env.outDir, file)).href;
+    const url = pathToFileURL(join(this.env.outDir, file)).href + (options.query ? `?${options.query}` : "");
     page.on("console", (message) => {
       if (["error", "warning"].includes(message.type())) this.problems.push(`console ${message.type()}: ${message.text()}`);
     });
@@ -257,9 +258,24 @@ export class Board {
     return ((await this.page.locator(selector).first().getAttribute("class")) || "").split(/\s+/).filter(Boolean);
   }
 
-  /** Saves a screenshot when the run asked for screenshots. */
-  async shot(name) {
+  /**
+   * Saves a screenshot when the run asked for screenshots: of the whole
+   * page, or of the element that `selector` names.
+   *
+   * A screenshot that reaches beyond the window makes the browser lay the
+   * page out in a larger one for a moment, and an emulated phone comes back
+   * from that with a mouse for a pointer where it had a finger. The page
+   * follows its pointer, so the finger is given back at once: a check sees
+   * the same page with and without screenshots.
+   */
+  async shot(name, selector = "") {
     const dir = this.session.env.shotsDir;
-    if (dir) await this.page.screenshot({ path: join(dir, `${name}.png`), fullPage: true });
+    if (!dir) return;
+    const path = join(dir, `${name}.png`);
+    if (selector) await this.page.locator(selector).screenshot({ path });
+    else await this.page.screenshot({ path, fullPage: true });
+    if (!this.touch) return;
+    this.client = this.client || (await this.context.newCDPSession(this.page));
+    await this.client.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });
   }
 }

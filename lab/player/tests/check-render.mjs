@@ -138,7 +138,11 @@ check("page: the window for the checks hands out copies, and says where the boar
     const was = all();
     const derived = api.derived();
     const chains = api.chains();
-    for (const list of [api.marks(), api.given(), ...Object.values(derived), chains.of, chains.colour, chains.colours, api.samples()]) list.fill(7);
+    // The bookkeeping is lists, and one answer: whether the lines are the loop.
+    const lists = Object.values(derived).filter(Array.isArray);
+    if (lists.length !== Object.keys(derived).length - 1 || typeof derived.loop !== "boolean") throw new Error("derived() holds something else than lists and `loop`");
+    derived.loop = !derived.loop;
+    for (const list of [api.marks(), api.given(), ...lists, chains.of, chains.colour, chains.colours, api.samples()]) list.fill(7);
     for (const variant of api.variants()) variant.samples.length = 0;
     Object.assign(api.run(), { finished: "solved", hints: 99 });
     Object.assign(api.view(), { left: -1, cell: 1 });

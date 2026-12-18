@@ -256,9 +256,7 @@ check("figures: a board brings the figure of the base rule and those of its kind
       const [wx, wy] = middle(wall.ends);
       assert.ok(base.segments.every((segment) => Math.hypot(middle(segment.ends)[0] - wx, middle(segment.ends)[1] - wy) > 2), `${sample.id}: the loop of the base figure crosses its wall`);
     }
-    if (session.env.shotsDir && sample.id.endsWith("-6")) {
-      await board.page.locator("#rules").screenshot({ path: join(session.env.shotsDir, `figures-${sample.id}.png`) });
-    }
+    if (sample.id.endsWith("-6")) await board.shot(`figures-${sample.id}`, "#rules");
   }
   // Every figure but that of a 0, which no demo board has.
   assert.deepEqual([...kinds].sort(), Object.keys(CAPTIONS.ja).filter((key) => key !== "figPost0").sort(), "the demo boards do not bring every figure");

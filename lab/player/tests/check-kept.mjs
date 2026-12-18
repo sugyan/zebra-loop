@@ -15,7 +15,9 @@ const sorted = (list) => [...list].sort((a, b) => a - b);
 const disabled = (board, id) => board.page.locator(`#${id}`).isDisabled();
 const hinted = (board) => board.numbers("#l-ghost .hint");
 const current = (board) => board.page.evaluate(() => window.loopPlayer.sample());
+// What the status line says while there is nothing else to say: with a mouse, and where a finger is the pointer.
 const IDLE = "ドラッグで線を引きます。辺をタップ（クリック）すると×。もう一度なぞるかタップすると消えます。";
+const IDLE_TOUCH = "なぞって線を引きます。辺をタップすると×がつきます。もう一度なぞるかタップすると消えます。";
 const WARNING = "rgb(215, 48, 31)";
 
 /** The entry that storage holds for a puzzle, as text, or null. */
@@ -158,7 +160,7 @@ for (const device of ["desktop", "phone"]) {
     assert.deepEqual([run.hints, run.running, run.finished, run.complete], [2, false, "", ""]);
     assert.ok(run.elapsed >= before.elapsed && run.elapsed < before.elapsed + 1000, `the clock went from ${before.elapsed} to ${run.elapsed} ms over the reload`);
     assert.match(await board.text("#timer"), /^0:0[1-4]$/);
-    assert.equal(await board.text("#message"), IDLE);
+    assert.equal(await board.text("#message"), device === "phone" ? IDLE_TOUCH : IDLE);
     assert.equal(await hinted(board).then((list) => list.length), 0);
     // The history went with the old page; Reset is there for a board with marks.
     assert.deepEqual([await disabled(board, "undo"), await disabled(board, "redo"), await disabled(board, "reset")], [true, true, false]);

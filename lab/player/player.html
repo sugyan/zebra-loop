@@ -260,6 +260,11 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .board .focus-point.ring { fill: none; }
 .board .focus-point.ring.in { stroke: var(--inside); }
 .board .focus-point.ring.out { stroke: var(--outside); }
+/* The marks of the grid points that are known to be inside or outside lie
+   above the walls and the frame, each on a light halo that keeps it clear
+   of a wall end under it. */
+.board .pt-halo { fill: #fff; fill-opacity: 0.92; }
+.board .pt-ring-halo { fill: none; stroke: #fff; stroke-opacity: 0.92; }
 .board .pt-in { fill: var(--inside); stroke: #fff; }
 .board .pt-out { fill: #fff; stroke: var(--outside); }
 .board .pt-ring-in { fill: none; stroke: var(--inside); }
@@ -632,7 +637,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
           ? "数字と同じ数の線がそろったら、その数字の残りの辺に、うすい×を自動でつけます"
           : "領域に出入りする線が2本そろったら、境界の残りの辺に、うすい×を自動でつけます",
       flowTitle: (p) => `外枠${p.oneWays.length ? "・段差" : ""}${p.arrows.length ? "・矢印" : ""}から向きが読み取れる線に、矢羽を表示します`,
-      pointsTitle: "輪の内側・外側とわかった格子点に印をつけます",
+      pointsTitle: "輪の内側・外側とわかった交点に印をつけます",
       chainsTitle: "つながっている線を、ひとつながりごとに違う色で表示します",
       autoXLegend: "うすい×は自動でついたものです。線が2本入ったマスの残りの辺につきます。",
       autoClueLegend: (p) =>
@@ -647,9 +652,10 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
           ? `向き（矢羽）は、外枠${p.oneWays.length ? "・段差" : ""}${p.arrows.length ? "・矢印" : ""}と、内側・外側の印からわかる線すべてにつきます。`
           : `向き（矢羽）がつくのは、外枠に沿った線${p.oneWays.length ? "、段差を越えた線" : ""}と、${p.oneWays.length ? "それら" : "それ"}${p.arrows.length ? "や矢印" : ""}につながっている線です。`) +
         "向きが合わないところは赤になります。",
-      pointsLegend: "● 輪の内側　○ 輪の外側　色の違うとなり同士のあいだには線が通ります。",
+      pointsLegend: "交点：● 輪の内側　○ 輪の外側　となり合う交点で印が違えば、そのあいだに線が通ります。",
       chainsLegend: "つながっている線は同じ色です。同じ色の端どうしをつなぐと輪が閉じます。",
       idle: "ドラッグで線を引きます。辺をタップ（クリック）すると×。もう一度なぞるかタップすると消えます。",
+      idleTouch: "なぞって線を引きます。辺をタップすると×がつきます。もう一度なぞるかタップすると消えます。",
       checkNone: "いまある線と×に、解答と食い違うものはありません。",
       checkSome: (k) => `解答と食い違う線・×が ${k} か所あります（赤で表示）。`,
       hintStep: (tech) => (tech ? `ヒント［${tech}］` : "ヒント"),
@@ -671,6 +677,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       revealed: "解答を表示しました。",
       solved: "クリア！",
       solvedOther: "用意された解答とは別の輪ですが、すべてのルールを満たしています。",
+      loopBroken: "輪はできていますが、ルールに合わないところがあります（赤で表示）。",
       solvedAfterReveal: "完成（解答を表示したあと）",
       hintsUsed: (k) => `ヒント ${k} 回`,
       resetDone: "盤面をリセットしました。「戻す」で取り消せます。",
@@ -748,9 +755,10 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
           ? `Direction marks go wherever the frame${p.oneWays.length ? ", the ledges" : ""}${p.arrows.length ? ", the arrows" : ""} and the inside/outside marks settle the direction.`
           : `Direction marks go on lines along the frame${p.oneWays.length ? ", on lines across a ledge" : ""} and on every line joined to one of them${p.arrows.length ? " or to an arrow" : ""}.`) +
         " Where directions clash, the lines turn red.",
-      pointsLegend: "● inside the loop  ○ outside  A line passes between neighbours of different kinds.",
+      pointsLegend: "Grid points: ● inside the loop  ○ outside the loop  A line passes between two neighbouring grid points of different kinds.",
       chainsLegend: "Lines that are joined have one colour. Joining two ends of the same colour closes a loop.",
       idle: "Drag to draw a line; tap (click) a side for ×. Drag or tap again to erase.",
+      idleTouch: "Drag a finger to draw a line; tap a side for ×. Drag or tap again to erase.",
       checkNone: "No segment or × on the board contradicts the solution.",
       checkSome: (k) =>
         k === 1
@@ -778,6 +786,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       revealed: "Solution shown.",
       solved: "Solved!",
       solvedOther: "This loop differs from the stored solution, but it satisfies every clue.",
+      loopBroken: "The loop is closed, but it breaks a rule (shown in red).",
       solvedAfterReveal: "Complete (after the solution was shown)",
       hintsUsed: (k) => (k === 1 ? "1 hint" : `${k} hints`),
       resetDone: "Board reset. Undo brings it back.",
@@ -802,6 +811,14 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 
   /** The text `key` in the language of the page. */
   const t = (key, ...args) => textIn(prefs.lang, key, ...args);
+
+  // Whether the pointer of the device is a finger rather than a mouse: the
+  // page then speaks of taps, and draws some marks larger.
+  const COARSE = window.matchMedia("(pointer: coarse)");
+
+  // What the lab knows about a puzzle is for those who work on the page: it
+  // shows only where the address asks for it, as in "page.html?dev#sample".
+  const DEV = new URLSearchParams(window.location.search).has("dev");
 
   // ------------------------------------------------------------------------
   // Preferences (remembered when localStorage is usable; otherwise per visit).
@@ -1637,6 +1654,10 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
    *  - broken: drawn segments that break the base rule as they stand: those
    *           at a cell where three or more meet, and those on a closed loop
    *           that is not the one loop through every open cell;
+   *  - loop:  whether the drawn segments are that one loop. Nothing more can
+   *           come then: a side without a segment counts as closed for the
+   *           labels and the clues, so every clue holds or is violated and
+   *           the direction of every segment is known;
    *  - state: per clue "" (open), "ok" (satisfied) or "bad" (already violated);
    *  - tally: per clue the number of drawn segments it counts.
    */
@@ -1650,6 +1671,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       read: new Uint8Array(g.nSides),
       clash: new Uint8Array(g.nSides),
       broken: new Uint8Array(g.nSides),
+      loop: false,
       state: new Array(p.clues.length).fill(""),
       tally: new Array(p.clues.length).fill(0),
     };
@@ -1661,7 +1683,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
         degree[g.sideB[s]]++;
       }
     }
-    markBroken(p, m, degree, out.broken);
+    out.loop = markBroken(p, m, degree, out.broken);
     readFlow(p, m, degree, out.read, out.clash);
     if (aids.cells) {
       for (let s = 0; s < g.nSides; s++) {
@@ -1679,8 +1701,9 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
         for (const s of e.sides) if (m[s] === NONE && !p.dead[s]) out.auto[s] = 1;
       }
     }
-    // A closed side is known not to be crossed.
-    const closed = (s) => p.dead[s] === 1 || m[s] === CROSS || out.auto[s] === 1;
+    // A closed side is known not to be crossed. Round the finished loop
+    // that is every side without a segment.
+    const closed = (s) => out.loop || p.dead[s] === 1 || m[s] === CROSS || out.auto[s] === 1;
 
     // Inside/outside labels: a union-find over the points that also keeps, for
     // every point, whether it is on the same side of the loop as its root. The
@@ -1791,7 +1814,8 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 
   /**
    * Sets in `broken` the segments of `m` that break the base rule as they
-   * stand. `degree` is the number of segments at every cell.
+   * stand. `degree` is the number of segments at every cell. Says whether
+   * the segments are the one loop through every open cell.
    */
   function markBroken(p, m, degree, broken) {
     const g = p.g;
@@ -1835,8 +1859,9 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     }
     // One piece without a crowded cell and with a segment for every open
     // cell is the loop through all of them: the one closed loop in order.
-    if (parts === 1 && !crowded && lines === p.nOpen) return;
+    if (parts === 1 && !crowded && lines === p.nOpen) return true;
     for (const s of onLoop) broken[s] = 1;
+    return false;
   }
 
   /**
@@ -2362,7 +2387,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   const LEDGE_TEETH = [0.12, 0.3, 0.7, 0.88];
 
   // The layers of a board, bottom to top.
-  const LAYERS = ["bg", "grid", "blocked", "lakes", "hint", "points", "bars", "frame", "focus", "x", "loop", "ghost", "arrows", "labels"];
+  const LAYERS = ["bg", "grid", "blocked", "lakes", "hint", "bars", "frame", "points", "focus", "x", "loop", "ghost", "arrows", "labels"];
 
   // The assists, in the order of their switches. `key` is the preference a
   // switch sets and the name of its texts (`<key>Title` for the tooltip,
@@ -2468,7 +2493,8 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     const labelW = (lc) => lineLabelW(n, lc, fonts);
     const stagger = above.some((lc, k) => k > 0 && (labelW(lc) + labelW(above[k - 1])) / 2 + 3 > (lc.index - above[k - 1].index) * cs);
     if (stagger) cs = cellSize(topMargin(P, gutter, fonts, true));
-    return layoutFor(P, cs, gutter, fonts, stagger);
+    // Where a finger is the pointer, some marks are drawn larger.
+    return { ...layoutFor(P, cs, gutter, fonts, stagger), coarse: COARSE.matches };
   }
 
   /** The box the bars on the sides are clipped to: they stop at the frame. */
@@ -2927,20 +2953,22 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
         `<g stroke-width="${q(l.loopW + 2.5)}">${casing}</g><g stroke-width="${q(l.loopW)}">${segments}${late}</g>` +
         `<g stroke-width="${q(clamp(l.loopW * 0.17, 1.1, 2.2))}">${chevrons}</g>`;
 
-      // Points known to be inside or outside.
+      // Points known to be inside or outside, each on a halo: a dot, larger
+      // where a finger is the pointer, and a ring round a number.
       let points = "";
       if (play.points) {
-        const r = clamp(cs * 0.075, 2.4, 4.6);
+        const r = l.coarse ? clamp(cs * 0.1, 3.4, 6) : clamp(cs * 0.075, 2.4, 4.6);
         for (let pt = 0; pt < g.nPoints; pt++) {
           // The frame is outside by definition and stays unmarked.
           if (d.label[pt] < 0 || g.isBorderPoint(pt)) continue;
           const kind = d.label[pt] === 1 ? "in" : "out";
-          const px = q(pointX(pt));
-          const py = q(pointY(pt));
+          const at = `cx="${q(pointX(pt))}" cy="${q(pointY(pt))}"`;
           points +=
             p.postAt[pt] >= 0
-              ? `<circle class="pt-ring-${kind}" data-point="${pt}" cx="${px}" cy="${py}" r="${q(l.postR + 2.2)}" stroke-width="2"/>`
-              : `<circle class="pt-${kind}" data-point="${pt}" cx="${px}" cy="${py}" r="${q(kind === "in" ? r : r * 0.86)}" stroke-width="${kind === "in" ? 1 : 1.4}"/>`;
+              ? `<circle class="pt-ring-halo" ${at} r="${q(l.postR + 2.2)}" stroke-width="4.4"/>` +
+                `<circle class="pt-ring-${kind}" data-point="${pt}" ${at} r="${q(l.postR + 2.2)}" stroke-width="2"/>`
+              : `<circle class="pt-halo" ${at} r="${q(r + clamp(cs * 0.04, 1.5, 2.4))}"/>` +
+                `<circle class="pt-${kind}" data-point="${pt}" ${at} r="${q(kind === "in" ? r : r * 0.86)}" stroke-width="${kind === "in" ? 1 : 1.4}"/>`;
         }
       }
 
@@ -2963,9 +2991,11 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   /**
    * Whether the line on side `s` shows in the warning colour: a line that
    * breaks the base rule as it stands and, with the direction on show
-   * (`flow`, as for the painter), a line that goes the wrong way.
+   * (`flow`, as for the painter), a line that goes the wrong way. On the
+   * finished loop a line that goes the wrong way shows whatever the
+   * assists say: the loop is there to be judged.
    */
-  const warned = (d, s, flow) => d.broken[s] === 1 || (flow !== null && flow.wrong[s] === 1);
+  const warned = (d, s, flow) => d.broken[s] === 1 || (d.loop && d.wrong[s] === 1) || (flow !== null && flow.wrong[s] === 1);
 
   /** How a clue is drawn for the state the bookkeeping gives it: "bad", "ok", "live" or "". */
   function clueLook(clue, state, tally) {
@@ -3303,7 +3333,9 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
           ? `hint:${S.hint.marks.map((mark) => mark[0]).join(",")}`
           : S.note
             ? S.note.join(":")
-            : "";
+            : D.loop
+              ? "loop"
+              : "";
     const add = (tag, text, cls) => {
       const node = document.createElement(tag);
       node.textContent = text;
@@ -3371,8 +3403,14 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       const alarm = S.note[0] === "checkSome" || S.note[0] === "hintWrong";
       if (alarm) box.className = "bad";
       add(alarm ? "strong" : "span", t(...S.note));
+    } else if (D.loop) {
+      // The loop is closed through every open cell and the puzzle is not
+      // solved: a clue is broken, and shows in the warning colour.
+      box.className = "bad";
+      add("strong", t("loopBroken"));
     } else {
-      add("span", t("idle"));
+      // How to draw, in the words of the pointer at hand.
+      add("span", t(COARSE.matches ? "idleTouch" : "idle"));
     }
     // The page does not move under a finger that is drawing; the stroke's end catches up.
     if (stroke) return;
@@ -3529,6 +3567,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       parts.push(`${key}: ${value !== null && typeof value === "object" ? JSON.stringify(value) : String(value)}`);
     }
     el.meta.textContent = parts.join(" · ");
+    el.data.hidden = !DEV;
     el.data.querySelector("summary").textContent = t("data");
     if (DATA.notes.length) {
       el.skipped.hidden = false;
@@ -3909,6 +3948,8 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     };
     window.addEventListener("resize", onResize);
     if (typeof ResizeObserver === "function") new ResizeObserver(onResize).observe(el.wrap);
+    // Another pointer (a mouse plugged in, a tablet folded) has other words and sizes.
+    if (typeof COARSE.addEventListener === "function") COARSE.addEventListener("change", relayout);
     // The time on the clock is kept as well, as it stands when the page goes.
     window.addEventListener("pagehide", keepPlay);
     document.addEventListener("visibilitychange", () => {
@@ -3959,6 +4000,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
         read: Array.from(D.read),
         clash: Array.from(D.clash),
         broken: Array.from(D.broken),
+        loop: D.loop,
         state: [...D.state],
         tally: [...D.tally],
       }),
