@@ -230,8 +230,8 @@ pub const LADDER: [Entry; Technique::COUNT] = [
         tier: Tier::Basic,
         id: "two-exits",
         name: Text {
-            en: "Two exits",
-            ja: "出口が2つだけ",
+            en: "Two open sides",
+            ja: "通れる辺が2つだけ",
         },
         explanation: Text {
             en: "A cell from which the loop can only go two ways, because the frame, a wall, a black cell or a cross blocks the others, must use both of them, so both are lines.",
@@ -717,6 +717,23 @@ mod tests {
             }
         }
         assert!(Technique::Count.explanation().ja.starts_with("手がかりが"));
+    }
+
+    #[test]
+    fn two_exits_is_named_by_its_open_sides() {
+        // A way out (出口) is the side by which the loop leaves a cell, and
+        // a cell has one: so the rules of the one-way variant use the word.
+        // The two sides that this technique finds open are both used, one
+        // of them to come in by.
+        let name = Technique::TwoExits.name();
+        assert_eq!((name.en, name.ja), ("Two open sides", "通れる辺が2つだけ"));
+        for entry in &LADDER {
+            assert!(!entry.name.ja.contains("出口"), "{}", entry.id);
+            let en = entry.name.en.to_lowercase();
+            assert!(!en.contains("exit"), "{}: {}", entry.id, entry.name.en);
+        }
+        // The id is the one of the published tables.
+        assert_eq!(Technique::TwoExits.id(), "two-exits");
     }
 
     #[test]
