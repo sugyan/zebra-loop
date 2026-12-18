@@ -1,4 +1,5 @@
-//! The sentence shown with a step of a sample's trace.
+//! The sentence shown with a step of a sample's trace, and the name the
+//! step goes by.
 //!
 //! A sentence says which case of its technique the step is, in the words of
 //! the rules: a clue is a number (数字) that counts borders at a grid point
@@ -10,8 +11,10 @@
 //! none of the cases keeps the general explanation of its technique.
 //!
 //! Each case has a function that writes its sentence from the few facts the
-//! sentence states; [`note_of`] finds the case of a step and reads the facts
-//! off the board.
+//! sentence states; [`shown_with`] finds the case of a step and reads the
+//! facts off the board. A step goes by the name of its technique, with one
+//! exception: a step of "cell-patterns" whose sentence is the argument of the
+//! one-way variant's first tip is named after that argument.
 
 use lab_core::{CellId, Clue, Dir, SideId};
 use lab_engine::{Mark, Outcome, Rules, State, propagate_rounds};
@@ -826,6 +829,12 @@ pub(crate) struct OneWayOnly {
     pub point: bool,
 }
 
+/// The name a step of "cell-patterns" goes by where its sentence is one of
+/// [`door`]: the words of the tip whose argument it is.
+pub(crate) fn door_name() -> Text {
+    text("One way in, one way out", "入口と出口は1つずつ")
+}
+
 /// A step at one cell of a puzzle with directions. `drawn`: the cell has a
 /// line already; `marked`: how many sides the step marks.
 pub(crate) fn door(door: Door, drawn: bool, marked: usize, why: OneWayOnly) -> Text {
@@ -1464,12 +1473,26 @@ fn window_note(board: &State, step: &lab_rate::Step) -> Option<Text> {
     Some(window(seen, marked(Mark::Line), marked(Mark::Cross)))
 }
 
-/// The sentence shown with a step that is taken on `board`: the marks of the
-/// puzzle and of the steps before it. It is the sentence of the case the
-/// step is, or the explanation of its technique where it is none of them.
-pub fn note_of(board: &State, step: &lab_rate::Step) -> Text {
+/// What the page shows with a step.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Shown {
+    /// The name the step goes by.
+    pub technique: Text,
+    pub note: Text,
+}
+
+/// The name and the sentence shown with a step that is taken on `board`: the
+/// marks of the puzzle and of the steps before it. The sentence is that of
+/// the case the step is, or the explanation of its technique where it is
+/// none of them. The name is that of the technique, or [`door_name`] for a
+/// step of "cell-patterns" that is the door argument.
+pub fn shown_with(board: &State, step: &lab_rate::Step) -> Shown {
+    let named = |note: Text| Shown {
+        technique: step.technique.name().into(),
+        note,
+    };
     if let Some(depth) = step.depth {
-        return what_if(step.marks[0].mark, depth);
+        return named(what_if(step.marks[0].mark, depth));
     }
     let specific = match (step.technique, step.kind) {
         (Technique::TwoExits, _) => two_exits_note(board, step),
@@ -1482,12 +1505,18 @@ pub fn note_of(board: &State, step: &lab_rate::Step) -> Text {
         (Technique::Flow | Technique::InsideOutside, Some(SubKind::Bank)) => bank_note(board, step),
         (Technique::ColourCount, Some(kind)) => colour_count_note(board, step, kind),
         (Technique::CellPatterns, None) => {
-            door_note(board, step).or_else(|| window_note(board, step))
+            if let Some(note) = door_note(board, step) {
+                return Shown {
+                    technique: door_name(),
+                    note,
+                };
+            }
+            window_note(board, step)
         }
         (Technique::BlockPatterns | Technique::WidePatterns, None) => window_note(board, step),
         _ => None,
     };
-    specific.unwrap_or_else(|| step.technique.explanation().into())
+    named(specific.unwrap_or_else(|| step.technique.explanation().into()))
 }
 
 #[cfg(test)]
@@ -1498,9 +1527,10 @@ mod tests {
     use super::*;
     use lab_core::Puzzle;
     use lab_rate::{Focus, LADDER, Step};
+    use lab_variants::{VariantId, rule_text};
 
     /// A step of the given shape on an empty board of 4×4 cells, with its
-    /// sentence.
+    /// sentence. It goes by the name of its technique.
     fn note(technique: Technique, kind: Option<SubKind>, marks: &[(SideId, Mark)]) -> Text {
         let board = State::new(&Puzzle::new(4, vec![false; 16]));
         let marks = marks.iter().map(|&(side, mark)| Deduction { side, mark });
@@ -1511,7 +1541,9 @@ mod tests {
             focus: Focus::default(),
             depth: None,
         };
-        note_of(&board, &step)
+        let shown = shown_with(&board, &step);
+        assert_eq!(shown.technique, technique.name().into());
+        shown.note
     }
 
     #[test]
@@ -1627,6 +1659,22 @@ mod tests {
         assert!(text.ja.starts_with(
             "このマスの入口はもう決まっています（引いてある線がこのマスに入ってきます）。印のついた辺も入る向きにしか使えないので"
         ));
+    }
+
+    #[test]
+    fn the_door_argument_goes_by_the_words_of_its_tip() {
+        let name = door_name();
+        assert_eq!(name, text("One way in, one way out", "入口と出口は1つずつ"));
+        // The first tip of the one-way variant states the argument in the
+        // same words, so a player finds the tip from the step.
+        let tip = rule_text(VariantId::OneWay).tips[0];
+        assert!(tip.en.contains("one way in and one way out"), "{}", tip.en);
+        assert!(tip.ja.contains("入口が1つと出口が1つ"), "{}", tip.ja);
+        // It is the name of no technique: the ladder keeps "cell-patterns"
+        // under its own.
+        for entry in &LADDER {
+            assert_ne!(Text::from(entry.name), name, "{}", entry.id);
+        }
     }
 
     #[test]

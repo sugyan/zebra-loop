@@ -1,16 +1,17 @@
 //! Solver steps for the Hint button of the sample page.
 //!
 //! The steps are the trace of `lab_rate` with its whole ladder: always the
-//! cheapest named technique that has a step. Each step carries the name of
-//! its technique, the kind of place it was applied at, a sentence that
-//! explains it (see [`crate::notes`]), and what to highlight.
+//! cheapest named technique that has a step. Each step carries the id of its
+//! technique, the name it goes by and a sentence that explains it (see
+//! [`crate::notes`] for both), the kind of place it was applied at, and what
+//! to highlight.
 
 use lab_core::{CellId, PointId, Puzzle, SideId};
 use lab_engine::{Mark, State};
 use lab_rate::{SubKind, Trace};
 use serde::Serialize;
 
-use crate::notes::note_of;
+use crate::notes::{Shown, shown_with};
 
 /// A text in the two languages of the sample page.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -43,6 +44,8 @@ pub struct Focus {
 pub struct Step {
     /// The id of the technique on the ladder of `lab_rate`.
     pub id: &'static str,
+    /// The name the step goes by: that of its technique, or of the argument
+    /// its sentence gives where that has a name of its own.
     pub technique: Text,
     /// The kind of place the step was applied at, for the techniques that
     /// have kinds; left out for the others.
@@ -65,16 +68,17 @@ fn mark_name(mark: Mark) -> &'static str {
 /// A step in the shape of the page. `board` holds the marks the step is
 /// taken on.
 fn step_of(board: &State, step: &lab_rate::Step) -> Step {
+    let Shown { technique, note } = shown_with(board, step);
     Step {
         id: step.technique.id(),
-        technique: step.technique.name().into(),
+        technique,
         kind: step.kind,
         marks: step
             .marks
             .iter()
             .map(|deduction| (deduction.side, mark_name(deduction.mark)))
             .collect(),
-        note: note_of(board, step),
+        note,
         focus: Focus {
             cells: step.focus.cells.clone(),
             points: step.focus.points.clone(),
@@ -122,6 +126,7 @@ pub fn techniques_used(trace: &Trace) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::notes::door_name;
     use crate::study::Scale;
     use lab_core::{Loop, Rng64, sub_seed};
     use lab_engine::State;
@@ -164,7 +169,11 @@ mod tests {
                         seen[side] = true;
                     }
                     let technique = Technique::from_id(step.id).expect("a technique of the ladder");
-                    assert_eq!(step.technique, technique.name().into());
+                    // A step goes by the name of its technique; one at a
+                    // single cell may go by the name of the door argument.
+                    let door =
+                        technique == Technique::CellPatterns && step.technique == door_name();
+                    assert!(step.technique == technique.name().into() || door);
                     assert!(!step.note.en.is_empty() && !step.note.ja.is_empty());
                     assert!(step.focus.cells.iter().all(|&c| c < grid.n_cells()));
                     assert!(step.focus.points.iter().all(|&p| p < grid.n_points()));
@@ -197,6 +206,34 @@ mod tests {
         }
         assert!(what_ifs > 0, "no what-if among the steps");
         assert!(focused > 0, "no step has anything to highlight");
+    }
+
+    #[test]
+    fn a_step_at_one_cell_is_named_after_its_sentence() {
+        // A step of "cell-patterns" whose sentence is "one way in, one way
+        // out" goes by that name, one that tries every way through its cell
+        // by the name of the technique, and no other step by either.
+        let mut doors = 0;
+        for (i, variant) in VariantId::ALL.into_iter().enumerate() {
+            for target in 0..5usize {
+                let (_, made) = puzzle_of(i, variant, target);
+                let (steps, _) = steps(&made.puzzle);
+                for step in &steps {
+                    let door = step.technique == door_name();
+                    if step.id != "cell-patterns" {
+                        assert!(!door, "{variant} {target}: {}", step.id);
+                        continue;
+                    }
+                    let tries = step.note.en.starts_with("Try every way to give this cell");
+                    assert_eq!(door, !tries, "{variant} {target}: {}", step.note.en);
+                    if tries {
+                        assert_eq!(step.technique, Technique::CellPatterns.name().into());
+                    }
+                    doors += usize::from(door);
+                }
+            }
+        }
+        assert!(doors > 0, "no step is the door argument");
     }
 
     #[test]

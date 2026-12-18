@@ -5,8 +5,9 @@
 //! mark per side, and the solution. For every step the proof finds the case
 //! by its own counting, checks on its board and on the solution what the
 //! sentence of that case says, and compares the sentence shown with the step
-//! against the one of the case. Nothing is asked of the `State` that the
-//! sentence was written on.
+//! against the one of the case, and the name the step goes by against the
+//! name of the case. Nothing is asked of the `State` that the sentence was
+//! written on.
 
 use std::collections::BTreeMap;
 
@@ -17,9 +18,10 @@ use lab_variants::{OneWayProfile, Options, VariantId, thin_to};
 
 use super::{
     Barred, Blocker, Door, Ends, Leaving, OneWayOnly, Tally, Verdict, Window, barred_ledge,
-    colour_count, door, flow_bank, inside_outside_bank, interior_needs_all, interior_reached,
-    junction_third_way, line_needs_all, line_reached, note_of, outline_needs_all, outline_reached,
-    post_needs_all, post_reached, post_zero, two_exits, what_if, window,
+    colour_count, door, door_name, flow_bank, inside_outside_bank, interior_needs_all,
+    interior_reached, junction_third_way, line_needs_all, line_reached, outline_needs_all,
+    outline_reached, post_needs_all, post_reached, post_zero, shown_with, two_exits, what_if,
+    window,
 };
 use crate::boards::{board, sample_board_seed, thin_seed};
 use crate::samples::{PLAN, Search, sample_file};
@@ -1309,13 +1311,26 @@ fn keeps_to_the_words_of_the_rules(note: &Text, at: &str) {
 }
 
 impl Board<'_> {
+    /// The name a step goes by: that of its technique, or that of "one way
+    /// in, one way out" for a step of "cell-patterns" that this proof finds
+    /// to be that argument.
+    fn name_of(&self, step: &lab_rate::Step) -> Text {
+        let door = step.technique == Technique::CellPatterns && self.door(step).is_some();
+        if door {
+            door_name()
+        } else {
+            step.technique.name().into()
+        }
+    }
+
     /// Proves the sentence `note` of a step that is taken on this board, and
-    /// that the step marks open sides as the solution has them. Returns the
-    /// name of the case.
-    fn case_of(&self, step: &lab_rate::Step, note: &Text) -> String {
+    /// that the step marks open sides as the solution has them; `name` is
+    /// what the step goes by. Returns the name of the case.
+    fn case_of(&self, step: &lab_rate::Step, name: &Text, note: &Text) -> String {
         let at = &self.at;
         let (case, sentence) = self.prove(step);
         assert_eq!(*note, sentence, "{at}: {case}");
+        assert_eq!(*name, self.name_of(step), "{at}: {case}");
         keeps_to_the_words_of_the_rules(note, at);
         for deduction in &step.marks {
             let side = deduction.side;
@@ -1349,7 +1364,7 @@ fn prove_puzzle(
     for (number, (step, shown)) in trace.steps.iter().zip(shown).enumerate() {
         board.at = format!("{name}, step {number} ({})", step.technique.id());
         assert_eq!(shown.id, step.technique.id(), "{}", board.at);
-        let case = board.case_of(step, &shown.note);
+        let case = board.case_of(step, &shown.technique, &shown.note);
         *seen.entry(case).or_default() += 1;
         for deduction in &step.marks {
             board.marks[deduction.side] = deduction.mark;
@@ -1593,7 +1608,10 @@ fn asked_alone(
     let steps = all_steps(&puzzle, &board.marks, technique).expect("no clash");
     steps
         .iter()
-        .map(|step| board.case_of(step, &note_of(&state, step)))
+        .map(|step| {
+            let shown = shown_with(&state, step);
+            board.case_of(step, &shown.technique, &shown.note)
+        })
         .collect()
 }
 

@@ -260,8 +260,9 @@ fn check_label(sample: &SampleIn<'_>, problems: &mut Vec<String>) {
 /// Compares the stored steps, small print and label with what the lab derives
 /// for the puzzle: the same marks in the same order, each with the same
 /// technique, kind, note and highlights (the clues a step rests on are among
-/// them); the label of a puzzle of this size and tier with this many blocked
-/// cells.
+/// them), and under the name the lab gives the step, which for a step at one
+/// cell is that of its technique or that of the argument its note gives; the
+/// label of a puzzle of this size and tier with this many blocked cells.
 fn check_derived(sample: &SampleIn<'_>, tier: &str, solution: &Loop, problems: &mut Vec<String>) {
     let (expected, trace) = steps(&sample.puzzle);
     let expected: Vec<Value> = expected
@@ -1179,6 +1180,47 @@ mod tests {
         let mut doc = good.clone();
         doc["samples"][index]["meta"]["clues"] = "no clues".into();
         assert_complains(&doc, "meta says \"no clues\"");
+    }
+
+    #[test]
+    fn a_step_goes_by_the_name_the_lab_gives_it() {
+        let good = small_file();
+        let index = 5;
+        assert_eq!(good["samples"][index]["id"], "oneway-6-medium");
+        let steps = good["samples"][index]["steps"]
+            .as_array()
+            .expect("steps")
+            .clone();
+        let with_name = |step: usize, name: &Value| {
+            let mut doc = good.clone();
+            doc["samples"][index]["steps"][step]["technique"] = name.clone();
+            doc
+        };
+        let differs = "technique or note differ";
+
+        // The step of "cell-patterns" is the argument of the first tip and
+        // goes by its name, under the id of its technique. Under the name
+        // of the technique it is not the step the lab writes.
+        let door = steps
+            .iter()
+            .position(|step| step["id"] == "cell-patterns")
+            .expect("the sample has a step at one cell");
+        let door_name = json!({"en": "One way in, one way out", "ja": "入口と出口は1つずつ"});
+        assert_eq!(steps[door]["technique"], door_name);
+        let ladder_name = json!({"en": "Cell patterns", "ja": "マスのパターン"});
+        assert_complains(&with_name(door, &ladder_name), differs);
+        // One name in each language is no name either.
+        let mixed = json!({"en": door_name["en"], "ja": ladder_name["ja"]});
+        assert_complains(&with_name(door, &mixed), differs);
+
+        // No step of another technique goes by the name of the argument.
+        let block = steps
+            .iter()
+            .position(|step| step["id"] == "block-patterns")
+            .expect("the sample has a step at a block");
+        assert_eq!(steps[block]["technique"]["en"], "Block patterns");
+        assert_complains(&with_name(block, &door_name), differs);
+        assert_complains(&with_name(block, &ladder_name), differs);
     }
 
     #[test]
