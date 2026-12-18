@@ -408,14 +408,15 @@ pub(crate) fn barred_ledge(known: Barred) -> Text {
 }
 
 /// "junction" at a cell without a line and with three open sides, two of
-/// which lead to the two ends of one path.
+/// which lead to the two ends of one path. A path of several cells is one
+/// chain of lines; "one line" could be taken for a single piece of it.
 pub(crate) fn junction_third_way() -> Text {
     text(
-        "Two of the three sides still open at this cell lead to the two ends of one line that \
-         is already drawn, and using both would close a loop before every cell has been \
-         visited. So the loop must use the third one, which is a line.",
-        "このマスでまだ通れる3本の辺のうち2本は、すでに引かれた1本の線の両端につながって\
-         います。その両方を使うと、すべてのマスを通る前に輪が閉じてしまいます。\
+        "Two of the three sides still open at this cell lead to the two ends of one chain of \
+         lines that is already drawn, and using both would close a loop before every cell has \
+         been visited. So the loop must use the third one, which is a line.",
+        "このマスでまだ通れる3本の辺のうち2本は、すでに引かれたひとつながりの線の両端に\
+         つながっています。その両方を使うと、すべてのマスを通る前に輪が閉じてしまいます。\
          だから残りの1本は必ず通ることになり、線になります。",
     )
 }
@@ -1675,6 +1676,21 @@ mod tests {
         for entry in &LADDER {
             assert_ne!(Text::from(entry.name), name, "{}", entry.id);
         }
+    }
+
+    #[test]
+    fn the_third_way_through_a_cell_names_a_chain_of_lines() {
+        let text = junction_third_way();
+        assert_eq!(
+            text.en,
+            "Two of the three sides still open at this cell lead to the two ends of one chain of lines that is already drawn, and using both would close a loop before every cell has been visited. So the loop must use the third one, which is a line."
+        );
+        assert_eq!(
+            text.ja,
+            "このマスでまだ通れる3本の辺のうち2本は、すでに引かれたひとつながりの線の両端につながっています。その両方を使うと、すべてのマスを通る前に輪が閉じてしまいます。だから残りの1本は必ず通ることになり、線になります。"
+        );
+        // The chain may be many cells long: nothing calls it one line.
+        assert!(!text.en.contains("one line") && !text.ja.contains("1本の線"));
     }
 
     #[test]
