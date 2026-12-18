@@ -1,6 +1,7 @@
 //! `lab`: sample export, verification and measurements for the rule lab.
 
 mod boards;
+mod notes;
 mod report;
 mod samples;
 mod steps;
