@@ -243,6 +243,11 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .board .focus-cell { fill: var(--hint); fill-opacity: 0.13; }
 .board .focus-cell.dark { fill-opacity: 0.36; }
 .board .focus-cell.light { fill-opacity: 0.09; }
+/* A cell of a tinted region keeps its hue, by which the region is known: a
+   hint only makes it darker, and for a checkerboard darker or lighter. */
+.board .focus-cell.own { fill: #000; fill-opacity: 0.1; }
+.board .focus-cell.own.dark { fill-opacity: 0.22; }
+.board .focus-cell.own.light { fill: #fff; fill-opacity: 0.5; }
 .board .focus-region { fill: none; stroke: var(--hint-edge); stroke-linejoin: round; stroke-linecap: round; }
 .board .focus-side { stroke: var(--hint); stroke-opacity: 0.75; stroke-linecap: round; fill: none; }
 /* The clue it rests on: the grid line of a line count and the number in the
@@ -1333,6 +1338,8 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       lakes: [],
       postAt: new Int16Array(g.nPoints).fill(-1),
       arrowDir: new Int8Array(g.nCells).fill(-1),
+      // Per cell: the place of its lake in `lakes`, -1 for a cell without a tint.
+      lakeOf: new Int16Array(g.nCells).fill(-1),
     };
     for (let s = 0; s < g.nSides; s++) {
       if (blocked[g.sideA[s]] || blocked[g.sideB[s]]) p.dead[s] = 1;
@@ -1384,6 +1391,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
             else if (k === 1) outline.push(s);
           }
           const cells = [...new Set(clue.cells)];
+          for (const c of cells) p.lakeOf[c] = p.lakes.length;
           p.lakes.push({ clue: i, cells, member, outline, style: 0 });
           // The shore is crossed exactly twice, and the k cells are joined by k - 1 segments.
           p.exact.push({ clue: i, sides: outline, n: 2 });
@@ -2306,6 +2314,13 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   /** Whether it shows them as a checkerboard: the step that counts the cells of each colour. */
   const hintShades = (hint) => hint.id === "colour-count" && hint.focus.cells.length > 0;
 
+  /** The lake of `p` that holds every cell of a hint's focus, or null. */
+  function hintLake(p, hint) {
+    const cells = hint.focus.cells;
+    const k = cells.length ? p.lakeOf[cells[0]] : -1;
+    return k >= 0 && cells.every((c) => p.lakeOf[c] === k) ? p.lakes[k] : null;
+  }
+
   /**
    * The grid points a hint shows, as [point, kind]: "in" or "out" where the
    * bookkeeping `d` knows on which side of the loop the point lies (the
@@ -2859,13 +2874,15 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
         const marked = new Set(play.hint.marks.map((mark) => mark[0]));
         const traceW = q(clamp(cs * 0.09, 2.5, 5));
         const shades = hintShades(play.hint);
-        for (const c of focus.cells) {
-          const shade = shades ? ((g.cellR(c) + g.cellC(c)) % 2 === 0 ? " dark" : " light") : "";
-          hint += cellRect(c, `class="focus-cell${shade}" data-cell="${c}"`);
-        }
-        // A region that is a tinted region the step rests on is outlined as that.
+        // Cells that are a tinted region the step rests on are marked by the
+        // outline of that region, and keep their colour: as a checkerboard
+        // in two shades of it, and untouched otherwise.
         const sameCells = (lake) => lake.cells.length === focus.cells.length && focus.cells.every((c) => lake.member[c] === 1);
         const outlined = focus.clues.some((i) => p.clues[i].kind === "lake" && sameCells(p.lakes.find((one) => one.clue === i)));
+        for (const c of outlined && !shades ? [] : focus.cells) {
+          const shade = shades ? ((g.cellR(c) + g.cellC(c)) % 2 === 0 ? " dark" : " light") : "";
+          hint += cellRect(c, `class="focus-cell${shade}${p.lakeOf[c] >= 0 ? " own" : ""}" data-cell="${c}"`);
+        }
         if (hintRegion(play.hint) && !outlined) {
           const member = new Uint8Array(g.nCells);
           for (const c of focus.cells) member[c] = 1;
@@ -3460,7 +3477,19 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       const kinds = new Set(hintPoints(P, S.hint, D).map(([, kind]) => kind));
       const points = [["in", "hintKeyIn"], ["out", "hintKeyOut"], ["", "hintKeyOpen"]].filter(([kind]) => kinds.has(kind));
       if (points.length) key(t("hintKeyPoints"), points.map(([, name]) => t(name)));
-      if (hintShades(S.hint)) key("", [t("hintKeyDark"), t("hintKeyLight")]);
+      if (hintShades(S.hint)) {
+        key("", [t("hintKeyDark"), t("hintKeyLight")]);
+        // On a tinted region the two shades are shades of its colour.
+        const lake = hintLake(P, S.hint);
+        if (lake) {
+          const tint = document.querySelector(`#lake-${lake.style} rect`).getAttribute("fill");
+          for (const [name, veil] of [["shade-dark", "rgb(0 0 0 / 0.22)"], ["shade-light", "rgb(255 255 255 / 0.5)"]]) {
+            const symbol = box.querySelector(`.key .${name}`);
+            symbol.style.background = `linear-gradient(${veil}, ${veil}), ${tint}`;
+            symbol.style.borderColor = LAKE_LINES[lake.style];
+          }
+        }
+      }
       add("span", t("hintAgain"), "sub");
     } else if (S.note) {
       // What Check and Hint say about wrong marks stands out, and names

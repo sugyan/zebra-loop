@@ -107,6 +107,9 @@ function whyPage(env) {
       { id: "colour-count", marks: [[v(0, 0), "line"]], focus: { cells: [], points: [], sides: [v(0, 0), v(0, 1)] } },
       step("colour-count", "lake", [[v(1, 2), "cross"], [v(2, 2), "cross"]], { cells: lake.cells, points: [], sides: [v(1, 2), v(2, 2), v(3, 2), h(0, 3)], clues: [0] }),
       { id: "colour-count", marks: [[v(0, 2), "line"]], focus: { cells: [cell(0, 2), cell(0, 3)], points: [], sides: [] } },
+      // A cell of the tinted region alone, and a rectangle that is half on it.
+      step("two-exits", "", [[h(2, 3), "line"]], { cells: [cell(3, 3)], points: [], sides: [], clues: [] }),
+      step("colour-count", "rectangle", [[v(2, 1), "line"]], { cells: [cell(2, 2), cell(2, 3), cell(3, 2), cell(3, 3)], points: [], sides: [v(2, 1), v(3, 1), h(1, 2), h(1, 3)], clues: [] }),
     ],
   );
 
@@ -281,8 +284,8 @@ for (const device of ["phone", "desktop"]) {
     const own = await board.page.$eval('#l-lakes g[data-clue="4"] path', (node) => ({ d: node.getAttribute("d"), width: parseFloat(getComputedStyle(node).strokeWidth) }));
     assert.equal(lake.d, own.d, "the mark does not follow the outline of the region");
     assert.ok(lake.width >= 2 && lake.width > own.width, `the mark is ${lake.width} px wide, the outline ${own.width}`);
-    assert.deepEqual(sorted(of(all, "cell").map((one) => one.cell)), [7, 11, 15]);
-    assert.equal(of(all, "region").length, 0, "a step that is no region step outlines its cells");
+    // The region is known by its colour, and keeps it: nothing is laid over its cells.
+    assert.deepEqual(all.map((one) => one.what), ["lake"]);
     await board.shot(`hints-${device}-tinted-region`);
     await board.press("#hint");
 
@@ -511,13 +514,39 @@ check("hints: a region is outlined, one that is counted by colour is a checkerbo
   await board.press("#hint");
 
   // A tinted region counted by colour: a checkerboard, and one outline,
-  // that of the region the step rests on.
+  // that of the region the step rests on. The region keeps its hue, by
+  // which it is known: its dark cells are darker and its light cells
+  // lighter, and none has the colour of a hint laid over it.
+  const BLACK = "rgb(0, 0, 0)";
   await board.press("#hint");
   all = await drawn(board);
   assert.deepEqual(shades(all), { 7: "dark", 11: "light", 15: "dark" });
   assert.deepEqual([of(all, "lake").length, of(all, "region").length], [1, 0]);
   assert.deepEqual(sorted(of(all, "side").map((one) => one.side)), sorted([v(3, 2), h(0, 3)]));
-  assert.deepEqual((await keys(board)).map((line) => line.text), [SHADES.en]);
+  const [ownDark, ownLight] = [of(all, "cell").find((one) => one.cell === 7), of(all, "cell").find((one) => one.cell === 11)];
+  assert.ok(of(all, "cell").every((one) => one.classes.includes("own")));
+  assert.deepEqual([ownDark.fill, ownLight.fill], [BLACK, WHITE]);
+  assert.ok(ownDark.fillOpacity >= 0.15 && ownDark.fillOpacity <= 0.3 && ownLight.fillOpacity >= 0.3, `the veils are ${ownDark.fillOpacity} and ${ownLight.fillOpacity}`);
+  // The line under the text shows the two shades as they are on the board:
+  // the tint of the region under the same veils, in a frame of its outline.
+  lines = await keys(board);
+  assert.deepEqual(lines.map((line) => line.text), [SHADES.en]);
+  const tint = await board.page.evaluate(() => {
+    const fill = document.querySelector('#l-bg rect[fill^="url(#lake-"]').getAttribute("fill");
+    const probe = document.createElement("span");
+    probe.style.color = document.querySelector(`${fill.slice(4, -1)} rect`).getAttribute("fill");
+    document.body.append(probe);
+    const [tinted, outline] = [getComputedStyle(probe).color, getComputedStyle(document.querySelector("#l-lakes .lake-line")).stroke];
+    probe.remove();
+    return {
+      tinted,
+      outline,
+      swatches: [...document.querySelectorAll("#message .key [class^=shade-]")].map((node) => ({ image: getComputedStyle(node).backgroundImage, colour: getComputedStyle(node).backgroundColor, border: getComputedStyle(node).borderTopColor })),
+    };
+  });
+  assert.deepEqual(tint.swatches.map((swatch) => [swatch.colour, swatch.border]), [[tint.tinted, tint.outline], [tint.tinted, tint.outline]]);
+  assert.match(tint.swatches[0].image, /^linear-gradient\(rgba\(0, 0, 0, 0\.22\)/);
+  assert.match(tint.swatches[1].image, /^linear-gradient\(rgba\(255, 255, 255, 0\.5\)/);
   await board.shot("hints-desktop-tinted-checkerboard");
   await board.press("#hint");
 
@@ -527,6 +556,26 @@ check("hints: a region is outlined, one that is counted by colour is a checkerbo
   assert.deepEqual(shades(all), { 2: "dark", 3: "light" });
   assert.deepEqual([of(all, "region").length, of(all, "side").length], [1, 0]);
   assert.equal((await keys(board)).length, 1);
+  await board.press("#hint");
+
+  // One cell of the tinted region: a little darker, in its own hue.
+  await board.press("#hint");
+  all = await drawn(board);
+  assert.deepEqual(all.map((one) => [one.what, one.cell, one.classes.join(" "), one.fill]), [["cell", 15, "own", BLACK]]);
+  assert.ok(all[0].fillOpacity > 0.05 && all[0].fillOpacity <= 0.15);
+  await board.press("#hint");
+
+  // A rectangle that is half on the tinted region: every cell in the shade
+  // of its place, the tinted ones in their own colour and the others in
+  // that of a hint; the line under the text shows the shades of a hint.
+  await board.press("#hint");
+  all = await drawn(board);
+  assert.deepEqual(shades(all), { 10: "dark", 11: "light", 14: "light", 15: "dark" });
+  assert.deepEqual(Object.fromEntries(of(all, "cell").map((one) => [one.cell, one.fill])), { 10: HINT, 11: WHITE, 14: HINT, 15: BLACK });
+  assert.equal(of(all, "region").length, 1);
+  lines = await keys(board);
+  assert.ok(lines[0].symbols.every((symbol) => symbol.background.replace(/\s/g, "").startsWith("rgba(242,160,7,")), lines[0].symbols[0].background);
+  await board.shot("hints-desktop-checkerboard-half-tinted");
 });
 
 check("hints (phone): on a board of ten by ten the marks of a hint can be read, and none lies on what the hint proposes", async (session) => {

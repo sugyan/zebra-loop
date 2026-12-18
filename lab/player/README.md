@@ -151,7 +151,9 @@ and lies under the marks of the player and under the ghosts of the hint, so it
 never hides what the hint proposes.
 
 - **Cells** are tinted and further **sides** traced. A side that the hint puts
-  a mark on is not traced as well.
+  a mark on is not traced as well. A cell of a tinted region is known by its
+  colour and keeps its hue: it is made a little darker instead of taking the
+  orange.
 - **The clue the step rests on** (`focus.clues`) is marked: a ring round a
   number at a grid point; a grid line with a count traced from frame to frame
   in one piece, with the number in the margin on a mark of its own; a tinted
@@ -173,7 +175,10 @@ never hides what the hint proposes.
   its column, both counted from 0, add up to an even number, so the top-left
   cell of the board is dark. That is the convention of the notes, which give
   the numbers of dark and light cells. A region that is a tinted region the
-  step rests on has one outline, that of the tinted region.
+  step rests on has one outline, that of the tinted region, and its cells stay
+  as they are under it; as a checkerboard they are two shades of the region's
+  own colour, the dark cells darker and the light cells lighter, and the line
+  under the note shows those two shades.
 
 Under the note a line names the marks that are on the board, each behind the
 mark it stands for: 「交点：● 輪の内側　○ 輪の外側　◦ まだ分からない」 /
