@@ -283,6 +283,30 @@ sentence already, only the rule follows. The line reads what is red on the
 screen, so a line against a ledge is named only while the direction marks, or
 the closed loop, make it red.
 
+### Nothing moves under the pointer
+
+The status stands above the switches, and a switch can change what it says: a
+line turns red with 「内側・外側を表示」, a number can no longer be met with
+「数字がそろったら×」. A second press on the same spot has to find the same
+switch, so the page keeps four things still:
+
+- The status always has the room of the help line and of two more lines. The
+  line about what is red comes and goes in that room and moves nothing.
+- A press of a switch never changes the height of the status, whatever it
+  says at that moment (a hint with its legend, three broken rules at once).
+  What the press adds takes its room from the text above it, which stands in
+  a box of its own and scrolls there, with a fade and a chevron at the lower
+  edge of the box for as long as there is more below; what the press takes
+  away leaves its room empty. With the next move on the board or press of a
+  button the status is as high as what it says again.
+- A press of a switch leaves the board its size. Where the board is fitted to
+  what stands under it, it is fitted to a legend that came or went when the
+  window changes or another puzzle comes, not under the pointer.
+- The page never ends above the bottom of the window. When a line goes while
+  the window stands on the last part of the page (the legend of a switch on a
+  phone), the page keeps its length, so that the window does not slide down
+  over it; it is as long as its parts again once the window has moved up.
+
 Under the status line are the assists, a switch each, labelled with what it
 does. Each is switched on and off by itself; they only do bookkeeping on what is
 on the board and never look at the solution. While an assist is on, a line of

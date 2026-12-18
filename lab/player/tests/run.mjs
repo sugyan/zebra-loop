@@ -32,6 +32,7 @@ import "./check-hints.mjs";
 import "./check-kept.mjs";
 import "./check-rules.mjs";
 import "./check-figures.mjs";
+import "./check-steady.mjs";
 import "./check-robust.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));

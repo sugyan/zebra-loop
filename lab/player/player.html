@@ -387,11 +387,36 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .shade-dark { background: rgb(242 160 7 / 0.36); }
 .shade-light { background: rgb(242 160 7 / 0.09); }
 
-/* Status: what the page has to say, and the clock beside it. */
-#status { display: flex; align-items: flex-start; gap: 12px; min-height: 46px; padding: 7px 10px 0; }
-#message { flex: 1 1 auto; min-width: 0; font-size: 13px; color: var(--soft); overflow-wrap: anywhere; }
+/* Status: what the page has to say, and the clock beside it. The message
+   shares its place with the room that is always kept for it, which is not
+   seen: that of the help line and of two more lines under it, so that a
+   line about a broken rule comes and goes without moving what stands below. */
+#status { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; align-items: start; padding: 7px 10px 0; }
+#message, #status-room { grid-area: 1 / 1; min-width: 0; font-size: 13px; overflow-wrap: anywhere; }
+#status-room { visibility: hidden; }
+/* What the page has to say stands in a box of its own, with the lines that
+   go with it under that box. Where the message is held to a height, the box
+   gives way: its text scrolls in it, and a fade with a chevron at its lower
+   edge says that there is more. */
+#message { display: flex; flex-direction: column; color: var(--soft); }
+#message .say { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+#message .more { position: sticky; bottom: 0; display: none; height: 26px; margin-top: -26px; background: linear-gradient(rgb(243 242 238 / 0), var(--page) 62%); pointer-events: none; }
+#message .more::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 5px;
+  width: 8px;
+  height: 8px;
+  margin-left: -5px;
+  border: solid var(--text);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+#message .say.cut .more { display: block; }
 #message strong { color: var(--text); }
-#message .sub { display: block; color: var(--faint); font-size: 12px; }
+#message .sub, #status-room .sub { flex: none; display: block; font-size: 12px; }
+#message .sub { color: var(--faint); }
 #message .key { color: var(--soft); white-space: pre-wrap; }
 #message .key span { white-space: nowrap; }
 #message .alarm { color: var(--bad); }
@@ -405,7 +430,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 }
 #message.bad strong { color: var(--bad); }
 #message.flag strong { color: var(--text); }
-#message .ask { display: flex; gap: 12px; margin-top: 6px; }
+#message .ask { flex: none; display: flex; gap: 12px; margin-top: 6px; }
 #message .ask button {
   height: 40px;
   padding: 0 14px;
@@ -416,7 +441,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 }
 #message .ask button.primary { border-color: var(--frame); background: var(--frame); color: #fff; }
 #timer {
-  flex: none;
+  grid-area: 1 / 2;
   padding: 0 2px;
   font-size: 16px;
   font-weight: 600;
@@ -492,7 +517,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   #side { grid-column: 2; }
   #actions { display: grid; grid-template-columns: repeat(3, 1fr); padding: 0; }
   #actions .gap { display: none; }
-  #status { padding: 10px 2px 0; min-height: 60px; }
+  #status { padding: 10px 2px 0; }
   #toggles { padding: 4px 0 0; }
   #legend { padding: 0 2px; }
   #fault { padding: 4px 2px 0; }
@@ -588,6 +613,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       <button type="button" id="solution"></button>
     </div>
     <div id="status">
+      <div id="status-room" aria-hidden="true"><span></span><span class="sub">&nbsp;</span><span class="sub">&nbsp;</span></div>
       <div id="message" role="status" aria-live="polite"></div>
       <div id="timer" class="idle">0:00</div>
     </div>
@@ -3440,11 +3466,28 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   }
 
   let lastStatus = "";
+  // Whether the page is drawn anew because a switch was pressed: the status
+  // then keeps its height, so that no switch moves under the pointer.
+  let held = false;
+
+  /** Shows at the lower edge of a box of text that there is more of it, as long as there is. */
+  function markCut(say) {
+    say.classList.toggle("cut", say.scrollTop + say.clientHeight < say.scrollHeight - 1);
+  }
 
   function renderStatus() {
     const box = el.message;
+    // The height the status has before it says something else, where it has to keep it.
+    const before = held ? el.status.getBoundingClientRect().height : 0;
     box.textContent = "";
     box.className = "";
+    // What the page has to say stands in a box of its own (`say`), and
+    // under that box what goes with it: the two answers to a question, the
+    // legend of a hint, the line about what is red.
+    const say = document.createElement("div");
+    say.className = "say";
+    say.addEventListener("scroll", () => markCut(say));
+    box.append(say);
     // What the line is about; a new subject is scrolled into view on small screens.
     const subject = S.asking
       ? "ask"
@@ -3457,16 +3500,16 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
             : D.loop
               ? "loop"
               : "";
-    const add = (tag, text, cls) => {
+    const add = (tag, text, cls, into = say) => {
       const node = document.createElement(tag);
       node.textContent = text;
       if (cls) node.className = cls;
-      box.append(node);
+      into.append(node);
       return node;
     };
     if (S.asking) {
       add("span", t("confirmSolution"));
-      const row = add("div", "", "ask");
+      const row = add("div", "", "ask", box);
       const yes = document.createElement("button");
       yes.type = "button";
       yes.id = "confirm-yes";
@@ -3508,7 +3551,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       // is on the board, and the two shades of a checkerboard. A line
       // breaks between two entries, not inside one.
       const key = (lead, texts) => {
-        const line = add("span", lead, "sub key");
+        const line = add("span", lead, "sub key", box);
         texts.forEach((text, k) => {
           const entry = document.createElement("span");
           appendLegend(entry, text);
@@ -3531,7 +3574,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
           }
         }
       }
-      add("span", t("hintAgain"), "sub");
+      add("span", t("hintAgain"), "sub", box);
     } else if (S.note) {
       // What Check and Hint say about wrong marks stands out, and names
       // their marker; it is not in the colour of a broken rule.
@@ -3555,11 +3598,26 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     if (breaks.length) {
       const said = !S.hint && !S.note && D.loop;
       const parts = [said ? "" : t("ruleBroken"), ...breaks.map((kind) => (kind ? t(`rule${kind}`) : ""))].filter(Boolean);
-      if (parts.length) add("span", parts.join(t("sentenceGap")), "sub alarm");
+      if (parts.length) add("span", parts.join(t("sentenceGap")), "sub alarm", box);
     }
+    // Last in its box, and drawn only while the box holds more than it shows.
+    const more = add("span", "", "more");
+    more.setAttribute("aria-hidden", "true");
+    // The room that is always kept: the help line, in the words it has now,
+    // and two more lines.
+    const help = t(COARSE.matches ? "idleTouch" : "idle");
+    if (el.room.firstChild.textContent !== help) el.room.firstChild.textContent = help;
+    // A switch changes what is said (a line turns red, a mark of a hint is
+    // known now) and stands under it. So that it stays under the pointer,
+    // the status keeps its height: a line that comes takes its room from the
+    // box above it, and a line that goes leaves its room empty.
+    el.status.style.minHeight = held ? `${q(before)}px` : "";
+    box.style.maxHeight = held ? `${q(before - parseFloat(getComputedStyle(el.status).paddingTop))}px` : "";
+    // Only a message that is held to a height can have more text than it shows.
+    if (held) markCut(say);
     // The page does not move under a finger that is drawing; the stroke's end catches up.
     if (stroke) return;
-    if (subject !== lastStatus && subject !== "" && subject !== "resetDone") {
+    if (!held && subject !== lastStatus && subject !== "" && subject !== "resetDone") {
       box.scrollIntoView({ block: "nearest" });
       // What the line says is about the board. Where the page stands past
       // the top of the board (a longer line pushed it there, or a finger
@@ -3629,7 +3687,19 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     );
   }
 
+  /**
+   * Keeps the page from ending above the bottom of the window. Where a line
+   * goes (the legend of a switch, the note of a hint) the page gets shorter,
+   * and a window that stands on its last part would slide down over it,
+   * with everything under the pointer: the page keeps its length there
+   * until the window has moved up.
+   */
+  function holdLength() {
+    document.documentElement.style.minHeight = `${Math.floor(window.scrollY + window.innerHeight)}px`;
+  }
+
   function render() {
+    holdLength();
     renderBoard();
     renderControls();
     renderStatus();
@@ -4057,6 +4127,8 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       solution: id("solution"),
       toggles: id("toggles"),
       legend: id("legend"),
+      status: id("status"),
+      room: id("status-room"),
       message: id("message"),
       timer: id("timer"),
       fault: id("fault"),
@@ -4162,7 +4234,10 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     let pending = 0;
     const onResize = () => {
       cancelAnimationFrame(pending);
-      pending = requestAnimationFrame(fitBoard);
+      pending = requestAnimationFrame(() => {
+        holdLength();
+        fitBoard();
+      });
     };
     window.addEventListener("resize", onResize);
     if (typeof ResizeObserver === "function") new ResizeObserver(onResize).observe(el.wrap);
@@ -4232,16 +4307,20 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     };
   }
 
-  /** After an assist was switched: same marks, new bookkeeping. */
+  /**
+   * After an assist was switched: same marks, new bookkeeping. Nothing moves
+   * under the pointer, which is on the switch: the status above the switches
+   * keeps its height, and the board its size, whatever line comes or goes.
+   */
   function refreshView() {
     bookkeep();
     if (S.hint) {
       S.hint.marks = S.hint.marks.filter((mark) => !onBoard(mark));
       if (S.hint.marks.length === 0) S.hint = null;
     }
+    held = true;
     render();
-    // A legend line that came or went may leave the board another height.
-    fitBoard();
+    held = false;
   }
 
   try {
