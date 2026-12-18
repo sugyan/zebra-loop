@@ -127,7 +127,7 @@ pub fn rule_text(variant: VariantId) -> RuleText {
             "交点の数字",
             &[
                 Rule {
-                    en: "A number stands on a grid point where four cell borders meet. It tells how many of those four the loop crosses.",
+                    en: "A number stands on a grid point where four sides of cells meet. It tells how many of those four the loop crosses.",
                     ja: "交点の数字は、その交点に集まる4本の辺（マスとマスの境目）のうち、輪が横切る本数です。",
                     when: None,
                 },
@@ -139,17 +139,17 @@ pub fn rule_text(variant: VariantId) -> RuleText {
             ],
             &[
                 Tip {
-                    en: "A 3 means the loop turns round that point. A 0 means the loop crosses none of the four borders.",
+                    en: "A 3 means the loop turns round that point. A 0 means the loop crosses none of the four sides.",
                     ja: "3 は、輪がその交点をぐるっと回り込む形です。0 は、4本とも横切りません。",
                     when: None,
                 },
                 Tip {
-                    en: "The loop cannot cross a border that carries a wall, so a wall never adds to a number: at a 3 beside a wall the loop crosses the other three borders.",
+                    en: "The loop cannot cross a side that carries a wall, so a wall never adds to a number: at a 3 beside a wall the loop crosses the other three sides.",
                     ja: "壁のある辺は横切れないので、本数には入りません。壁に接した 3 は、残りの3本すべてを横切ります。",
                     when: Some(When::Walls),
                 },
                 Tip {
-                    en: "For harder puzzles: think of every grid point as lying inside or outside the loop. The frame is outside, and the two ends of a border lie on different sides exactly when the loop crosses it. So a number counts the neighbouring grid points that lie on the other side.",
+                    en: "For harder puzzles: think of every grid point as lying inside or outside the loop. The frame is outside, and the two ends of a side lie on different sides exactly when the loop crosses it. So a number counts the neighbouring grid points that lie on the other side.",
                     ja: "むずかしい問題のコツ：交点を「輪の内側」と「輪の外側」に分けて考えます。外枠は外側です。輪が横切る辺の両端は内側と外側に分かれ、横切らない辺の両端は同じ側になります。つまり数字は、上下左右のとなりの交点のうち、自分と反対側にあるものの数です。",
                     when: None,
                 },
@@ -392,6 +392,26 @@ mod tests {
                 .count();
             assert_eq!(of_colours, if shared { 2 } else { 0 }, "{variant}");
         }
+    }
+
+    #[test]
+    fn what_the_loop_crosses_is_a_side_in_every_variant() {
+        // The line between two cells is a side (辺) wherever the page speaks
+        // of it. The English of the corner numbers used to say "border" for
+        // the four of them that meet at a grid point.
+        for variant in VariantId::ALL {
+            for (en, _) in texts(&rule_text(variant)) {
+                assert!(!en.to_lowercase().contains("border"), "{variant}: {en}");
+            }
+        }
+        let text = rule_text(VariantId::Posts);
+        assert_eq!(
+            text.rules[3].en,
+            "A number stands on a grid point where four sides of cells meet. It tells how many of those four the loop crosses."
+        );
+        assert!(text.rules[3].ja.contains("4本の辺"));
+        let sides = text.tips.iter().filter(|tip| tip.en.contains("side"));
+        assert_eq!(sides.count(), 3);
     }
 
     #[test]

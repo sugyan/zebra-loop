@@ -46,7 +46,7 @@ fn says(variant: VariantId, words: &str) {
 }
 
 /// The sides that meet at an inner grid point.
-fn borders(grid: Grid, point: PointId) -> Vec<SideId> {
+fn sides_at(grid: Grid, point: PointId) -> Vec<SideId> {
     grid.point_sides(point).into_iter().flatten().collect()
 }
 
@@ -80,7 +80,7 @@ fn a_three_turns_round_its_point() {
             place[cell] = i;
         }
         for point in (0..grid.n_points()).filter(|&point| !grid.is_border_point(point)) {
-            let crossed = borders(grid, point)
+            let crossed = sides_at(grid, point)
                 .into_iter()
                 .filter(|&side| lp.lines[side])
                 .count();
@@ -131,7 +131,7 @@ fn a_number_counts_the_neighbouring_points_on_the_other_side() {
                 assert!(!inside[point]);
                 continue;
             }
-            let number = borders(grid, point)
+            let number = sides_at(grid, point)
                 .into_iter()
                 .filter(|&side| lp.lines[side])
                 .count();
