@@ -468,7 +468,9 @@ pub(crate) struct Tally {
 /// "colour-count" at a region with `dark` dark and `light` light cells.
 /// `leaving` is what the sentence states about the lines that leave it,
 /// `tally` what is on its boundary, and the verdicts are what the step marks:
-/// the sentence ends with the count that decides each of them.
+/// the sentence ends with the count that decides each of them. The open
+/// sides it counts are those of the boundary, which it calls the outline: a
+/// cell of the region has open sides towards other cells of it as well.
 pub(crate) fn colour_count(
     dark: usize,
     light: usize,
@@ -477,101 +479,79 @@ pub(crate) fn colour_count(
     at_dark: Verdict,
     at_light: Verdict,
 ) -> Text {
-    let lake = leaving == Leaving::Lake;
-    let (area_en, short_en, area_ja, short_ja, boundary_ja) = if lake {
-        (
-            "This tinted region",
-            "the region",
-            "この色のついた領域",
-            "この領域",
-            "この領域の輪郭",
-        )
+    // The two colours: in a sentence, at its head, and in Japanese.
+    const COLOURS: [(&str, &str, &str); 2] = [("dark", "Dark", "濃い"), ("light", "Light", "薄い")];
+    let (area_en, short_en, area_ja) = if leaving == Leaving::Lake {
+        ("This tinted region", "the region", "この色のついた領域")
     } else {
-        (
-            "The area coloured like a checkerboard",
-            "the area",
-            "市松模様に塗り分けた範囲",
-            "この範囲",
-            "この範囲の境目",
-        )
+        ("The checkerboard area", "the area", "市松模様の範囲")
     };
-    let boundary_en = if lake { "outline" } else { "boundary" };
-    let (more_en, fewer_en, more_ja, fewer_ja) = if dark > light {
-        ("dark", "light", "濃い", "薄い")
+    // In English, that the loop has to leave the area is part of the
+    // sentence about the difference.
+    let (must_en, left_en, once_en) = if leaving == Leaving::AtLeastOnce {
+        (" and has to leave the area", "it", ": at least one each.")
     } else {
-        ("light", "dark", "薄い", "濃い")
+        ("", short_en, ".")
     };
-    let twice = 2 * dark.abs_diff(light);
-    let (mut en, mut ja) = if dark == light {
-        (
-            format!(
-                "{area_en} has {dark} dark and {light} light cells. The loop alternates between \
-                 dark and light cells, so as many lines leave {short_en} from dark cells as \
-                 from light cells."
-            ),
-            format!(
-                "{area_ja}には、濃いマスと薄いマスが{dark}個ずつあります。輪は濃いマスと\
-                 薄いマスを交互に通るので、{short_ja}から外へ出る線は、濃いマスからと\
-                 薄いマスからで同じ本数になります。"
-            ),
-        )
+    let mut en = format!(
+        "{area_en} has {dark} dark and {light} light cells. The loop alternates between dark \
+         and light cells{must_en}, so "
+    );
+    let mut ja = format!(
+        "{area_ja}は、濃いマス{dark}個・薄いマス{light}個です。輪は濃いマスと薄いマスを交互に\
+         通るので、外へ出る線"
+    );
+    // The colour with more cells, where there is one.
+    let more = usize::from(light > dark);
+    if dark == light {
+        en += &format!("as many lines leave {left_en} from dark as from light cells{once_en}");
+        ja += "の本数は濃いマスと薄いマスで同じです。";
     } else {
-        (
-            format!(
-                "{area_en} has {dark} dark and {light} light cells. The loop alternates between \
-                 dark and light cells, so {twice} more lines leave {short_en} from {more_en} \
-                 cells than from {fewer_en} cells."
-            ),
-            format!(
-                "{area_ja}には、濃いマスが{dark}個、薄いマスが{light}個あります。輪は濃いマスと\
-                 薄いマスを交互に通るので、{short_ja}から外へ出る線は、{more_ja}マスからのほうが\
-                 {fewer_ja}マスからより{twice}本多くなります。"
-            ),
-        )
-    };
+        let twice = 2 * dark.abs_diff(light);
+        let (more_en, fewer_en) = (COLOURS[more].0, COLOURS[1 - more].0);
+        en += &format!(
+            "{twice} more lines leave {left_en} from {more_en} than from {fewer_en} \
+             cells{once_en}"
+        );
+        ja += &format!(
+            "は{}マスからのほうが{twice}本多くなります。",
+            COLOURS[more].2
+        );
+    }
     // With the number of lines that leave the region, the difference gives
     // the number for each colour.
     let split = |total: usize| {
         let (half, difference) = (total / 2, dark.abs_diff(light));
-        let (more, fewer) = (half + difference, half.saturating_sub(difference));
-        if dark > light {
-            (more, fewer)
-        } else {
-            (fewer, more)
+        let mut from = [half + difference, half.saturating_sub(difference)];
+        if more == 1 {
+            from.reverse();
         }
+        from
     };
     // Lines that leave from dark and from light cells, where the sentence
-    // has given both numbers.
+    // gives both numbers.
     let mut targets = None;
     match leaving {
         Leaving::Difference => {}
         Leaving::AtLeastOnce => {
-            en += " The loop has to leave the area, so at least one line leaves it from each \
-                   colour.";
-            ja += "輪はこの範囲から必ず外へ出るので、濃いマスからも薄いマスからも1本以上出ます。";
+            ja += "輪はこの範囲から必ず外へ出るので、どちらからも1本以上出ます。";
         }
         Leaving::Lake => {
             targets = Some(split(2));
+            en += " Exactly two lines leave a tinted region";
+            ja += "色のついた領域から出る線はちょうど2本なので、";
             if dark == light {
-                en += " Exactly two lines leave a tinted region, so one leaves from a dark cell \
-                       and one from a light cell.";
-                ja += "色のついた領域から外へ出る線はちょうど2本なので、濃いマスから1本、\
-                       薄いマスから1本です。";
+                en += ": one from a dark cell and one from a light cell.";
+                ja += "濃いマスから1本、薄いマスから1本です。";
             } else {
-                en += &format!(
-                    " Exactly two lines leave a tinted region, so both leave from {more_en} \
-                     cells."
-                );
-                ja += &format!(
-                    "色のついた領域から外へ出る線はちょうど2本なので、2本とも{more_ja}マスから\
-                     出ます。"
-                );
+                en += &format!(", so both leave from {} cells.", COLOURS[more].0);
+                ja += &format!("2本とも{}マスから出ます。", COLOURS[more].2);
             }
         }
         Leaving::Band(first, second) => {
             let total = first + second.unwrap_or(0);
-            let (from_dark, from_light) = split(total);
-            targets = Some((from_dark, from_light));
+            let [from_dark, from_light] = split(total);
+            targets = Some([from_dark, from_light]);
             let (lines_en, lines_ja) = match second {
                 None => (
                     format!("the grid line with the number {first}"),
@@ -582,89 +562,87 @@ pub(crate) fn colour_count(
                     format!("数字{first}と数字{second}の格子線"),
                 ),
             };
-            en += &format!(
-                " The loop can only leave the area across {lines_en}, so {total} lines leave \
-                 it: {from_dark} from dark cells and {from_light} from light cells."
-            );
+            let (from_en, from_ja) = if from_dark == from_light {
+                (
+                    format!("{from_dark} from each colour"),
+                    format!("濃いマスと薄いマスから{from_dark}本ずつ"),
+                )
+            } else {
+                (
+                    format!("{from_dark} from dark and {from_light} from light cells"),
+                    format!("濃いマスから{from_dark}本、薄いマスから{from_light}本"),
+                )
+            };
+            en += &format!(" Lines can only leave it across {lines_en}, so {total} do: {from_en}.");
             ja += &format!(
-                "この範囲から外へ出るには{lines_ja}を横切るしかないので、外へ出る線は全部で\
-                 {total}本、つまり濃いマスから{from_dark}本、薄いマスから{from_light}本です。"
+                "外へは{lines_ja}でしか出られないので、出る線は全部で{total}本、{from_ja}です。"
             );
         }
     }
-    // The count that decides: what is on the boundary, colour by colour.
-    const COLOURS: [(&str, &str); 2] = [("dark", "濃い"), ("light", "薄い")];
+    // The count that decides: what is on the outline, colour by colour.
     let verdicts = [at_dark, at_light];
     let Tally { lines, open } = tally;
-    let lines_en = |count: usize| match count {
-        1 => "1 line".to_string(),
-        _ => format!("{count} lines"),
-    };
-    let more_en = |count: usize| match count {
-        1 => "1 more line has".to_string(),
-        _ => format!("{count} more lines have"),
+    // The open sides that all become lines, by their number.
+    let all_lines = |count: usize| match count {
+        1 => ("it is a line".to_string(), "その辺は線".to_string()),
+        2 => ("both are lines".to_string(), "その2本は線".to_string()),
+        _ => (
+            format!("all {count} are lines"),
+            format!("その{count}本は線"),
+        ),
     };
     let sides_en = |count: usize| match count {
-        1 => format!("1 {boundary_en} side is"),
-        _ => format!("{count} {boundary_en} sides are"),
-    };
-    let all_en = |count: usize| match count {
-        1 => "it is a line",
-        _ => "they are all lines",
-    };
-    let all_ja = |count: usize| match count {
-        1 => "その辺は線",
-        _ => "すべて線",
+        1 => "1 side".to_string(),
+        _ => format!("{count} sides"),
     };
     match (leaving, targets) {
-        (Leaving::Lake | Leaving::Band(..), Some((from_dark, from_light))) => {
-            ja += &format!("{boundary_ja}を見ます。");
-            for (colour, target) in [from_dark, from_light].into_iter().enumerate() {
-                let (name_en, name_ja) = COLOURS[colour];
+        (Leaving::Lake | Leaving::Band(..), Some(targets)) => {
+            for colour in 0..2 {
+                let (name_en, head_en, name_ja) = COLOURS[colour];
+                let target = targets[colour];
                 match verdicts[colour] {
                     Some(Mark::Line) => {
-                        let more = target.saturating_sub(lines[colour]);
+                        let needs = target.saturating_sub(lines[colour]);
+                        let (all_en, all_ja) = all_lines(open[colour]);
                         en += &format!(
-                            " From {name_en} cells {} to leave, and exactly {} still open \
-                             there: {}.",
-                            more_en(more),
-                            sides_en(open[colour]),
-                            all_en(open[colour])
+                            " {head_en} cells need {needs} more, and the outline has exactly {} \
+                             still open there: {all_en}.",
+                            sides_en(open[colour])
                         );
                         ja += &format!(
-                            "{name_ja}マスからはあと{more}本出る必要があり、{name_ja}マスの側で\
-                             まだ決まっていない辺もちょうど{}本なので、{}になります。",
-                            open[colour],
-                            all_ja(open[colour])
-                        );
-                    }
-                    Some(_) if target == 0 => {
-                        en += &format!(
-                            " No line leaves from a {name_en} cell, so every {boundary_en} side \
-                             still open at a {name_en} cell gets an ×."
-                        );
-                        ja += &format!(
-                            "{name_ja}マスからは1本も出ないので、{name_ja}マスの側でまだ\
-                             決まっていない辺はすべて×になります。"
+                            "{name_ja}マスからはあと{needs}本必要で、{name_ja}マス側の輪郭でまだ\
+                             決まっていない辺もちょうど{}本なので、{all_ja}です。",
+                            open[colour]
                         );
                     }
                     Some(_) => {
-                        let there = match target {
-                            1 => "the 1 line is".to_string(),
-                            _ => format!("all {target} lines are"),
+                        // The lines of the colour are all drawn, or it has none.
+                        let (drawn_en, drawn_ja) = match target {
+                            0 => (
+                                format!("None leaves from a {name_en} cell"),
+                                format!("{name_ja}マスからは1本も出ない"),
+                            ),
+                            1 => (
+                                format!("The one line from a {name_en} cell is already drawn"),
+                                format!("{name_ja}マスからの1本はもう出ている"),
+                            ),
+                            2 => (
+                                format!("Both lines from {name_en} cells are already drawn"),
+                                format!("{name_ja}マスからの2本はもう出そろっている"),
+                            ),
+                            _ => (
+                                format!(
+                                    "All {target} lines from {name_en} cells are already drawn"
+                                ),
+                                format!("{name_ja}マスからの{target}本はもう出そろっている"),
+                            ),
                         };
                         en += &format!(
-                            " From {name_en} cells {there} already there, so every \
-                             {boundary_en} side still open at a {name_en} cell gets an ×."
+                            " {drawn_en}, so every side of the outline still open there gets \
+                             an ×."
                         );
-                        let there_ja = if target == 1 {
-                            "出ている"
-                        } else {
-                            "出そろっている"
-                        };
                         ja += &format!(
-                            "{name_ja}マスからの{target}本はもう{there_ja}ので、{name_ja}マスの\
-                             側でまだ決まっていない辺はすべて×になります。"
+                            "{drawn_ja}ので、{name_ja}マス側の輪郭でまだ決まっていない辺は×です。"
                         );
                     }
                     None => {}
@@ -672,27 +650,20 @@ pub(crate) fn colour_count(
             }
         }
         (Leaving::AtLeastOnce, _) => {
-            en += " No line leaves it yet";
-            ja += &format!("{boundary_ja}を見ると、まだ1本も出ていません。");
+            en += " None leaves it yet, and the outline has only one side still open at a ";
+            ja += "まだ1本も出ていません。";
             match verdicts {
                 [Some(_), Some(_)] => {
-                    en += &format!(
-                        ", and only one {boundary_en} side is open at a dark cell and one at a \
-                         light cell: both are lines."
-                    );
-                    ja += "まだ決まっていない辺は、濃いマスの側に1本、薄いマスの側に1本だけなので、\
-                           どちらも線になります。";
+                    en += "dark cell and one at a light cell: both are lines.";
+                    ja += "輪郭でまだ決まっていない辺は濃いマス側に1本、薄いマス側に1本だけなので、\
+                           どちらも線です。";
                 }
                 _ => {
-                    let colour = usize::from(at_dark.is_none());
-                    let (name_en, name_ja) = COLOURS[colour];
-                    en += &format!(
-                        ", and only one {boundary_en} side is open at a {name_en} cell: it is \
-                         a line."
-                    );
+                    let (name_en, _, name_ja) = COLOURS[usize::from(at_dark.is_none())];
+                    en += &format!("{name_en} cell: it is a line.");
                     ja += &format!(
-                        "{name_ja}マスの側でまだ決まっていない辺は1本だけなので、その辺は線に\
-                         なります。"
+                        "{name_ja}マス側の輪郭でまだ決まっていない辺は1本だけなので、\
+                         その辺は線です。"
                     );
                 }
             }
@@ -704,59 +675,56 @@ pub(crate) fn colour_count(
             let short = 2 * (dark as i64 - light as i64) - (lines[0] as i64 - lines[1] as i64);
             let leave = if lines[0] == 1 { "leaves" } else { "leave" };
             en += &format!(
-                " So far {} {leave} {short_en} from dark cells and {} from light cells",
-                lines_en(lines[0]),
-                lines[1]
+                " So far {} {leave} from dark and {} from light cells, ",
+                lines[0], lines[1]
             );
             ja += &format!(
-                "{boundary_ja}を見ると、いまは濃いマスから{}本、薄いマスから{}本出ています。",
+                "いまは濃いマスから{}本、薄いマスから{}本",
                 lines[0], lines[1]
             );
             if short == 0 {
                 // One colour has no open side left, so the other can add none.
                 let closed = usize::from(open[0] != 0);
-                let (closed_en, closed_ja) = COLOURS[closed];
-                let (other_en, other_ja) = COLOURS[1 - closed];
+                let (closed_en, _, closed_ja) = COLOURS[closed];
+                let (other_en, _, other_ja) = COLOURS[1 - closed];
+                let (there_en, there_ja) = if dark == light {
+                    ("the same number already", "もう同じ本数です")
+                } else {
+                    ("exactly that difference", "ちょうどその差です")
+                };
                 en += &format!(
-                    ", which is exactly that difference. No {boundary_en} side is open at a \
-                     {closed_en} cell any more, so no further line can leave from a {other_en} \
-                     cell either: every {boundary_en} side still open at a {other_en} cell gets \
-                     an ×."
+                    "which is {there_en}. The outline has no side still open at a {closed_en} \
+                     cell, so no more can leave from a {other_en} cell either: any side still \
+                     open there gets an ×."
                 );
                 ja += &format!(
-                    "これでちょうどその差になっています。{closed_ja}マスの側には決まっていない辺が\
-                     もうないので、{other_ja}マスからもこれ以上は出られません。{other_ja}マスの\
-                     側でまだ決まっていない辺はすべて×になります。"
+                    "で、{there_ja}。{closed_ja}マス側の輪郭にはまだ決まっていない辺がないので、\
+                     {other_ja}マスからもこれ以上は出られません。{other_ja}マス側でまだ\
+                     決まっていない辺は×です。"
                 );
             } else {
                 let needy = usize::from(short < 0);
-                let (needy_en, needy_ja) = COLOURS[needy];
-                let (other_en, other_ja) = COLOURS[1 - needy];
-                let more = short.unsigned_abs() as usize;
+                let (needy_en, _, needy_ja) = COLOURS[needy];
+                let (other_en, _, other_ja) = COLOURS[1 - needy];
+                let needs = short.unsigned_abs();
+                let (all_en, all_ja) = all_lines(open[needy]);
                 en += &format!(
-                    ", so from here on {} to leave from {needy_en} cells than from {other_en} \
-                     cells. Exactly {} still open at {needy_en} cells: {}",
-                    more_en(more),
-                    sides_en(open[needy]),
-                    all_en(open[needy])
+                    "so {needy_en} cells still need {needs} more than {other_en} ones. The \
+                     outline has exactly {} still open at {needy_en} cells: {all_en}",
+                    sides_en(open[needy])
                 );
                 ja += &format!(
-                    "この先、{needy_ja}マスからは{other_ja}マスからより{more}本多く出なければ\
-                     なりません。{needy_ja}マスの側でまだ決まっていない辺はちょうど{}本なので、{}に\
-                     なり",
-                    open[needy],
-                    all_ja(open[needy])
+                    "。これから出る線は、{needy_ja}マスからのほうが{needs}本多くなければ\
+                     なりません。{needy_ja}マス側の輪郭でまだ決まっていない辺はちょうど{}本\
+                     なので、{all_ja}",
+                    open[needy]
                 );
                 if open[1 - needy] > 0 {
-                    en += &format!(
-                        ", and every {boundary_en} side still open at a {other_en} cell gets an \
-                         ×."
-                    );
-                    ja +=
-                        &format!("、{other_ja}マスの側でまだ決まっていない辺はすべて×になります。");
+                    en += &format!(", and any still open at a {other_en} cell gets an ×.");
+                    ja += &format!("、{other_ja}マス側でまだ決まっていない辺は×です。");
                 } else {
                     en += ".";
-                    ja += "ます。";
+                    ja += "です。";
                 }
             }
         }
@@ -2014,11 +1982,11 @@ mod tests {
         );
         assert_eq!(
             text.en,
-            "The area coloured like a checkerboard has 3 dark and 3 light cells. The loop alternates between dark and light cells, so as many lines leave the area from dark cells as from light cells. The loop has to leave the area, so at least one line leaves it from each colour. No line leaves it yet, and only one boundary side is open at a dark cell: it is a line."
+            "The checkerboard area has 3 dark and 3 light cells. The loop alternates between dark and light cells and has to leave the area, so as many lines leave it from dark as from light cells: at least one each. None leaves it yet, and the outline has only one side still open at a dark cell: it is a line."
         );
         assert_eq!(
             text.ja,
-            "市松模様に塗り分けた範囲には、濃いマスと薄いマスが3個ずつあります。輪は濃いマスと薄いマスを交互に通るので、この範囲から外へ出る線は、濃いマスからと薄いマスからで同じ本数になります。輪はこの範囲から必ず外へ出るので、濃いマスからも薄いマスからも1本以上出ます。この範囲の境目を見ると、まだ1本も出ていません。濃いマスの側でまだ決まっていない辺は1本だけなので、その辺は線になります。"
+            "市松模様の範囲は、濃いマス3個・薄いマス3個です。輪は濃いマスと薄いマスを交互に通るので、外へ出る線の本数は濃いマスと薄いマスで同じです。輪はこの範囲から必ず外へ出るので、どちらからも1本以上出ます。まだ1本も出ていません。濃いマス側の輪郭でまだ決まっていない辺は1本だけなので、その辺は線です。"
         );
         let text = colour_count(
             2,
@@ -2029,14 +1997,35 @@ mod tests {
             line,
         );
         assert!(text.en.ends_with(
-            " No line leaves it yet, and only one boundary side is open at a dark cell and one at a light cell: both are lines."
+            " None leaves it yet, and the outline has only one side still open at a dark cell and one at a light cell: both are lines."
         ));
         assert!(text.ja.ends_with(
-            "この範囲の境目を見ると、まだ1本も出ていません。まだ決まっていない辺は、濃いマスの側に1本、薄いマスの側に1本だけなので、どちらも線になります。"
+            "まだ1本も出ていません。輪郭でまだ決まっていない辺は濃いマス側に1本、薄いマス側に1本だけなので、どちらも線です。"
         ));
-        // One light cell more: two more lines from light cells. One line
-        // leaves from a dark cell already, so the light cells are three
-        // short, and three sides are open there.
+        // One light cell more: two more lines from light cells. As many
+        // leave from each colour so far, so the light cells are two short,
+        // and two sides are open there.
+        let text = colour_count(
+            4,
+            5,
+            Leaving::Difference,
+            tally([2, 2], [1, 2]),
+            cross,
+            line,
+        );
+        assert_eq!(
+            text.en,
+            "The checkerboard area has 4 dark and 5 light cells. The loop alternates between dark and light cells, so 2 more lines leave the area from light than from dark cells. So far 2 leave from dark and 2 from light cells, so light cells still need 2 more than dark ones. The outline has exactly 2 sides still open at light cells: both are lines, and any still open at a dark cell gets an ×."
+        );
+        assert_eq!(
+            text.ja,
+            "市松模様の範囲は、濃いマス4個・薄いマス5個です。輪は濃いマスと薄いマスを交互に通るので、外へ出る線は薄いマスからのほうが2本多くなります。いまは濃いマスから2本、薄いマスから2本。これから出る線は、薄いマスからのほうが2本多くなければなりません。薄いマス側の輪郭でまだ決まっていない辺はちょうど2本なので、その2本は線、濃いマス側でまだ決まっていない辺は×です。"
+        );
+        // The area of a count is not called by the words of a tinted
+        // region, which a board of that variant has next to it.
+        assert!(!text.en.contains("tinted") && !text.ja.contains("色の"));
+        assert!(!text.ja.contains("色をつけた"));
+        // One line leaves from a dark cell already: three short.
         let text = colour_count(
             4,
             5,
@@ -2045,18 +2034,20 @@ mod tests {
             cross,
             line,
         );
-        assert_eq!(
-            text.en,
-            "The area coloured like a checkerboard has 4 dark and 5 light cells. The loop alternates between dark and light cells, so 2 more lines leave the area from light cells than from dark cells. So far 1 line leaves the area from dark cells and 0 from light cells, so from here on 3 more lines have to leave from light cells than from dark cells. Exactly 3 boundary sides are still open at light cells: they are all lines, and every boundary side still open at a dark cell gets an ×."
-        );
-        assert_eq!(
-            text.ja,
-            "市松模様に塗り分けた範囲には、濃いマスが4個、薄いマスが5個あります。輪は濃いマスと薄いマスを交互に通るので、この範囲から外へ出る線は、薄いマスからのほうが濃いマスからより2本多くなります。この範囲の境目を見ると、いまは濃いマスから1本、薄いマスから0本出ています。この先、薄いマスからは濃いマスからより3本多く出なければなりません。薄いマスの側でまだ決まっていない辺はちょうど3本なので、すべて線になり、濃いマスの側でまだ決まっていない辺はすべて×になります。"
-        );
-        // The area of a count is not called by the words of a tinted
-        // region, which a board of that variant has next to it.
-        assert!(!text.en.contains("tinted") && !text.ja.contains("色の"));
-        assert!(!text.ja.contains("色をつけた"));
+        assert!(text.en.ends_with(
+            " So far 1 leaves from dark and 0 from light cells, so light cells still need 3 more than dark ones. The outline has exactly 3 sides still open at light cells: all 3 are lines, and any still open at a dark cell gets an ×."
+        ));
+        assert!(text.ja.ends_with(
+            "いまは濃いマスから1本、薄いマスから0本。これから出る線は、薄いマスからのほうが3本多くなければなりません。薄いマス側の輪郭でまだ決まっていない辺はちょうど3本なので、その3本は線、濃いマス側でまだ決まっていない辺は×です。"
+        ));
+        // Nothing is open at the other colour: nothing is said of it.
+        let text = colour_count(6, 6, Leaving::Difference, tally([2, 3], [1, 0]), line, None);
+        assert!(text.en.ends_with(
+            " So far 2 leave from dark and 3 from light cells, so dark cells still need 1 more than light ones. The outline has exactly 1 side still open at dark cells: it is a line."
+        ));
+        assert!(text.ja.ends_with(
+            "これから出る線は、濃いマスからのほうが1本多くなければなりません。濃いマス側の輪郭でまだ決まっていない辺はちょうど1本なので、その辺は線です。"
+        ));
         // The difference is there already and one colour has no side left.
         let text = colour_count(
             3,
@@ -2067,27 +2058,41 @@ mod tests {
             cross,
         );
         assert!(text.en.ends_with(
-            " So far 1 line leaves the area from dark cells and 1 from light cells, which is exactly that difference. No boundary side is open at a dark cell any more, so no further line can leave from a light cell either: every boundary side still open at a light cell gets an ×."
+            " So far 1 leaves from dark and 1 from light cells, which is the same number already. The outline has no side still open at a dark cell, so no more can leave from a light cell either: any side still open there gets an ×."
         ));
         assert!(text.ja.ends_with(
-            "この範囲の境目を見ると、いまは濃いマスから1本、薄いマスから1本出ています。これでちょうどその差になっています。濃いマスの側には決まっていない辺がもうないので、薄いマスからもこれ以上は出られません。薄いマスの側でまだ決まっていない辺はすべて×になります。"
+            "いまは濃いマスから1本、薄いマスから1本で、もう同じ本数です。濃いマス側の輪郭にはまだ決まっていない辺がないので、薄いマスからもこれ以上は出られません。薄いマス側でまだ決まっていない辺は×です。"
+        ));
+        let text = colour_count(
+            5,
+            4,
+            Leaving::Difference,
+            tally([4, 2], [2, 0]),
+            cross,
+            None,
+        );
+        assert!(text.en.contains(
+            " So far 4 leave from dark and 2 from light cells, which is exactly that difference. The outline has no side still open at a light cell, so no more can leave from a dark cell either"
+        ));
+        assert!(text.ja.contains(
+            "いまは濃いマスから4本、薄いマスから2本で、ちょうどその差です。薄いマス側の輪郭にはまだ決まっていない辺がないので、濃いマスからもこれ以上は出られません。"
         ));
         // A tinted region is left by exactly two lines.
         let text = colour_count(3, 4, Leaving::Lake, tally([0, 1], [2, 2]), cross, None);
         assert_eq!(
             text.en,
-            "This tinted region has 3 dark and 4 light cells. The loop alternates between dark and light cells, so 2 more lines leave the region from light cells than from dark cells. Exactly two lines leave a tinted region, so both leave from light cells. No line leaves from a dark cell, so every outline side still open at a dark cell gets an ×."
+            "This tinted region has 3 dark and 4 light cells. The loop alternates between dark and light cells, so 2 more lines leave the region from light than from dark cells. Exactly two lines leave a tinted region, so both leave from light cells. None leaves from a dark cell, so every side of the outline still open there gets an ×."
         );
         assert_eq!(
             text.ja,
-            "この色のついた領域には、濃いマスが3個、薄いマスが4個あります。輪は濃いマスと薄いマスを交互に通るので、この領域から外へ出る線は、薄いマスからのほうが濃いマスからより2本多くなります。色のついた領域から外へ出る線はちょうど2本なので、2本とも薄いマスから出ます。この領域の輪郭を見ます。濃いマスからは1本も出ないので、濃いマスの側でまだ決まっていない辺はすべて×になります。"
+            "この色のついた領域は、濃いマス3個・薄いマス4個です。輪は濃いマスと薄いマスを交互に通るので、外へ出る線は薄いマスからのほうが2本多くなります。色のついた領域から出る線はちょうど2本なので、2本とも薄いマスから出ます。濃いマスからは1本も出ないので、濃いマス側の輪郭でまだ決まっていない辺は×です。"
         );
         let text = colour_count(4, 4, Leaving::Lake, tally([0, 1], [2, 1]), None, cross);
-        assert!(text.en.contains(
-            " so one leaves from a dark cell and one from a light cell. From light cells the 1 line is already there, so every outline side still open at a light cell gets an ×."
+        assert!(text.en.ends_with(
+            " Exactly two lines leave a tinted region: one from a dark cell and one from a light cell. The one line from a light cell is already drawn, so every side of the outline still open there gets an ×."
         ));
-        assert!(text.ja.contains(
-            "濃いマスから1本、薄いマスから1本です。この領域の輪郭を見ます。薄いマスからの1本はもう出ているので、薄いマスの側でまだ決まっていない辺はすべて×になります。"
+        assert!(text.ja.ends_with(
+            "色のついた領域から出る線はちょうど2本なので、濃いマスから1本、薄いマスから1本です。薄いマスからの1本はもう出ているので、薄いマス側の輪郭でまだ決まっていない辺は×です。"
         ));
         // A band: the numbers of its grid lines give the lines that leave
         // it, and the difference splits them between the colours.
@@ -2099,11 +2104,11 @@ mod tests {
             line,
             None,
         );
-        assert!(text.en.contains(
-            " so 4 more lines leave the area from dark cells than from light cells. The loop can only leave the area across the grid line with the number 6, so 6 lines leave it: 5 from dark cells and 1 from light cells. From dark cells 2 more lines have to leave, and exactly 2 boundary sides are still open there: they are all lines."
+        assert!(text.en.ends_with(
+            " so 4 more lines leave the area from dark than from light cells. Lines can only leave it across the grid line with the number 6, so 6 do: 5 from dark and 1 from light cells. Dark cells need 2 more, and the outline has exactly 2 sides still open there: both are lines."
         ));
-        assert!(text.ja.contains(
-            "濃いマスからのほうが薄いマスからより4本多くなります。この範囲から外へ出るには数字6の格子線を横切るしかないので、外へ出る線は全部で6本、つまり濃いマスから5本、薄いマスから1本です。この範囲の境目を見ます。濃いマスからはあと2本出る必要があり、濃いマスの側でまだ決まっていない辺もちょうど2本なので、すべて線になります。"
+        assert!(text.ja.ends_with(
+            "外へ出る線は濃いマスからのほうが4本多くなります。外へは数字6の格子線でしか出られないので、出る線は全部で6本、濃いマスから5本、薄いマスから1本です。濃いマスからはあと2本必要で、濃いマス側の輪郭でまだ決まっていない辺もちょうど2本なので、その2本は線です。"
         ));
         let text = colour_count(
             10,
@@ -2113,18 +2118,132 @@ mod tests {
             None,
             line,
         );
-        assert!(text.en.contains(
-            " The loop can only leave the area across the grid lines with the numbers 8 and 6, so 14 lines leave it: 7 from dark cells and 7 from light cells. "
-        ));
-        assert!(text.ja.contains(
-            "この範囲から外へ出るには数字8と数字6の格子線を横切るしかないので、外へ出る線は全部で14本、つまり濃いマスから7本、薄いマスから7本です。"
-        ));
         assert!(text.en.ends_with(
-            " From light cells 1 more line has to leave, and exactly 1 boundary side is still open there: it is a line."
+            " Lines can only leave it across the grid lines with the numbers 8 and 6, so 14 do: 7 from each colour. Light cells need 1 more, and the outline has exactly 1 side still open there: it is a line."
         ));
         assert!(text.ja.ends_with(
-            "薄いマスからはあと1本出る必要があり、薄いマスの側でまだ決まっていない辺もちょうど1本なので、その辺は線になります。"
+            "外へは数字8と数字6の格子線でしか出られないので、出る線は全部で14本、濃いマスと薄いマスから7本ずつです。薄いマスからはあと1本必要で、薄いマス側の輪郭でまだ決まっていない辺もちょうど1本なので、その辺は線です。"
         ));
+    }
+
+    #[test]
+    fn a_colour_count_says_how_many_lines_are_drawn_as_one_would() {
+        // One line, both lines, all five lines: and they are drawn.
+        let cross = Some(Mark::Cross);
+        let said = |number: usize, lines: [usize; 2]| {
+            let tally = Tally {
+                lines,
+                open: [2, 2],
+            };
+            colour_count(8, 8, Leaving::Band(number, None), tally, cross, None)
+        };
+        let one = said(2, [1, 0]);
+        assert!(one.en.ends_with(
+            " so 2 do: 1 from each colour. The one line from a dark cell is already drawn, so every side of the outline still open there gets an ×."
+        ));
+        assert!(one.ja.ends_with(
+            "濃いマスからの1本はもう出ているので、濃いマス側の輪郭でまだ決まっていない辺は×です。"
+        ));
+        let two = said(4, [2, 0]);
+        assert!(two.en.ends_with(
+            " Both lines from dark cells are already drawn, so every side of the outline still open there gets an ×."
+        ));
+        assert!(two.ja.ends_with(
+            "濃いマスからの2本はもう出そろっているので、濃いマス側の輪郭でまだ決まっていない辺は×です。"
+        ));
+        let five = said(10, [5, 3]);
+        assert!(five.en.ends_with(
+            " All 5 lines from dark cells are already drawn, so every side of the outline still open there gets an ×."
+        ));
+        assert!(five.ja.ends_with(
+            "濃いマスからの5本はもう出そろっているので、濃いマス側の輪郭でまだ決まっていない辺は×です。"
+        ));
+        for text in [one, two, five] {
+            assert!(!text.en.contains("already there") && !text.en.contains("all 2"));
+        }
+    }
+
+    #[test]
+    fn a_colour_count_counts_open_sides_on_the_outline() {
+        // A cell of the area has open sides towards other cells of the area
+        // too, so a sentence that counts open sides says where: on the
+        // outline (輪郭), which the page draws round the area. It is not
+        // called a boundary (境目), the word of the rules for a side.
+        let line = Some(Mark::Line);
+        let cross = Some(Mark::Cross);
+        let tally = |lines: [usize; 2], open: [usize; 2]| Tally { lines, open };
+        let sentences = [
+            colour_count(
+                3,
+                3,
+                Leaving::AtLeastOnce,
+                tally([0, 0], [1, 3]),
+                line,
+                None,
+            ),
+            colour_count(
+                2,
+                2,
+                Leaving::AtLeastOnce,
+                tally([0, 0], [1, 1]),
+                line,
+                line,
+            ),
+            colour_count(
+                4,
+                5,
+                Leaving::Difference,
+                tally([2, 2], [1, 2]),
+                cross,
+                line,
+            ),
+            colour_count(6, 6, Leaving::Difference, tally([2, 3], [1, 0]), line, None),
+            colour_count(
+                5,
+                4,
+                Leaving::Difference,
+                tally([4, 2], [2, 0]),
+                cross,
+                None,
+            ),
+            colour_count(3, 4, Leaving::Lake, tally([0, 1], [2, 2]), cross, None),
+            colour_count(4, 4, Leaving::Lake, tally([0, 1], [1, 2]), line, cross),
+            colour_count(
+                5,
+                3,
+                Leaving::Band(6, None),
+                tally([3, 1], [2, 1]),
+                line,
+                None,
+            ),
+            colour_count(
+                10,
+                10,
+                Leaving::Band(8, Some(6)),
+                tally([7, 6], [2, 1]),
+                cross,
+                line,
+            ),
+        ];
+        for text in &sentences {
+            assert!(text.en.contains("outline"), "{}", text.en);
+            assert!(text.ja.contains("輪郭"), "{}", text.ja);
+            assert!(!text.en.contains("boundary"), "{}", text.en);
+            assert!(!text.ja.contains("境目"), "{}", text.ja);
+            // The Japanese gives every number that the English gives in
+            // figures.
+            let numbers = |text: &str| -> Vec<String> {
+                let runs = text.split(|c: char| !c.is_ascii_digit());
+                runs.filter(|run| !run.is_empty())
+                    .map(str::to_string)
+                    .collect()
+            };
+            let (en, ja) = (numbers(&text.en), numbers(&text.ja));
+            assert!(en.len() >= 2, "{}", text.en);
+            for number in &en {
+                assert!(ja.contains(number), "{number} in {}", text.ja);
+            }
+        }
     }
 
     #[test]

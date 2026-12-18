@@ -1326,6 +1326,19 @@ pub(super) fn keeps_to_the_words_of_the_rules(note: &Text, at: &str) {
     assert!(!en.contains("border"), "{at}: {}", note.en);
 }
 
+/// The most characters a sentence has, in Japanese and in English. A phone
+/// shows the sentence with the board, and a longer one pushes the top of
+/// the board out of its window. The colour counts are the longest
+/// sentences, and these are the lengths they keep to.
+const LONGEST: (usize, usize) = (185, 390);
+
+/// A sentence is short enough to stand with the board on a phone.
+fn fits_a_phone(note: &Text, at: &str) {
+    let (ja, en) = (note.ja.chars().count(), note.en.chars().count());
+    assert!(ja <= LONGEST.0, "{at}: {ja} characters, {}", note.ja);
+    assert!(en <= LONGEST.1, "{at}: {en} characters, {}", note.en);
+}
+
 impl Board<'_> {
     /// The name a step goes by: that of its technique, or that of "one way
     /// in, one way out" for a step of "cell-patterns" that this proof finds
@@ -1348,6 +1361,7 @@ impl Board<'_> {
         assert_eq!(*note, sentence, "{at}: {case}");
         assert_eq!(*name, self.name_of(step), "{at}: {case}");
         keeps_to_the_words_of_the_rules(note, at);
+        fits_a_phone(note, at);
         for deduction in &step.marks {
             let side = deduction.side;
             assert_eq!(self.marks[side], Mark::Unknown, "{at}");
