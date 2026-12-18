@@ -470,7 +470,7 @@ impl<'a> Board<'a> {
         let &[Deduction { side, mark }] = step.marks.as_slice() else {
             panic!("{at}: a what-if proves one mark");
         };
-        assert_eq!(step.focus.sides, [side], "{at}: the highlighted side");
+        assert_eq!(step.focus.sides, [side], "{at}: the marked side");
         let mut state = State::new(self.puzzle);
         for (side, &mark) in self.marks.iter().enumerate() {
             if mark != Mark::Unknown && state.mark(side) == Mark::Unknown {

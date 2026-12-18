@@ -64,7 +64,7 @@ pub(crate) fn what_if(proved: Mark, depth: u32) -> Text {
     match depth {
         0 => text(
             format!(
-                "Suppose the highlighted side {assumed_en}: that breaks a rule at once. So \
+                "Suppose the marked side {assumed_en}: that breaks a rule at once. So \
                  {then_en}."
             ),
             format!(
@@ -74,7 +74,7 @@ pub(crate) fn what_if(proved: Mark, depth: u32) -> Text {
         ),
         1 => text(
             format!(
-                "Suppose the highlighted side {assumed_en} and fill in everything that follows \
+                "Suppose the marked side {assumed_en} and fill in everything that follows \
                  from it at once: a rule is broken. So {then_en}."
             ),
             format!(
@@ -84,7 +84,7 @@ pub(crate) fn what_if(proved: Mark, depth: u32) -> Text {
         ),
         rounds => text(
             format!(
-                "Suppose the highlighted side {assumed_en} and fill in what follows from it, \
+                "Suppose the marked side {assumed_en} and fill in what follows from it, \
                  {rounds} times over: a rule is broken. So {then_en}."
             ),
             format!(
@@ -1679,16 +1679,29 @@ mod tests {
 
     #[test]
     fn what_ifs_say_what_was_assumed() {
+        // The side is the one the page marks, in the words of the pattern
+        // steps (印のついた辺): "the marked side".
+        for depth in 0..4 {
+            for proved in [Mark::Line, Mark::Cross] {
+                let text = what_if(proved, depth);
+                assert!(
+                    text.en.starts_with("Suppose the marked side "),
+                    "{}",
+                    text.en
+                );
+                assert!(text.ja.starts_with("印のついた辺を"), "{}", text.ja);
+            }
+        }
         let cross = what_if(Mark::Cross, 0);
         assert_eq!(
             cross.en,
-            "Suppose the highlighted side were a line: that breaks a rule at once. So it gets an ×."
+            "Suppose the marked side were a line: that breaks a rule at once. So it gets an ×."
         );
         assert!(cross.ja.contains("線だと仮定") && cross.ja.ends_with("×です。"));
         let line = what_if(Mark::Line, 3);
         assert_eq!(
             line.en,
-            "Suppose the highlighted side had an × and fill in what follows from it, 3 times over: a rule is broken. So it is a line."
+            "Suppose the marked side had an × and fill in what follows from it, 3 times over: a rule is broken. So it is a line."
         );
         assert!(line.ja.contains("×だと仮定") && line.ja.contains("3回"));
         assert!(

@@ -184,7 +184,7 @@ mod tests {
                     focused += usize::from(!empty);
                     if technique.what_if_depth().is_some() {
                         what_ifs += 1;
-                        assert!(step.note.en.starts_with("Suppose the highlighted side"));
+                        assert!(step.note.en.starts_with("Suppose the marked side"));
                         assert_eq!(step.focus.sides, [step.marks[0].0]);
                     }
                 }
