@@ -221,7 +221,7 @@ pub const LADDER: [Entry; Technique::COUNT] = [
             ja: "線が2本のマス",
         },
         explanation: Text {
-            en: "A cell that already has two lines is finished, so each of its other sides gets a cross.",
+            en: "A cell that already has two lines is finished, so each of its other sides gets an ×.",
             ja: "線が2本入ったマスはもう完成なので、残りの辺はすべて×になります。",
         },
     },
@@ -234,7 +234,7 @@ pub const LADDER: [Entry; Technique::COUNT] = [
             ja: "通れる辺が2つだけ",
         },
         explanation: Text {
-            en: "A cell from which the loop can only go two ways, because the frame, a wall, a black cell or a cross blocks the others, must use both of them, so both are lines.",
+            en: "A cell from which the loop can only go two ways, because the frame, a wall, a black cell or an × blocks the others, must use both of them, so both are lines.",
             ja: "外枠・壁・黒マス・×のある方向を除くと、進める方向が2つしか残っていないマスは、その2つとも線になります。",
         },
     },
@@ -247,7 +247,7 @@ pub const LADDER: [Entry; Technique::COUNT] = [
             ja: "早すぎる輪",
         },
         explanation: Text {
-            en: "A line here would close a loop before every cell has been visited, so this side gets a cross.",
+            en: "A line here would close a loop before every cell has been visited, so this side gets an ×.",
             ja: "ここに線を引くと、すべてのマスを通る前に輪が閉じてしまうので、この辺は×になります。",
         },
     },
@@ -260,7 +260,7 @@ pub const LADDER: [Entry; Technique::COUNT] = [
             ja: "数がちょうど合う",
         },
         explanation: Text {
-            en: "When a clue already has all the lines it asks for, its other sides get a cross, and when it needs every side it has left, they all become lines.",
+            en: "When a clue already has all the lines it asks for, its other sides get an ×, and when it needs every side it has left, they all become lines.",
             ja: "手がかりが求める本数の線がそろったら残りの辺は×になり、残りの辺を全部使わないと足りないときは全部が線になります。",
         },
     },
@@ -273,7 +273,7 @@ pub const LADDER: [Entry; Technique::COUNT] = [
             ja: "進む向き",
         },
         explanation: Text {
-            en: "The loop runs clockwise, so along a stretch that touches the frame or passes an arrow or a ledge the inside is on its right: a side between an inside point and an outside point is a line, a side between two points on the same side gets a cross, and so does a ledge that could only be crossed the wrong way.",
+            en: "The loop runs clockwise, so along a stretch that touches the frame or passes an arrow or a ledge the inside is on its right: a side between an inside point and an outside point is a line, a side between two points on the same side gets an ×, and so does a ledge that could only be crossed the wrong way.",
             ja: "輪は時計回りなので、外枠に接する線や、矢印・段差を通る線は右手が内側になり、内側の交点と外側の交点にはさまれた辺は線、同じ側の交点どうしにはさまれた辺は×、逆向きにしか通れない段差も×になります。",
         },
     },
@@ -286,7 +286,7 @@ pub const LADDER: [Entry; Technique::COUNT] = [
             ja: "マスの通り方",
         },
         explanation: Text {
-            en: "A cell needs two lines, and a way through it is ruled out if it enters a cell that already has two lines or if it would close a loop before every cell has been visited: a side that every remaining way uses is a line, and a side that none of them uses gets a cross.",
+            en: "A cell needs two lines, and a way through it is ruled out if it enters a cell that already has two lines or if it would close a loop before every cell has been visited: a side that every remaining way uses is a line, and a side that none of them uses gets an ×.",
             ja: "そのマスの通り方のうち、すでに線が2本あるマスへ入るものと、すべてのマスを通る前に輪が閉じてしまうものは選べないので、残ったどの通り方でも使う辺は線、どの通り方でも使わない辺は×になります。",
         },
     },
@@ -299,7 +299,7 @@ pub const LADDER: [Entry; Technique::COUNT] = [
             ja: "内側と外側",
         },
         explanation: Text {
-            en: "Grid points joined by a side with a cross lie on the same side of the loop, and the frame is outside: a side between two points on the same side gets a cross, a side between an inside point and an outside point is a line.",
+            en: "Grid points joined by a side with an × lie on the same side of the loop, and the frame is outside: a side between two points on the same side gets an ×, a side between an inside point and an outside point is a line.",
             ja: "×の辺でつながった交点どうしは輪の同じ側にあり、外枠は外側なので、同じ側の交点にはさまれた辺は×、内側と外側の交点にはさまれた辺は線になります。",
         },
     },
@@ -325,7 +325,7 @@ pub const LADDER: [Entry; Technique::COUNT] = [
             ja: "マスのパターン",
         },
         explanation: Text {
-            en: "Look at one cell alone, which needs exactly two lines: of all the ways to draw them that fit the board and what is known to be inside and outside, a side that every way uses is a line, and a side that no way uses gets a cross.",
+            en: "Look at one cell alone, which needs exactly two lines: of all the ways to draw them that fit the board and what is known to be inside and outside, a side that every way uses is a line, and a side that no way uses gets an ×.",
             ja: "1つのマスだけを見て、盤面と、内側・外側について分かっていることに合う2本の線の通り方をすべて調べると、どの通り方でも使う辺は線、どの通り方でも使わない辺は×になります。",
         },
     },
@@ -338,7 +338,7 @@ pub const LADDER: [Entry; Technique::COUNT] = [
             ja: "2×2のパターン",
         },
         explanation: Text {
-            en: "Look at the four cells of a 2×2 block together, each of which needs exactly two lines: of all the ways to draw their lines that fit the board, the rules for what lies inside the block and what is known to be inside and outside, a side that every way uses is a line, and a side that no way uses gets a cross.",
+            en: "Look at the four cells of a 2×2 block together, each of which needs exactly two lines: of all the ways to draw their lines that fit the board, the rules for what lies inside the block and what is known to be inside and outside, a side that every way uses is a line, and a side that no way uses gets an ×.",
             ja: "2×2の4マスをまとめて見て、盤面と、ブロックの中にあるものについてのルール、内側・外側について分かっていることに合う線の引き方をすべて調べると、どの引き方でも使う辺は線、どの引き方でも使わない辺は×になります。",
         },
     },
@@ -377,7 +377,7 @@ pub const LADDER: [Entry; Technique::COUNT] = [
             ja: "2×3のパターン",
         },
         explanation: Text {
-            en: "Look at the six cells of a 2×3 block together, each of which needs exactly two lines: of all the ways to draw their lines that fit the board, the rules for what lies inside the block and what is known to be inside and outside, a side that every way uses is a line, and a side that no way uses gets a cross.",
+            en: "Look at the six cells of a 2×3 block together, each of which needs exactly two lines: of all the ways to draw their lines that fit the board, the rules for what lies inside the block and what is known to be inside and outside, a side that every way uses is a line, and a side that no way uses gets an ×.",
             ja: "2×3の6マスをまとめて見て、盤面と、ブロックの中にあるものについてのルール、内側・外側について分かっていることに合う線の引き方をすべて調べると、どの引き方でも使う辺は線、どの引き方でも使わない辺は×になります。",
         },
     },
@@ -390,7 +390,7 @@ pub const LADDER: [Entry; Technique::COUNT] = [
             ja: "仮定（1手先）",
         },
         explanation: Text {
-            en: "Suppose a side is a line (or has a cross): if that breaks a rule at once or after one round of forced moves, the opposite is true.",
+            en: "Suppose a side is a line (or has an ×): if that breaks a rule at once or after one round of forced moves, the opposite is true.",
             ja: "ある辺を線（または×）だと仮定して、すぐに、あるいは決まるところを1回進めただけで矛盾するなら、その辺は仮定の逆になります。",
         },
     },
@@ -403,7 +403,7 @@ pub const LADDER: [Entry; Technique::COUNT] = [
             ja: "仮定（2手先）",
         },
         explanation: Text {
-            en: "Suppose a side is a line (or has a cross): if two rounds of forced moves lead to a contradiction, the opposite is true.",
+            en: "Suppose a side is a line (or has an ×): if two rounds of forced moves lead to a contradiction, the opposite is true.",
             ja: "ある辺を線（または×）だと仮定して、決まるところを2回進めると矛盾するなら、その辺は仮定の逆になります。",
         },
     },
@@ -416,7 +416,7 @@ pub const LADDER: [Entry; Technique::COUNT] = [
             ja: "仮定（4手先）",
         },
         explanation: Text {
-            en: "Suppose a side is a line (or has a cross): if three or four rounds of forced moves lead to a contradiction, the opposite is true.",
+            en: "Suppose a side is a line (or has an ×): if three or four rounds of forced moves lead to a contradiction, the opposite is true.",
             ja: "ある辺を線（または×）だと仮定して、決まるところを3回か4回進めると矛盾するなら、その辺は仮定の逆になります。",
         },
     },
@@ -429,7 +429,7 @@ pub const LADDER: [Entry; Technique::COUNT] = [
             ja: "仮定（深読み）",
         },
         explanation: Text {
-            en: "Suppose a side is a line (or has a cross) and follow the forced moves as far as they go: if they end in a contradiction, the opposite is true.",
+            en: "Suppose a side is a line (or has an ×) and follow the forced moves as far as they go: if they end in a contradiction, the opposite is true.",
             ja: "ある辺を線（または×）だと仮定して、決まるところをどこまでも進めていき、いつか矛盾するなら、その辺は仮定の逆になります。",
         },
     },
@@ -717,6 +717,34 @@ mod tests {
             }
         }
         assert!(Technique::Count.explanation().ja.starts_with("手がかりが"));
+    }
+
+    #[test]
+    fn the_mark_is_written_and_to_cross_is_what_the_loop_does() {
+        // In the rules the loop crosses a side, and the page calls the mark
+        // on a side it does not cross ×, in both languages. An explanation
+        // that spoke of "a cross" would use the verb of the rules as a noun.
+        let mut marks = 0;
+        for entry in &LADDER {
+            let en = entry.explanation.en;
+            let words: Vec<&str> = en
+                .split(|c: char| !c.is_ascii_alphabetic())
+                .filter(|word| !word.is_empty())
+                .collect();
+            let noun = words.windows(2).any(|pair| {
+                matches!(pair[0], "a" | "the" | "with") && matches!(pair[1], "cross" | "crosses")
+            });
+            assert!(!noun, "{}: {en}", entry.id);
+            if en.contains("an ×") {
+                marks += 1;
+                assert!(entry.explanation.ja.contains('×'), "{}", entry.id);
+            }
+        }
+        // All but three explanations speak of the mark: "corner-audit",
+        // "two-ways-in" and "colour-count" say what they look at only.
+        assert_eq!(marks, Technique::COUNT - 3);
+        let full = Technique::FullCell.explanation().en;
+        assert!(full.ends_with("so each of its other sides gets an ×."));
     }
 
     #[test]

@@ -1839,7 +1839,7 @@ fn two_exits_is_explained_with_what_blocks_a_way() {
     assert!(!loops_of(n, &blocked).is_empty());
     assert_eq!(lines_at(&Puzzle::new(n, blocked), &none, cell), across);
     let text = Technique::TwoExits.explanation();
-    for word in ["the frame", "a wall", "a black cell", "a cross"] {
+    for word in ["the frame", "a wall", "a black cell", "an ×"] {
         assert!(text.en.contains(word), "{}", text.en);
     }
     for word in ["外枠", "壁", "黒マス", "×"] {
