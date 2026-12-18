@@ -1158,7 +1158,9 @@ impl<'a> Board<'a> {
         };
         let whole = |sides: &[SideId]| sides.len() >= 2 && sides.iter().all(mine);
         let (mut numbers, mut region, mut ledge) = (0, false, false);
-        for clue in &self.puzzle.clues {
+        // The clues the sentence speaks of are the ones the step names.
+        let mut named = Vec::new();
+        for (index, clue) in self.puzzle.clues.iter().enumerate() {
             match clue {
                 Clue::Post { point, .. } => {
                     let borders: Vec<SideId> = self
@@ -1167,13 +1169,24 @@ impl<'a> Board<'a> {
                         .into_iter()
                         .flatten()
                         .collect();
-                    numbers += usize::from(whole(&borders));
+                    if whole(&borders) {
+                        numbers += 1;
+                        named.push(index);
+                    }
                 }
                 Clue::Lake { cells } => {
                     let (outline, inner) = self.sides_around(cells);
-                    region |= whole(&outline) || whole(&inner);
+                    if whole(&outline) || whole(&inner) {
+                        region = true;
+                        named.push(index);
+                    }
                 }
-                Clue::OneWay { side, .. } => ledge |= mine(side),
+                Clue::OneWay { side, .. } => {
+                    if mine(side) {
+                        ledge = true;
+                        named.push(index);
+                    }
+                }
                 Clue::Wall { .. } | Clue::Arrow { .. } => {}
                 Clue::LineCount {
                     vertical, index, ..
@@ -1184,6 +1197,7 @@ impl<'a> Board<'a> {
             }
         }
         let black_cell = cells.iter().any(|&cell| self.puzzle.blocked[cell]);
+        assert_eq!(step.focus.clues, named, "{at}");
 
         for &cell in cells {
             let sides = self.sides_of(cell);
