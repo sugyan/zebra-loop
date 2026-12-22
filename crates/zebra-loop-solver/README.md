@@ -1,11 +1,13 @@
 # zebra-loop-solver
 
-What can be derived about a Zebra Loop puzzle: a side-state engine that applies a
-switchable set of rules to the sides of a board.
+Solving Zebra Loop puzzles: a side-state engine that applies a switchable set of rules
+to a board, and an exact solver on top of it that finds the solutions of a puzzle and
+tells whether there is only one.
 
 ```rust
 use zebra_loop_core::{Grid, Mark, Puzzle};
 use zebra_loop_solver::engine::{Rules, State, propagate};
+use zebra_loop_solver::exact::{solve, unique_solution};
 
 // A 4x4 board with two walls in the middle.
 let grid = Grid::new(4);
@@ -26,7 +28,11 @@ state.rollback(start);
 // So it does, and the rest follows.
 state.set(grid.v_side(0, 1), Mark::Line);
 assert_eq!(propagate(&mut state, Rules::ALL), Ok(true));
-assert!(state.to_solution().is_some());
+let solution = state.to_solution().unwrap();
+
+// The search finds the same solution, and no other.
+assert_eq!(solve(&puzzle, 2).solutions, [solution.clone()]);
+assert_eq!(unique_solution(&puzzle), Ok(solution));
 ```
 
 ## State
@@ -81,6 +87,44 @@ Every rule is sound: it rules out no solution that agrees with the state. The ru
 together are not complete, so a state without a contradiction may still have no
 solution.
 
+## Exact solver
+
+`exact::solve(puzzle, limit)` is a depth-first search over side marks with
+`propagate(ALL)` at every node; a leaf counts if it is one closed loop that satisfies
+the puzzle. It branches on the lowest `Unknown` side of the lowest cell with the fewest
+`Unknown` sides, `Line` first, so results and node counts are reproducible.
+`exact::unique_solution` asks for two solutions and returns the only one, or says
+whether there is none or more than one; `exact::is_unique` is its yes or no.
+
+Propagation is local, so a wrong choice can leave one part of the board without a
+solution while the search goes through everything the rest of the board allows. The
+search therefore counts its dead ends since the last solution, and while there are
+`PATIENCE` (256) or more of them it also *probes* every node: each `Unknown` side is
+tried with either mark, and a mark that propagation refutes gives the side the other
+one. One 12×12 puzzle of the tests takes 1087 nodes that way and would take 366 819
+without it.
+
+Probing does not see everything either. A choice can leave the board without a loop
+for reasons that no single what-if shows, and the search then goes through all that
+the rest of the board allows before it takes the choice back. This happens where
+solutions abound, on boards with few clues or none. The open 10×10 board with the one
+clue that the loop crosses the middle vertical line twice takes 1.3 million nodes and half a
+minute to the first of its solutions, and there are boards of 12×12 with no clue but
+eight black cells on which the first one takes minutes. To get some loop of a board, do
+not search for it.
+
+Two kinds of board are settled before the search, because propagation does not see that
+they have no solution and a search would take exponential time to prove it:
+
+- a loop alternates between dark and light cells, so a board whose open cells are not
+  half of each colour has none;
+- a loop joins all open cells, so there is none if the first propagation leaves the open
+  cells in several groups with only `Cross` sides between them (a row of black cells, a
+  line of walls, a line count of 0, a wall with a single gap).
+
+A puzzle with an odd line count would be a third kind. `Puzzle` does not allow one, since
+a loop that crosses a grid line has to come back across it.
+
 ## Tests
 
 - `tests/rules.rs`: every rule on hand-built states, contradictions, round counts and
@@ -88,6 +132,14 @@ solution.
 - `tests/soundness.rs`: no rule set ever contradicts a solution or sets a mark a
   solution disagrees with; incremental propagation equals a rescan; rollback restores
   everything a state shows, and a reset state is a new one.
+- `tests/exact.rs`: the solver against a brute-force enumeration of all loops, on open
+  boards and boards with black cells, on hundreds of random puzzles, satisfiable or not,
+  and on clues and boards that nobody would set; on a 16×16 board against a known loop;
+  and node for node against a search written from its documentation, at every limit where
+  the search probes between its solutions.
+
+Tests against the loop tables of `zebra-loop-sampler`, on boards that no enumeration
+reaches, are to come once both crates are in.
 
 `tests/common/mod.rs` holds what the test files share: the brute-force enumeration, the
 clues that hold in a solved board, and a snapshot of everything a state shows.
