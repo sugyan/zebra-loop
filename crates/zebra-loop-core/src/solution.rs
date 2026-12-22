@@ -14,6 +14,14 @@ use crate::puzzle::Puzzle;
 /// `Display` and `FromStr` are the art form; [`Solution::over`] draws the loop
 /// into the art of a puzzle.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[cfg_attr(
+    feature = "serde",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(
+        into = "crate::serde_forms::SolutionForm",
+        try_from = "crate::serde_forms::SolutionForm"
+    )
+)]
 pub struct Solution {
     grid: Grid,
     /// Per cell.

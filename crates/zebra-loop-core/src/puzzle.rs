@@ -14,6 +14,14 @@ use crate::ids::{self, IdError};
 /// `Display` and `FromStr` are the art form, [`Puzzle::to_compact`] and
 /// [`Puzzle::from_compact`] the one-line form.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[cfg_attr(
+    feature = "serde",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(
+        into = "crate::serde_forms::PuzzleForm",
+        try_from = "crate::serde_forms::PuzzleForm"
+    )
+)]
 pub struct Puzzle {
     grid: Grid,
     /// Per cell.

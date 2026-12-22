@@ -6,6 +6,11 @@ use std::str::FromStr;
 /// How hard a puzzle is, from the techniques that solving it takes. The levels
 /// are ordered: `Easy` is the least.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[cfg_attr(
+    feature = "serde",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(rename_all = "lowercase")
+)]
 pub enum Difficulty {
     Easy,
     Medium,

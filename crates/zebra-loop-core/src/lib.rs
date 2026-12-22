@@ -8,6 +8,8 @@ mod grid;
 mod ids;
 mod puzzle;
 mod rng;
+#[cfg(feature = "serde")]
+mod serde_forms;
 mod solution;
 
 pub use art::{ArtError, Expected};

@@ -9,3 +9,13 @@ description = "Zebra Loop: board ids, puzzles, solutions, marks, text forms, see
 
 [lints]
 workspace = true
+
+[features]
+default = []
+serde = ["dep:serde"]
+
+[dependencies]
+serde = { workspace = true, optional = true }
+
+[dev-dependencies]
+serde_json.workspace = true
