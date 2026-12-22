@@ -30,7 +30,8 @@ impl fmt::Display for Contradiction {
 
 impl std::error::Error for Contradiction {}
 
-/// A position of the trail to return to; see [`State::checkpoint`].
+/// A position of the trail to return to; see [`State::checkpoint`] for how long
+/// it is good for.
 #[derive(Clone, Copy, Debug)]
 pub struct Checkpoint {
     len: usize,
@@ -683,7 +684,11 @@ impl State {
 
     // ----- trail -----
 
-    /// The current position of the trail.
+    /// The current position of the trail, for [`State::rollback`].
+    ///
+    /// The checkpoint can be used any number of times, until the state is rolled
+    /// back to an earlier one or reset. From then on it is void, also when the
+    /// trail has grown again: the changes it stood for are gone.
     pub fn checkpoint(&self) -> Checkpoint {
         Checkpoint {
             len: self.trail.len(),
@@ -695,9 +700,15 @@ impl State {
     /// Undoes everything that happened since `checkpoint` was taken, restoring
     /// every observable property of the state.
     ///
+    /// The checkpoint must be one of this state that is not void; see
+    /// [`State::checkpoint`]. A void one is noticed only while the trail is shorter
+    /// than it was at the checkpoint. Once the trail is as long again, the rollback
+    /// goes through and leaves some of the later changes in place. The state then
+    /// matches no earlier moment, and [`propagate`](super::propagate()) can take it
+    /// for a fixpoint that it is not.
+    ///
     /// # Panics
-    /// If the trail is shorter than it was at the checkpoint, which means the
-    /// checkpoint belongs to a state that has been rolled back further or reset.
+    /// If the trail is shorter than it was at the checkpoint.
     pub fn rollback(&mut self, checkpoint: Checkpoint) {
         assert!(
             checkpoint.len <= self.trail.len(),
@@ -1407,6 +1418,33 @@ mod tests {
         );
         state.reset(&first);
         assert_eq!(format!("{state:?}"), format!("{:?}", State::new(&first)));
+    }
+
+    #[test]
+    #[should_panic(expected = "a side cannot be set to Unknown")]
+    fn setting_a_side_to_unknown_panics() {
+        State::new(&open(3)).set(0, Mark::Unknown);
+    }
+
+    #[test]
+    #[should_panic(expected = "stale checkpoint")]
+    fn rolling_back_to_a_later_moment_panics() {
+        let mut state = State::new(&open(3));
+        let start = state.checkpoint();
+        state.set(0, Mark::Line);
+        let late = state.checkpoint();
+        state.rollback(start);
+        state.rollback(late);
+    }
+
+    #[test]
+    #[should_panic(expected = "stale checkpoint")]
+    fn rolling_back_to_a_moment_before_a_reset_panics() {
+        let mut state = State::new(&open(3));
+        state.set(0, Mark::Line);
+        let late = state.checkpoint();
+        state.reset(&open(3));
+        state.rollback(late);
     }
 
     #[test]
