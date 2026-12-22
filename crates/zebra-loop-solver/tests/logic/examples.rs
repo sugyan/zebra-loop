@@ -251,3 +251,32 @@ fn row_count_of_a_column_that_is_reached() {
     let marks = [1, 2, 3].map(|r| (H, r, 2, Cross));
     expect(picture, Technique::RowCount, reason, &marks);
 }
+
+/// The second cell of the third row cannot go left and down: with the corner
+/// that would be a loop of four cells. So it goes up.
+const WAYS_THROUGH: &str = "
+  +---+---+---+---+
+  | .---.   .---. |
+  + | +   +   + | +
+  | .   .   .   . |
+  +   +   +   +   +
+  | .   . | .   . |
+  + | +   +   + | +
+  | .---.   .---. |
+  +---+---+---+---+";
+
+#[test]
+fn ways_through() {
+    let reason = Reason::WaysThrough {
+        cell: 9,
+        side: 17,
+        ends: [8, 13],
+        chain: vec![8, 12, 13],
+    };
+    expect(
+        WAYS_THROUGH,
+        Technique::WaysThrough,
+        reason,
+        &[(H, 1, 1, Drawn)],
+    );
+}

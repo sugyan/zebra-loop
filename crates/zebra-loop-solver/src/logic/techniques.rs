@@ -14,6 +14,7 @@ mod line_count;
 mod no_early_loop;
 mod row_count;
 mod two_open_sides;
+mod ways_through;
 
 use zebra_loop_core::{CellId, Mark, SideId};
 
@@ -36,9 +37,9 @@ pub(super) fn steps_of(
         Technique::NoEarlyLoop => Box::new(no_early_loop::steps(state)),
         Technique::LineCount => Box::new(line_count::steps(state)),
         Technique::RowCount => Box::new(row_count::steps(state)),
+        Technique::WaysThrough => Box::new(ways_through::steps(state)),
         // Not implemented yet; `apply` below has the other half.
-        Technique::WaysThrough
-        | Technique::TwoWaysIn
+        Technique::TwoWaysIn
         | Technique::LineColours
         | Technique::AreaColours
         | Technique::WhatIf => Box::new(std::iter::empty()),
@@ -53,11 +54,11 @@ pub(super) fn apply(technique: Technique, state: &mut State) -> Result<bool, Con
         Technique::FullCell
         | Technique::TwoOpenSides
         | Technique::NoEarlyLoop
-        | Technique::LineCount => Ok(false),
+        | Technique::LineCount
+        | Technique::WaysThrough => Ok(false),
         Technique::RowCount => row_count::apply(state),
         // Not implemented yet; `steps_of` above has the other half.
-        Technique::WaysThrough
-        | Technique::TwoWaysIn
+        Technique::TwoWaysIn
         | Technique::LineColours
         | Technique::AreaColours
         | Technique::WhatIf => Ok(false),

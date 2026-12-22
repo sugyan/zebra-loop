@@ -2,7 +2,8 @@
 //!
 //! The techniques are sound and monotone, so the order in which they are applied
 //! does not matter (see the [module documentation](super)). The engine propagates
-//! the easy ones, which are its rules `CELL`, `LOOP` and `EXACT`. The others are
+//! the easy ones, which are its rules `CELL`, `LOOP` and `EXACT`, and
+//! `ways-through`, which is what its rule `JUNCTION` adds to them. The others are
 //! applied to the whole board at once whenever the engine has come to rest.
 
 use zebra_loop_core::{Difficulty, Puzzle};
@@ -39,8 +40,13 @@ pub fn rating(puzzle: &Puzzle) -> Option<Difficulty> {
 
 /// Brings `state` to where no technique up to `cap` has a step.
 fn close(state: &mut State, cap: Difficulty) -> Result<(), Contradiction> {
+    let rules = if cap == Difficulty::Easy {
+        Rules::BASIC
+    } else {
+        Rules::BASIC | Rules::JUNCTION
+    };
     loop {
-        propagate(state, Rules::BASIC)?;
+        propagate(state, rules)?;
         if state.is_decided() {
             return Ok(());
         }

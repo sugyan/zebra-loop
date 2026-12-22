@@ -79,6 +79,18 @@ pub enum Reason {
         /// Which end of the number is met.
         case: Case,
     },
+    /// The other two open sides of `cell` lead to the two ends of `chain`, and
+    /// the loop would close early if it took both.
+    WaysThrough {
+        /// The cell without a line.
+        cell: CellId,
+        /// Its third open side, which becomes a line.
+        side: SideId,
+        /// The end cells of the chain, ascending. Both are neighbours of `cell`.
+        ends: [CellId; 2],
+        /// The cells of the chain.
+        chain: Vec<CellId>,
+    },
 }
 
 /// The two ways in which a number of lines among some sides decides the open
