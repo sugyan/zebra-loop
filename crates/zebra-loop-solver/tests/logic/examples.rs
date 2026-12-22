@@ -1,9 +1,10 @@
-//! Hand-built positions in which one technique is the cheapest with a step.
+//! Hand-built positions in which one technique is the cheapest with a step, the
+//! order of the places of each technique, and what each of them objects to.
 
-use zebra_loop_core::Mark;
+use zebra_loop_core::{CellId, Line, Mark};
 use zebra_loop_sampler::{Field, LoopTable};
 use zebra_loop_solver::logic::{
-    Boundary, Case, Colour, Half, LADDER, Reason, Technique, all_steps, next_step,
+    Boundary, Case, Colour, Contradiction, Half, LADDER, Reason, Technique, all_steps, next_step,
 };
 
 use Mark::{Cross, Line as Drawn};
@@ -425,4 +426,389 @@ fn line_colours_with_a_black_cell_on_the_smaller_side() {
         case: Case::NeedsAll,
     };
     expect(picture, Technique::LineColours, reason, &[(V, 3, 4, Drawn)]);
+}
+
+// ----- the order of the places -----
+
+/// The reasons of every step of `technique`, in the order of its places.
+fn reasons(picture: &str, technique: Technique) -> Vec<Reason> {
+    let (puzzle, board) = read(picture);
+    let steps = all_steps(&puzzle, &board, technique).unwrap();
+    steps.into_iter().map(|step| step.reason).collect()
+}
+
+fn cells(reasons: Vec<Reason>) -> Vec<CellId> {
+    let cell = |reason| match reason {
+        Reason::FullCell { cell }
+        | Reason::TwoOpenSides { cell }
+        | Reason::WaysThrough { cell, .. } => cell,
+        _ => panic!("{reason:?}"),
+    };
+    reasons.into_iter().map(cell).collect()
+}
+
+fn lines(reasons: Vec<Reason>) -> Vec<Line> {
+    let line = |reason| match reason {
+        Reason::LineCount { line, .. } => line,
+        _ => panic!("{reason:?}"),
+    };
+    reasons.into_iter().map(line).collect()
+}
+
+#[test]
+fn cells_come_in_ascending_order() {
+    let full = "
+  +---+---+---+---+
+  | .   .---.---. |
+  +   +   +   + | +
+  | .   .   .   . |
+  +   +   +   + | +
+  | .   .   .   . |
+  +   +   +   +   +
+  | .---.---.   . |
+  +---+---+---+---+";
+    assert_eq!(cells(reasons(full, Technique::FullCell)), [2, 7, 13]);
+    let corners = reasons(TWO_OPEN_SIDES, Technique::TwoOpenSides);
+    assert_eq!(cells(corners), [0, 3, 12, 15]);
+    // The wall is in the way of two cells.
+    assert_eq!(
+        cells(reasons(WAYS_THROUGH, Technique::WaysThrough)),
+        [9, 10]
+    );
+}
+
+#[test]
+fn early_loops_come_by_the_side_that_closes_them() {
+    // The chain in the lower right is closed by a vertical side, which has a lower
+    // id than the horizontal one that closes the chain in the upper left.
+    let picture = "
+  +---+---+---+---+
+  | .---.   .   . |
+  +   + | +   +   +
+  | .---.   .   . |
+  +   +   +   +   +
+  | .   .   .   . |
+  +   +   + | + | +
+  | .   .   .---. |
+  +---+---+---+---+";
+    let expected = [
+        Reason::NoEarlyLoop {
+            side: 8,
+            ends: [10, 11],
+            chain: vec![10, 14, 15, 11],
+        },
+        Reason::NoEarlyLoop {
+            side: 12,
+            ends: [0, 4],
+            chain: vec![0, 1, 5, 4],
+        },
+    ];
+    assert_eq!(reasons(picture, Technique::NoEarlyLoop), expected);
+}
+
+#[test]
+fn a_chain_that_misses_one_cell_is_not_closed() {
+    // This can only happen on a board that has no loop at all, because the cells
+    // of the loop that would be closed and the one that it misses are an odd number.
+    let picture = "
+  +---+---+---+
+  | .   .---. |
+  + | +   + | +
+  | .   .   . |
+  + | +   + | +
+  | .---.---. |
+  +---+---+---+";
+    let expected = [Reason::NoEarlyLoop {
+        side: 0,
+        ends: [0, 1],
+        chain: vec![0, 3, 6, 7, 8, 5, 2, 1],
+    }];
+    assert_eq!(reasons(picture, Technique::NoEarlyLoop), expected);
+    let picture = "
+  +---+---+---+
+  | .---.---. |
+  +   +   + | +
+  | .   .   . |
+  +   +   + | +
+  | .---.---. |
+  +---+---+---+";
+    let expected = [Reason::WaysThrough {
+        cell: 3,
+        side: 2,
+        ends: [0, 6],
+        chain: vec![0, 1, 2, 5, 8, 7, 6],
+    }];
+    assert_eq!(reasons(picture, Technique::WaysThrough), expected);
+}
+
+#[test]
+fn counted_lines_come_vertical_first() {
+    let picture = "
+      4       4
+  +---+---+---+---+
+  | .   .   .   . |
+4 +   +   +   +   +
+  | .   .   .   . |
+  +   +   +   +   +
+  | .   .   .   . |
+0 +   +   +   +   +
+  | .   .   .   . |
+  +---+---+---+---+";
+    let expected = [vertical(1), vertical(3), horizontal(1), horizontal(3)];
+    assert_eq!(lines(reasons(picture, Technique::LineCount)), expected);
+}
+
+#[test]
+fn rows_come_before_columns() {
+    // The boundaries of the first and the last row and column are known. The
+    // lower one of the first row has no count, but all its marks.
+    let picture = "
+      2       2
+  +---+---+---+---+
+  | .   .   .   . |
+  + | + x + x + | +
+  | .   .   .   . |
+  +   +   +   +   +
+  | .   .   .   . |
+2 +   +   +   +   +
+  | .   .   .   . |
+  +---+---+---+---+";
+    let rows: Vec<(bool, usize, Boundary, Boundary)> = reasons(picture, Technique::RowCount)
+        .into_iter()
+        .map(|reason| match reason {
+            Reason::RowCount {
+                column,
+                index,
+                before,
+                after,
+                ..
+            } => (column, index, before, after),
+            _ => panic!("{reason:?}"),
+        })
+        .collect();
+    let (frame, two) = (Boundary::Frame, Boundary::Crossed(2));
+    let expected = [
+        (false, 0, frame, two),
+        (false, 3, two, frame),
+        (true, 0, frame, two),
+        (true, 3, two, frame),
+    ];
+    assert_eq!(rows, expected);
+}
+
+#[test]
+fn pairs_of_sides_come_by_the_lower_one() {
+    // A corner is a part that the loop enters and leaves by two sides. The cells of
+    // the last column hang together like a chain: any two of its five sides cut it.
+    let picture = "
+  +---+---+---+---+
+  | .   .   .   . |
+  +   +   +   +   +
+  | .   .   . | . |
+  +   +   +   +   +
+  | .   .   . | . |
+  +   +   +   +   +
+  | .   .   .   . |
+  +---+---+---+---+";
+    let sides: Vec<[usize; 2]> = reasons(picture, Technique::TwoWaysIn)
+        .into_iter()
+        .map(|reason| match reason {
+            Reason::TwoWaysIn { sides, .. } => sides,
+            _ => panic!("{reason:?}"),
+        })
+        .collect();
+    let expected = [
+        [0, 12],
+        [2, 11],
+        [2, 15],
+        [2, 19],
+        [2, 23],
+        [9, 20],
+        [11, 15],
+        [11, 19],
+        [11, 23],
+        [15, 19],
+        [15, 23],
+        [19, 23],
+    ];
+    assert_eq!(sides, expected);
+}
+
+#[test]
+fn dark_cells_come_before_light_ones() {
+    // Every place of either colour is needed on the line in the middle. The first
+    // horizontal line has its one crossing at a light cell already.
+    let picture = "
+          4
+  +---+---+---+---+
+  | .   .   .   . |
+2 +   + x +   + | +
+  | .   .   .   . |
+  +   +   +   +   +
+  | .   .   .   . |
+  +   +   +   +   +
+  | .   .   .   . |
+  +---+---+---+---+";
+    let places: Vec<(Line, Colour, Case)> = reasons(picture, Technique::LineColours)
+        .into_iter()
+        .map(|reason| match reason {
+            Reason::LineColours {
+                line, colour, case, ..
+            } => (line, colour, case),
+            _ => panic!("{reason:?}"),
+        })
+        .collect();
+    let expected = [
+        (vertical(2), Colour::Dark, Case::NeedsAll),
+        (vertical(2), Colour::Light, Case::NeedsAll),
+    ];
+    assert_eq!(places, expected);
+}
+
+// ----- what the techniques object to -----
+
+fn refuses(technique: Technique, picture: &str) {
+    let (puzzle, board) = read(picture);
+    let steps = all_steps(&puzzle, &board, technique);
+    assert_eq!(steps, Err(Contradiction), "{technique} on{picture}");
+}
+
+#[test]
+fn contradictions_of_the_easy_techniques() {
+    // Three lines in one cell.
+    let picture = "
+  +---+---+---+
+  | .---.---. |
+  +   + | +   +
+  | .   .   . |
+  +   +   +   +
+  | .   .   . |
+  +---+---+---+";
+    refuses(Technique::FullCell, picture);
+    // A corner with a cross.
+    let picture = "
+  +---+---+---+
+  | .   .   . |
+  +   +   + x +
+  | .   #   . |
+  +   +   +   +
+  | .   .   . |
+  +---+---+---+";
+    refuses(Technique::TwoOpenSides, picture);
+    // A loop of four cells.
+    let picture = "
+  +---+---+---+---+
+  | .   .   .   . |
+  +   +   +   +   +
+  | .   .---.   . |
+  +   + | + | +   +
+  | .   .---.   . |
+  +   +   +   +   +
+  | .   .   .   . |
+  +---+---+---+---+";
+    refuses(Technique::NoEarlyLoop, picture);
+    // The second count has one place left; then the first one is exceeded.
+    let picture = "
+  +---+---+---+
+  | .   .   . |
+2 + | +   + | +
+  | .   #   . |
+2 +   +   + x +
+  | .   .   . |
+  +---+---+---+";
+    refuses(Technique::LineCount, picture);
+    let picture = picture.replace(" x ", "   ").replacen('2', "0", 1);
+    refuses(Technique::LineCount, &picture);
+}
+
+#[test]
+fn contradictions_of_the_medium_techniques() {
+    // The first row is crossed twice, so its four cells have three lines.
+    let picture = "
+  +---+---+---+---+
+  | .   . x .   . |
+2 +   +   +   +   +
+  | .   .   .   . |
+  +   +   +   +   +
+  | .   .   .   . |
+4 +   +   +   +   +
+  | .   .---.   . |
+  +---+---+---+---+";
+    refuses(Technique::RowCount, picture);
+    // With four crossings they have two. The last row has one line too many then.
+    let picture = picture
+        .replacen('2', "4", 1)
+        .replace(".   .---.   .", ".---.---.---.");
+    refuses(Technique::RowCount, &picture);
+    // An odd number of crossings.
+    let picture = "
+  +---+---+---+---+
+  | .   .   .   . |
+  + | + x + x + x +
+  | .   .   .   . |
+  +   +   +   +   +
+  | .   .   .   . |
+  +   +   +   +   +
+  | .   .   .   . |
+  +---+---+---+---+";
+    refuses(Technique::RowCount, picture);
+    // The fourth cell of a square has only the two ways that close it.
+    let picture = "
+  +---+---+---+---+
+  | .---.   .   . |
+  + | +   +   +   +
+  | .   . | .   . |
+  +   +---+   +   +
+  | .   .   .   . |
+  +   +   +   +   +
+  | .   .   .   . |
+  +---+---+---+---+";
+    refuses(Technique::WaysThrough, picture);
+    // One way between the halves, and none.
+    let picture = "
+  +---+---+---+---+
+  | .   . | .   . |
+  +   +   +   +   +
+  | .   . | .   . |
+  +   +   +   +   +
+  | .   . x .   . |
+  +   +   +   +   +
+  | .   .   .   . |
+  +---+---+---+---+";
+    refuses(Technique::TwoWaysIn, picture);
+    refuses(
+        Technique::TwoWaysIn,
+        &picture.replace(".   .   .   .", ".   . | .   ."),
+    );
+}
+
+#[test]
+fn contradictions_of_line_colours() {
+    // The two crossings at light cells of the left half are one too many.
+    let picture = "
+          2
+  +---+---+---+---+
+  | .   .---.   . |
+  +   +   +   +   +
+  | .   .   .   . |
+  +   +   +   +   +
+  | .   .---.   . |
+  +   +   +   +   +
+  | .   .   .   . |
+  +---+---+---+---+";
+    refuses(Technique::LineColours, picture);
+    // The first column has two dark cells more than light ones, so it is crossed
+    // twice as a minimum.
+    let picture = "
+      0
+  +---+---+---+---+
+  | .   .   .   . |
+  +   +   +   +   +
+  | #   .   .   . |
+  +   +   +   +   +
+  | .   .   .   . |
+  +   +   +   +   +
+  | #   .   .   . |
+  +---+---+---+---+";
+    refuses(Technique::LineColours, picture);
 }

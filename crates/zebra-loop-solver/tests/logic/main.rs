@@ -1,9 +1,18 @@
 //! The logic solver.
 //!
+//! - `naive`: a second implementation of every technique, written from its
+//!   definition without a thought for speed. The other files compare the steps of
+//!   the crate with it, reasons included.
+//! - `soundness`: every technique alone, against all loops of small boards and
+//!   along walks towards a known solution.
 //! - `examples`: hand-built positions, one or more per technique.
+//! - `row_count`: the number of lines in a row against every loop of small boards.
 
 #[path = "../common/mod.rs"]
 mod common;
 mod examples;
+mod naive;
 mod picture;
+mod row_count;
+mod soundness;
 mod support;
