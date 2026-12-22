@@ -137,6 +137,9 @@ a loop that crosses a grid line has to come back across it.
   and on clues and boards that nobody would set; on a 16×16 board against a known loop;
   and node for node against a search written from its documentation, at every limit where
   the search probes between its solutions.
+- `tests/lab.rs`: the same solutions, node counts, marks and round counts as the engine of
+  the [lab](../../lab/engine/README.md), from which this one was ported, for 396 puzzles
+  of sizes 4 to 10 that are kept in [`tests/data/lab.txt`](tests/data/lab.txt).
 
 Tests against the loop tables of `zebra-loop-sampler`, on boards that no enumeration
 reaches, are to come once both crates are in.
