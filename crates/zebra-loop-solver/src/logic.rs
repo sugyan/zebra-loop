@@ -23,6 +23,8 @@
 //!   them on the ladder: a line that makes a chain longer leaves its old end cell
 //!   with two lines, and `full-cell` and `two-open-sides` then say what the chain
 //!   said before.
+//!   `area-colours` leaves out a band of rows or columns once every grid line
+//!   around it has a count, and `line-colours` says it instead.
 //!
 //! So the marks that the techniques up to a difficulty reach do not depend on
 //! the order in which they are applied. "The techniques up to `medium` solve this
@@ -43,6 +45,7 @@
 //! | `row-count` | rows from the top, then columns from the left |
 //! | `two-ways-in` | pairs of sides, by the lower one, then the higher one |
 //! | `line-colours` | counted grid lines as for `line-count`, dark before light |
+//! | `area-colours` | areas by their number of open cells; then rectangles by top row, left column, bottom row and right column; then cuts by their sides |
 //!
 //! What each technique derives is documented at the variants of [`Technique`],
 //! and what a step tells about it at those of [`Reason`].
@@ -60,4 +63,6 @@ pub use crate::engine::Contradiction;
 pub use bulk::{rating, solvable};
 pub use ladder::{LADDER, Rung, Technique};
 pub use solver::{all_steps, next_step, trace, trace_from};
-pub use step::{Boundary, Case, Colour, Half, Outcome, Reason, Step, TechniqueCount, Trace};
+pub use step::{
+    Area, Boundary, Case, Colour, Crossings, Half, Outcome, Reason, Step, TechniqueCount, Trace,
+};

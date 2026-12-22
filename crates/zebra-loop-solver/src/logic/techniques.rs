@@ -9,6 +9,7 @@
 //! [`solvable`](super::solvable): it sets the marks of all places and builds no
 //! step.
 
+mod area_colours;
 mod full_cell;
 mod line_colours;
 mod line_count;
@@ -42,8 +43,9 @@ pub(super) fn steps_of(
         Technique::WaysThrough => Box::new(ways_through::steps(state)),
         Technique::TwoWaysIn => Box::new(two_ways_in::steps(state)),
         Technique::LineColours => Box::new(line_colours::steps(state)),
+        Technique::AreaColours => Box::new(area_colours::steps(state)),
         // Not implemented yet; `apply` below has the other half.
-        Technique::AreaColours | Technique::WhatIf => Box::new(std::iter::empty()),
+        Technique::WhatIf => Box::new(std::iter::empty()),
     }
 }
 
@@ -60,8 +62,9 @@ pub(super) fn apply(technique: Technique, state: &mut State) -> Result<bool, Con
         Technique::RowCount => row_count::apply(state),
         Technique::TwoWaysIn => two_ways_in::apply(state),
         Technique::LineColours => line_colours::apply(state),
+        Technique::AreaColours => area_colours::apply(state),
         // Not implemented yet; `steps_of` above has the other half.
-        Technique::AreaColours | Technique::WhatIf => Ok(false),
+        Technique::WhatIf => Ok(false),
     }
 }
 

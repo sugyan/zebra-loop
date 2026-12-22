@@ -1,6 +1,6 @@
 //! What the logic solver reports: steps with their reasons, and traces.
 
-use zebra_loop_core::{CellId, Difficulty, Line, Mark, Marks, SideId};
+use zebra_loop_core::{CellId, Difficulty, Grid, Line, Mark, Marks, SideId};
 
 use super::ladder::{LADDER, Technique};
 
@@ -136,6 +136,80 @@ pub enum Reason {
         /// Which end of the number is met.
         case: Case,
     },
+    /// The lines that leave `area` at its dark cells are `2 * (dark - light)` more
+    /// than those that leave it at its light cells, and two at least leave it in
+    /// all. The marks on its outline leave one pair of numbers for that.
+    AreaColours {
+        /// The area.
+        area: Area,
+        /// Its dark open cells.
+        dark: usize,
+        /// Its light open cells.
+        light: usize,
+        /// The sides on its outline at its dark cells.
+        at_dark: Crossings,
+        /// The sides on its outline at its light cells.
+        at_light: Crossings,
+    },
+}
+
+/// A part of the board.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[cfg_attr(
+    feature = "serde",
+    derive(serde::Serialize),
+    serde(rename_all = "kebab-case")
+)]
+pub enum Area {
+    /// All cells from the row `top` to the row `bottom` and from the column `left`
+    /// to the column `right`, counted from 0. Some of them may be black.
+    Rectangle {
+        /// The first row.
+        top: usize,
+        /// The first column.
+        left: usize,
+        /// The last row.
+        bottom: usize,
+        /// The last column.
+        right: usize,
+    },
+    /// These open cells, ascending: a part of the board that two or three sides
+    /// join to the rest, the smaller one of the two parts. If they are of one size
+    /// it is the one that holds the first cell of the lowest of those sides.
+    Cells(Vec<CellId>),
+}
+
+impl Area {
+    /// Whether `cell` belongs to the area.
+    pub fn contains(&self, grid: Grid, cell: CellId) -> bool {
+        match self {
+            Area::Rectangle {
+                top,
+                left,
+                bottom,
+                right,
+            } => {
+                let (r, c) = grid.cell_rc(cell);
+                (*top..=*bottom).contains(&r) && (*left..=*right).contains(&c)
+            }
+            Area::Cells(cells) => cells.binary_search(&cell).is_ok(),
+        }
+    }
+}
+
+/// The sides on the outline of an area at its cells of one colour.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+pub struct Crossings {
+    /// How many of them are lines in the end.
+    pub need: usize,
+    /// How many of them are drawn.
+    pub drawn: usize,
+    /// How many of them are open, before the step.
+    pub open: usize,
+    /// Which end of the number is met. `None` if no side is open, or if some of
+    /// the open sides are lines and some are not.
+    pub case: Option<Case>,
 }
 
 /// The two ways in which a number of lines among some sides decides the open

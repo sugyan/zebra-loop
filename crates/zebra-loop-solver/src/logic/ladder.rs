@@ -38,7 +38,12 @@ pub enum Technique {
     /// between the line and the frame, because every line joins a dark cell and
     /// a light one.
     LineColours,
-    /// Reserved for the colours in any part of the board. It has no step yet.
+    /// The colours along the outline of any rectangle of cells, or of a part of
+    /// the board that two or three sides join to the rest. How many more lines
+    /// leave the area at its dark cells than at its light ones follows from the
+    /// numbers of its dark and light cells, and at least two leave it in all. The
+    /// open sides at the cells of one colour are lines, or crosses, if the marks
+    /// leave no other way.
     AreaColours,
     /// Reserved for assumptions that the easy techniques refute. It has no step
     /// yet.

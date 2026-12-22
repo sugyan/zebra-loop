@@ -8,7 +8,7 @@ use crate::common::{Clue, clues_of, count_clues, mark_in, random_clues, wall_clu
 
 /// The techniques that have steps.
 pub fn techniques() -> impl Iterator<Item = Technique> {
-    LADDER.iter().map(|rung| rung.technique).take(8)
+    LADDER.iter().map(|rung| rung.technique).take(9)
 }
 
 /// The board of a loop without clues.
@@ -65,19 +65,20 @@ pub struct Case {
     pub solution: Solution,
 }
 
-/// Puzzles on boards of size `n` with up to four black cells: of every five, three
-/// are thinned under the caps easy, medium and hard, one of these lost a few clues
-/// more, and one has a few random clues.
+/// Puzzles on boards of size `n` with up to four black cells: of every six, four
+/// are thinned under one cap each, one is and lost a few clues more, and one has a
+/// few random clues.
 pub fn cases(seed: u64, n: usize, count: usize) -> Vec<Case> {
     let mut rng = Rng64::new(seed);
     (0..count)
         .map(|index| {
             let k = [0, 0, 2, 4][rng.index(4)];
             let solution = sample_solution(n, k, &mut rng).expect("such boards exist");
-            let cap = Difficulty::ALL[index % 5 % 3];
-            let puzzle = match index % 5 {
-                0..=2 => thinned(&solution, cap, &mut rng),
-                3 => {
+            let cap = Difficulty::ALL[index % 6 % 4];
+            let puzzle = match index % 6 {
+                0..=3 => thinned(&solution, cap, &mut rng),
+                4 => {
+                    let cap = Difficulty::ALL[index / 6 % 4];
                     let mut clues = clues_of(&thinned(&solution, cap, &mut rng));
                     rng.shuffle(&mut clues);
                     clues.truncate(clues.len().saturating_sub(1 + rng.index(3)));

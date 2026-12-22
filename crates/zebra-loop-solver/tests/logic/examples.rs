@@ -4,7 +4,8 @@
 use zebra_loop_core::{CellId, Line, Mark};
 use zebra_loop_sampler::{Field, LoopTable};
 use zebra_loop_solver::logic::{
-    Boundary, Case, Colour, Contradiction, Half, LADDER, Reason, Technique, all_steps, next_step,
+    Area, Boundary, Case, Colour, Contradiction, Crossings, Half, LADDER, Reason, Technique,
+    all_steps, next_step,
 };
 
 use Mark::{Cross, Line as Drawn};
@@ -428,6 +429,120 @@ fn line_colours_with_a_black_cell_on_the_smaller_side() {
     expect(picture, Technique::LineColours, reason, &[(V, 3, 4, Drawn)]);
 }
 
+/// The six cells in the lower left have as many dark as light ones, so the loop
+/// leaves them at a light cell as often as at a dark one, and that is once at
+/// least. The wall leaves one light cell for it.
+pub const AREA_COLOURS: &str = "
+  +---+---+---+---+---+---+
+  | .---.   .   .   .---. |
+  + | +   +   +   +   + | +
+  | .   .   .   .   .   . |
+  +   +   +   +   +   +   +
+  | .   .   .   .   .   . |
+  +   +   +   +   +   +   +
+  | .   .   .   .   .   . |
+  +   + | +   +   +   +   +
+  | .   . | .   .   .   . |
+  + | +   +   +   +   + | +
+  | .---.   .   .   .---. |
+  +---+---+---+---+---+---+";
+
+/// The sides on the outline of an area at the cells of one colour.
+fn crossings(need: usize, drawn: usize, open: usize, case: Option<Case>) -> Crossings {
+    Crossings {
+        need,
+        drawn,
+        open,
+        case,
+    }
+}
+
+#[test]
+fn area_colours_of_a_balanced_rectangle() {
+    let reason = Reason::AreaColours {
+        area: Area::Rectangle {
+            top: 3,
+            left: 0,
+            bottom: 5,
+            right: 1,
+        },
+        dark: 3,
+        light: 3,
+        at_dark: crossings(1, 0, 3, None),
+        at_light: crossings(1, 0, 1, Some(Case::NeedsAll)),
+    };
+    let marks = [(H, 2, 0, Drawn)];
+    expect(AREA_COLOURS, Technique::AreaColours, reason, &marks);
+}
+
+#[test]
+fn area_colours_that_decide_both_colours() {
+    // Five dark cells and four light ones in the upper left. The line at a light
+    // one makes three at dark ones, for which there are three places.
+    let picture = "
+  +---+---+---+---+---+---+
+  | .---.   .   .   .---. |
+  + | +   +   +   +   + | +
+  | .   .   .---.   .   . |
+  +   +   +   +   +   +   +
+  | .   .   .   #   .   . |
+  +   +   +   +   +   +   +
+  | .   .   .   #   .   . |
+  +   +   +   +   +   +   +
+  | .   .   .   .   .   . |
+  + | +   +   +   +   + | +
+  | .---.   .   .   .---. |
+  +---+---+---+---+---+---+";
+    let reason = Reason::AreaColours {
+        area: Area::Rectangle {
+            top: 0,
+            left: 0,
+            bottom: 2,
+            right: 2,
+        },
+        dark: 5,
+        light: 4,
+        at_dark: crossings(3, 0, 3, Some(Case::NeedsAll)),
+        at_light: crossings(1, 1, 1, Some(Case::Reached)),
+    };
+    let marks = [
+        (V, 0, 2, Drawn),
+        (H, 2, 0, Drawn),
+        (H, 2, 1, Cross),
+        (H, 2, 2, Drawn),
+    ];
+    expect(picture, Technique::AreaColours, reason, &marks);
+}
+
+#[test]
+fn area_colours_of_a_part_behind_three_sides() {
+    // The black cells and the crosses leave three ways between the cells on the
+    // left and the others, one of them at a light cell on the left.
+    let picture = "
+  +---+---+---+---+---+---+
+  | .---.---.   #   .---. |
+  + | + x + | +   + | + | +
+  | .   .   .   .   . x . |
+  +   + | +   +   +   + | +
+  | .   .   #   .   .   . |
+  + | +   +   +   +   +   +
+  | .   .   .   .   .   . |
+  +   + | +   +   +   +   +
+  | .   . x .   .   .   . |
+  + | +   +   +   +   + | +
+  | .---.   .   .   .---. |
+  +---+---+---+---+---+---+";
+    let reason = Reason::AreaColours {
+        area: Area::Cells(vec![0, 1, 2, 6, 7, 8, 12, 13, 18, 19, 24, 25, 30, 31]),
+        dark: 7,
+        light: 7,
+        at_dark: crossings(1, 0, 2, None),
+        at_light: crossings(1, 0, 1, Some(Case::NeedsAll)),
+    };
+    let marks = [(V, 1, 2, Drawn)];
+    expect(picture, Technique::AreaColours, reason, &marks);
+}
+
 // ----- the order of the places -----
 
 /// The reasons of every step of `technique`, in the order of its places.
@@ -665,6 +780,56 @@ fn dark_cells_come_before_light_ones() {
     assert_eq!(places, expected);
 }
 
+/// The areas of the steps, `None` for a cut.
+fn areas(reasons: Vec<Reason>) -> Vec<Option<[usize; 4]>> {
+    let area = |reason| match reason {
+        Reason::AreaColours { area, .. } => match area {
+            Area::Rectangle {
+                top,
+                left,
+                bottom,
+                right,
+            } => Some([top, left, bottom, right]),
+            Area::Cells(_) => None,
+        },
+        _ => panic!("{reason:?}"),
+    };
+    reasons.into_iter().map(area).collect()
+}
+
+#[test]
+fn small_areas_come_first_and_rectangles_before_cuts() {
+    let picture = "
+  +---+---+---+---+
+  | .   .   .   . |
+  +   +   +   +   +
+  | .   .   .   . |
+  +   +   +   +   +
+  | .   . | .   . |
+  +   +   +   +   +
+  | .   . | .   . |
+  +---+---+---+---+";
+    // Six single cells, first as rectangles and then as cuts, and so on.
+    let found = areas(reasons(picture, Technique::AreaColours));
+    let cells = [[0, 0], [0, 3], [3, 0], [3, 1], [3, 2], [3, 3]];
+    let cells = cells.map(|[r, c]| Some([r, c, r, c]));
+    let pairs = [
+        [0, 0, 0, 1],
+        [0, 0, 1, 0],
+        [0, 2, 0, 3],
+        [0, 3, 1, 3],
+        [2, 0, 3, 0],
+        [2, 1, 3, 1],
+        [2, 2, 3, 2],
+        [2, 3, 3, 3],
+        [3, 0, 3, 1],
+        [3, 2, 3, 3],
+    ]
+    .map(Some);
+    let expected = [&cells[..], &[None; 6], &pairs, &[None; 10]].concat();
+    assert_eq!(found[..expected.len()], expected);
+}
+
 // ----- what the techniques object to -----
 
 fn refuses(technique: Technique, picture: &str) {
@@ -811,4 +976,44 @@ fn contradictions_of_line_colours() {
   | #   .   .   . |
   +---+---+---+---+";
     refuses(Technique::LineColours, picture);
+}
+
+#[test]
+fn contradictions_of_area_colours() {
+    // Two light cells more than dark ones on the whole board.
+    let picture = "
+  +---+---+---+---+
+  | #   .   .   . |
+  +   +   +   +   +
+  | .   .   .   . |
+  +   +   +   +   +
+  | .   .   .   . |
+  +   +   +   +   +
+  | .   .   .   # |
+  +---+---+---+---+";
+    refuses(Technique::AreaColours, picture);
+    // The four cells in the middle have ways out at the light ones only.
+    let picture = "
+  +---+---+---+---+
+  | .   .   .   . |
+  +   +---+   +   +
+  | . | .   .   . |
+  +   +   +   +   +
+  | .   .   . | . |
+  +   +   +---+   +
+  | .   .   .   . |
+  +---+---+---+---+";
+    refuses(Technique::AreaColours, picture);
+    // A single side between two parts.
+    let picture = "
+  +---+---+---+---+
+  | .   . | .   . |
+  +   +   +   +   +
+  | .   . | .   . |
+  +   +   +   +   +
+  | .   . x .   . |
+  +   +   +   +   +
+  | .   .   .   . |
+  +---+---+---+---+";
+    refuses(Technique::AreaColours, picture);
 }

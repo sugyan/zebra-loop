@@ -4,7 +4,7 @@ use zebra_loop_core::{Mark, SideId};
 
 use super::{Found, fill, open_sides};
 use crate::engine::{Contradiction, State};
-use crate::logic::cuts::{Cuts, smaller_part};
+use crate::logic::cuts::{Cuts, Splitter};
 use crate::logic::ladder::Technique;
 use crate::logic::step::{Reason, Step};
 
@@ -32,29 +32,23 @@ pub(super) fn apply(state: &mut State) -> Result<bool, Contradiction> {
 
 /// The pairs with an `Unknown` side, in the order of the places.
 fn open_pairs(state: &State, cuts: &Cuts) -> Vec<[SideId; 2]> {
-    let is_open = |side| state.mark(side) == Mark::Unknown;
-    let mut pairs = Vec::new();
-    for mut bundle in cuts.bundles() {
-        while let Some(low) = bundle.next() {
-            let highs = bundle.clone();
-            pairs.extend(
-                highs
-                    .filter(|&high| is_open(low) || is_open(high))
-                    .map(|high| [low, high]),
-            );
-        }
-    }
+    let is_open = |side: &SideId| state.mark(*side) == Mark::Unknown;
+    let mut pairs: Vec<[SideId; 2]> = cuts
+        .pairs()
+        .filter(|pair| pair.iter().any(is_open))
+        .collect();
     pairs.sort_unstable();
     pairs
 }
 
 fn step(state: &State, sides: [SideId; 2]) -> Step {
+    let mut splitter = Splitter::new(state.grid());
     Step {
         technique: Technique::TwoWaysIn,
         marks: open_sides(state, sides.into_iter(), Mark::Line),
         reason: Reason::TwoWaysIn {
             sides,
-            part: smaller_part(state, &sides),
+            part: splitter.smaller_part(state, &sides).sorted(),
         },
     }
 }

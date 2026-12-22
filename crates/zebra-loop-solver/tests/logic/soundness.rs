@@ -21,6 +21,8 @@ use crate::support::{
 struct Seen {
     steps: [usize; LADDER.len()],
     contradictions: [usize; LADDER.len()],
+    /// Bands with a count on every grid line around them and an open side on one.
+    counted_bands: usize,
 }
 
 impl Seen {
@@ -30,6 +32,7 @@ impl Seen {
             let steps = self.steps[technique.position()];
             assert!(steps >= least, "{technique}: {steps} steps");
         }
+        assert!(self.counted_bands >= least, "{self:?}");
     }
 }
 
@@ -47,7 +50,7 @@ fn check(puzzle: &Puzzle, board: &Board, solutions: &[&Solution], seen: &mut See
                 seen.contradictions[technique.position()] += 1;
             }
             Ok(steps) => {
-                assert_eq!(Ok(&steps), naive.as_ref(), "{}", context());
+                assert_eq!(naive.as_ref(), Ok(&steps), "{}", context());
                 for step in &steps {
                     assert!(!step.marks.is_empty(), "{step:?}: {}", context());
                     for &(side, mark) in &step.marks {
@@ -66,6 +69,28 @@ fn check(puzzle: &Puzzle, board: &Board, solutions: &[&Solution], seen: &mut See
                 seen.steps[technique.position()] += steps.len();
             }
         }
+    }
+    check_counted_bands(puzzle, board, seen);
+}
+
+/// `area-colours` leaves out the bands of rows and columns with a count on every
+/// grid line around them. Where `line-colours` has no step they have nothing to
+/// say, neither a mark nor a contradiction. Only a count of 0 is a contradiction
+/// there and not for `line-colours`: it cuts the board in two, to which
+/// `two-ways-in` objects.
+fn check_counted_bands(puzzle: &Puzzle, board: &Board, seen: &mut Seen) {
+    let grid = puzzle.grid();
+    let open = (0..grid.n_cells()).filter(|&cell| puzzle.is_open(cell));
+    let balanced = 2 * open.filter(|&cell| grid.is_dark(cell)).count() == puzzle.n_open();
+    if balanced
+        && all_steps(puzzle, board, Technique::TwoWaysIn).is_ok()
+        && all_steps(puzzle, board, Technique::LineColours) == Ok(Vec::new())
+    {
+        let context = || format!("\n{}", draw(puzzle, board));
+        let (marks, open) = naive::counted_bands(puzzle, board)
+            .unwrap_or_else(|_| panic!("a contradiction: {}", context()));
+        assert_eq!(marks, [], "{}", context());
+        seen.counted_bands += open;
     }
 }
 

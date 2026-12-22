@@ -68,14 +68,14 @@ fn traces_ratings_and_solvable_agree() {
         }
         seen[trace.difficulty.map_or(4, |difficulty| difficulty as usize)] += 1;
     }
-    // Every difficulty that can be reached so far, and puzzles that are too hard.
-    assert!([0, 1, 2, 4].iter().all(|&i| seen[i] >= 10), "{seen:?}");
+    // Every difficulty, and puzzles that are too hard.
+    assert!(seen.iter().all(|&count| count >= 10), "{seen:?}");
 }
 
 #[test]
 fn puzzles_without_a_solution_are_never_solved() {
     let mut rng = Rng64::new(7);
-    let (mut contradictions, mut stuck) = (0, 0);
+    let mut contradictions = 0;
     for (puzzle, solutions) in arbitrary_puzzles(&mut rng, 150, 6) {
         let trace = trace(&puzzle);
         check_answers(&puzzle, &trace);
@@ -83,13 +83,13 @@ fn puzzles_without_a_solution_are_never_solved() {
             0 => {
                 assert!(!trace.solved, "\n{puzzle}");
                 contradictions += usize::from(trace.outcome == Outcome::Contradiction);
-                stuck += usize::from(trace.outcome == Outcome::Stuck);
             }
             1 => assert_ne!(trace.outcome, Outcome::Contradiction, "\n{puzzle}"),
             _ => assert_eq!(trace.outcome, Outcome::Stuck, "\n{puzzle}"),
         }
     }
-    assert!(contradictions > 50 && stuck > 0, "{contradictions} {stuck}");
+    // On boards as small as these the ladder finds out nearly every time.
+    assert!(contradictions > 500, "{contradictions}");
 }
 
 /// Every step of a trace is what `next_step` says at that point and the first
@@ -167,7 +167,7 @@ fn the_order_of_the_steps_does_not_matter() {
     for case in all_cases() {
         let puzzle = &case.puzzle;
         let start = Board::new(puzzle);
-        for cap in [Difficulty::Easy, Difficulty::Medium, Difficulty::Hard] {
+        for cap in Difficulty::ALL {
             let random = reach_at_random(puzzle, &start, cap, &mut rng);
             let in_order = reach_in_order(puzzle, &start, cap);
             assert_eq!(
@@ -194,7 +194,7 @@ fn more_marks_and_more_clues_never_hurt() {
         clues.truncate(3);
         clues.extend(clues_of(puzzle));
         let richer = with_clues(puzzle, &clues);
-        for cap in [Difficulty::Easy, Difficulty::Medium, Difficulty::Hard] {
+        for cap in Difficulty::ALL {
             let before = reach_in_order(puzzle, &start, cap);
             let with_marks = reach_in_order(puzzle, &marked, cap);
             assert!(

@@ -4,7 +4,9 @@
 //! under test.
 
 use zebra_loop_core::{Board, CellId, Line, Mark, Puzzle, SideId};
-use zebra_loop_solver::logic::{Boundary, Case, Colour, Half, Reason, Step, Technique};
+use zebra_loop_solver::logic::{
+    Area, Boundary, Case, Colour, Crossings, Half, Reason, Step, Technique,
+};
 
 /// No solution agrees with the marks.
 #[derive(Debug, PartialEq, Eq)]
@@ -12,13 +14,7 @@ pub struct Broken;
 
 /// The steps of `technique` on `board`, in canonical order.
 pub fn steps(puzzle: &Puzzle, board: &Board, technique: Technique) -> Result<Vec<Step>, Broken> {
-    let n = puzzle.n();
-    let view = View {
-        n,
-        open: (0..n * n).map(|cell| !puzzle.is_black(cell)).collect(),
-        marks: (0..2 * n * (n - 1)).map(|side| board.get(side)).collect(),
-        puzzle,
-    };
+    let view = View::of(puzzle, board);
     let found = match technique {
         Technique::FullCell => view.full_cell(),
         Technique::TwoOpenSides => view.two_open_sides(),
@@ -28,7 +24,8 @@ pub fn steps(puzzle: &Puzzle, board: &Board, technique: Technique) -> Result<Vec
         Technique::WaysThrough => view.ways_through(),
         Technique::TwoWaysIn => view.two_ways_in(),
         Technique::LineColours => view.line_colours(),
-        Technique::AreaColours | Technique::WhatIf => Ok(Vec::new()),
+        Technique::AreaColours => view.area_colours(),
+        Technique::WhatIf => Ok(Vec::new()),
     }?;
     Ok(found
         .into_iter()
@@ -43,7 +40,51 @@ pub fn steps(puzzle: &Puzzle, board: &Board, technique: Technique) -> Result<Vec
         .collect())
 }
 
-type Found = Result<Vec<(Vec<(SideId, Mark)>, Reason)>, Broken>;
+/// What the equations of `area-colours` decide on the bands of rows and columns
+/// that this technique leaves out, those with a count on every grid line around
+/// them. The counts say how many lines leave such a band in all. Also returns how
+/// many such bands have an open side on their outline.
+pub fn counted_bands(
+    puzzle: &Puzzle,
+    board: &Board,
+) -> Result<(Vec<(SideId, Mark)>, usize), Broken> {
+    let view = View::of(puzzle, board);
+    let n = view.n;
+    let (mut marks, mut open_bands) = (Vec::new(), 0);
+    for vertical in [false, true] {
+        for first in 0..n {
+            for end in first + 1..=n {
+                let lines: Vec<Line> = [first, end]
+                    .into_iter()
+                    .filter(|&index| index != 0 && index != n)
+                    .map(|index| Line { vertical, index })
+                    .collect();
+                let counts: Option<Vec<u8>> =
+                    lines.iter().map(|&line| puzzle.count(line)).collect();
+                let Some(counts) = counts.filter(|counts| !counts.is_empty()) else {
+                    continue;
+                };
+                let total = counts.into_iter().map(usize::from).sum();
+                let cells: Vec<CellId> = (0..n * n)
+                    .filter(|&cell| {
+                        (first..end).contains(&if vertical { cell % n } else { cell / n })
+                    })
+                    .collect();
+                let open = cells.iter().filter(|&&cell| view.open[cell]).count();
+                if open == 0 || open == view.open_cells().len() {
+                    continue;
+                }
+                let (decided, [at_dark, at_light]) = view.leaving(&cells, Some(total))?;
+                open_bands += usize::from(at_dark.open + at_light.open > 0);
+                marks.extend(decided);
+            }
+        }
+    }
+    Ok((marks, open_bands))
+}
+
+type Marks = Vec<(SideId, Mark)>;
+type Found = Result<Vec<(Marks, Reason)>, Broken>;
 
 struct View<'a> {
     n: usize,
@@ -53,6 +94,16 @@ struct View<'a> {
 }
 
 impl View<'_> {
+    fn of<'a>(puzzle: &'a Puzzle, board: &Board) -> View<'a> {
+        let n = puzzle.n();
+        View {
+            n,
+            open: (0..n * n).map(|cell| !puzzle.is_black(cell)).collect(),
+            marks: (0..2 * n * (n - 1)).map(|side| board.get(side)).collect(),
+            puzzle,
+        }
+    }
+
     // ----- the board -----
 
     /// The side between two neighbours.
@@ -67,29 +118,39 @@ impl View<'_> {
         }
     }
 
-    fn neighbours(&self, cell: CellId) -> Vec<CellId> {
+    /// The two cells of a side, ascending.
+    fn cells_of(&self, side: SideId) -> (CellId, CellId) {
+        let pairs = (0..self.open.len()).flat_map(|a| {
+            let after = self.neighbours(a).filter(move |&b| b > a);
+            after.map(move |b| (a, b))
+        });
+        pairs
+            .into_iter()
+            .find(|&(a, b)| self.side(a, b) == side)
+            .expect("a side has two cells")
+    }
+
+    /// The cells next to a cell, ascending.
+    fn neighbours(&self, cell: CellId) -> impl Iterator<Item = CellId> + use<> {
         let n = self.n;
-        let mut cells = Vec::new();
-        if cell >= n {
-            cells.push(cell - n);
-        }
-        if cell % n > 0 {
-            cells.push(cell - 1);
-        }
-        if cell % n < n - 1 {
-            cells.push(cell + 1);
-        }
-        if cell < n * (n - 1) {
-            cells.push(cell + n);
-        }
-        cells
+        let north = (cell >= n).then(|| cell - n);
+        let west = (cell % n > 0).then(|| cell - 1);
+        let east = (cell % n < n - 1).then(|| cell + 1);
+        let south = (cell < n * (n - 1)).then(|| cell + n);
+        [north, west, east, south].into_iter().flatten()
     }
 
     /// The neighbours across a side with the given mark.
     fn across(&self, cell: CellId, mark: Mark) -> Vec<CellId> {
-        let mut cells = self.neighbours(cell);
+        let mut cells = Vec::from_iter(self.neighbours(cell));
         cells.retain(|&other| self.marks[self.side(cell, other)] == mark);
         cells
+    }
+
+    /// How many sides of a cell have the given mark.
+    fn degree(&self, cell: CellId, mark: Mark) -> usize {
+        let sides = self.neighbours(cell).map(|other| self.side(cell, other));
+        sides.filter(|&side| self.marks[side] == mark).count()
     }
 
     fn open_cells(&self) -> Vec<CellId> {
@@ -166,11 +227,11 @@ impl View<'_> {
     /// The chain that ends in `a` and `b`, from the lower one to the higher one,
     /// if there is one. Nobody follows chains while a cell has three lines.
     fn chain(&self, a: CellId, b: CellId) -> Option<Vec<CellId>> {
-        let degree = |cell| self.across(cell, Mark::Line).len();
-        if self.open_cells().into_iter().any(|cell| degree(cell) > 2) {
+        let degree = |cell| self.degree(cell, Mark::Line);
+        if a == b || degree(a) != 1 || degree(b) != 1 {
             return None;
         }
-        if a == b || degree(a) != 1 || degree(b) != 1 {
+        if self.open_cells().into_iter().any(|cell| degree(cell) > 2) {
             return None;
         }
         let mut chain = vec![a.min(b)];
@@ -193,7 +254,7 @@ impl View<'_> {
         let mut found = Vec::new();
         for cell in self.open_cells() {
             let open = self.across(cell, Mark::Unknown);
-            match self.across(cell, Mark::Line).len() {
+            match self.degree(cell, Mark::Line) {
                 0 | 1 => {}
                 2 if open.is_empty() => {}
                 2 => {
@@ -210,7 +271,7 @@ impl View<'_> {
         let mut found = Vec::new();
         for cell in self.open_cells() {
             let open = self.across(cell, Mark::Unknown);
-            match self.across(cell, Mark::Line).len() + open.len() {
+            match self.degree(cell, Mark::Line) + open.len() {
                 0 | 1 => return Err(Broken),
                 2 if !open.is_empty() => {
                     let marks = open.iter().map(|&o| (self.side(cell, o), Mark::Line));
@@ -224,7 +285,7 @@ impl View<'_> {
 
     fn no_early_loop(&self) -> Found {
         let cells = self.open_cells();
-        let degree = |cell| self.across(cell, Mark::Line).len();
+        let degree = |cell| self.degree(cell, Mark::Line);
         if cells.iter().any(|&cell| degree(cell) > 2) {
             return Ok(Vec::new());
         }
@@ -357,7 +418,7 @@ impl View<'_> {
         let mut found = Vec::new();
         for &cell in &cells {
             let ways = self.across(cell, Mark::Unknown);
-            if !self.across(cell, Mark::Line).is_empty() || !(2..=3).contains(&ways.len()) {
+            if self.degree(cell, Mark::Line) > 0 || !(2..=3).contains(&ways.len()) {
                 continue;
             }
             for &a in &ways {
@@ -383,52 +444,74 @@ impl View<'_> {
     }
 
     fn two_ways_in(&self) -> Found {
+        let mut found = Vec::new();
+        for cut in self.small_cuts(2)? {
+            if self.count_marks(&cut, Mark::Unknown) > 0 {
+                let reason = Reason::TwoWaysIn {
+                    sides: [cut[0], cut[1]],
+                    part: self.smaller_part(&cut),
+                };
+                found.push((self.on_open(&cut, Mark::Line), reason));
+            }
+        }
+        Ok(found)
+    }
+
+    /// The sets of two sides, or of two and of three, without which the graph of the
+    /// sides that are not crosses falls in two, and with any one of which it does
+    /// not. Broken if it is in parts already, or falls apart without one side.
+    fn small_cuts(&self, most: usize) -> Result<Vec<Vec<SideId>>, Broken> {
         let cells = self.open_cells();
         let ways: Vec<SideId> = (0..self.marks.len())
             .filter(|&side| self.marks[side] != Mark::Cross)
             .collect();
-        // What can be reached from `start` without the sides `cut`.
-        let part = |start, cut: &[SideId]| {
+        let mut ways_from = vec![Vec::new(); self.open.len()];
+        for &side in &ways {
+            let (a, b) = self.cells_of(side);
+            ways_from[a].push((b, side));
+            ways_from[b].push((a, side));
+        }
+        let bridges = |cut: &[SideId]| self.bridges(&ways_from, cut);
+        let start = cells.first().ok_or(Broken)?;
+        let joined = self.reach(*start, |side| self.marks[side] != Mark::Cross);
+        if joined.len() < cells.len() || !bridges(&[]).is_empty() {
+            return Err(Broken);
+        }
+        // For each side, those that become bridges without it.
+        let partners: Vec<Vec<SideId>> = ways.iter().map(|&side| bridges(&[side])).collect();
+        let mut cuts = Vec::new();
+        for (i, &a) in ways.iter().enumerate() {
+            for (j, &b) in ways.iter().enumerate().skip(i + 1) {
+                if partners[i].contains(&b) {
+                    cuts.push(vec![a, b]);
+                } else if most > 2 {
+                    for c in bridges(&[a, b]) {
+                        if c > b && !partners[i].contains(&c) && !partners[j].contains(&c) {
+                            cuts.push(vec![a, b, c]);
+                        }
+                    }
+                }
+            }
+        }
+        Ok(cuts)
+    }
+
+    /// The smaller part that a cut leaves, or the one with the first cell of its
+    /// first side.
+    fn smaller_part(&self, cut: &[SideId]) -> Vec<CellId> {
+        let part = |start| {
             self.reach(start, |side| {
                 self.marks[side] != Mark::Cross && !cut.contains(&side)
             })
         };
-        let whole = |cut: &[SideId]| {
-            cells
-                .first()
-                .is_some_and(|&start| part(start, cut).len() == cells.len())
-        };
-        if !whole(&[]) || ways.iter().any(|&side| !whole(&[side])) {
-            return Err(Broken);
+        let (a, b) = self.cells_of(cut[0]);
+        let (first, second) = (part(a), part(b));
+        assert_eq!(first.len() + second.len(), self.open_cells().len());
+        if first.len() <= second.len() {
+            first
+        } else {
+            second
         }
-        let mut found = Vec::new();
-        for &low in &ways {
-            for &high in ways.iter().filter(|&&high| high > low) {
-                let sides = [low, high];
-                if self.count_marks(&sides, Mark::Unknown) == 0 || whole(&sides) {
-                    continue;
-                }
-                // The two cells of the lower side are in different parts.
-                let pairs = cells.iter().flat_map(|&a| {
-                    let after = self.neighbours(a).into_iter().filter(move |&b| b > a);
-                    after.map(move |b| (a, b))
-                });
-                let (a, b) = pairs
-                    .into_iter()
-                    .find(|&(a, b)| self.side(a, b) == low)
-                    .expect("a side has two cells");
-                let (first, second) = (part(a, &sides), part(b, &sides));
-                assert_eq!(first.len() + second.len(), cells.len());
-                let part = if first.len() <= second.len() {
-                    first
-                } else {
-                    second
-                };
-                let reason = Reason::TwoWaysIn { sides, part };
-                found.push((self.on_open(&sides, Mark::Line), reason));
-            }
-        }
-        Ok(found)
     }
 
     fn line_colours(&self) -> Found {
@@ -486,5 +569,191 @@ impl View<'_> {
             }
         }
         Ok(found)
+    }
+    /// The bridges of the graph of the sides that are not crosses, without the
+    /// sides `cut`: each of them is the only way between the cells on its two ends.
+    /// A depth first search finds them, as the sides behind which no way leads back.
+    fn bridges(&self, ways: &[Vec<(CellId, SideId)>], cut: &[SideId]) -> Vec<SideId> {
+        struct Search<'a> {
+            ways: &'a [Vec<(CellId, SideId)>],
+            cut: &'a [SideId],
+            /// When a cell was reached first, from 1, and the earliest cell that
+            /// its branch leads back to.
+            reached: Vec<usize>,
+            back_to: Vec<usize>,
+            clock: usize,
+            bridges: Vec<SideId>,
+        }
+        impl Search<'_> {
+            fn visit(&mut self, cell: CellId, came_by: SideId) {
+                self.clock += 1;
+                self.reached[cell] = self.clock;
+                self.back_to[cell] = self.clock;
+                let ways = self.ways;
+                for &(other, side) in &ways[cell] {
+                    if side == came_by || self.cut.contains(&side) {
+                        continue;
+                    }
+                    if self.reached[other] == 0 {
+                        self.visit(other, side);
+                        if self.back_to[other] > self.reached[cell] {
+                            self.bridges.push(side);
+                        }
+                    }
+                    self.back_to[cell] = self.back_to[cell].min(self.back_to[other]);
+                }
+            }
+        }
+        let mut search = Search {
+            ways,
+            cut,
+            reached: vec![0; ways.len()],
+            back_to: vec![0; ways.len()],
+            clock: 0,
+            bridges: Vec::new(),
+        };
+        for cell in 0..ways.len() {
+            if search.reached[cell] == 0 {
+                search.visit(cell, SideId::MAX);
+            }
+        }
+        search.bridges.sort();
+        search.bridges
+    }
+
+    /// Every way to make the lines across the outline of `cells` add up, tried
+    /// one by one: the marks that all of them have in common, and the numbers of
+    /// the outline at dark and at light cells. `total` is how many lines leave the
+    /// area, if that is known.
+    fn leaving(
+        &self,
+        cells: &[CellId],
+        total: Option<usize>,
+    ) -> Result<(Marks, [Crossings; 2]), Broken> {
+        let is_dark = |cell: CellId| (cell / self.n + cell % self.n) % 2 == 0;
+        // The sides from the area to other cells, at dark and at light cells.
+        let mut outline = [Vec::new(), Vec::new()];
+        let mut numbers = [0, 0];
+        let mut inside = vec![false; self.open.len()];
+        cells.iter().for_each(|&cell| inside[cell] = true);
+        for &cell in cells.iter().filter(|&&cell| self.open[cell]) {
+            let colour = usize::from(!is_dark(cell));
+            numbers[colour] += 1;
+            for other in self.neighbours(cell) {
+                if !inside[other] {
+                    outline[colour].push(self.side(cell, other));
+                }
+            }
+        }
+        let drawn = [0, 1].map(|colour| self.count_marks(&outline[colour], Mark::Line));
+        let open = [0, 1].map(|colour| self.count_marks(&outline[colour], Mark::Unknown));
+        let mut ways = Vec::new();
+        for dark in drawn[0]..=drawn[0] + open[0] {
+            for light in drawn[1]..=drawn[1] + open[1] {
+                let adds_up = dark + 2 * numbers[1] == light + 2 * numbers[0];
+                if adds_up && dark + light >= 2 && total.is_none_or(|total| dark + light == total) {
+                    ways.push([dark, light]);
+                }
+            }
+        }
+        let Some(&first) = ways.first() else {
+            return Err(Broken);
+        };
+        let mut marks = Vec::new();
+        let crossings = [0, 1].map(|colour| {
+            let all =
+                |lines: usize| open[colour] > 0 && ways.iter().all(|way| way[colour] == lines);
+            let case = if all(drawn[colour]) {
+                marks.extend(self.on_open(&outline[colour], Mark::Cross));
+                Some(Case::Reached)
+            } else if all(drawn[colour] + open[colour]) {
+                marks.extend(self.on_open(&outline[colour], Mark::Line));
+                Some(Case::NeedsAll)
+            } else {
+                None
+            };
+            Crossings {
+                need: first[colour],
+                drawn: drawn[colour],
+                open: open[colour],
+                case,
+            }
+        });
+        assert!(
+            marks.is_empty() || ways.len() == 1,
+            "the numbers are not known"
+        );
+        Ok((marks, crossings))
+    }
+
+    fn area_colours(&self) -> Found {
+        let n = self.n;
+        let cells = self.open_cells();
+        let numbers = |cells: &[CellId]| {
+            let open = cells.iter().filter(|&&cell| self.open[cell]);
+            let (dark, light): (Vec<CellId>, Vec<CellId>) =
+                open.partition(|&&cell| (cell / n + cell % n) % 2 == 0);
+            (dark.len(), light.len())
+        };
+        let (dark, light) = numbers(&cells);
+        if dark != light {
+            return Err(Broken);
+        }
+        // Areas with their order among those of one size.
+        let mut areas: Vec<(Vec<CellId>, bool, Vec<usize>, Area)> = Vec::new();
+        let given = |vertical, index| {
+            index == 0 || index == n || self.puzzle.count(Line { vertical, index }).is_some()
+        };
+        for top in 0..n {
+            for bottom in top..n {
+                for left in 0..n {
+                    for right in left..n {
+                        let is_row = (left, right) == (0, n - 1);
+                        let is_column = (top, bottom) == (0, n - 1);
+                        if is_row && given(false, top) && given(false, bottom + 1)
+                            || is_column && given(true, left) && given(true, right + 1)
+                        {
+                            continue;
+                        }
+                        let inside: Vec<CellId> = (top..=bottom)
+                            .flat_map(|r| (left..=right).map(move |c| r * n + c))
+                            .collect();
+                        let area = Area::Rectangle {
+                            top,
+                            left,
+                            bottom,
+                            right,
+                        };
+                        areas.push((inside, false, vec![top, left, bottom, right], area));
+                    }
+                }
+            }
+        }
+        for cut in self.small_cuts(3)? {
+            if self.count_marks(&cut, Mark::Unknown) > 0 {
+                let part = self.smaller_part(&cut);
+                areas.push((part.clone(), true, cut, Area::Cells(part)));
+            }
+        }
+        let mut found = Vec::new();
+        for (inside, is_cut, key, area) in areas {
+            let (dark, light) = numbers(&inside);
+            if dark + light == 0 || dark + light == cells.len() {
+                continue;
+            }
+            let (marks, [at_dark, at_light]) = self.leaving(&inside, None)?;
+            if !marks.is_empty() {
+                let reason = Reason::AreaColours {
+                    area,
+                    dark,
+                    light,
+                    at_dark,
+                    at_light,
+                };
+                found.push(((dark + light, is_cut, key), (marks, reason)));
+            }
+        }
+        found.sort_by(|a, b| a.0.cmp(&b.0));
+        Ok(found.into_iter().map(|(_, step)| step).collect())
     }
 }

@@ -215,7 +215,7 @@ places. A puzzle is as difficult as the hardest technique in its trace.
 | 6 | medium | `ways-through` |
 | 7 | medium | `two-ways-in` |
 | 8 | hard | `line-colours` |
-| 9 | expert | `area-colours` (not implemented yet) |
+| 9 | expert | `area-colours` |
 | 10 | expert | `what-if` (not implemented yet) |
 
 A *chain* is a path of two or more cells joined by lines. A side is *open* while it has
@@ -244,16 +244,24 @@ no mark.
   one of these cells `count / 2 + dark - light` times, and at a light one
   `count / 2 - dark + light` times. For each colour this decides the open sides as a
   count does.
+- **`area-colours`**: the same for the outline of any area. The loop leaves the area
+  `2 * (dark - light)` more times at a dark cell than at a light one, and at least twice
+  in all. If the marks on the outline leave one pair of numbers for that, it decides the
+  open sides at the cells of each colour. The areas are the rectangles of cells and the
+  parts of the board that two or three sides join to the rest. Bands of rows or columns
+  with a count on every grid line around them are left out: `line-colours` has said
+  everything about them.
 
 ### Model
 
-Every technique is *sound*: what it derives holds in every solution that agrees with
-the marks. And every technique is *monotone*: with more marks or more clues it derives
-what it derived before, or finds it marked already. For `no-early-loop` and
-`ways-through` this holds together with the techniques above them. So the marks that a
-set of techniques from the top of the ladder down to some difficulty reaches do not
-depend on the order of the steps, and `solvable` is free to take another way: the engine
-propagates `BASIC`, which is the easy techniques, and `JUNCTION`, which adds
+Every technique is *sound*: what it derives holds in every solution that agrees with the
+marks. And every technique is *monotone*: with more marks or more clues it derives what
+it derived before, or finds it marked already. For `no-early-loop` and `ways-through`
+this holds together with the techniques above them, and for `area-colours`, which leaves
+a band to `line-colours` once it has its counts, together with that one. So the marks
+that a set of techniques from the top of the ladder down to some difficulty reaches do
+not depend on the order of the steps, and `solvable` is free to take another way: the
+engine propagates `BASIC`, which is the easy techniques, and `JUNCTION`, which adds
 `ways-through` to them, and the other techniques are applied to the whole board at once
 whenever the engine has come to rest.
 

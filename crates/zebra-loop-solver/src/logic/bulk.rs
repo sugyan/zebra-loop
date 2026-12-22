@@ -105,7 +105,7 @@ mod tests {
                 before = Some(marks);
             }
         }
-        // Medium and hard techniques do reach more on some of them.
-        assert!(grew[1] >= 10 && grew[2] >= 10, "{grew:?}");
+        // Every difficulty reaches more than the one below on some of them.
+        assert!(grew[1..].iter().all(|&count| count >= 10), "{grew:?}");
     }
 }

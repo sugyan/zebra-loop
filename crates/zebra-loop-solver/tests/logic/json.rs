@@ -1,11 +1,11 @@
 //! The serde forms, on the positions of `examples`.
 
 use serde_json::{Value, json};
-use zebra_loop_solver::logic::{Boundary, LADDER, Outcome, next_step, trace};
+use zebra_loop_solver::logic::{Area, Boundary, LADDER, Outcome, next_step, trace};
 
 use crate::examples::{
-    FULL_CELL, LINE_COLOURS, LINE_COUNT, NO_EARLY_LOOP, ROW_COUNT, TWO_OPEN_SIDES, TWO_WAYS_IN,
-    WAYS_THROUGH,
+    AREA_COLOURS, FULL_CELL, LINE_COLOURS, LINE_COUNT, NO_EARLY_LOOP, ROW_COUNT, TWO_OPEN_SIDES,
+    TWO_WAYS_IN, WAYS_THROUGH,
 };
 use crate::picture::read;
 
@@ -27,6 +27,7 @@ fn one_step_of_each_technique() {
         WAYS_THROUGH,
         TWO_WAYS_IN,
         LINE_COLOURS,
+        AREA_COLOURS,
     ]
     .map(step);
     let expected = [
@@ -115,6 +116,18 @@ fn one_step_of_each_technique() {
                 "case": "needs-all",
             },
         }),
+        json!({
+            "technique": "area-colours",
+            "marks": [[42, "line"]],
+            "reason": {
+                "kind": "area-colours",
+                "area": { "rectangle": { "top": 3, "left": 0, "bottom": 5, "right": 1 } },
+                "dark": 3,
+                "light": 3,
+                "at_dark": { "need": 1, "drawn": 0, "open": 3, "case": null },
+                "at_light": { "need": 1, "drawn": 0, "open": 1, "case": "needs-all" },
+            },
+        }),
     ];
     assert_eq!(steps, expected);
     for (step, rung) in steps.iter().zip(&LADDER) {
@@ -127,6 +140,12 @@ fn one_step_of_each_technique() {
 fn a_boundary_is_a_number_or_the_frame() {
     let forms = [Boundary::Frame, Boundary::Crossed(4)].map(|b| serde_json::to_value(b).unwrap());
     assert_eq!(forms, [json!("frame"), json!(4)]);
+}
+
+#[test]
+fn a_part_of_the_board_is_a_list_of_cells() {
+    let form = serde_json::to_value(Area::Cells(vec![0, 1, 4])).unwrap();
+    assert_eq!(form, json!({ "cells": [0, 1, 4] }));
 }
 
 #[test]
