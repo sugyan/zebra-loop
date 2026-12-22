@@ -1,0 +1,50 @@
+import { useId } from "react";
+import type { Texts } from "../i18n";
+
+interface ZebraLoopToolsProps {
+  autoCrosses: boolean;
+  onAutoCrossesChange: (on: boolean) => void;
+  texts: Texts;
+}
+
+/**
+ * The tools that belong to this puzzle, right under its board: the switch for
+ * the automatic crosses. The controls that any puzzle has are those of
+ * `CommonControls`.
+ */
+export function ZebraLoopTools({
+  autoCrosses,
+  onAutoCrossesChange,
+  texts,
+}: ZebraLoopToolsProps) {
+  const noteId = useId();
+  return (
+    <div className="flex w-full max-w-md items-center gap-3">
+      <label className="flex min-h-10 shrink-0 cursor-pointer touch-manipulation items-center gap-2 text-sm select-none">
+        <input
+          type="checkbox"
+          role="switch"
+          className="peer sr-only"
+          checked={autoCrosses}
+          onChange={(event) => onAutoCrossesChange(event.target.checked)}
+          aria-describedby={noteId}
+        />
+        <span
+          className="flex h-6 w-10 items-center rounded-full bg-gray-300 p-0.5 peer-checked:bg-blue-600 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blue-600 *:transition-transform peer-checked:*:translate-x-4 motion-reduce:*:transition-none"
+          aria-hidden="true"
+        >
+          <span className="size-5 rounded-full bg-white shadow-sm" />
+        </span>
+        {texts.autoCrosses}
+      </label>
+      {/* It keeps its room while it does not show, so that nothing under it
+          moves when the switch is pressed. */}
+      <p
+        id={noteId}
+        className={`text-xs leading-tight text-gray-600 ${autoCrosses ? "" : "invisible"}`}
+      >
+        {texts.autoCrossesNote}
+      </p>
+    </div>
+  );
+}
