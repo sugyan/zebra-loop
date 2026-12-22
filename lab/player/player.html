@@ -709,9 +709,11 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       autoClue: (p) => (p.hasNumbers ? "数字がそろったら×" : "領域が決まったら×"),
       autoXTitle: "線が2本入ったマスの残りの辺に、うすい×を自動でつけます",
       autoClueTitle: (p) =>
-        p.hasNumbers
-          ? "数字と同じ数の線がそろったら、その数字の残りの辺に、うすい×を自動でつけます"
-          : "領域に出入りする線が2本そろったら、輪郭の残りの辺に、うすい×を自動でつけます",
+        p.numbersOnLines
+          ? "数字と同じ回数だけ横切った格子線の残りの場所に、うすい×を自動でつけます"
+          : p.hasNumbers
+            ? "数字と同じ数の線がそろったら、その数字の残りの辺に、うすい×を自動でつけます"
+            : "領域に出入りする線が2本そろったら、輪郭の残りの辺に、うすい×を自動でつけます",
       flowTitle: (p) => `外枠${p.oneWays.length ? "・段差" : ""}${p.arrows.length ? "・矢印" : ""}から向きが読み取れる線に、矢羽を表示します`,
       pointsTitle: "輪の内側・外側と分かった交点に印をつけます",
       chainsTitle: "つながっている線を、ひとつながりごとに違う色で表示します",
@@ -719,7 +721,11 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       autoXLegend: "うすい×は自動でついたものです。線が2本入ったマスの残りの辺につきます。",
       autoClueLegend: (p) =>
         [
-          p.hasNumbers ? "数字と同じ数の線がそろうと、その数字の残りの辺に、うすい×がつきます。" : "",
+          p.numbersOnLines
+            ? "数字と同じ回数だけ横切った格子線では、残りの場所に、うすい×がつきます。"
+            : p.hasNumbers
+              ? "数字と同じ数の線がそろうと、その数字の残りの辺に、うすい×がつきます。"
+              : "",
           p.lakes.length
             ? "色のついた領域に出入りする線が2本そろうと、輪郭の残りの辺に、うすい×がつきます。領域の中のマスがすべてつながると、中の残りの辺にもつきます。"
             : "",
@@ -827,9 +833,11 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       autoClue: (p) => (p.hasNumbers ? "× when a number is met" : "× when a region is settled"),
       autoXTitle: "Put a light × on the remaining sides of a cell that has two lines",
       autoClueTitle: (p) =>
-        p.hasNumbers
-          ? "Put a light × on the other sides of a number once as many lines cross as it says"
-          : "Put a light × on the rest of the outline of a region once two lines cross it",
+        p.numbersOnLines
+          ? "Put a light × on the other places of a grid line once it has been crossed as often as its number says"
+          : p.hasNumbers
+            ? "Put a light × on the other sides of a number once as many lines cross as it says"
+            : "Put a light × on the rest of the outline of a region once two lines cross it",
       flowTitle: (p) =>
         `Show chevrons on the lines whose direction can be read off the frame${
           p.oneWays.length && p.arrows.length ? ", a ledge or an arrow" : p.oneWays.length ? " or a ledge" : p.arrows.length ? " or an arrow" : ""
@@ -840,7 +848,11 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       autoXLegend: "The light × marks are automatic: they go on the remaining sides of a cell that has two lines.",
       autoClueLegend: (p) =>
         [
-          p.hasNumbers ? "Once as many lines cross as a number says, its other sides get a light ×." : "",
+          p.numbersOnLines
+            ? "Once a grid line has been crossed as often as its number says, its other places get a light ×."
+            : p.hasNumbers
+              ? "Once as many lines cross as a number says, its other sides get a light ×."
+              : "",
           p.lakes.length
             ? "Once two lines cross the outline of a tinted region, the rest of its outline gets a light ×; once all its cells are joined, so do the other sides inside it."
             : "",
@@ -1501,6 +1513,9 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     });
     p.hasFlow = p.oneWays.length + p.arrows.length > 0;
     p.hasNumbers = p.posts.length + p.lineV.length + p.lineH.length + p.counts.length > 0;
+    // Whether every number belongs to a grid line: such a number has places
+    // on its line, not sides of its own.
+    p.numbersOnLines = p.hasNumbers && p.posts.length + p.counts.length === 0;
     for (const arrow of p.arrows) if (arrow.side >= 0 && !p.dead[arrow.side]) p.given[arrow.side] = 1;
 
     // Every lake gets a look of its own while there are looks left. After

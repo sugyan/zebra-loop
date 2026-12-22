@@ -768,8 +768,16 @@ const NAMES = {
 };
 // The longer explanation of a switch, where a check reads it.
 const TITLES = {
-  ja: { checker: "マスを市松模様（濃い・薄い）に塗り分けて表示します" },
-  en: { checker: "Shows the cells as a checkerboard of dark and light cells" },
+  ja: {
+    checker: "マスを市松模様（濃い・薄い）に塗り分けて表示します",
+    numbers: "数字と同じ数の線がそろったら、その数字の残りの辺に、うすい×を自動でつけます",
+    lineNumbers: "数字と同じ回数だけ横切った格子線の残りの場所に、うすい×を自動でつけます",
+  },
+  en: {
+    checker: "Shows the cells as a checkerboard of dark and light cells",
+    numbers: "Put a light × on the other sides of a number once as many lines cross as it says",
+    lineNumbers: "Put a light × on the other places of a grid line once it has been crossed as often as its number says",
+  },
 };
 // The switch for the x of a full clue is named after the clues of the puzzle.
 const CLUE_NAMES = {
@@ -780,6 +788,8 @@ const LEGENDS = {
   ja: {
     autoX: "うすい×は自動でついたものです。線が2本入ったマスの残りの辺につきます。",
     numbers: "数字と同じ数の線がそろうと、その数字の残りの辺に、うすい×がつきます。",
+    // Where every number is a line count: such a number has places, not sides.
+    lineNumbers: "数字と同じ回数だけ横切った格子線では、残りの場所に、うすい×がつきます。",
     lakes: "色のついた領域に出入りする線が2本そろうと、輪郭の残りの辺に、うすい×がつきます。領域の中のマスがすべてつながると、中の残りの辺にもつきます。",
     // Which lines get a direction mark: for a puzzle with ledges, with
     // arrows, with both; and with the points inside and outside on show too.
@@ -800,6 +810,7 @@ const LEGENDS = {
   en: {
     autoX: "The light × marks are automatic: they go on the remaining sides of a cell that has two lines.",
     numbers: "Once as many lines cross as a number says, its other sides get a light ×.",
+    lineNumbers: "Once a grid line has been crossed as often as its number says, its other places get a light ×.",
     lakes: "Once two lines cross the outline of a tinted region, the rest of its outline gets a light ×; once all its cells are joined, so do the other sides inside it.",
     flow: {
       ledges: "Direction marks go on lines along the frame, on lines across a ledge and on every line joined to one of them. Where directions clash, the lines turn red; with Show inside/outside on as well, more clashes turn red.",
@@ -1074,6 +1085,35 @@ check("assists: the x of a full clue has a switch of its own, off at first and n
     assert.equal(await state(), "bad", what);
     await board.press("#reset");
   }
+});
+
+check("assists: the x of a full number speaks of the places of a grid line where every number is a line count", async (session) => {
+  const board = await session.open("demo.html", { device: "phone", sample: "demo-line-counts-6" });
+  await board.sync();
+  await setSwitch(board, "t-autoclue", true);
+  const clueSwitch = async () => (await switches(board)).find((one) => one.id === "t-autoclue");
+  // A number of line counts belongs to a grid line and has no sides: the
+  // automatic x goes on the other places of its line. Numbers on grid
+  // points keep the sentence of sides, and so does a puzzle with both
+  // kinds, as one with numbers of every kind and lakes.
+  const cases = [
+    ["demo-line-counts-6", "lineNumbers", ""],
+    ["demo-line-counts-10", "lineNumbers", ""],
+    ["demo-posts-6", "numbers", ""],
+    ["demo-mixed-6", "numbers", "lakes"],
+  ];
+  for (const lang of ["ja", "en"]) {
+    await board.press(`#lang button[data-lang="${lang}"]`);
+    for (const [id, numbers, more] of cases) {
+      await board.choose(id);
+      const want = more ? [LEGENDS[lang][numbers], LEGENDS[lang][more]].join(lang === "ja" ? "" : " ") : LEGENDS[lang][numbers];
+      assert.equal((await legend(board)).autoClue, want, `${id} (${lang})`);
+      const one = await clueSwitch();
+      assert.deepEqual([one.text, one.tip], [CLUE_NAMES[lang].numbers, TITLES[lang][numbers]], `${id} (${lang})`);
+    }
+  }
+  await board.choose("demo-line-counts-6");
+  await board.shot("phone-legend-line-counts-en");
 });
 
 check("assists (phone): six switches and their legends stay within the screen, in both languages", async (session) => {

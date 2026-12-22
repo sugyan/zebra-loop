@@ -412,7 +412,13 @@ legend under the switches says how to read what it shows.
   start. Crossing these out is a step of the solving, so the page leaves it to
   the player until the switch is on. In a puzzle whose only such clue is a
   lake the switch is called 「領域が決まったら×」 / **× when a region is
-  settled**. The automatic marks of both switches count as closed sides for
+  settled**. Its line of legend and its title speak of sides where a number
+  stands on a grid point (「数字と同じ数の線がそろうと、その数字の残りの辺に、うすい×がつきます。」 /
+  "Once as many lines cross as a number says, its other sides get a light
+  ×."), and of the places of a grid line where every number is a line count,
+  which has no sides of its own (「数字と同じ回数だけ横切った格子線では、残りの場所に、うすい×がつきます。」 /
+  "Once a grid line has been crossed as often as its number says, its other
+  places get a light ×."). The automatic marks of both switches count as closed sides for
   the clues, so with this one on a clue can turn red because a full neighbour
   left it too few sides; a hint never offers an × that stands there as an
   automatic one. Whatever the two switches say, a clue that has reached its
