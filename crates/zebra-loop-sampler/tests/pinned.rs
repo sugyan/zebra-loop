@@ -1,4 +1,5 @@
-//! Counts, indices and draws that must never change, from `data/pinned.txt`.
+//! Counts, indices and draws that must never change, from `data/pinned.txt`, and
+//! the numbers of tries after which the draws give up.
 
 mod common;
 
@@ -167,4 +168,55 @@ fn draws_of_solved_boards() {
             sample_solution(n, k, rng)
         });
     }
+}
+
+// How often a draw is tried is part of what a seed gives: with another limit some
+// seeds would give a board where they gave none, or the reverse. One seed each
+// succeeds shortly before the limit, and one would succeed shortly after it. The
+// next number of the generator tells how many tries there were. These values, too,
+// are those of `lab-frontier`.
+
+#[test]
+fn black_cells_are_drawn_up_to_100_000_times() {
+    // The 98 841st set is the first good one.
+    let mut rng = Rng64::new(6);
+    let black = sample_black(8, 24, &mut rng).expect("found shortly before the limit");
+    let cells: Vec<CellId> = (0..64).filter(|&cell| black[cell]).collect();
+    let expected = [
+        2, 3, 17, 18, 19, 20, 21, 23, 26, 32, 36, 40, 41, 44, 45, 47, 48, 49, 52, 53, 55, 56, 57,
+        63,
+    ];
+    assert_eq!(cells, expected);
+    assert_eq!(rng.next_u64(), 0xE242_56EE_6EBA_7B30);
+
+    // Here it would be the 101 401st.
+    let mut rng = Rng64::new(50);
+    assert_eq!(sample_black(8, 24, &mut rng), None);
+    assert_eq!(rng.next_u64(), 0xA8C4_2111_CBB6_1363);
+}
+
+#[test]
+fn black_cells_of_a_solution_are_drawn_up_to_1000_times() {
+    // The 888th set is the first one with a loop.
+    let mut rng = Rng64::new(22);
+    let expected = "
+        ##┌┐#┌──┐#┌┐
+        ┌─┘└┐│┌┐└─┘│
+        │#┌┐│└┘└┐##│
+        └─┘│└─┐┌┘┌┐│
+        #┌┐│┌┐│└─┘││
+        #│└┘│└┘┌─┐││
+        #│##└┐#│#└┘│
+        #└──┐│┌┘#┌─┘
+        ┌───┘└┘#┌┘##
+        └─┐┌───┐│┌─┐
+        ##││##┌┘└┘#│
+        ##└┘##└────┘";
+    assert_eq!(sample_solution(12, 28, &mut rng), Some(drawn(expected)));
+    assert_eq!(rng.next_u64(), 0x3A62_E24E_790F_FD20);
+
+    // Here it would be the 1233rd.
+    let mut rng = Rng64::new(8);
+    assert_eq!(sample_solution(12, 28, &mut rng), None);
+    assert_eq!(rng.next_u64(), 0x1CAB_E583_45FF_99F9);
 }
