@@ -272,6 +272,75 @@ describe("an engine that fails", () => {
   });
 });
 
+describe("the focus", () => {
+  const focused = () => document.activeElement;
+  const board = () => container.querySelector(".zebra-playable");
+  const undoByKey = () =>
+    act(() => {
+      focused()!.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "z",
+          ctrlKey: true,
+          bubbles: true,
+        }),
+      );
+    });
+
+  it("goes to the board with the puzzle, where the keys work, and back to the form", async () => {
+    const { engine, answer } = engineOf();
+    open(engine);
+    expect(focused()).toBe(document.body);
+    act(() => field("Seed").focus());
+    const focus = vi.spyOn(SVGElement.prototype, "focus");
+    onTestFinished(() => focus.mockRestore());
+    press("Generate");
+    await answer();
+    expect(focused()).toBe(board());
+    expect(focus.mock.calls).toEqual([[{ preventScroll: true }]]);
+    markBoard();
+    undoByKey();
+    expect(container.querySelectorAll(".zebra-cross")).toHaveLength(0);
+    press("New puzzle");
+    expect(focused()).toBe(field("Size"));
+  });
+
+  it("goes to the board of an initial request too", async () => {
+    const { engine, answer } = engineOf();
+    open(engine, { initialRequest: { n: 6, seed: 7n } });
+    await answer();
+    expect(focused()).toBe(board());
+  });
+
+  it("waits until How to play is closed", async () => {
+    const { engine, answer } = engineOf();
+    open(engine);
+    press("Generate");
+    press("How to play");
+    await answer();
+    expect(container.querySelector("dialog")!.contains(focused())).toBe(true);
+    press("Close");
+    expect(focused()).toBe(board());
+  });
+
+  it("stays with what has it outside of the app, and where it is after a failure", async () => {
+    const outside = document.createElement("input");
+    document.body.append(outside);
+    onTestFinished(() => outside.remove());
+    const { engine, answer, fail } = engineOf();
+    open(engine);
+    press("Generate");
+    outside.focus();
+    await answer();
+    expect(focused()).toBe(outside);
+    press("New puzzle");
+    expect(focused()).toBe(outside);
+    act(() => field("Seed").focus());
+    press("Generate");
+    await fail(new Error("no"));
+    expect(focused()).toBe(field("Seed"));
+  });
+});
+
 describe("a generated puzzle", () => {
   it("comes with the difficulty that it has, not the one asked for, and its seed", async () => {
     const { engine, answer } = engineOf();

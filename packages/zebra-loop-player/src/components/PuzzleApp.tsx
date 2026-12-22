@@ -44,6 +44,11 @@ type Failure =
   /** What the engine said about it, in its own words. */
   | { kind: "engine"; message: string };
 
+function engineFailure(error: unknown): Failure {
+  const message = error instanceof Error ? error.message : String(error);
+  return { kind: "engine", message };
+}
+
 /** A request that the engine is working on. */
 interface Pending extends PuzzleRequest {
   /** What to tell the host when it is done; not for the initial request. */
@@ -83,6 +88,9 @@ export function PuzzleApp({
   );
   const [seedText, setSeedText] = useState(lastSeed ?? "");
   const id = useId();
+  const appRef = useRef<HTMLDivElement>(null);
+  // Whether the focus has yet to follow from the form to the player, or back.
+  const focusDueRef = useRef(false);
 
   const onGeneratedRef = useRef(onGenerated);
   useEffect(() => {
@@ -100,14 +108,14 @@ export function PuzzleApp({
       try {
         const result = await engine.generatePuzzle(n, seed, difficulty);
         if (dropped) return;
+        focusDueRef.current = true;
         setGame(result);
         if (asked) {
           callHost(onGeneratedRef.current, n, seed.toString(), asked);
         }
       } catch (error) {
         if (dropped) return;
-        const message = error instanceof Error ? error.message : String(error);
-        setFailure({ kind: "engine", message });
+        setFailure(engineFailure(error));
       }
       setPending(null);
     };
@@ -116,6 +124,23 @@ export function PuzzleApp({
       dropped = true;
     };
   }, [engine, pending]);
+
+  // What had the focus goes away with the form or the player, and the keys of
+  // the board work only while the player has it. How to play keeps the focus
+  // until it is closed, and so does what is outside of the app.
+  useEffect(() => {
+    const app = appRef.current;
+    if (!app || !focusDueRef.current || showHowToPlay) return;
+    focusDueRef.current = false;
+    const root = app.getRootNode() as Partial<DocumentOrShadowRoot>;
+    const focused = root.activeElement ?? document.activeElement;
+    if (focused && focused !== document.body && !app.contains(focused)) return;
+    app
+      .querySelector<HTMLElement | SVGElement>(
+        game ? ".zebra-playable" : "form select",
+      )
+      ?.focus({ preventScroll: true });
+  }, [game, showHowToPlay]);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -132,6 +157,7 @@ export function PuzzleApp({
   };
 
   const leave = () => {
+    focusDueRef.current = true;
     setGame(null);
     // The next puzzle is a new one unless the player types this seed again.
     setSeedText("");
@@ -141,7 +167,11 @@ export function PuzzleApp({
   const field = "min-h-10 rounded-md border border-gray-400 bg-white";
   const seedErrorId = `${id}-seed-error`;
   return (
-    <div lang={lang} className="zebra-app flex w-full flex-col items-center">
+    <div
+      ref={appRef}
+      lang={lang}
+      className="zebra-app flex w-full flex-col items-center"
+    >
       {game ? (
         <>
           <Player
