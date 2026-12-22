@@ -316,7 +316,7 @@ for (const device of ["phone", "desktop"]) {
   });
 }
 
-check("rules: the panel shows again whenever the variant changes", async (session) => {
+check("rules: every variant keeps its panel folded away or on show, and a variant not read yet shows it", async (session) => {
   const board = await session.open("demo.html", { device: "phone", sample: "demo-posts-6" });
   const page = board.page;
   const open = async () => {
@@ -341,18 +341,31 @@ check("rules: the panel shows again whenever the variant changes", async (sessio
   await page.reload();
   assert.equal(await open(), false);
 
-  // Another variant has rules the player has not read: they show.
+  // Another variant has rules the player has not read: they show, and the
+  // rules of the first stay folded away.
   await page.selectOption("#variant", "demo-lakes");
   assert.equal(await open(), true);
   assert.deepEqual(await rules(board), session.env.demo.variants.find((v) => v.id === "demo-lakes").rules.ja);
-  assert.equal(await folded(), "");
-  // Coming back, they show as well: the fold was for the visit to that variant.
+  assert.equal(await folded(), "demo-posts");
+  // Coming back, they are folded away as they were: nothing there is new.
   await page.selectOption("#variant", "demo-posts");
-  assert.equal(await open(), true);
-
-  // A link to a puzzle of another variant.
-  await board.press("#rules-toggle");
   assert.equal(await open(), false);
+  // Folded in the second variant as well, each keeps its own, across a reload.
+  await page.selectOption("#variant", "demo-lakes");
+  await board.press("#rules-toggle");
+  assert.equal(await folded(), "demo-posts\ndemo-lakes");
+  await page.reload();
+  assert.equal(await open(), false);
+  await page.selectOption("#variant", "demo-posts");
+  assert.equal(await open(), false);
+  // Shown again in one of them, the other stays folded.
+  await board.press("#rules-toggle");
+  assert.equal(await open(), true);
+  assert.equal(await folded(), "demo-lakes");
+  await page.selectOption("#variant", "demo-lakes");
+  assert.equal(await open(), false);
+
+  // A link to a puzzle of a variant not read yet, from one folded away.
   await page.evaluate(() => {
     location.hash = "#demo-arrows-6";
   });

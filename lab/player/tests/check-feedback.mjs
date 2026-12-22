@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { buildPage } from "../build.mjs";
+import { snake } from "./fixtures.mjs";
 import { CROSS, SEG, check } from "./harness.mjs";
 import * as M from "./model.mjs";
 
@@ -949,6 +950,57 @@ check("selectors: variants, the puzzles of the current variant, and the fragment
 
   const unknown = await session.open("demo.html", { sample: "no-such-sample" });
   assert.equal(await unknown.page.evaluate(() => window.loopPlayer.sample()), doc.samples[0].id);
+});
+
+/**
+ * A page of three variants whose puzzles have tags as the samples of a
+ * file have them (`a-8-hard` and so on): `a` has 6-tutorial, 8-easy and
+ * 8-hard, `b` 6-tutorial and 8-hard, `c` 6-tutorial and 8-easy.
+ */
+function levelsPage(env) {
+  const loops = { 6: M.fromAscii(snake(6)), 8: M.fromAscii(snake(8)) };
+  const sample = (variant, tag) => {
+    const { n, blocked, lines } = loops[tag[0]];
+    return { id: `${variant}-${tag}`, variant, label: { en: tag, ja: tag }, puzzle: { n, blocked, clues: [] }, solution: lines };
+  };
+  const tags = { a: ["6-tutorial", "8-easy", "8-hard"], b: ["6-tutorial", "8-hard"], c: ["6-tutorial", "8-easy"] };
+  const doc = {
+    version: 2,
+    variants: Object.keys(tags).map((id) => ({ id, name: { en: id, ja: id }, rules: [{ en: "A loop.", ja: "輪。" }] })),
+    samples: Object.entries(tags).flatMap(([variant, list]) => list.map((tag) => sample(variant, tag))),
+  };
+  writeFileSync(join(env.outDir, "levels.html"), buildPage(env.template, doc));
+}
+
+check("selectors: another variant keeps the level, or brings back the puzzle last played there on this visit", async (session) => {
+  levelsPage(session.env);
+  const board = await session.open("levels.html", { device: "phone", sample: "a-8-hard" });
+  const page = board.page;
+  const current = () => page.evaluate(() => window.loopPlayer.sample());
+  const variant = async (id) => {
+    await page.selectOption("#variant", id);
+    await board.sync();
+    return current();
+  };
+  // The puzzle with the same tag, and the first one where there is none.
+  assert.equal(await variant("b"), "b-8-hard");
+  assert.equal(await variant("c"), "c-6-tutorial");
+  await board.choose("c-8-easy");
+  await board.drag([0, 1]);
+  // No move was made on a-8-hard: the tag of the puzzle on screen decides.
+  assert.equal(await variant("a"), "a-8-easy");
+  await board.drag([0, 1]);
+  await board.choose("a-8-hard");
+  assert.equal(await variant("b"), "b-8-hard");
+  // Back in a variant played on this visit: the last puzzle with a move.
+  assert.equal(await variant("a"), "a-8-easy");
+  assert.equal(await page.inputValue("#puzzle"), "a-8-easy");
+  assert.equal(await variant("c"), "c-8-easy");
+  // A new visit remembers no puzzle played: the tag decides again.
+  await page.reload();
+  await page.waitForFunction(() => window.loopPlayer && window.loopPlayer.sample() === "c-8-easy");
+  assert.equal(await variant("b"), "b-6-tutorial");
+  assert.equal(await variant("a"), "a-6-tutorial");
 });
 
 check("selectors: the label of a puzzle follows the page language", async (session) => {

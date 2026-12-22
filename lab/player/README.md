@@ -52,8 +52,12 @@ inside a word or holds a lone 「す。」; other browsers break it as they alwa
 The header holds the variant selector and the language switch, then the puzzle
 selector and the **Rules** button. On a narrow screen these are two rows, so that
 no name is cut; with room to spare they are one. The first selector chooses the
-variant and brings its first puzzle; the second lists the puzzles of that variant
-only, by their label in the language of the page.
+variant; the second lists the puzzles of that variant only, by their label in
+the language of the page. Another variant keeps the level: it brings the puzzle
+of that variant last played on this visit (the last one the player made a move
+on), else the one with the tag of the puzzle on screen (the part of the id
+after the id of the variant and a hyphen, `8-hard` of `fords-8-hard`), else its
+first puzzle, the tutorial of a samples file.
 
 A rule sentence can carry a condition and then shows only for a puzzle that meets
 it, so the rules never speak of walls, black cells or arrows on a board that has
@@ -120,11 +124,14 @@ lines. Of two arrangements as low, the one with fewer rows beside the
 sentences is taken. The page arranges them anew when the window changes.
 
 The **Rules** button folds rules, tips and figures away and brings them back.
-Folded away, they stay so for the other puzzles of the variant and across a
-reload. They show again by themselves whenever the variant changes, and
+Every variant keeps its own: folded away, the rules of a variant stay so for
+its other puzzles, while the player visits other variants and across a reload
+(the preference `folded` names the variants, one to a line, so the single
+name that it held before reads as before). They show again by themselves
 whenever a puzzle brings a rule sentence, a tip or a figure that the panel has
-not shown yet: the sentence about walls on the first board with a wall, the
-figure of a 0 on the first board with a 0. For that the page remembers what the
+not shown yet: all of them for a variant the player has not read, the
+sentence about walls on the first board with a wall, the figure of a 0 on the
+first board with a 0. For that the page remembers what the
 panel has shown while it was open, whichever language it was read in.
 
 On a phone the board takes the full width of the screen. In a wider window it is
@@ -452,7 +459,7 @@ before the fragment, as in `demo.html?dev#demo-posts-6`: then they sit at the
 bottom of the page in a folded block, 「この問題のデータ（開発用）」 or "About this
 puzzle (lab data)". Without `?dev` the page has no such block.
 
-A language chosen with the switch, the assists and the variant whose rules are
+A language chosen with the switch, the assists and the variants whose rules are
 folded away are remembered in `localStorage` (key `loop-player:prefs`) where the
 browser allows it. So is what the rules panel has shown (key `loop-player:seen`):
 a short fingerprint of every sentence, tip and caption of a figure, not the
