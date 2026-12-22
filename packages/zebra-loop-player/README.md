@@ -2,7 +2,7 @@
 
 React component for playing Zebra Loop puzzles, with a pluggable engine for generating puzzles and giving hints.
 
-So far the package draws: a puzzle, the marks of a player and a finished loop. Playing (drawing the loop, checking it, hints, the rules, Japanese texts) and the ready-made app around the player are still to come.
+So far a puzzle can be played: draw the loop, set crosses, undo, and check the marks against the solution, in English or Japanese. Hints, the rules and the ready-made app around the player are still to come.
 
 The package does not depend on how its engine works: it has the `ZebraLoopEngine` interface but no implementation, which each host provides.
 
@@ -13,22 +13,84 @@ Not published to npm. Inside this repository it is used as `"zebra-loop-player":
 ## Usage
 
 ```tsx
-import { BoardView } from "zebra-loop-player";
-import { easy8 } from "zebra-loop-player/fixtures";
+import { Player, type Puzzle, type Solution } from "zebra-loop-player";
 import "zebra-loop-player/styles.css";
+import { MyEngine } from "./my-engine"; // your ZebraLoopEngine
 
-function App() {
-  return <BoardView puzzle={easy8.puzzle} />;
+const engine = new MyEngine();
+
+function App({ puzzle, solution }: { puzzle: Puzzle; solution: Solution }) {
+  return <Player puzzle={puzzle} solution={solution} engine={engine} />;
 }
 ```
 
-| Prop of `BoardView` | Purpose                                                                       |
-| ------------------- | ----------------------------------------------------------------------------- |
-| `puzzle`            | The puzzle to draw.                                                           |
-| `board`             | The marks of a player: `lines` and `crosses`.                                 |
-| `loop`              | A finished loop, drawn in place of the marks and in the colour of a solution. |
+`<Player>` is purely the surface that a puzzle is played on: the board, a line that says what is going on, and the controls. Where the puzzle comes from is up to the host.
 
-`<Player puzzle solution engine />` is the surface that a puzzle will be played on. Today it is only a frame around the board: its other props are typed, and have no effect yet.
+| Prop                | Purpose                                                                                                                                                     |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `puzzle`            | The puzzle to play. A different puzzle or solution starts from scratch; an equal one that is passed again as a new object keeps the progress.               |
+| `solution`          | Its solution, which tells when the puzzle is completed and what Check marks.                                                                                |
+| `engine`            | The engine that gives the hints. There are none yet: Hint asks the engine, and says that no hint is available.                                              |
+| `assist`            | The help the player may ask for: `"hint"`, the default, for Check and Hint, `"check"` for Check only, `"none"` for neither. What is left out has no button. |
+| `lang`              | `"en"` or `"ja"`. By default Japanese in a Japanese browser and English in any other.                                                                       |
+| `onShowHowToPlay()` | Shows a "?" button in the header that calls it.                                                                                                             |
+| `onNewPuzzle()`     | Shows a "New puzzle" link in the header that calls it.                                                                                                      |
+| `onComplete()`      | Called when the lines are the loop of the solution. Called again if the player undoes a step and completes the loop again.                                  |
+| `onAction(action)`  | Called with every `GameAction` just before the reducer applies it, also with those that change nothing.                                                     |
+| `onHintRequest()`   | Called each time the player asks for a hint, before the engine answers.                                                                                     |
+
+An error that `onComplete`, `onAction` or `onHintRequest` throws goes to `reportError` instead of stopping the game.
+
+### Input
+
+| Input                                  | Effect                                                                                                                                                                                                                                                                             |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Drag through cells                     | Draws lines along the way, also in place of a cross. A stroke that only runs along lines erases them; as soon as it steps over a side without a line it draws, and what it erased comes back. A wall or a black cell takes no line and lights up; the stroke carries on behind it. |
+| Tap or click the middle of a side      | Sets a cross or takes it away. On a side with a line it takes the line away.                                                                                                                                                                                                       |
+| Right-click a side                     | Sets a cross or takes it away, also in place of a line.                                                                                                                                                                                                                            |
+| Ctrl/Cmd+Z, Shift+Ctrl/Cmd+Z or Ctrl+Y | Undo and redo, while the focus is in the player.                                                                                                                                                                                                                                   |
+
+Undo, Redo and Reset change the board only. Every action is one step of the history, a whole stroke and Reset included. Check draws the marks that the solution does not have dashed and says how many there are. Check and Hint show how many times they were used in the current play, which Undo and Reset do not take back. A completed board takes no input until Undo or Reset opens it.
+
+The board itself shows, without looking at the solution: how many of the lines that a count asks for are drawn (`2/4`), what breaks a rule in red (a cell with more than two lines, a loop that closes too early, a count that can no longer be met), and lighter crosses on the remaining sides of a cell that has its two lines. These automatic crosses are no marks of the player and can be switched off.
+
+Nothing moves while one plays: the board and the status line keep room for the most they can show.
+
+### Recording and replaying a play
+
+Reducing the actions that `onAction` reported, in order, from the initial state of the puzzle rebuilds the game:
+
+```tsx
+import {
+  BoardView,
+  boardOf,
+  createInitialState,
+  gameReducer,
+  type GameAction,
+} from "zebra-loop-player";
+
+const actions: GameAction[] = []; // filled by onAction={(action) => actions.push(action)}
+const game = actions.reduce(gameReducer, createInitialState(puzzle, solution));
+
+<BoardView puzzle={puzzle} board={boardOf(game.marks)} />;
+```
+
+`game` also has `completed`, the history, and in `wrong` what the last Check found. Replay a play with the version of the package that recorded it: another one may apply the same actions differently.
+
+### The board alone
+
+`<BoardView>` draws a board that takes no input:
+
+| Prop      | Purpose                                                                                           |
+| --------- | ------------------------------------------------------------------------------------------------- |
+| `puzzle`  | The puzzle to draw.                                                                               |
+| `board`   | The marks of a player: `lines` and `crosses`.                                                     |
+| `loop`    | A finished loop, drawn in place of the marks and in the colour of a solution.                     |
+| `derived` | What `derive(puzzle, marks, { autoCrosses })` gives: automatic crosses, tallies, and what is red. |
+| `wrong`   | The sides whose marks are drawn dashed.                                                           |
+| `label`   | The accessible name of the board.                                                                 |
+
+`refused` and `handlers` are what `<Player>` makes the board playable with.
 
 `zebra-loop-player/fixtures` has four puzzles with their solutions, for tests and demos.
 
@@ -71,7 +133,7 @@ The board fills the width it is given, up to a maximum. That maximum and all col
 }
 ```
 
-The board has a light look only.
+The player has a light look only.
 
 ## Development
 
