@@ -1,0 +1,9 @@
+@import "tailwindcss";
+
+/*
+ * A consumer finds the TSX files of this package under its `node_modules/`,
+ * which Tailwind v4 ignores by default. `@source` leads back to the `src/` of
+ * this package, so that a consumer has nothing to configure for the classes
+ * that are used here.
+ */
+@source "../**/*.{ts,tsx}";
