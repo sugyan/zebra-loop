@@ -156,6 +156,10 @@ fn the_places_of_a_grid_line_are_counted_as_the_tips_say() {
         VariantId::Fords,
         "A place with a wall on it cannot be crossed, so it does not count as a place.",
     );
+    says(
+        VariantId::Fords,
+        "A place beside a black cell cannot be crossed, so it does not count as a place.",
+    );
     // What a place of a grid line shows on a board that the loop solves.
     #[derive(Clone, Copy, PartialEq, Eq)]
     enum Shown {
@@ -166,6 +170,7 @@ fn the_places_of_a_grid_line_are_counted_as_the_tips_say() {
     }
     use Shown::{Cross, Line, Open, Wall};
     let (mut reached, mut needs_all, mut whole, mut beside_a_wall) = (0, 0, 0, 0);
+    let mut beside_a_black_cell = 0;
     for lp in loops() {
         let grid = lp.grid();
         for (vertical, index) in [false, true]
@@ -183,22 +188,28 @@ fn the_places_of_a_grid_line_are_counted_as_the_tips_say() {
                 assert!(places.iter().all(|&side| lp.lines[side]));
             }
             // Every board that the loop solves: a place it crosses has its
-            // line or is still open; another one is beside a black cell,
-            // which the page marks in no way, or it has a wall or an × or
-            // is still open.
+            // line or is still open; another one has a wall or an × or is
+            // still open. A place beside a black cell is never crossed, and
+            // the tip says it is no place at all: whatever the page shows
+            // there, it is never counted as open.
             let choices: Vec<&[Shown]> = places
                 .iter()
                 .map(|&side| {
                     let (a, b) = grid.side_cells(side);
-                    if lp.lines[side] {
-                        &[Line, Open][..]
-                    } else if lp.blocked[a] || lp.blocked[b] {
+                    if lp.blocked[a] || lp.blocked[b] {
+                        assert!(!lp.lines[side], "{}", lp.to_ascii());
                         &[Cross][..]
+                    } else if lp.lines[side] {
+                        &[Line, Open][..]
                     } else {
                         &[Cross, Wall, Open][..]
                     }
                 })
                 .collect();
+            let black = places.iter().any(|&side| {
+                let (a, b) = grid.side_cells(side);
+                lp.blocked[a] || lp.blocked[b]
+            });
             let boards: usize = choices.iter().map(|choice| choice.len()).product();
             for mut board in 0..boards {
                 let mut shown = Vec::with_capacity(places.len());
@@ -224,13 +235,97 @@ fn the_places_of_a_grid_line_are_counted_as_the_tips_say() {
                     needs_all += 1;
                     assert_eq!(crossed, open);
                     // With a wall on the line the count comes out only if
-                    // the wall is not taken for a place.
+                    // the wall is not taken for a place, and so it does
+                    // with a place beside a black cell.
                     beside_a_wall += usize::from(walls > 0);
+                    beside_a_black_cell += usize::from(black);
                 }
             }
         }
     }
     assert!(reached > 0 && needs_all > 0 && whole > 0 && beside_a_wall > 0);
+    assert!(beside_a_black_cell > 0);
+}
+
+#[test]
+fn the_lines_along_a_row_are_its_cells_less_half_the_numbers_beside_it() {
+    says(
+        VariantId::Fords,
+        "The lines that join the cells of a row (or column) are as many as its cells, less half the sum of the numbers of the two grid lines beside it (the frame counts as 0).",
+    );
+    says(
+        VariantId::Fords,
+        "For example, if the grid line next to a row along the frame has the number 2, the row has just one line fewer than cells, so all its cells are joined in one straight run.",
+    );
+    // Rows along the frame beside a grid line crossed twice, those of them
+    // with black cells, rows with black cells, and rows between two grid
+    // lines.
+    let (mut examples, mut black_examples, mut with_black, mut middle) = (0, 0, 0, 0);
+    for lp in loops() {
+        let grid = lp.grid();
+        let n = lp.n;
+        // How often the loop crosses the grid line `index` (0 and n are
+        // the frame).
+        let number = |vertical: bool, index: usize| -> i64 {
+            if index == 0 || index == n {
+                return 0;
+            }
+            let sides = grid.line_sides(vertical, index);
+            sides.into_iter().filter(|&side| lp.lines[side]).count() as i64
+        };
+        // Rows first, then columns: a column is a row of the board turned.
+        for (column, at) in [false, true]
+            .into_iter()
+            .flat_map(|column| (0..n).map(move |at| (column, at)))
+        {
+            let cell = |k: usize| {
+                if column {
+                    grid.cell(k, at)
+                } else {
+                    grid.cell(at, k)
+                }
+            };
+            // The open cells of the row by their place along it, and the
+            // sides between two neighbouring cells of it.
+            let open: Vec<usize> = (0..n).filter(|&k| !lp.blocked[cell(k)]).collect();
+            let inner: Vec<SideId> = (1..n)
+                .map(|k| grid.side_between(cell(k - 1), cell(k)).expect("neighbours"))
+                .collect();
+            let lines = inner.iter().filter(|&&side| lp.lines[side]).count() as i64;
+            // The grid lines beside the row are the lines of rows or columns
+            // that the row lies between.
+            let (before, after) = (number(column, at), number(column, at + 1));
+            let cells = open.len() as i64;
+            assert_eq!(
+                2 * lines,
+                2 * cells - (before + after),
+                "row {at} (column: {column}) of\n{}",
+                lp.to_ascii()
+            );
+            with_black += usize::from(open.len() < n);
+            middle += usize::from(at > 0 && at < n - 1);
+            // The example: a row along the frame whose other grid line is
+            // crossed twice is one unbroken run, joined by every side
+            // between two of its open cells.
+            let next = if at == 0 { after } else { before };
+            if (at == 0 || at == n - 1) && next == 2 {
+                examples += 1;
+                black_examples += usize::from(open.len() < n);
+                let (first, last) = (open[0], open[open.len() - 1]);
+                assert_eq!(last - first + 1, open.len(), "{}", lp.to_ascii());
+                for k in 1..n {
+                    if !lp.blocked[cell(k - 1)] && !lp.blocked[cell(k)] {
+                        assert!(lp.lines[inner[k - 1]], "{}", lp.to_ascii());
+                    }
+                }
+            }
+        }
+    }
+    assert!(
+        examples > 0 && black_examples > 0,
+        "{examples} {black_examples}"
+    );
+    assert!(with_black > 0 && middle > 0);
 }
 
 #[test]

@@ -276,6 +276,16 @@ pub fn rule_text(variant: VariantId) -> RuleText {
                     ja: "壁のある場所は横切れないので、場所の数には入れません。",
                     when: Some(When::Walls),
                 },
+                Tip {
+                    en: "A place beside a black cell cannot be crossed, so it does not count as a place.",
+                    ja: "黒マスに接する場所は横切れないので、場所の数には入れません。",
+                    when: Some(When::Blocked),
+                },
+                Tip {
+                    en: "The lines that join the cells of a row (or column) are as many as its cells, less half the sum of the numbers of the two grid lines beside it (the frame counts as 0). For example, if the grid line next to a row along the frame has the number 2, the row has just one line fewer than cells, so all its cells are joined in one straight run.",
+                    ja: "行（または列）の中でマスどうしをつなぐ線の本数は、その行のマスの数から、両側の格子線の数字の合計の半分を引いた数です（外枠は0と数えます）。たとえば、外枠沿いの行のとなりの格子線の数字が2なら、線はマスの数より1本少ないだけなので、その行のマスはすべてまっすぐ1本につながります。",
+                    when: None,
+                },
             ],
             &CHECKERBOARD_FORDS,
         ),
@@ -367,7 +377,7 @@ mod tests {
                 VariantId::Walls => (0, 2),
                 VariantId::Posts => (2, 3),
                 VariantId::OneWay => (3, 3),
-                VariantId::Fords => (2, 6),
+                VariantId::Fords => (2, 8),
                 VariantId::Lakes => (1, 4),
             };
             assert_eq!((text.rules.len() - 3, text.tips.len()), sizes, "{variant}");
@@ -412,7 +422,7 @@ mod tests {
                 VariantId::Lakes => &[None, None, open, blocked],
                 VariantId::Posts => &[None, walls, None],
                 VariantId::OneWay => &[None, None, None],
-                VariantId::Fords => &[None, None, walls, open, blocked, None],
+                VariantId::Fords => &[None, None, walls, blocked, None, open, blocked, None],
             };
             assert_eq!(conditions, expected, "{variant}");
             for (place, tip) in tips.iter().enumerate() {
@@ -463,7 +473,7 @@ mod tests {
         // is open while it can still be crossed (まだ横切れる), and the mark
         // on one that is not crossed is ×.
         let tips = rule_text(VariantId::Fords).tips;
-        let (reached, needs_all, wall) = (tips[0], tips[1], tips[2]);
+        let (reached, needs_all, wall, black) = (tips[0], tips[1], tips[2], tips[3]);
         assert!(reached.en.contains("as often as its number says"));
         assert!(reached.en.ends_with("every other place on it gets an ×."));
         assert!(
@@ -478,7 +488,20 @@ mod tests {
         );
         assert!(needs_all.en.contains("for example") && needs_all.ja.contains("たとえば"));
         assert_eq!(wall.when, Some(When::Walls));
-        for tip in [reached, needs_all, wall] {
+        // A place beside a black cell is no place either, and on a board
+        // without walls nothing else would say so.
+        assert_eq!(black.when, Some(When::Blocked));
+        assert!(
+            black
+                .en
+                .starts_with("A place beside a black cell cannot be crossed")
+        );
+        assert!(black.ja.starts_with("黒マスに接する場所は横切れない"));
+        assert_eq!(
+            black.en.replace("beside a black cell", "with a wall on it"),
+            wall.en
+        );
+        for tip in [reached, needs_all, wall, black] {
             assert!(
                 tip.en.contains("place") && tip.ja.contains("場所"),
                 "{}",
@@ -487,9 +510,40 @@ mod tests {
         }
         // A crossing is counted in 回, never in 本, which counts the sides
         // at a number on a grid point; so do the tips of one grid line.
-        for tip in &tips[..5] {
+        for tip in tips[..4].iter().chain(&tips[5..7]) {
             assert!(!tip.ja.contains('本'), "{}", tip.ja);
         }
+    }
+
+    #[test]
+    fn line_counts_tip_the_count_along_a_row_before_one_grid_line() {
+        // The count along a row is for every board, after the tips of the
+        // places and before the tips of one grid line.
+        let tips = rule_text(VariantId::Fords).tips;
+        let row = tips[4];
+        assert_eq!(row.when, None);
+        assert!(tips[..4].iter().all(|tip| tip.en.contains("place")));
+        assert!(tips[5..].ends_with(&CHECKERBOARD_FORDS));
+        assert!(row.en.starts_with(
+            "The lines that join the cells of a row (or column) are as many as its cells, less half the sum of the numbers of the two grid lines beside it (the frame counts as 0)."
+        ));
+        assert!(row.ja.starts_with(
+            "行（または列）の中でマスどうしをつなぐ線の本数は、その行のマスの数から、両側の格子線の数字の合計の半分を引いた数です（外枠は0と数えます）。"
+        ));
+        // Its example is a row along the frame beside a grid line with the
+        // number 2.
+        assert!(row.en.contains(
+            " For example, if the grid line next to a row along the frame has the number 2,"
+        ));
+        assert!(
+            row.ja
+                .contains("たとえば、外枠沿いの行のとなりの格子線の数字が2なら、")
+        );
+        // It counts the lines between cells, in 本, and no crossings, which
+        // are counted in 回; it needs no checkerboard.
+        assert!(row.ja.contains("本") && !row.ja.contains('回'));
+        assert!(!row.en.contains("cross") && !row.ja.contains("横切"));
+        assert!(!row.en.contains("dark") && !row.ja.contains("濃い"));
     }
 
     #[test]

@@ -2556,8 +2556,12 @@ mod tests {
         assert_eq!(name, text("Colours along a line", "格子線の色分け"));
         // The tip of one grid line speaks of the colours of the cells along
         // a grid line in the same words.
-        let tip = rule_text(VariantId::Fords).tips[3];
-        assert!(tip.en.contains("grid line") && tip.en.contains("colour the cells"));
+        let tips = rule_text(VariantId::Fords).tips;
+        let tip = tips
+            .iter()
+            .find(|tip| tip.en.contains("colour the cells"))
+            .expect("a tip of one grid line");
+        assert!(tip.en.contains("grid line") && tip.en.starts_with("For fairly hard puzzles"));
         assert!(tip.ja.contains("格子線") && tip.ja.contains("塗り分け"));
         // It is the name of no technique: the ladder keeps "colour-count"
         // under its own.
