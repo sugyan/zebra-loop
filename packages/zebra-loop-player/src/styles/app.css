@@ -101,6 +101,7 @@
 
   .zebra-casing,
   .zebra-line,
+  .zebra-segment,
   .zebra-cross {
     stroke-linecap: round;
   }

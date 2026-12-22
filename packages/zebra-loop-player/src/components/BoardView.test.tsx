@@ -43,6 +43,15 @@ const ids = (elements: Element[], name: string) =>
     .map((element) => Number(element.getAttribute(name)))
     .sort((a, b) => a - b);
 
+/** The strokes of the path that paints the lines, each as x1, y1, x2, y2. */
+const painted = (svg: Element) =>
+  svg
+    .querySelector(".zebra-line")!
+    .getAttribute("d")!
+    .split("M")
+    .slice(1)
+    .map((stroke) => stroke.split(/[ L]/).map(Number));
+
 describe("BoardView", () => {
   it.each([
     { name: "tutorial6", cells: 36, black: [], walls: [39], counts: 5 },
@@ -69,7 +78,8 @@ describe("BoardView", () => {
         2 * (puzzle.n - 1),
       );
       // Nothing is marked on it.
-      expect(all(svg, "[data-layer=marks] *")).toEqual([]);
+      expect(all(svg, "[data-layer=marks] [data-side]")).toEqual([]);
+      expect(painted(svg)).toEqual([]);
     },
   );
 
@@ -180,10 +190,14 @@ describe("BoardView", () => {
   ])("draws the loop of %s through every open cell", (_, fixture) => {
     const { puzzle, solution } = fixture;
     const svg = draw({ puzzle, loop: solution });
-    const segments = all(svg, ".zebra-line");
+    const segments = all(svg, ".zebra-segment");
     const open = puzzle.n ** 2 - puzzle.black.length;
     expect(segments).toHaveLength(open);
     expect(ids(segments, "data-side")).toEqual(solution.lines);
+    // What is painted is these segments.
+    expect(painted(svg)).toEqual(
+      segments.map((segment) => numbers(segment, "x1", "y1", "x2", "y2")),
+    );
 
     // Two segments end at the centre of every open cell, none anywhere else.
     const ends = new Map<string, number>();
@@ -208,10 +222,10 @@ describe("BoardView", () => {
   it("draws the marks of a board: lines, and crosses on their sides", () => {
     const { puzzle } = tutorial6;
     const svg = draw({ puzzle, board: { lines: [0, 30], crosses: [1, 35] } });
-    expect(ids(all(svg, ".zebra-line"), "data-side")).toEqual([0, 30]);
-    expect(numbers(all(svg, ".zebra-line")[1], "x1", "y1", "x2", "y2")).toEqual(
-      [50, 50, 50, 150],
-    );
+    expect(ids(all(svg, ".zebra-segment"), "data-side")).toEqual([0, 30]);
+    expect(
+      numbers(all(svg, ".zebra-segment")[1], "x1", "y1", "x2", "y2"),
+    ).toEqual([50, 50, 50, 150]);
     const crosses = all(svg, ".zebra-cross");
     expect(ids(crosses, "data-side")).toEqual([1, 35]);
     // Side 1 is right of cell (0, 1), side 35 under cell (0, 5).
@@ -229,7 +243,9 @@ describe("BoardView", () => {
       board: { lines: [5], crosses: [11] },
       loop: solution,
     });
-    expect(ids(all(svg, ".zebra-line"), "data-side")).toEqual(solution.lines);
+    expect(ids(all(svg, ".zebra-segment"), "data-side")).toEqual(
+      solution.lines,
+    );
     expect(all(svg, ".zebra-cross")).toEqual([]);
     expect(svg.hasAttribute("data-solved")).toBe(true);
   });

@@ -79,6 +79,12 @@ export function BoardView({ puzzle, board, loop }: BoardViewProps) {
 
   const lines = loop?.lines ?? board?.lines ?? [];
   const crosses = loop ? [] : (board?.crosses ?? []);
+  const linePath = lines
+    .map((side) => {
+      const { x1, y1, x2, y2 } = lineEnds(grid, side);
+      return `M${x1} ${y1}L${x2} ${y2}`;
+    })
+    .join("");
 
   return (
     <svg
@@ -167,21 +173,20 @@ export function BoardView({ puzzle, board, loop }: BoardViewProps) {
             </g>
           );
         })}
-        {/* All casings lie under all lines, so that none cuts into the line
-            that goes on from its cell. */}
-        {lines.map((side) => (
-          <line
-            key={side}
-            className="zebra-casing"
-            strokeWidth={LOOP_W + CASING}
-            {...lineEnds(grid, side)}
-          />
-        ))}
+        {/* All lines are painted as one path: strokes that overlap at the
+            cell centres would show their ends there. The elements per line
+            paint nothing themselves; they are there to be addressed. */}
+        <path
+          className="zebra-casing"
+          strokeWidth={LOOP_W + CASING}
+          d={linePath}
+        />
+        <path className="zebra-line" strokeWidth={LOOP_W} d={linePath} />
         {lines.map((side) => (
           <line
             key={side}
             data-side={side}
-            className="zebra-line"
+            className="zebra-segment"
             strokeWidth={LOOP_W}
             {...lineEnds(grid, side)}
           />

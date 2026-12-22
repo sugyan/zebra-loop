@@ -26,6 +26,8 @@ it("shows the puzzle between its header and its controls, not the solution", () 
   const [header, board, controls] = container.firstElementChild!.children;
   expect(header.getAttribute("data-slot")).toBe("header");
   expect(board.querySelectorAll("[data-cell]")).toHaveLength(64);
-  expect(board.querySelectorAll("[data-layer=marks] *")).toHaveLength(0);
+  expect(board.querySelectorAll("[data-layer=marks] [data-side]")).toHaveLength(
+    0,
+  );
   expect(controls.getAttribute("data-slot")).toBe("controls");
 });
