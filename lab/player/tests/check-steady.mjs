@@ -103,10 +103,12 @@ for (const device of ["desktop", "phone"]) {
     // What is cut can be read by scrolling the box, and the mark for more goes at its end.
     await page.$eval("#message .say", (say) => say.scrollTo(0, say.scrollHeight));
     await page.waitForFunction(() => !document.querySelector("#message .say").classList.contains("cut"));
-    // Switched off again, the line goes and leaves its room.
+    // Switched off again, the line goes and leaves its room, and the note
+    // is as it was before: whole, or on a phone cut where the window
+    // cannot hold it under the board.
     await board.press("#t-autoclue");
     now = await status(page);
-    assert.deepEqual([now.alarm, now.cut], [0, false]);
+    assert.deepEqual([now.alarm, now.cut], [0, tall.cut]);
     assert.deepEqual([await places(page), now.height], [before, tall.height]);
     await board.press("#t-autoclue");
     await board.shot(`steady-${device}-hint-gives-way`);

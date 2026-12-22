@@ -213,7 +213,17 @@ something new to say (a hint, what Check found, a solved puzzle), the page
 moves so that the line is in view, and with it the board that the line speaks
 of: where the page stands past the top of the board, because a longer line
 pushed it there or a finger did, the board comes back as far as the line
-stays in view. In a window too low for both, the line goes first. While there is
+stays in view. A hint keeps the board whole in the window, the numbers above
+it included, under a note of any length: where the board, the buttons and
+the message would not fit in one window, the line 「もう一度「ヒント」を押すと盤面に反映します。」 /
+"Press Hint again to put it on the board." goes first, and if that is not
+enough the note stands in a box of whole lines and scrolls there, with a fade
+and a chevron at the lower edge for as long as there is more below; the lines
+under the note stay whole. The line under the board that explains `2/4`
+stays, because it stands above the buttons, and a line that went there would
+move the Hint button between the press that shows a hint and the one that
+puts it on the board. In a window too low for the board and three lines of
+the note, the line goes first. While there is
 nothing else to say, the line tells how to draw a line, how to set an × and how
 to take either away again, in the words of the pointer at hand: where a finger
 is the pointer (`pointer: coarse`) it reads 「なぞって線を引きます。辺をタップすると×がつきます。もう一度なぞるかタップすると消えます。」 /

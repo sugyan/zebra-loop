@@ -804,3 +804,58 @@ check("hints: a note that quotes numbers says that they are those of the route o
     await session.close();
   }
 });
+
+check("hints (phone): under a long note the board stays whole in the window, and the note scrolls in a box of its own", async (session) => {
+  countingPage(session.env);
+  const AGAIN = { ja: "もう一度「ヒント」を押すと盤面に反映します。", en: "Press Hint again to put it on the board." };
+  /** Where board, message and note stand in the window, and what the note box holds. */
+  const look = (board) =>
+    board.page.evaluate(() => {
+      const box = (node) => node.getBoundingClientRect();
+      const say = document.querySelector("#message .say");
+      const more = document.querySelector("#message .more");
+      return {
+        height: window.innerHeight,
+        board: [box(document.getElementById("board")).top, box(document.getElementById("board")).bottom],
+        message: [box(document.getElementById("message")).top, box(document.getElementById("message")).bottom],
+        say: [box(say).top, box(say).bottom],
+        shown: say.clientHeight,
+        whole: say.scrollHeight,
+        line: parseFloat(getComputedStyle(say).lineHeight),
+        cue: getComputedStyle(more).display !== "none",
+        subs: [...document.querySelectorAll("#message > .sub")].map((node) => node.textContent),
+      };
+    });
+  for (const [height, lang] of [[664, "ja"], [664, "en"], [600, "ja"], [600, "en"]]) {
+    const board = await session.open("counting.html", { device: "phone", viewport: { width: 390, height }, lang });
+    // A hint without a note keeps the line that tells to press again.
+    await board.press("#hint");
+    assert.ok((await look(board)).subs.includes(AGAIN[lang]));
+    await board.press("#hint");
+    await board.press("#hint");
+    await board.press("#hint");
+    await board.press("#hint");
+    const seen = await look(board);
+    const where = `${lang}, a window of ${height} px: ${JSON.stringify(seen)}`;
+    assert.ok((await board.text("#message .say")).endsWith(LONG_NOTE[lang]), where);
+    // The board with the numbers above it, the buttons and the message are all in the window.
+    assert.ok(seen.board[0] >= -0.5 && seen.message[1] <= seen.height + 0.5, where);
+    // The line that tells to press again has gone; the legend of the shades stays.
+    assert.ok(!seen.subs.includes(AGAIN[lang]) && seen.subs.length === 1, where);
+    if (seen.whole > seen.shown + 1) {
+      // The note stands in a box of whole lines, with the cue that there is more.
+      assert.ok(Math.abs(seen.shown / seen.line - Math.round(seen.shown / seen.line)) < 0.05 && seen.shown >= 3 * seen.line, where);
+      assert.ok(seen.cue, where);
+      await board.page.evaluate(() => {
+        const say = document.querySelector("#message .say");
+        say.scrollTop = say.scrollHeight;
+      });
+      await board.page.waitForFunction(() => !document.querySelector("#message .say").classList.contains("cut"));
+      if (height === 600 && lang === "ja") await board.shot("hints-phone-long-note-scrolled");
+    } else assert.ok(!seen.cue, where);
+    // In the lower window the note has to give way.
+    if (height === 600) assert.ok(seen.whole > seen.shown + 1, where);
+    if (height === 664) await board.shot(`hints-phone-long-note-${lang}`);
+    await session.close();
+  }
+});

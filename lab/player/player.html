@@ -3552,12 +3552,44 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     say.classList.toggle("cut", say.scrollTop + say.clientHeight < say.scrollHeight - 1);
   }
 
+  // The fewest lines of a note that a hint shows in a box of their own.
+  const NOTE_LINES = 3;
+
+  /**
+   * Keeps the board whole in the window under a hint, as far as the window
+   * can hold the board, the buttons and a few lines of the note. The window
+   * then stands with the top of the board (the numbers above it included) at
+   * its top, and the message has to end above its bottom. Where it would not,
+   * the line that tells to press Hint again goes first, and then the note
+   * gives way: it stands in a box of whole lines and scrolls there, with a
+   * fade and a chevron at the lower edge of the box for as long as there is
+   * more below. The lines under the note (its legend, the line about what is
+   * red) stay whole.
+   */
+  function fitHint(box, say, again) {
+    const top = Math.min(el.svg.getBoundingClientRect().top, box.getBoundingClientRect().top);
+    const over = box.getBoundingClientRect().bottom - top - window.innerHeight;
+    if (over <= 0) return;
+    const spare = again.getBoundingClientRect().height;
+    if (over <= spare) {
+      again.remove();
+      return;
+    }
+    const line = parseFloat(getComputedStyle(say).lineHeight);
+    const lines = Math.floor((say.getBoundingClientRect().height - (over - spare)) / line);
+    if (lines < NOTE_LINES) return;
+    again.remove();
+    say.style.maxHeight = `${q(lines * line)}px`;
+  }
+
   function renderStatus() {
     const box = el.message;
     // The height the status has before it says something else, where it has to keep it.
     const before = held ? el.status.getBoundingClientRect().height : 0;
     box.textContent = "";
     box.className = "";
+    el.status.style.minHeight = "";
+    box.style.maxHeight = "";
     // What the page has to say stands in a box of its own (`say`), and
     // under that box what goes with it: the two answers to a question, the
     // legend of a hint, the line about what is red.
@@ -3584,6 +3616,8 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       into.append(node);
       return node;
     };
+    // The line under a hint that tells to press Hint again.
+    let again = null;
     if (S.asking) {
       add("span", t("confirmSolution"));
       const row = add("div", "", "ask", box);
@@ -3654,7 +3688,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
           }
         }
       }
-      add("span", t("hintAgain"), "sub", box);
+      again = add("span", t("hintAgain"), "sub", box);
     } else if (S.note) {
       // What Check and Hint say about wrong marks stands out, and names
       // their marker; it is not in the colour of a broken rule.
@@ -3683,6 +3717,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     // Last in its box, and drawn only while the box holds more than it shows.
     const more = add("span", "", "more");
     more.setAttribute("aria-hidden", "true");
+    if (again) fitHint(box, say, again);
     // The room that is always kept: the help line, in the words it has now,
     // and two more lines.
     const help = t(COARSE.matches ? "idleTouch" : "idle");
@@ -3693,8 +3728,9 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     // box above it, and a line that goes leaves its room empty.
     el.status.style.minHeight = held ? `${q(before)}px` : "";
     box.style.maxHeight = held ? `${q(before - parseFloat(getComputedStyle(el.status).paddingTop))}px` : "";
-    // Only a message that is held to a height can have more text than it shows.
-    if (held) markCut(say);
+    // Only a message that is held to a height, or a note held to its lines,
+    // can have more text than it shows.
+    if (held || say.style.maxHeight) markCut(say);
     // The page does not move under a finger that is drawing; the stroke's end catches up.
     if (stroke) return;
     if (!held && subject !== lastStatus && subject !== "" && subject !== "resetDone") {
