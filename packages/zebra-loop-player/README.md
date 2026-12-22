@@ -10,6 +10,8 @@ The package does not depend on how its engine works: it has the `ZebraLoopEngine
 
 Not published to npm. Inside this repository it is used as `"zebra-loop-player": "file:../zebra-loop-player"`, which is what [`zebra-loop-web`](../zebra-loop-web/README.md) does. The entry points are TypeScript sources, so the bundler of the host has to compile `.ts` and `.tsx` files from `node_modules`, and has to use one copy of React (`resolve.dedupe` in Vite).
 
+The types are these sources too, and `skipLibCheck` does not pass over them: the compiler options of the host apply. The package compiles under `strict`; with stricter options, such as `noUncheckedIndexedAccess` or `exactOptionalPropertyTypes`, a host gets errors inside of it. A built distribution with declaration files, which ends both limits, is still to come.
+
 ## Usage
 
 ```tsx
@@ -71,9 +73,12 @@ An error that `onComplete`, `onAction`, `onHintRequest` or `onAutoCrossesChange`
 
 ### Input
 
+Playing takes a pointer for now: a mouse, a finger or a pen. The keyboard reaches the form, the windows and all controls, but it cannot draw a line or set a cross.
+
 | Input                                          | Effect                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Drag through cells                             | Draws lines along the way, also in place of a cross. A stroke that only runs along lines erases them; as soon as it steps over a side without a line it draws, and what it erased comes back. Going back into the cell before the last one takes the last step back, and the stroke can go on from there; one that is back where it began does nothing. A wall or a black cell takes no line and lights up; the stroke carries on behind it. |
+| Two fingers                                    | Zoom the page. They mark nothing, and a stroke that one of them had begun ends as it is.                                                                                                                                                                                                                                                                                                                                                     |
 | Tap or click the middle of a side              | Sets a cross or takes it away. On a side with a line it takes the line away.                                                                                                                                                                                                                                                                                                                                                                 |
 | Right-click a side, or click it with Ctrl held | Sets a cross or takes it away, also in place of a line.                                                                                                                                                                                                                                                                                                                                                                                      |
 | Ctrl/Cmd+Z, Shift+Ctrl/Cmd+Z or Ctrl+Y         | Undo and redo, while the focus is in the player.                                                                                                                                                                                                                                                                                                                                                                                             |
@@ -194,7 +199,9 @@ interface ZebraLoopEngine {
 
 ## Styling
 
-`./styles.css` is a Tailwind CSS v4 source file. The host runs Tailwind on it, for example with `@tailwindcss/vite`; the file itself tells Tailwind where the classes of this package are. `npm run build:css` writes a plain stylesheet to `dist/styles.css`.
+`./styles.css` is a Tailwind CSS v4 source file. The host runs Tailwind on it, for example with `@tailwindcss/vite`; the file itself tells Tailwind where the classes of this package are.
+
+A host without Tailwind needs the plain stylesheet, which is not in the repository and which the package does not export yet. For now, run `npm ci` and `npm run build:css` in this directory, copy the `dist/styles.css` that this writes into the host, import it there in place of `zebra-loop-player/styles.css`, and do so again after each update of the package. It holds the base styles of Tailwind as well, which reset the look of headings, buttons and lists on the whole page.
 
 The board fills the width it is given, up to a maximum. In `<Player>` it is also limited by the height of the window, so that the board and its controls are on the screen together, but it does not get narrower than 280 px for that. In a low and wide window, such as a phone on its side, the board stands on the left and everything else in a column beside it. A host that has something above the player sets `--zebra-player-max-height` to what is left of the window, for example `calc(100svh - 60px)`.
 
