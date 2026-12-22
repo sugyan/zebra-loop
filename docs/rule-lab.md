@@ -6,8 +6,8 @@ to lives in `lab/`.
 
 **Status:** the desk study (sections 2 to 4), the measurements (section 5), the
 search for existing puzzles (section 6) and the play-tests (section 7) are
-complete. The rules have not been chosen yet; the choice will be recorded in
-section 9.
+complete. The rule is chosen: Line counts, under the name Zebra Loop
+(section 9).
 
 ## 1. The question
 
@@ -1117,6 +1117,21 @@ the genre Nagareru-Loop; the river). Seen and left out for a clash:
 hitofude (一筆, the name of one-stroke games and of some thirty repositories),
 tobiishi (a peg solitaire), yokogiri (a library), kaiyu (an npm package).
 
+A third round, after line counts had been chosen, looked for names that are
+not Japanese: zebra-loop, loop-crossings, loopcross, crosswalk-loop,
+gridline-loop, meridian-loop and crossloop. Zebra Loop takes the crossing of
+lines (a zebra crossing) and the two colours of the checkerboard that the
+harder levels count on. Of zebra-loop, loop-crossings and loopcross there is
+no package on crates.io, npm or PyPI, and GitHub finds no repository of
+these names, nor of crosswalk-loop or gridline-loop (*read*; for zebra-loop
+it finds two with near names, zebra_looper and zebra-finch-loop); it finds
+one repository named meridian-loop and eight with crossloop in their names.
+Web searches found no puzzle or game called Zebra Loop, ゼブラループ, Loop
+Crossings or Crosswalk Loop (*summary*). Two neighbours of the name are
+known: "Zebra Puzzle" is a name of a logic riddle of another kind, and
+"zebra crossing" is spelled out in the name of a barcode library. The name
+chosen is Zebra Loop, `zebra-loop` in the repository (section 9).
+
 Dropped because the name, or one a letter away from it, is in use (store facts
 are *summary*): sumizumi (the puzzle game すみすみ), levada, hitomawari and
 hitomeguri (apps), seseragi (a programming language with its own tools, *read*),
@@ -1967,8 +1982,9 @@ puzzles and the same tables, except for the columns of times.
 
 ## 9. Decision
 
-*Not made yet.* What sections 5 to 7 support, in the order of the
-recommendation:
+**Line counts** is the rule of the product, and the product is named Zebra
+Loop. What sections 5 to 7 support, in the order of the recommendation that
+the choice followed:
 
 1. **Line counts.** It is learned in a minute, and in round three it was the
    candidate most often chosen: by five of the seven players who had it, with
@@ -2015,4 +2031,7 @@ the count along a row as a step of its own that the rating has still to get
 (7.8). On the sample page the third is "Fairly hard" and the fourth "Hard"
 and "Expert".
 
-The choice will be recorded here.
+The choice was made on this report and after playing the sample page: Line
+counts, with these four levels to aim at, and what 7.8 lists as the work of
+the product. The other candidates stay in `lab/` as they are. The name is
+Zebra Loop (6.6).
