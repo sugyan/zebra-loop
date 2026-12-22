@@ -1,7 +1,10 @@
 //! The serde forms, on the positions of `examples`.
 
 use serde_json::{Value, json};
-use zebra_loop_solver::logic::{Area, Boundary, Conflict, LADDER, Outcome, next_step, trace};
+use zebra_loop_core::{Board, Mark, Solution};
+use zebra_loop_solver::logic::{
+    Area, Boundary, Conflict, Hint, LADDER, Outcome, hint, next_step, trace,
+};
 
 use crate::common::vertical;
 use crate::examples::{
@@ -17,9 +20,9 @@ fn step(picture: &str) -> Value {
     serde_json::to_value(step).unwrap()
 }
 
-#[test]
-fn one_step_of_each_technique() {
-    let steps = [
+/// The step on the position of each technique.
+fn steps() -> Vec<Value> {
+    [
         FULL_CELL,
         TWO_OPEN_SIDES,
         NO_EARLY_LOOP,
@@ -31,7 +34,12 @@ fn one_step_of_each_technique() {
         AREA_COLOURS,
         WHAT_IF,
     ]
-    .map(step);
+    .map(step)
+    .to_vec()
+}
+
+#[test]
+fn one_step_of_each_technique() {
     let expected = [
         json!({
             "technique": "full-cell",
@@ -157,6 +165,7 @@ fn one_step_of_each_technique() {
             },
         }),
     ];
+    let steps = steps();
     assert_eq!(steps, expected);
     assert_eq!(steps.len(), LADDER.len());
     for (step, rung) in steps.iter().zip(&LADDER) {
@@ -177,12 +186,17 @@ fn a_part_of_the_board_is_a_list_of_cells() {
     assert_eq!(form, json!({ "cells": [0, 1, 4] }));
 }
 
-#[test]
-fn the_other_conflicts() {
+/// Every kind of conflict.
+fn conflicts() -> Vec<Value> {
     let line = vertical(3);
-    let forms = [
+    [
         Conflict::TooManyLines { cell: 7, lines: 3 },
         Conflict::TooFewSides { cell: 7, left: 1 },
+        Conflict::CountExceeded {
+            line,
+            count: 4,
+            drawn: 5,
+        },
         Conflict::CountOutOfReach {
             line,
             count: 4,
@@ -193,15 +207,21 @@ fn the_other_conflicts() {
             cells: vec![0, 1, 5, 4],
         },
     ]
-    .map(|conflict| serde_json::to_value(conflict).unwrap());
+    .map(|conflict| serde_json::to_value(conflict).unwrap())
+    .to_vec()
+}
+
+#[test]
+fn the_conflicts() {
     let line = json!({ "vertical": true, "index": 3 });
     let expected = [
         json!({ "kind": "too-many-lines", "cell": 7, "lines": 3 }),
         json!({ "kind": "too-few-sides", "cell": 7, "left": 1 }),
+        json!({ "kind": "count-exceeded", "line": line, "count": 4, "drawn": 5 }),
         json!({ "kind": "count-out-of-reach", "line": line, "count": 4, "drawn": 1, "open": 2 }),
         json!({ "kind": "early-loop", "cells": [0, 1, 5, 4] }),
     ];
-    assert_eq!(forms, expected);
+    assert_eq!(conflicts(), expected);
 }
 
 #[test]
@@ -253,4 +273,63 @@ fn a_trace_and_its_outcomes() {
 
     let forms = [Outcome::Stuck, Outcome::Contradiction].map(|o| serde_json::to_value(o).unwrap());
     assert_eq!(forms, [json!("stuck"), json!("contradiction")]);
+}
+
+/// The four kinds of hints, on a ring of eight cells around a black one.
+fn hints() -> Vec<Value> {
+    let (puzzle, board) = read(
+        "
+  +---+---+---+
+  | .   .   . |
+  +   +   +   +
+  | .   #   . |
+  +   +   +   +
+  | .   .   . |
+  +---+---+---+",
+    );
+    let solution = Solution::from_ids(3, &[0, 1, 4, 5, 6, 8, 9, 11]).unwrap();
+    let mut wrong = board.clone();
+    wrong.set(8, Mark::Cross).unwrap();
+    wrong.set(1, Mark::Cross).unwrap();
+    let mut solved = board.clone();
+    for side in solution.lines() {
+        solved.set(side, Mark::Line).unwrap();
+    }
+    let on = |board: &Board| hint(&puzzle, &solution, board).unwrap();
+    let reveal = Hint::Reveal {
+        side: 4,
+        mark: Mark::Line,
+    };
+    [on(&solved), on(&wrong), on(&board), reveal]
+        .map(|hint| serde_json::to_value(hint).unwrap())
+        .to_vec()
+}
+
+#[test]
+fn the_four_hints() {
+    let expected = [
+        json!({ "kind": "solved" }),
+        json!({ "kind": "mistakes", "sides": [1, 8] }),
+        json!({
+            "kind": "step",
+            "technique": "two-open-sides",
+            "marks": [[0, "line"], [6, "line"]],
+            "reason": { "kind": "two-open-sides", "cell": 0 },
+        }),
+        json!({ "kind": "reveal", "side": 4, "mark": "line" }),
+    ];
+    assert_eq!(hints(), expected);
+}
+
+/// The blocks of JSON in the README show the forms of the tests above.
+#[test]
+fn the_readme_shows_the_forms_as_they_are() {
+    let readme = include_str!("../../README.md");
+    let blocks: Vec<Vec<Value>> = readme
+        .split("```json\n")
+        .skip(1)
+        .map(|rest| rest.split("```").next().unwrap())
+        .map(|block| serde_json::from_str(block).unwrap())
+        .collect();
+    assert_eq!(blocks, [steps(), conflicts(), hints()]);
 }

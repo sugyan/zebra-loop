@@ -197,6 +197,7 @@ assert!(!solvable(&puzzle, Difficulty::Easy));
 | `all_steps` | Every step that one technique has on a board. |
 | `solvable` | Whether the techniques up to a difficulty solve a puzzle; the answer of a trace without its steps. |
 | `rating` | The lowest difficulty that solves a puzzle, `None` if the ladder does not. |
+| `hint` | What helps a player who has the marks of a board: the loop is complete, or these marks are wrong, or this is the next step. |
 | `describe` | A step in plain English. |
 
 ### The ladder
@@ -296,6 +297,45 @@ from 1 and calls the cell in row 2 and column 3 `r2c3`:
 > The vertical grid line between columns 1 and 2 has the count 2. There are 2 lines on it
 > already, so the 2 open sides are crosses.
 
+### Hints
+
+`hint(puzzle, solution, board)` answers a player who asks for help. The caller hands in
+the solution, which a game has anyway, so nothing is searched for, and a hint cannot
+disagree with what the game takes for the solution.
+
+```rust
+use zebra_loop_core::{Board, Mark, Puzzle, Solution};
+use zebra_loop_solver::logic::{Hint, describe, hint};
+
+// Eight cells around a black one.
+let puzzle = Puzzle::from_ids(3, &[4], &[], &[None; 2], &[None; 2]).unwrap();
+let solution = Solution::from_ids(3, &[0, 1, 4, 5, 6, 8, 9, 11]).unwrap();
+let mut board = Board::new(&puzzle);
+
+board.set(1, Mark::Cross).unwrap();
+let mistakes = Hint::Mistakes { sides: vec![1] };
+assert_eq!(hint(&puzzle, &solution, &board), Ok(mistakes));
+
+board.set(1, Mark::Unknown).unwrap();
+let Ok(Hint::Step(step)) = hint(&puzzle, &solution, &board) else {
+    panic!("a corner is left to do");
+};
+assert_eq!(
+    describe(&step, &puzzle),
+    "The loop can leave r1c1 on two sides only, so both are lines."
+);
+```
+
+The first of these that applies is the hint:
+
+1. `Solved`: the lines on the board are the solution, whatever crosses there are;
+2. `Mistakes`: the marks that the solution does not have;
+3. `Step`: what `next_step` gives, with all ten techniques;
+4. `Reveal`: one line of the solution, where no technique has a step.
+
+Who follows the hints comes to the solution from any board. A solution of another puzzle
+and a board of another puzzle are errors.
+
 ## Cost
 
 Release build, one thread of an x86-64 machine: mean / median / maximum in microseconds
@@ -315,7 +355,8 @@ cargo test -p zebra-loop-solver --release --test timing -- --ignored --nocapture
 
 A call of `logic::solvable` on a puzzle that is being thinned out takes about 15 to 30
 microseconds on 8×8 boards and 20 to 50 on 10×10 boards, more for a higher difficulty.
-At the difficulty expert it takes about 100 on 8×8 and 250 on 10×10 boards.
+At the difficulty expert it takes about 100 on 8×8 and 250 on 10×10 boards. A hint takes
+some ten microseconds, or one or two milliseconds if it is a `what-if` on a 10×10 board.
 The example `ladder` prints these times. It thins solved boards that carry every wall
 and count for as long as the techniques up to a difficulty solve them, and shows what is
 left of the clues and how often each technique is used:
@@ -378,8 +419,10 @@ cargo test -p zebra-loop-solver --release --test 'frontier_*' --test logic -- --
   marks of the lab's colour count against those of `line-colours` and `area-colours`
   ([`tests/data/areas.txt`](tests/data/areas.txt)). The binaries `logic` and `areas` of
   `lab-pins` write the files.
+- `hint.rs`: hints from boards between the givens and the solution lead to it; wrong
+  marks are found, all of them and no others; what does not belong together is refused.
 - `sentences.rs`: every number of a reason is in the sentence that `describe` makes of it.
-- `json.rs`: the serde forms, with the feature.
+- `json.rs`: the serde forms, with the feature, and that those shown below are right.
 
 `tests/common/mod.rs` holds what the test files share: the brute-force enumeration, the
 clues that hold in a solved board, and a snapshot of everything a state shows.
@@ -387,12 +430,35 @@ clues that hold in a solved board, and a snapshot of everything a state shows.
 ## Features
 
 - `serde`: turns on the feature of the same name of `zebra-loop-core`, and `Serialize`
-  for the types of a trace: `Trace`, `Step`, `Reason`, `Technique` and what they are made
-  of. Techniques, cases and outcomes are their ids in kebab case, a mark is `"line"` or
-  `"cross"`, a grid line `{ "vertical": true, "index": 3 }`, the frame as a boundary
-  `"frame"`, and a reason carries the id of its technique as `kind`:
+  for `Trace`, `Step`, `Reason`, `Hint`, `Technique` and what they are made of.
 
-  ```json
+Techniques, cases, outcomes and the like are their ids in kebab case, a mark is `"line"`
+or `"cross"`, a grid line is `{ "vertical": true, "index": 3 }`, and the frame as a
+boundary is `"frame"`. A reason has the id of its technique as `kind`. Rows, columns,
+cells and sides are counted from 0, as everywhere in the crates. One step of each
+technique:
+
+```json
+[
+  {
+    "technique": "full-cell",
+    "marks": [[13, "cross"], [17, "cross"]],
+    "reason": { "kind": "full-cell", "cell": 5 }
+  },
+  {
+    "technique": "two-open-sides",
+    "marks": [[0, "line"], [12, "line"]],
+    "reason": { "kind": "two-open-sides", "cell": 0 }
+  },
+  {
+    "technique": "no-early-loop",
+    "marks": [[3, "cross"]],
+    "reason": {
+      "kind": "no-early-loop", "side": 3,
+      "ends": [4, 5],
+      "chain": [4, 0, 1, 5]
+    }
+  },
   {
     "technique": "line-count",
     "marks": [[3, "cross"], [6, "cross"]],
@@ -401,5 +467,105 @@ clues that hold in a solved board, and a snapshot of everything a state shows.
       "line": { "vertical": true, "index": 1 },
       "count": 2, "drawn": 2, "open": 2, "case": "reached"
     }
+  },
+  {
+    "technique": "row-count",
+    "marks": [[11, "line"], [12, "line"], [13, "line"], [14, "line"]],
+    "reason": {
+      "kind": "row-count", "column": false, "index": 2, "cells": 6, "before": 2,
+      "after": 2, "joins": 4, "drawn": 0, "open": 4, "case": "needs-all"
+    }
+  },
+  {
+    "technique": "ways-through",
+    "marks": [[17, "line"]],
+    "reason": {
+      "kind": "ways-through", "cell": 9, "side": 17,
+      "ends": [8, 13],
+      "chain": [8, 12, 13]
+    }
+  },
+  {
+    "technique": "two-ways-in",
+    "marks": [[28, "line"], [47, "line"]],
+    "reason": {
+      "kind": "two-ways-in",
+      "sides": [28, 47],
+      "part": [22, 23, 28, 29, 34, 35]
+    }
+  },
+  {
+    "technique": "line-colours",
+    "marks": [[1, "line"]],
+    "reason": {
+      "kind": "line-colours",
+      "line": { "vertical": true, "index": 2 },
+      "count": 2, "half": "before", "dark": 4, "light": 4, "colour": "light", "need": 1,
+      "drawn": 0, "open": 1, "case": "needs-all"
+    }
+  },
+  {
+    "technique": "area-colours",
+    "marks": [[42, "line"]],
+    "reason": {
+      "kind": "area-colours",
+      "area": { "rectangle": { "top": 3, "left": 0, "bottom": 5, "right": 1 } },
+      "dark": 3, "light": 3,
+      "at_dark": { "need": 1, "drawn": 0, "open": 3, "case": null },
+      "at_light": { "need": 1, "drawn": 0, "open": 1, "case": "needs-all" }
+    }
+  },
+  {
+    "technique": "what-if",
+    "marks": [[46, "cross"]],
+    "reason": {
+      "kind": "what-if", "side": 46, "assumed": "line",
+      "rounds": [
+        [
+          { "side": 18, "mark": "cross", "technique": "full-cell" },
+          { "side": 19, "mark": "cross", "technique": "full-cell" }
+        ],
+        [
+          { "side": 47, "mark": "line", "technique": "two-open-sides" },
+          { "side": 51, "mark": "line", "technique": "two-open-sides" },
+          { "side": 53, "mark": "line", "technique": "two-open-sides" }
+        ]
+      ],
+      "conflict": {
+        "kind": "count-exceeded",
+        "line": { "vertical": false, "index": 4 },
+        "count": 4, "drawn": 5
+      }
+    }
   }
-  ```
+]
+```
+
+An area can also be a list of cells, `{ "cells": [0, 1, 4] }`. The conflict at the end of
+a `what-if` is one of
+
+```json
+[
+  { "kind": "too-many-lines", "cell": 7, "lines": 3 },
+  { "kind": "too-few-sides", "cell": 7, "left": 1 },
+  { "kind": "count-exceeded", "line": { "vertical": true, "index": 3 }, "count": 4, "drawn": 5 },
+  { "kind": "count-out-of-reach", "line": { "vertical": true, "index": 3 }, "count": 4, "drawn": 1, "open": 2 },
+  { "kind": "early-loop", "cells": [0, 1, 5, 4] }
+]
+```
+
+The four hints; the one with a step has the fields of the step besides its `kind`:
+
+```json
+[
+  { "kind": "solved" },
+  { "kind": "mistakes", "sides": [1, 8] },
+  {
+    "kind": "step",
+    "technique": "two-open-sides",
+    "marks": [[0, "line"], [6, "line"]],
+    "reason": { "kind": "two-open-sides", "cell": 0 }
+  },
+  { "kind": "reveal", "side": 4, "mark": "line" }
+]
+```

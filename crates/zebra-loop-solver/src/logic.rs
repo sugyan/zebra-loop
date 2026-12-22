@@ -7,6 +7,7 @@
 //!   puzzle?" without building steps, for a generator that asks it again and
 //!   again.
 //! - [`rating`] is the lowest difficulty that solves a puzzle.
+//! - [`hint()`] is what to tell a player who is stuck.
 //! - [`describe()`] says a step in plain English.
 //!
 //! # Model
@@ -55,6 +56,7 @@
 mod bulk;
 mod cuts;
 mod describe;
+mod hint;
 mod ladder;
 #[cfg(feature = "serde")]
 mod serde_forms;
@@ -65,6 +67,7 @@ mod techniques;
 pub use crate::engine::Contradiction;
 pub use bulk::{rating, solvable};
 pub use describe::describe;
+pub use hint::{Hint, HintError, hint};
 pub use ladder::{LADDER, Rung, Technique};
 pub use solver::{all_steps, next_step, trace, trace_from};
 pub use step::{
