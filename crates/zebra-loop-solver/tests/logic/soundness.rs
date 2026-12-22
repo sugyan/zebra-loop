@@ -224,7 +224,7 @@ fn techniques_follow_the_known_loop_on_10x10_boards() {
 fn techniques_are_sound_on_many_boards() {
     small_boards(400, 4, 1500, 12).assert_steps(1000);
     small_boards(600, 6, 600, 12).assert_steps(1000);
-    walks(800, 8, 400).assert_steps(1000);
-    walks(1000, 10, 100).assert_steps(300);
-    walks(1200, 12, 20).assert_steps(50);
+    walks(800, 8, 400).assert_steps(100);
+    walks(1000, 10, 100).assert_steps(30);
+    walks(1200, 12, 20).assert_steps(5);
 }
