@@ -1,23 +1,27 @@
-import { Grid } from "../grid";
-import type { Puzzle, Solution } from "../types";
+import type { Board, Puzzle, Solution } from "../types";
 import { isComplete } from "../utils/derive";
-import { closedSides } from "../utils/marks";
+import { closedSides, marksOf } from "../utils/marks";
 import { strokeMarks } from "../utils/stroke";
 import type { GameAction, GameState, Mark, Marks } from "./types";
 
-/** The game before the first move. */
+/**
+ * The game before the first move: with nothing marked, or with the marks of
+ * `board` as far as they fit the puzzle. There is nothing to undo either way.
+ */
 export function createInitialState(
   puzzle: Puzzle,
   solution: Solution,
+  board: Board = { lines: [], crosses: [] },
 ): GameState {
+  const marks = marksOf(puzzle, board);
   return {
     puzzle,
     solution,
-    marks: Array<Mark>(new Grid(puzzle.n).nSides).fill("unknown"),
+    marks,
     history: [],
     undone: [],
     wrong: new Set(),
-    completed: false,
+    completed: isComplete(marks, solution),
   };
 }
 

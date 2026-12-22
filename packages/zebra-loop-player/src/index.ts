@@ -15,7 +15,7 @@ export type { Lang } from "./i18n";
 
 // The game's state and reducer, for replaying a play that `<Player>` reported
 // through `onAction`: reducing its actions, in order, from
-// `createInitialState(puzzle, solution)` rebuilds the game. `boardOf` and
+// `createInitialState(puzzle, solution, initialBoard)` rebuilds the game. `boardOf` and
 // `derive` give what `<BoardView>` needs to draw it, and `marksOf` leads there
 // from a stored `Board`.
 export type {

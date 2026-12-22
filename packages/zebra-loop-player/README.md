@@ -53,23 +53,25 @@ The form offers the sizes in `PUZZLE_SIZES` and the difficulties in `DIFFICULTIE
 
 `<Player>` is purely the surface that a puzzle is played on: the board, a line that says what is going on, and the controls. Where the puzzle comes from is up to the host.
 
-| Prop                      | Purpose                                                                                                                                                                                   |
-| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `puzzle`                  | The puzzle to play. A different puzzle or solution starts from scratch; an equal one that is passed again as a new object keeps the progress.                                             |
-| `solution`                | Its solution, which tells when the puzzle is completed and what Check marks.                                                                                                              |
-| `engine`                  | The engine that gives the hints. There are none yet: Hint asks the engine, and says that no hint is available.                                                                            |
-| `difficulty`              | The difficulty of the puzzle, to show in the header.                                                                                                                                      |
-| `assist`                  | The help the player may ask for: `"hint"`, the default, for Check and Hint, `"check"` for Check only, `"none"` for neither. What is left out has no button.                               |
-| `autoCrosses`             | Whether the switch for the automatic crosses is on, for a host that keeps it. By default the player keeps it, on at first and the same from puzzle to puzzle while the player is mounted. |
-| `onAutoCrossesChange(on)` | Called when the player turns that switch.                                                                                                                                                 |
-| `lang`                    | `"en"` or `"ja"`. By default Japanese in a Japanese browser and English in any other.                                                                                                     |
-| `onShowHowToPlay()`       | Shows a "?" button in the header that calls it.                                                                                                                                           |
-| `onNewPuzzle()`           | Shows a "New puzzle" link in the header that calls it. The player is asked first while the board has marks and is not completed.                                                          |
-| `onComplete()`            | Called when the lines are the loop of the solution. Called again if the player undoes a step and completes the loop again.                                                                |
-| `onAction(action)`        | Called with every `GameAction` just before the reducer applies it, also with those that change nothing.                                                                                   |
-| `onHintRequest()`         | Called each time the player asks for a hint, before the engine answers.                                                                                                                   |
+| Prop                      | Purpose                                                                                                                                                                                                                                                              |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `puzzle`                  | The puzzle to play. A different puzzle or solution starts from scratch; an equal one that is passed again as a new object keeps the progress.                                                                                                                        |
+| `solution`                | Its solution, which tells when the puzzle is completed and what Check marks.                                                                                                                                                                                         |
+| `initialBoard`            | The marks that the game starts with, a `Board` that `onBoardChange` gave. Read once per puzzle. Marks that do not fit the puzzle are left out. There is nothing to undo at first, and a board that is complete is shown as completed without a call of `onComplete`. |
+| `engine`                  | The engine that gives the hints. There are none yet: Hint asks the engine, and says that no hint is available.                                                                                                                                                       |
+| `difficulty`              | The difficulty of the puzzle, to show in the header.                                                                                                                                                                                                                 |
+| `assist`                  | The help the player may ask for: `"hint"`, the default, for Check and Hint, `"check"` for Check only, `"none"` for neither. What is left out has no button.                                                                                                          |
+| `autoCrosses`             | Whether the switch for the automatic crosses is on, for a host that keeps it. By default the player keeps it, on at first and the same from puzzle to puzzle while the player is mounted.                                                                            |
+| `onAutoCrossesChange(on)` | Called when the player turns that switch.                                                                                                                                                                                                                            |
+| `lang`                    | `"en"` or `"ja"`. By default Japanese in a Japanese browser and English in any other.                                                                                                                                                                                |
+| `onShowHowToPlay()`       | Shows a "?" button in the header that calls it.                                                                                                                                                                                                                      |
+| `onNewPuzzle()`           | Shows a "New puzzle" link in the header that calls it. The player is asked first while the board has marks and is not completed.                                                                                                                                     |
+| `onComplete()`            | Called when the lines are the loop of the solution. Called again if the player undoes a step and completes the loop again.                                                                                                                                           |
+| `onAction(action)`        | Called with every `GameAction` just before the reducer applies it, also with those that change nothing.                                                                                                                                                              |
+| `onBoardChange(board)`    | Called with the marks, as a `Board`, after every action that changes them, and before `onComplete`.                                                                                                                                                                  |
+| `onHintRequest()`         | Called each time the player asks for a hint, before the engine answers.                                                                                                                                                                                              |
 
-An error that `onComplete`, `onAction`, `onHintRequest` or `onAutoCrossesChange` throws goes to `reportError` instead of stopping the game.
+An error that `onComplete`, `onAction`, `onBoardChange`, `onHintRequest` or `onAutoCrossesChange` throws goes to `reportError` instead of stopping the game.
 
 ### Input
 
@@ -118,6 +120,8 @@ const game = actions.reduce(gameReducer, createInitialState(puzzle, solution));
 
 <BoardView puzzle={puzzle} board={boardOf(game.marks)} />;
 ```
+
+A game that began with an `initialBoard` is rebuilt from `createInitialState(puzzle, solution, initialBoard)`.
 
 `game` also has `completed`, the history, and in `wrong` what the last Check found. Replay a play with the version of the package that recorded it: another one may apply the same actions differently.
 

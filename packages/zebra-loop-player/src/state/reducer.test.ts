@@ -43,6 +43,34 @@ it("starts a puzzle with nothing marked, not even its givens", () => {
   expect(state.completed).toBe(false);
 });
 
+describe("a puzzle that starts with a board", () => {
+  const { puzzle, solution } = walled4;
+
+  it("has its marks as far as they fit, and nothing to undo", () => {
+    const state = createInitialState(puzzle, solution, {
+      lines: [v(0, 0), puzzle.walls[0], 99],
+      crosses: [h(0, 0), h(0, 1)],
+    });
+    expect(board(state)).toEqual({ lines: [v(0, 0)], crosses: [h(0, 0)] });
+    expect([state.history, state.undone, state.completed]).toEqual([
+      [],
+      [],
+      false,
+    ]);
+    expect(play(state, undo)).toBe(state);
+    expect(board(play(state, reset))).toEqual({ lines: [], crosses: [] });
+    expect(board(play(state, reset, undo))).toEqual(board(state));
+  });
+
+  it("is completed if the board is, until Reset opens it", () => {
+    const { lines } = solution;
+    const state = createInitialState(puzzle, solution, { lines, crosses: [] });
+    expect(state.completed).toBe(true);
+    expect(play(state, tap(v(0, 0)))).toBe(state);
+    expect(play(state, reset).completed).toBe(false);
+  });
+});
+
 describe("TOGGLE_CROSS", () => {
   const side = v(0, 0);
   const lineOn = play(comb4, stroke(at(0, 0), at(0, 1)));

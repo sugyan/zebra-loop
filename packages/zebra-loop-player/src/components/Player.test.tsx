@@ -758,6 +758,149 @@ describe("onAction", () => {
   });
 });
 
+describe("a game that starts with marks", () => {
+  const { solution } = comb4;
+  const { walls } = walled4.puzzle;
+
+  it("has them, nothing to undo, and Reset empties the board", () => {
+    open(comb4, { initialBoard: { lines: [v(0, 0)], crosses: [v(2, 1)] } });
+    expect([lines(), crosses()]).toEqual([[v(0, 0)], [v(2, 1)]]);
+    expect(disabled("Undo", "Redo", "Reset")).toEqual([true, true, false]);
+    drag([1, 2]);
+    press("Undo");
+    expect(lines()).toEqual([v(0, 0)]);
+    expect(disabled("Undo")).toEqual([true]);
+    reset();
+    expect([lines(), crosses()]).toEqual([[], []]);
+  });
+
+  it.each<[string, unknown, number[], number[]]>([
+    [
+      "marks that do not fit",
+      { lines: [walls[0], v(0, 0), 24, -1], crosses: [h(0, 1), "x", h(0, 0)] },
+      [v(0, 0)],
+      [h(0, 0)],
+    ],
+    ["half a board", { crosses: [h(0, 0)] }, [], [h(0, 0)]],
+    ["an object that is no board", { lines: 1, crosses: null }, [], []],
+    ["a text", "board", [], []],
+    ["null", null, [], []],
+  ])("leaves out what is no mark: %s", (_, board, drawn, crossed) => {
+    open(walled4, { initialBoard: board as PlayerProps["initialBoard"] });
+    expect([lines(), crosses()]).toEqual([drawn, crossed]);
+  });
+
+  it("is completed if the board is, and that is no completion of now", () => {
+    const [onComplete, onBoardChange] = [vi.fn(), vi.fn()];
+    const initialBoard = { lines: solution.lines, crosses: [] };
+    render(
+      <StrictMode>
+        <Player
+          {...comb4}
+          engine={engine}
+          lang="en"
+          {...{ initialBoard, onComplete, onBoardChange }}
+        />
+      </StrictMode>,
+    );
+    expect([solved(), status()[0]]).toEqual([true, "Solved!"]);
+    expect(onComplete).not.toHaveBeenCalled();
+    expect(onBoardChange).not.toHaveBeenCalled();
+    reset();
+    expect([solved(), lines()]).toEqual([false, []]);
+    drag(tour(solution));
+    expect(solved()).toBe(true);
+    expect(onComplete).toHaveBeenCalledTimes(1);
+  });
+
+  it("reads them once per puzzle", () => {
+    open(comb4, { initialBoard: { lines: [v(0, 0)], crosses: [] } });
+    drag([1, 2]);
+    open(comb4, { initialBoard: { lines: [], crosses: [v(2, 1)] } });
+    expect([lines(), crosses()]).toEqual([[v(0, 0), v(0, 1)], []]);
+    open(walled4, { initialBoard: { lines: [], crosses: [v(0, 1)] } });
+    expect([lines(), crosses()]).toEqual([[], [v(0, 1)]]);
+  });
+
+  it("is rebuilt from them and the actions that were reported", () => {
+    const actions: GameAction[] = [];
+    const initialBoard = { lines: [v(0, 0), v(0, 1)], crosses: [v(2, 1)] };
+    open(comb4, { initialBoard, onAction: (action) => actions.push(action) });
+    drag([0, 1]);
+    tap(v(2, 1));
+    const start = createInitialState(comb4.puzzle, solution, initialBoard);
+    const game = actions.reduce(gameReducer, start);
+    expect(boardOf(game.marks)).toEqual({ lines: [v(0, 1)], crosses: [] });
+    expect([lines(), crosses()]).toEqual([[v(0, 1)], []]);
+  });
+});
+
+describe("onBoardChange", () => {
+  it("tells the marks after each action that changes them", () => {
+    const onBoardChange = vi.fn();
+    open(comb4, { onBoardChange });
+    const told = () => {
+      const boards = onBoardChange.mock.calls.map(([board]) => board);
+      onBoardChange.mockClear();
+      return boards;
+    };
+    expect(told()).toEqual([]);
+    pointer("down", centre(4, 0));
+    pointer("move", centre(4, 2));
+    expect(told()).toEqual([]);
+    pointer("up", centre(4, 2));
+    const drawn = { lines: [v(0, 0), v(0, 1)], crosses: [] };
+    expect(told()).toEqual([drawn]);
+    tap(v(2, 1));
+    expect(told()).toEqual([{ ...drawn, crosses: [v(2, 1)] }]);
+    press("Undo");
+    press("Redo");
+    press("Undo");
+    expect(told()).toEqual([drawn, { ...drawn, crosses: [v(2, 1)] }, drawn]);
+    reset();
+    expect(told()).toEqual([{ lines: [], crosses: [] }]);
+    // What changes nothing: Check, Hint, and an action without effect.
+    press("Check");
+    press("Hint");
+    open(comb4, { onBoardChange, lang: "ja" });
+    expect(told()).toEqual([]);
+  });
+
+  it("says nothing of a wall that refuses, nor of the start of a puzzle", () => {
+    const onBoardChange = vi.fn();
+    open(walled4, { onBoardChange });
+    drag([at(2, 0), at(2, 1)]);
+    open(comb4, {
+      onBoardChange,
+      initialBoard: { lines: [v(0, 0)], crosses: [] },
+    });
+    expect(onBoardChange).not.toHaveBeenCalled();
+  });
+
+  it("comes before onComplete, to the latest function, which may throw", () => {
+    const reported = vi.fn();
+    vi.stubGlobal("reportError", reported);
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+    const calls: string[] = [];
+    const first = vi.fn();
+    open(comb4, { onBoardChange: first });
+    open(comb4, {
+      onBoardChange: () => {
+        calls.push("board");
+        throw new Error("host");
+      },
+      onComplete: () => calls.push("complete"),
+    });
+    drag(tour(comb4.solution));
+    expect(solved()).toBe(true);
+    expect(calls).toEqual(["board", "complete"]);
+    expect(first).not.toHaveBeenCalled();
+    expect(reported).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("the puzzle", () => {
   it("starts from scratch when it is another one", () => {
     open(tutorial6);

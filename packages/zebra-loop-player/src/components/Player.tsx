@@ -16,7 +16,7 @@ import { useRestHeight } from "../hooks/useRestHeight";
 import { TEXTS, browserLang, type Lang } from "../i18n";
 import { createInitialState, gameReducer } from "../state/reducer";
 import type { GameAction } from "../state/types";
-import type { Difficulty, Puzzle, Solution } from "../types";
+import type { Board, Difficulty, Puzzle, Solution } from "../types";
 import { derive, isComplete } from "../utils/derive";
 import { callHost } from "../utils/host";
 import { boardOf } from "../utils/marks";
@@ -36,6 +36,14 @@ export interface PlayerProps {
    */
   puzzle: Puzzle;
   solution: Solution;
+  /**
+   * The marks that the game starts with, for a host that kept them from
+   * `onBoardChange`. They are read once per puzzle, like the puzzle itself, and
+   * those that do not fit it are left out. There is nothing to undo at first.
+   * A board that is complete is shown as completed, without a call of
+   * `onComplete`: nothing was completed now.
+   */
+  initialBoard?: Board;
   engine: ZebraLoopEngine;
   /** The difficulty of the puzzle, which the header then shows. */
   difficulty?: Difficulty;
@@ -72,16 +80,23 @@ export interface PlayerProps {
    * Called with every action that reaches the reducer, just before the reducer
    * applies it. Actions that leave the game as it was are reported too.
    * Feeding the reported actions, in order, through `gameReducer` from
-   * `createInitialState(puzzle, solution)`, both exported by this package,
-   * rebuilds the game after each of them, so a host can record a play and
+   * `createInitialState(puzzle, solution, initialBoard)`, both exported by this
+   * package, rebuilds the game after each of them, so a host can record a play and
    * replay it. The host adds its own timestamps.
    *
    * An error the callback throws is reported with `reportError` (logged where
    * there is none), and the game carries on. The same goes for the other
-   * callbacks that tell of the play: `onComplete`, `onHintRequest` and
-   * `onAutoCrossesChange`.
+   * callbacks that tell of the play: `onBoardChange`, `onComplete`,
+   * `onHintRequest` and `onAutoCrossesChange`.
    */
   onAction?: (action: GameAction) => void;
+  /**
+   * Called with the marks on the board after every action that changes them,
+   * and before `onComplete`. A host that keeps them can hand them in as
+   * `initialBoard` later. A stroke counts once it has ended, and an Undo in the
+   * middle of one together with it.
+   */
+  onBoardChange?: (board: Board) => void;
   /**
    * Called each time the player asks for a hint, before the engine answers,
    * whether or not a hint comes back.
@@ -134,6 +149,7 @@ interface PuzzleSessionProps extends PlayerProps {
 function PuzzleSession({
   puzzle,
   solution,
+  initialBoard,
   engine,
   difficulty,
   assist = "hint",
@@ -142,15 +158,14 @@ function PuzzleSession({
   onShowHowToPlay,
   onComplete,
   onAction,
+  onBoardChange,
   onHintRequest,
   autoCrosses,
   onAutoCrossesChange,
 }: PuzzleSessionProps) {
   const texts = TEXTS[lang];
-  const [state, reducerDispatch] = useReducer(
-    gameReducer,
-    { puzzle, solution },
-    ({ puzzle, solution }) => createInitialState(puzzle, solution),
+  const [state, reducerDispatch] = useReducer(gameReducer, null, () =>
+    createInitialState(puzzle, solution, initialBoard),
   );
   const rootRef = useRef<HTMLDivElement>(null);
   const layoutRef = useRef<HTMLDivElement>(null);
@@ -158,10 +173,11 @@ function PuzzleSession({
 
   // The latest callbacks are read through a ref: a host that passes new
   // functions on every render sets off nothing by that.
-  const hostRef = useRef({ onAction, onComplete, onHintRequest });
+  const host = { onAction, onBoardChange, onComplete, onHintRequest };
+  const hostRef = useRef(host);
   useEffect(() => {
-    hostRef.current = { onAction, onComplete, onHintRequest };
-  }, [onAction, onComplete, onHintRequest]);
+    hostRef.current = host;
+  });
 
   // How many times this play used Check and Hint, shown on their buttons.
   // Reset and Undo leave them as they are, since the player was told
@@ -199,11 +215,21 @@ function PuzzleSession({
     callHost(hostRef.current.onAction, action);
   }, []);
 
+  // Marks that changed are another list, and only then. The one that the host
+  // knows is remembered, since the effect can run again without a change.
+  const toldMarksRef = useRef(state.marks);
+  useEffect(() => {
+    if (toldMarksRef.current === state.marks) return;
+    toldMarksRef.current = state.marks;
+    callHost(hostRef.current.onBoardChange, boardOf(state.marks));
+  }, [state.marks]);
+
   // Tell the host about each completion once, when `completed` turns true.
   // The effect also runs again while the board stays completed (React
   // re-creates effects when an `<Activity>` is shown again), so remember
-  // whether this completion was reported.
-  const reportedRef = useRef(false);
+  // whether this completion was reported. One that the game started with is none
+  // of this play.
+  const reportedRef = useRef(state.completed);
   useEffect(() => {
     if (!state.completed) {
       reportedRef.current = false;
