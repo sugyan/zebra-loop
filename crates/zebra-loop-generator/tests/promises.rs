@@ -6,7 +6,7 @@ use std::collections::HashSet;
 
 use common::{generated, params, terrains};
 use zebra_loop_core::{Difficulty, Line, Puzzle, SideId};
-use zebra_loop_generator::{Generated, Params, Terrain, bottlenecks};
+use zebra_loop_generator::{Generated, Params, SIZES, Terrain, bottlenecks, proposed_band};
 use zebra_loop_solver::exact::unique_solution;
 use zebra_loop_solver::logic::{rating, solvable, trace};
 
@@ -202,6 +202,22 @@ fn a_missed_difficulty_gives_the_hardest_puzzle_found() {
     assert_eq!((found.difficulty, found.exact), (Difficulty::Easy, false));
     assert_eq!(found.attempts, 100);
     check(4, Some(Difficulty::Medium), Terrain::Auto, &found);
+}
+
+/// Every difficulty above easy has a band from 6×6 boards up, and it is never narrow.
+#[test]
+fn the_proposed_bands_end_at_twice_their_start() {
+    for n in SIZES {
+        for difficulty in Difficulty::ALL {
+            let band = proposed_band(n, difficulty);
+            let has_one = n >= 6 && difficulty > Difficulty::Easy;
+            assert_eq!(band.is_some(), has_one, "{n} {difficulty}");
+            if let Some(band) = band {
+                assert!(*band.start() >= 2, "{n} {difficulty}");
+                assert_eq!(*band.end(), 2 * band.start(), "{n} {difficulty}");
+            }
+        }
+    }
 }
 
 #[test]
