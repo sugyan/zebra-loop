@@ -18,6 +18,9 @@ mod row_count;
 mod two_open_sides;
 mod two_ways_in;
 mod ways_through;
+mod what_if;
+
+pub use what_if::MAX_ROUNDS;
 
 use zebra_loop_core::{CellId, Mark, SideId};
 
@@ -44,8 +47,7 @@ pub(super) fn steps_of(
         Technique::TwoWaysIn => Box::new(two_ways_in::steps(state)),
         Technique::LineColours => Box::new(line_colours::steps(state)),
         Technique::AreaColours => Box::new(area_colours::steps(state)),
-        // Not implemented yet; `apply` below has the other half.
-        Technique::WhatIf => Box::new(std::iter::empty()),
+        Technique::WhatIf => Box::new(what_if::steps(state)),
     }
 }
 
@@ -63,8 +65,7 @@ pub(super) fn apply(technique: Technique, state: &mut State) -> Result<bool, Con
         Technique::TwoWaysIn => two_ways_in::apply(state),
         Technique::LineColours => line_colours::apply(state),
         Technique::AreaColours => area_colours::apply(state),
-        // Not implemented yet; `steps_of` above has the other half.
-        Technique::WhatIf => Ok(false),
+        Technique::WhatIf => what_if::apply(state),
     }
 }
 

@@ -4,8 +4,8 @@
 use zebra_loop_core::{CellId, Line, Mark};
 use zebra_loop_sampler::{Field, LoopTable};
 use zebra_loop_solver::logic::{
-    Area, Boundary, Case, Colour, Contradiction, Crossings, Half, LADDER, Reason, Technique,
-    all_steps, next_step,
+    Area, Boundary, Case, Colour, Conflict, Consequence, Contradiction, Crossings, Half, LADDER,
+    Reason, Technique, all_steps, next_step,
 };
 
 use Mark::{Cross, Line as Drawn};
@@ -543,6 +543,200 @@ fn area_colours_of_a_part_behind_three_sides() {
     expect(picture, Technique::AreaColours, reason, &marks);
 }
 
+/// The marks of a round, all by one technique.
+fn round(technique: Technique, marks: &[(usize, Mark)]) -> Vec<Consequence> {
+    let consequence = |&(side, mark)| Consequence {
+        side,
+        mark,
+        technique,
+    };
+    marks.iter().map(consequence).collect()
+}
+
+/// With a line from above, the fifth cell of the fourth row would have both of its
+/// lines. The cells beside it would both have to go down then, over a grid line
+/// that has three of its four lines already.
+pub const WHAT_IF: &str = "
+  +---+---+---+---+---+---+
+  | .---.   .   .   .---. |
+  + | +   +   +   +   + | +
+  | .   .   .   .   .   . |
+  +   +   +   +   +   +   +
+  | .   .   #   .   .   . |
+  +   +   +   + | +   +   +
+  | .   .   #   .   .   . |
+4 + | + | +   +   + | +   +
+  | . x .   .   .   .   . |
+  + | +   +   +   +   + | +
+  | .---.   .   .   .---. |
+  +---+---+---+---+---+---+";
+
+#[test]
+fn what_if_a_count_is_exceeded() {
+    let reason = Reason::WhatIf {
+        side: 46,
+        assumed: Drawn,
+        rounds: vec![
+            round(Technique::FullCell, &[(18, Cross), (19, Cross)]),
+            round(
+                Technique::TwoOpenSides,
+                &[(47, Drawn), (51, Drawn), (53, Drawn)],
+            ),
+        ],
+        conflict: Conflict::CountExceeded {
+            line: horizontal(4),
+            count: 4,
+            drawn: 5,
+        },
+    };
+    expect(WHAT_IF, Technique::WhatIf, reason, &[(H, 2, 4, Cross)]);
+}
+
+#[test]
+fn what_if_a_loop_is_closed() {
+    // Without a line down from the second cell of the second row the eight cells
+    // in the upper left close a loop. It takes three rounds to see that.
+    let picture = "
+  +---+---+---+---+---+---+
+  | .---.---.   .   .---. |
+  + | + x +   + | +   + | +
+  | .   .   .   .   .   . |
+  +   +   +   +   +   +   +
+  | .   .   #   #   .   . |
+  +   +   +   +   +   +   +
+  | .   .   .   .   .   . |
+  +   +   +   +   +   +   +
+  | .   .   .   .   .   . |
+  + | +   +   +   +   + | +
+  | .---.   .   .   .---. |
+  +---+---+---+---+---+---+";
+    let reason = Reason::WhatIf {
+        side: 37,
+        assumed: Cross,
+        rounds: vec![
+            round(
+                Technique::TwoOpenSides,
+                &[(5, Drawn), (6, Drawn), (10, Drawn), (43, Drawn)],
+            ),
+            [
+                round(Technique::NoEarlyLoop, &[(32, Cross)]),
+                round(Technique::FullCell, &[(36, Cross)]),
+            ]
+            .concat(),
+            round(
+                Technique::TwoOpenSides,
+                &[(2, Drawn), (7, Drawn), (42, Drawn)],
+            ),
+        ],
+        conflict: Conflict::EarlyLoop {
+            cells: vec![0, 1, 2, 3, 9, 8, 7, 6],
+        },
+    };
+    expect(picture, Technique::WhatIf, reason, &[(H, 1, 1, Drawn)]);
+}
+
+#[test]
+fn what_if_a_cell_gets_three_lines() {
+    let picture = "
+  +---+---+---+---+---+---+
+  | .---.   .   .   .---. |
+  + | +   +   +   +   + | +
+  | .   .   .   .   .   . |
+  +   +   +   +   +   +   +
+  | .   .   .   .   .   . |
+  +   +   +   +   +   +   +
+  | .   .   .   .   .   . |
+  +   +   +   +   +   + | +
+  | .   .---.   .---. | . |
+4 + | +   +   +   +   + | +
+  | .---.   .   .   .---. |
+  +---+---+---+---+---+---+";
+    let reason = Reason::WhatIf {
+        side: 22,
+        assumed: Drawn,
+        rounds: vec![
+            round(
+                Technique::FullCell,
+                &[(50, Cross), (51, Cross), (56, Cross), (57, Cross)],
+            ),
+            [
+                round(
+                    Technique::TwoOpenSides,
+                    &[(26, Drawn), (27, Drawn), (28, Drawn)],
+                ),
+                round(Technique::LineCount, &[(55, Drawn), (58, Drawn)]),
+            ]
+            .concat(),
+        ],
+        conflict: Conflict::TooManyLines { cell: 31, lines: 3 },
+    };
+    expect(picture, Technique::WhatIf, reason, &[(V, 4, 2, Cross)]);
+}
+
+#[test]
+fn what_if_a_cell_or_a_count_runs_out_of_sides() {
+    let picture = "
+  +---+---+---+---+---+---+
+  | .---.---.---.---.---. |
+  + | + x + x +   + x + | +
+  | .---.---.   #   .---. |
+  + x + x + | +   + | +   +
+  | .---.   .   .   .   # |
+  + | +   +   + | +   +   +
+  | .   .   .---. x .---. |
+  +   +   +   + x +   + | +
+  | .   .   .   .---. x . |
+  + | +   +   +   +   + | +
+  | .---.   .---.   .---. |
+  +---+---+---+---+---+---+";
+    let reason = Reason::WhatIf {
+        side: 44,
+        assumed: Drawn,
+        rounds: vec![
+            [
+                round(Technique::FullCell, &[(11, Cross), (12, Cross)]),
+                round(Technique::NoEarlyLoop, &[(13, Cross)]),
+                round(Technique::FullCell, &[(16, Cross), (50, Cross)]),
+            ]
+            .concat(),
+        ],
+        conflict: Conflict::TooFewSides { cell: 15, left: 1 },
+    };
+    expect(picture, Technique::WhatIf, reason, &[(H, 2, 2, Cross)]);
+    let picture = "
+  +---+---+---+---+---+---+
+  | .---.   .   .   .---. |
+  + | +   +   +   +   + | +
+  | .   .   .   .   .   . |
+  +   +   +   +   +   +   +
+  | .   .   #   #   .   . |
+  + | + | +   +   + | + | +
+  | .   . x .---.   . x . |
+4 +   +   + | +   +   + | +
+  | .   .---. x .   . x . |
+  + | +---+ x + | + | + | +
+  | .---.---.---. x .---. |
+  +---+---+---+---+---+---+";
+    let reason = Reason::WhatIf {
+        side: 20,
+        assumed: Drawn,
+        rounds: vec![
+            [
+                round(Technique::FullCell, &[(48, Cross), (49, Cross)]),
+                round(Technique::NoEarlyLoop, &[(51, Cross)]),
+            ]
+            .concat(),
+        ],
+        conflict: Conflict::CountOutOfReach {
+            line: horizontal(4),
+            count: 4,
+            drawn: 2,
+            open: 1,
+        },
+    };
+    expect(picture, Technique::WhatIf, reason, &[(V, 4, 0, Cross)]);
+}
+
 // ----- the order of the places -----
 
 /// The reasons of every step of `technique`, in the order of its places.
@@ -830,6 +1024,56 @@ fn small_areas_come_first_and_rectangles_before_cuts() {
     assert_eq!(found[..expected.len()], expected);
 }
 
+#[test]
+fn quick_refutations_come_first() {
+    let picture = "
+  +---+---+---+---+
+  | .   .   .   . |
+  +   +   + | +   +
+  | .   .   .   . |
+  +   +   +   +   +
+  | .   .   .   . |
+  +   + | +   +   +
+  | .   .   .   . |
+  +---+---+---+---+";
+    let places: Vec<(usize, usize, Mark)> = reasons(picture, Technique::WhatIf)
+        .into_iter()
+        .map(|reason| match reason {
+            Reason::WhatIf {
+                side,
+                assumed,
+                rounds,
+                ..
+            } => (rounds.len(), side, assumed),
+            _ => panic!("{reason:?}"),
+        })
+        .collect();
+    let rounds = |rounds: usize, marks: &[(usize, Mark)]| {
+        let place = |&(side, mark)| (rounds, side, mark);
+        marks.iter().map(place).collect::<Vec<_>>()
+    };
+    let expected = [
+        rounds(0, &[0, 2, 9, 11, 12, 15, 20, 23].map(|side| (side, Cross))),
+        rounds(
+            1,
+            &[
+                (1, Drawn),
+                (5, Drawn),
+                (6, Drawn),
+                (10, Drawn),
+                (13, Cross),
+                (16, Cross),
+                (19, Cross),
+                (22, Cross),
+            ],
+        ),
+        rounds(2, &[(3, Drawn), (8, Drawn)]),
+        rounds(3, &[(4, Cross), (7, Cross), (17, Drawn), (18, Drawn)]),
+    ]
+    .concat();
+    assert_eq!(places, expected);
+}
+
 // ----- what the techniques object to -----
 
 fn refuses(technique: Technique, picture: &str) {
@@ -1016,4 +1260,19 @@ fn contradictions_of_area_colours() {
   | .   .   .   . |
   +---+---+---+---+";
     refuses(Technique::AreaColours, picture);
+}
+
+#[test]
+fn contradictions_of_what_if() {
+    // The corners need all their sides. That fills the other cells along the frame,
+    // and nothing is left for the cell in the middle.
+    let picture = "
+  +---+---+---+
+  | .   .   . |
+  +   +   +   +
+  | .   .   . |
+  +   +   +   +
+  | .   .   . |
+  +---+---+---+";
+    refuses(Technique::WhatIf, picture);
 }

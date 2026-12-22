@@ -151,6 +151,93 @@ pub enum Reason {
         /// The sides on its outline at its light cells.
         at_light: Crossings,
     },
+    /// With the mark `assumed` on `side` the easy techniques come to a conflict, so
+    /// `side` has the other mark.
+    WhatIf {
+        /// The side.
+        side: SideId,
+        /// The mark that is refuted.
+        #[cfg_attr(feature = "serde", serde(serialize_with = "super::serde_forms::mark"))]
+        assumed: Mark,
+        /// What follows from it, round by round: in each round everything that the
+        /// easy techniques derive from the marks of the rounds before it, by
+        /// ascending side. The conflict shows after the last one and not before.
+        /// There are no rounds if the assumed mark is in conflict by itself, and
+        /// [`MAX_ROUNDS`](super::MAX_ROUNDS) at most.
+        rounds: Vec<Vec<Consequence>>,
+        /// What is wrong after the last round.
+        conflict: Conflict,
+    },
+}
+
+/// A mark that follows from an assumption, see [`Reason::WhatIf`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+pub struct Consequence {
+    /// The side.
+    pub side: SideId,
+    /// Its mark.
+    #[cfg_attr(feature = "serde", serde(serialize_with = "super::serde_forms::mark"))]
+    pub mark: Mark,
+    /// The easy technique that derives it; the first one on the ladder if there
+    /// are several.
+    pub technique: Technique,
+}
+
+/// Why no solution agrees with some marks. If there are several reasons, a
+/// [`Reason::WhatIf`] has the first one in the order of these variants, at the
+/// lowest cell or at the first grid line in the order of
+/// [`Grid::lines`](zebra_loop_core::Grid::lines).
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[cfg_attr(
+    feature = "serde",
+    derive(serde::Serialize),
+    serde(tag = "kind", rename_all = "kebab-case")
+)]
+pub enum Conflict {
+    /// A cell has more than two lines.
+    TooManyLines {
+        /// The cell.
+        cell: CellId,
+        /// Its lines.
+        lines: usize,
+    },
+    /// The loop cannot pass through a cell: fewer than two of its sides are not
+    /// crosses.
+    TooFewSides {
+        /// The cell.
+        cell: CellId,
+        /// Its sides that are lines or open.
+        left: usize,
+    },
+    /// The loop crosses a grid line more often than its count says.
+    CountExceeded {
+        /// The grid line.
+        #[cfg_attr(feature = "serde", serde(serialize_with = "super::serde_forms::line"))]
+        line: Line,
+        /// Its count.
+        count: usize,
+        /// Lines across it.
+        drawn: usize,
+    },
+    /// A grid line has too few sides left to reach its count.
+    CountOutOfReach {
+        /// The grid line.
+        #[cfg_attr(feature = "serde", serde(serialize_with = "super::serde_forms::line"))]
+        line: Line,
+        /// Its count.
+        count: usize,
+        /// Lines across it.
+        drawn: usize,
+        /// Open sides on it.
+        open: usize,
+    },
+    /// The lines close a loop that misses an open cell.
+    EarlyLoop {
+        /// The cells of the loop in the order in which it passes through them,
+        /// from the lowest one on and on to the lower one of its two neighbours.
+        cells: Vec<CellId>,
+    },
 }
 
 /// A part of the board.

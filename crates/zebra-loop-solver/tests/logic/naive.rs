@@ -5,7 +5,8 @@
 
 use zebra_loop_core::{Board, CellId, Line, Mark, Puzzle, SideId};
 use zebra_loop_solver::logic::{
-    Area, Boundary, Case, Colour, Crossings, Half, Reason, Step, Technique,
+    Area, Boundary, Case, Colour, Conflict, Consequence, Crossings, Half, MAX_ROUNDS, Reason, Step,
+    Technique,
 };
 
 /// No solution agrees with the marks.
@@ -25,7 +26,7 @@ pub fn steps(puzzle: &Puzzle, board: &Board, technique: Technique) -> Result<Vec
         Technique::TwoWaysIn => view.two_ways_in(),
         Technique::LineColours => view.line_colours(),
         Technique::AreaColours => view.area_colours(),
-        Technique::WhatIf => Ok(Vec::new()),
+        Technique::WhatIf => view.what_if(),
     }?;
     Ok(found
         .into_iter()
@@ -86,6 +87,7 @@ pub fn counted_bands(
 type Marks = Vec<(SideId, Mark)>;
 type Found = Result<Vec<(Marks, Reason)>, Broken>;
 
+#[derive(Clone)]
 struct View<'a> {
     n: usize,
     open: Vec<bool>,
@@ -755,5 +757,142 @@ impl View<'_> {
         }
         found.sort_by(|a, b| a.0.cmp(&b.0));
         Ok(found.into_iter().map(|(_, step)| step).collect())
+    }
+    /// Everything that is wrong with the marks, the first in the canonical order
+    /// first.
+    fn conflicts(&self) -> Vec<Conflict> {
+        let cells = self.open_cells();
+        let lines = |cell| self.degree(cell, Mark::Line);
+        let mut found = Vec::new();
+        for &cell in &cells {
+            if lines(cell) > 2 {
+                let lines = lines(cell);
+                found.push(Conflict::TooManyLines { cell, lines });
+            }
+        }
+        let overfull = !found.is_empty();
+        for &cell in &cells {
+            let left = lines(cell) + self.degree(cell, Mark::Unknown);
+            if left < 2 {
+                found.push(Conflict::TooFewSides { cell, left });
+            }
+        }
+        let counted = self.lines().into_iter().filter_map(|line| {
+            let sides = self.sides_on(line);
+            let count = usize::from(self.puzzle.count(line)?);
+            let drawn = self.count_marks(&sides, Mark::Line);
+            let open = self.count_marks(&sides, Mark::Unknown);
+            Some((line, count, drawn, open))
+        });
+        let counted: Vec<(Line, usize, usize, usize)> = counted.collect();
+        for &(line, count, drawn, _) in &counted {
+            if drawn > count {
+                found.push(Conflict::CountExceeded { line, count, drawn });
+            }
+        }
+        for &(line, count, drawn, open) in &counted {
+            if drawn + open < count {
+                found.push(Conflict::CountOutOfReach {
+                    line,
+                    count,
+                    drawn,
+                    open,
+                });
+            }
+        }
+        if !overfull {
+            for &start in &cells {
+                let joined = self.reach(start, |side| self.marks[side] == Mark::Line);
+                if joined[0] < start
+                    || joined.len() == cells.len()
+                    || joined.iter().any(|&cell| lines(cell) != 2)
+                {
+                    continue;
+                }
+                let mut loop_cells =
+                    vec![start, *self.across(start, Mark::Line).iter().min().unwrap()];
+                while loop_cells.len() < joined.len() {
+                    let last = loop_cells[loop_cells.len() - 1];
+                    let mut next = self.across(last, Mark::Line);
+                    next.retain(|cell| !loop_cells.contains(cell));
+                    loop_cells.push(next[0]);
+                }
+                found.push(Conflict::EarlyLoop { cells: loop_cells });
+            }
+        }
+        found
+    }
+
+    /// What one mark leads to in rounds of the four easy techniques.
+    fn refute(&self, side: SideId, assumed: Mark) -> Option<(Vec<Vec<Consequence>>, Conflict)> {
+        let mut view = self.clone();
+        view.marks[side] = assumed;
+        let mut rounds = Vec::new();
+        loop {
+            if let Some(conflict) = view.conflicts().into_iter().next() {
+                return Some((rounds, conflict));
+            }
+            if rounds.len() == MAX_ROUNDS {
+                return None;
+            }
+            let easy = [
+                (Technique::FullCell, view.full_cell()),
+                (Technique::TwoOpenSides, view.two_open_sides()),
+                (Technique::NoEarlyLoop, view.no_early_loop()),
+                (Technique::LineCount, view.line_count()),
+            ];
+            let mut round: Vec<Consequence> = Vec::new();
+            for (technique, found) in easy {
+                let found = found.expect("the marks are not in conflict");
+                for (side, mark) in found.into_iter().flat_map(|(marks, _)| marks) {
+                    if round.iter().all(|earlier| earlier.side != side) {
+                        round.push(Consequence {
+                            side,
+                            mark,
+                            technique,
+                        });
+                    }
+                }
+            }
+            if round.is_empty() {
+                return None;
+            }
+            round.sort_by_key(|consequence| consequence.side);
+            for consequence in &round {
+                view.marks[consequence.side] = consequence.mark;
+            }
+            rounds.push(round);
+        }
+    }
+
+    fn what_if(&self) -> Found {
+        let mut found = Vec::new();
+        for side in (0..self.marks.len()).filter(|&side| self.marks[side] == Mark::Unknown) {
+            let line = self.refute(side, Mark::Line);
+            let cross = self.refute(side, Mark::Cross);
+            if line.is_some() && cross.is_some() {
+                return Err(Broken);
+            }
+            for (assumed, proved, refuted) in [
+                (Mark::Line, Mark::Cross, line),
+                (Mark::Cross, Mark::Line, cross),
+            ] {
+                if let Some((rounds, conflict)) = refuted {
+                    let reason = Reason::WhatIf {
+                        side,
+                        assumed,
+                        rounds,
+                        conflict,
+                    };
+                    found.push((vec![(side, proved)], reason));
+                }
+            }
+        }
+        // The sides are in order already.
+        found.sort_by_key(|(_, reason)| match reason {
+            Reason::WhatIf { rounds, .. } => rounds.len(),
+            _ => unreachable!(),
+        });
+        Ok(found)
     }
 }

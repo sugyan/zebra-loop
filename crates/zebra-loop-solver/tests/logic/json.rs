@@ -1,11 +1,12 @@
 //! The serde forms, on the positions of `examples`.
 
 use serde_json::{Value, json};
-use zebra_loop_solver::logic::{Area, Boundary, LADDER, Outcome, next_step, trace};
+use zebra_loop_solver::logic::{Area, Boundary, Conflict, LADDER, Outcome, next_step, trace};
 
+use crate::common::vertical;
 use crate::examples::{
     AREA_COLOURS, FULL_CELL, LINE_COLOURS, LINE_COUNT, NO_EARLY_LOOP, ROW_COUNT, TWO_OPEN_SIDES,
-    TWO_WAYS_IN, WAYS_THROUGH,
+    TWO_WAYS_IN, WAYS_THROUGH, WHAT_IF,
 };
 use crate::picture::read;
 
@@ -28,6 +29,7 @@ fn one_step_of_each_technique() {
         TWO_WAYS_IN,
         LINE_COLOURS,
         AREA_COLOURS,
+        WHAT_IF,
     ]
     .map(step);
     let expected = [
@@ -128,8 +130,35 @@ fn one_step_of_each_technique() {
                 "at_light": { "need": 1, "drawn": 0, "open": 1, "case": "needs-all" },
             },
         }),
+        json!({
+            "technique": "what-if",
+            "marks": [[46, "cross"]],
+            "reason": {
+                "kind": "what-if",
+                "side": 46,
+                "assumed": "line",
+                "rounds": [
+                    [
+                        { "side": 18, "mark": "cross", "technique": "full-cell" },
+                        { "side": 19, "mark": "cross", "technique": "full-cell" },
+                    ],
+                    [
+                        { "side": 47, "mark": "line", "technique": "two-open-sides" },
+                        { "side": 51, "mark": "line", "technique": "two-open-sides" },
+                        { "side": 53, "mark": "line", "technique": "two-open-sides" },
+                    ],
+                ],
+                "conflict": {
+                    "kind": "count-exceeded",
+                    "line": { "vertical": false, "index": 4 },
+                    "count": 4,
+                    "drawn": 5,
+                },
+            },
+        }),
     ];
     assert_eq!(steps, expected);
+    assert_eq!(steps.len(), LADDER.len());
     for (step, rung) in steps.iter().zip(&LADDER) {
         assert_eq!(step["technique"], rung.id);
         assert_eq!(step["reason"]["kind"], rung.id);
@@ -146,6 +175,33 @@ fn a_boundary_is_a_number_or_the_frame() {
 fn a_part_of_the_board_is_a_list_of_cells() {
     let form = serde_json::to_value(Area::Cells(vec![0, 1, 4])).unwrap();
     assert_eq!(form, json!({ "cells": [0, 1, 4] }));
+}
+
+#[test]
+fn the_other_conflicts() {
+    let line = vertical(3);
+    let forms = [
+        Conflict::TooManyLines { cell: 7, lines: 3 },
+        Conflict::TooFewSides { cell: 7, left: 1 },
+        Conflict::CountOutOfReach {
+            line,
+            count: 4,
+            drawn: 1,
+            open: 2,
+        },
+        Conflict::EarlyLoop {
+            cells: vec![0, 1, 5, 4],
+        },
+    ]
+    .map(|conflict| serde_json::to_value(conflict).unwrap());
+    let line = json!({ "vertical": true, "index": 3 });
+    let expected = [
+        json!({ "kind": "too-many-lines", "cell": 7, "lines": 3 }),
+        json!({ "kind": "too-few-sides", "cell": 7, "left": 1 }),
+        json!({ "kind": "count-out-of-reach", "line": line, "count": 4, "drawn": 1, "open": 2 }),
+        json!({ "kind": "early-loop", "cells": [0, 1, 5, 4] }),
+    ];
+    assert_eq!(forms, expected);
 }
 
 #[test]

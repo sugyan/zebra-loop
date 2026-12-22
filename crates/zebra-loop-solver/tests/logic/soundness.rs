@@ -23,6 +23,7 @@ struct Seen {
     contradictions: [usize; LADDER.len()],
     /// Bands with a count on every grid line around them and an open side on one.
     counted_bands: usize,
+    boards: usize,
 }
 
 impl Seen {
@@ -41,16 +42,20 @@ impl Seen {
 fn check(puzzle: &Puzzle, board: &Board, solutions: &[&Solution], seen: &mut Seen) {
     for technique in techniques() {
         let found = all_steps(puzzle, board, technique);
-        let naive = naive::steps(puzzle, board, technique);
+        // The second `what-if` takes its time, so larger boards take turns.
+        let slow = technique == Technique::WhatIf && puzzle.n() > 6 && seen.boards % 6 != 0;
+        let naive = (!slow).then(|| naive::steps(puzzle, board, technique));
         let context = || format!("{technique} on\n{}", draw(puzzle, board));
         match found {
             Err(_) => {
                 assert!(solutions.is_empty(), "a solution agrees: {}", context());
-                assert!(naive.is_err(), "{naive:?}: {}", context());
+                assert!(!matches!(naive, Some(Ok(_))), "{naive:?}: {}", context());
                 seen.contradictions[technique.position()] += 1;
             }
             Ok(steps) => {
-                assert_eq!(naive.as_ref(), Ok(&steps), "{}", context());
+                if let Some(naive) = naive {
+                    assert_eq!(naive.as_ref(), Ok(&steps), "{}", context());
+                }
                 for step in &steps {
                     assert!(!step.marks.is_empty(), "{step:?}: {}", context());
                     for &(side, mark) in &step.marks {
@@ -71,6 +76,7 @@ fn check(puzzle: &Puzzle, board: &Board, solutions: &[&Solution], seen: &mut See
         }
     }
     check_counted_bands(puzzle, board, seen);
+    seen.boards += 1;
 }
 
 /// `area-colours` leaves out the bands of rows and columns with a count on every

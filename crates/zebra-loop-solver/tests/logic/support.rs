@@ -6,9 +6,9 @@ use zebra_loop_solver::logic::{LADDER, Step, Technique, solvable};
 
 use crate::common::{Clue, clues_of, count_clues, mark_in, random_clues, wall_clues, with_clues};
 
-/// The techniques that have steps.
+/// Every technique.
 pub fn techniques() -> impl Iterator<Item = Technique> {
-    LADDER.iter().map(|rung| rung.technique).take(9)
+    LADDER.iter().map(|rung| rung.technique)
 }
 
 /// The board of a loop without clues.

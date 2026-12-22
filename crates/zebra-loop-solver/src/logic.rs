@@ -46,6 +46,7 @@
 //! | `two-ways-in` | pairs of sides, by the lower one, then the higher one |
 //! | `line-colours` | counted grid lines as for `line-count`, dark before light |
 //! | `area-colours` | areas by their number of open cells; then rectangles by top row, left column, bottom row and right column; then cuts by their sides |
+//! | `what-if` | marks on open sides by the number of rounds that refute them, then by side, a line before a cross |
 //!
 //! What each technique derives is documented at the variants of [`Technique`],
 //! and what a step tells about it at those of [`Reason`].
@@ -64,5 +65,7 @@ pub use bulk::{rating, solvable};
 pub use ladder::{LADDER, Rung, Technique};
 pub use solver::{all_steps, next_step, trace, trace_from};
 pub use step::{
-    Area, Boundary, Case, Colour, Crossings, Half, Outcome, Reason, Step, TechniqueCount, Trace,
+    Area, Boundary, Case, Colour, Conflict, Consequence, Crossings, Half, Outcome, Reason, Step,
+    TechniqueCount, Trace,
 };
+pub use techniques::MAX_ROUNDS;

@@ -5,8 +5,8 @@ use zebra_loop_core::{Board, Difficulty, Mark, Puzzle, Rng64};
 use zebra_loop_solver::engine::{self, Rules, State, propagate_rounds};
 use zebra_loop_solver::exact::unique_solution;
 use zebra_loop_solver::logic::{
-    Contradiction, LADDER, Outcome, Technique, Trace, all_steps, next_step, rating, solvable,
-    trace, trace_from,
+    Contradiction, LADDER, MAX_ROUNDS, Outcome, Reason, Technique, Trace, all_steps, next_step,
+    rating, solvable, trace, trace_from,
 };
 
 use crate::common::{arbitrary_puzzles, clues_of, count_clues, wall_clues, with_clues};
@@ -286,4 +286,50 @@ fn ways_through_is_what_the_junction_rule_adds_to_the_easy_techniques() {
         }
     }
     assert!(fired > 50, "{fired}");
+}
+
+/// The bulk path of `solvable` leaves the rounds of `what-if` to the engine. From
+/// every mark on every open side they end alike, after as many rounds.
+#[test]
+fn the_rounds_of_what_if_are_those_of_the_engine() {
+    let mut rng = Rng64::new(16);
+    let mut refuted = [0; MAX_ROUNDS + 1];
+    for case in all_cases() {
+        let puzzle = &case.puzzle;
+        for share in [0, 1, 2] {
+            let mut board = Board::new(puzzle);
+            reveal(&mut board, &case.solution, &mut rng, share, 6);
+            // From half of these boards the easy techniques go on as far as they can.
+            if rng.chance(1, 2) {
+                board = reach_in_order(puzzle, &board, Difficulty::Easy);
+            }
+            let mut found = Vec::new();
+            for step in all_steps(puzzle, &board, Technique::WhatIf).unwrap() {
+                match step.reason {
+                    Reason::WhatIf {
+                        side,
+                        assumed,
+                        rounds,
+                        ..
+                    } => found.push((rounds.len(), side, assumed == Mark::Cross)),
+                    reason => panic!("{reason:?}"),
+                }
+            }
+            let mut expected = Vec::new();
+            for side in unknown_sides(&board) {
+                for mark in [Mark::Line, Mark::Cross] {
+                    let mut state = State::with_board(puzzle, &board);
+                    state.set(side, mark);
+                    let sweep = propagate_rounds(&mut state, Rules::BASIC, MAX_ROUNDS as u32);
+                    if sweep.outcome == engine::Outcome::Contradiction {
+                        refuted[sweep.rounds as usize] += 1;
+                        expected.push((sweep.rounds as usize, side, mark == Mark::Cross));
+                    }
+                }
+            }
+            expected.sort();
+            assert_eq!(found, expected, "\n{}", draw(puzzle, &board));
+        }
+    }
+    assert!(refuted.iter().all(|&count| count > 100), "{refuted:?}");
 }

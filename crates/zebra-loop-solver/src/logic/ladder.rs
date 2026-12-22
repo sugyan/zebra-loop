@@ -45,8 +45,12 @@ pub enum Technique {
     /// open sides at the cells of one colour are lines, or crosses, if the marks
     /// leave no other way.
     AreaColours,
-    /// Reserved for assumptions that the easy techniques refute. It has no step
-    /// yet.
+    /// A mark on an open side from which the easy techniques come to a conflict
+    /// within [`MAX_ROUNDS`](super::MAX_ROUNDS) rounds: the side has the other
+    /// mark. In a round they are applied all at once to everything that was on the
+    /// board before it. A conflict is a cell with more than two lines, or with
+    /// fewer than two sides that are not crosses, a count that is exceeded or out
+    /// of reach, or a loop that misses an open cell.
     WhatIf,
 }
 

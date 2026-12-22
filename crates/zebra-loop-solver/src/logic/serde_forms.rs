@@ -33,6 +33,11 @@ enum MarkForm {
     Cross,
 }
 
+/// A mark by itself.
+pub(super) fn mark<S: Serializer>(mark: &Mark, serializer: S) -> Result<S::Ok, S::Error> {
+    MarkForm::serialize(mark, serializer)
+}
+
 /// `[side, mark]`.
 #[derive(Serialize)]
 struct SideMark<'a>(SideId, #[serde(with = "MarkForm")] &'a Mark);

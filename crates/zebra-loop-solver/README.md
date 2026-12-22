@@ -216,7 +216,7 @@ places. A puzzle is as difficult as the hardest technique in its trace.
 | 7 | medium | `two-ways-in` |
 | 8 | hard | `line-colours` |
 | 9 | expert | `area-colours` |
-| 10 | expert | `what-if` (not implemented yet) |
+| 10 | expert | `what-if` |
 
 A *chain* is a path of two or more cells joined by lines. A side is *open* while it has
 no mark.
@@ -251,6 +251,17 @@ no mark.
   parts of the board that two or three sides join to the rest. Bands of rows or columns
   with a count on every grid line around them are left out: `line-colours` has said
   everything about them.
+- **`what-if`**: suppose that an open side is a line, or that it is a cross, and apply
+  the first four techniques in *rounds*. If a rule is broken after at most four rounds,
+  the side has the other mark.
+
+A *round* takes every step that the four techniques have on the board as it is at the
+start of the round, and then sets all their marks together. If two techniques mark one
+side, the first one on the ladder does. The board is checked before the first round and
+after each: a rule is broken if a cell has more than two lines, or fewer than two sides
+that are not crosses, if a count is exceeded or out of reach, or if the lines close a
+loop that misses an open cell. So the number of rounds, and what each of them marks, does
+not depend on the order in which cells, sides and grid lines are visited.
 
 ### Model
 
@@ -263,7 +274,8 @@ that a set of techniques from the top of the ladder down to some difficulty reac
 not depend on the order of the steps, and `solvable` is free to take another way: the
 engine propagates `BASIC`, which is the easy techniques, and `JUNCTION`, which adds
 `ways-through` to them, and the other techniques are applied to the whole board at once
-whenever the engine has come to rest.
+whenever the engine has come to rest. The rounds of a `what-if` are those that
+`propagate_rounds` counts with the rules `BASIC`.
 
 A puzzle that a trace solves has one solution. A trace that finds a contradiction shows
 that there is none; one that gets stuck shows nothing.
@@ -347,7 +359,8 @@ cargo test -p zebra-loop-solver --release --test 'frontier_*' --test logic -- --
   without a solution, and along walks to the solution on 8×8 and 10×10 boards.
 - `consistency.rs`: `trace`, `next_step`, `solvable` and `rating` agree; a trace replays
   step by step; steps in random order reach the same marks; more clues and more marks
-  never solve less; `ways-through` is what `JUNCTION` adds to the easy techniques.
+  never solve less; `ways-through` is what `JUNCTION` adds to the easy techniques, and
+  the rounds of `what-if` are those of the engine.
 - `row_count.rs`: the number of lines in a row in every loop of small boards, and
   `row-count` on each of them.
 - `examples.rs`: hand-built positions, drawn as pictures, in which a technique is the
