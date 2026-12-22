@@ -132,13 +132,19 @@ function markBoard() {
 }
 
 describe("the form", () => {
-  it("offers three sizes and the four difficulties, from the easiest puzzle", () => {
+  it("offers three sizes and the five difficulties, from the easiest puzzle", () => {
     open(engineOf().engine);
     expect(form()).toEqual({ size: "6", difficulty: "easy", seed: "" });
     const options = (label: string) =>
       [...field(label).querySelectorAll("option")].map((o) => o.textContent);
     expect(options("Size")).toEqual(["6×6", "8×8", "10×10"]);
-    expect(options("Difficulty")).toEqual(["Easy", "Medium", "Hard", "Expert"]);
+    expect(options("Difficulty")).toEqual([
+      "Easy",
+      "Medium",
+      "Hard",
+      "Expert",
+      "Master",
+    ]);
     expect(field("Seed").getAttribute("placeholder")).toBe("random");
     expect(text()).not.toContain("Last seed");
   });
@@ -158,7 +164,7 @@ describe("the form", () => {
     expect(asked).toEqual([[n, 99n, "easy"]]);
   });
 
-  it.each<Difficulty>(["easy", "medium", "hard", "expert"])(
+  it.each<Difficulty>(["easy", "medium", "hard", "expert", "master"])(
     "brings the difficulty to the engine: %s",
     (difficulty) => {
       const { engine, asked } = engineOf();

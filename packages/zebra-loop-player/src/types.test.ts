@@ -41,10 +41,11 @@ describe("normalizeDifficultyParam", () => {
   it("takes a difficulty in any case", () => {
     expect(normalizeDifficultyParam("easy")).toBe("easy");
     expect(normalizeDifficultyParam("Expert")).toBe("expert");
+    expect(normalizeDifficultyParam("master")).toBe("master");
   });
 
   it("gives undefined for anything else", () => {
-    for (const raw of [undefined, null, "", "master", " easy"]) {
+    for (const raw of [undefined, null, "", "extreme", " easy"]) {
       expect(normalizeDifficultyParam(raw)).toBeUndefined();
     }
   });

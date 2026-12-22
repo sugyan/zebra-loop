@@ -40,7 +40,13 @@ export interface Board {
 }
 
 /** The difficulties, from the lowest to the highest. */
-export const DIFFICULTIES = ["easy", "medium", "hard", "expert"] as const;
+export const DIFFICULTIES = [
+  "easy",
+  "medium",
+  "hard",
+  "expert",
+  "master",
+] as const;
 
 export type Difficulty = (typeof DIFFICULTIES)[number];
 
