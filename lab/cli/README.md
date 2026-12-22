@@ -16,9 +16,10 @@ cargo run --release -p lab-cli -- report rows.jsonl --out tables.md
 `lab samples` writes the puzzles of the sample page (`lab/player/README.md`
 describes the file): 44 samples with the default options.
 
-- Eight for every variant, from one plan: a 6×6 tutorial, an easy, a medium
-  and a hard 8×8 puzzle, a medium and a hard 10×10 one, a medium 8×8 puzzle
-  with two black cells and an expert 8×8 one. The tier of each level is a
+- Eight for every variant, from one plan: a 6×6 tutorial; an easy, a
+  medium, a medium one with two black cells, a hard and an expert 8×8
+  puzzle; a medium and a hard 10×10 one. The file has them in this order,
+  by size and within a size by level. The tier of each level is a
   rung of the study (`basic`, `local`, `regions`, `what-if-1`), and the
   sample is the typical one of the first puzzles of exactly that tier.
 - Four more for line counts, of the level "Fairly hard" (「ややむずかしい」)
@@ -29,8 +30,9 @@ describes the file): 44 samples with the default options.
   `Areas::Lines` of `lab-rate`). Such a puzzle is solved there and not at
   `basic` or `local`. Each is the first puzzle of its own boards whose trace
   has the colour counts its entry asks for, and the file has the three 8×8
-  ones after the medium 8×8 sample of line counts and the 10×10 one after
-  the medium 10×10 sample.
+  ones after the medium 8×8 sample of line counts with black cells and the
+  10×10 one after the medium 10×10 sample, each before the hard sample of
+  its size.
 
 The steps of a sample are the trace of the whole ladder, with "colour-count"
 on the regions of the sample's tier: on every region but for a fairly hard

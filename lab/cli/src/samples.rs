@@ -15,7 +15,7 @@
 //! in that mode, so every count of colours in their hints is on one side of
 //! one numbered grid line. Each is the first puzzle of its own boards whose
 //! trace fits what [`LINE_PLAN`] asks of it; the file has them after the
-//! medium sample of their size.
+//! medium samples of their size, before the hard one.
 
 use lab_core::{Loop, Puzzle};
 use lab_rate::{Areas, Cap, Technique, Trace, solvable_in};
@@ -175,7 +175,9 @@ pub struct Entry {
     pub stream: u64,
 }
 
-/// The samples of every variant.
+/// The samples of every variant, in the order of the file: by size, and
+/// within a size by level, a board with black cells right after the plain
+/// one of its level.
 pub const PLAN: [Entry; 8] = [
     Entry {
         n: 6,
@@ -200,10 +202,24 @@ pub const PLAN: [Entry; 8] = [
     },
     Entry {
         n: 8,
+        holes: 2,
+        level: Level::Medium,
+        tag: "8-medium-blocks",
+        stream: 5,
+    },
+    Entry {
+        n: 8,
         holes: 0,
         level: Level::Hard,
         tag: "8-hard",
         stream: 3,
+    },
+    Entry {
+        n: 8,
+        holes: 0,
+        level: Level::Expert,
+        tag: "8-expert",
+        stream: 6,
     },
     Entry {
         n: 10,
@@ -218,20 +234,6 @@ pub const PLAN: [Entry; 8] = [
         level: Level::Hard,
         tag: "10-hard",
         stream: 4,
-    },
-    Entry {
-        n: 8,
-        holes: 2,
-        level: Level::Medium,
-        tag: "8-medium-blocks",
-        stream: 5,
-    },
-    Entry {
-        n: 8,
-        holes: 0,
-        level: Level::Expert,
-        tag: "8-expert",
-        stream: 6,
     },
 ];
 
@@ -533,7 +535,7 @@ pub const LINE_PLAN: [LineEntry; 4] = [
         number: Some(1),
         tag: "8-fairly-hard-1",
         stream: 20,
-        after: "8-medium",
+        after: "8-medium-blocks",
         first: 12,
         fits: |widths| matches!(widths, [width] if *width <= 3),
     },
@@ -543,7 +545,7 @@ pub const LINE_PLAN: [LineEntry; 4] = [
         number: Some(2),
         tag: "8-fairly-hard-2",
         stream: 21,
-        after: "8-medium",
+        after: "8-medium-blocks",
         first: 0,
         fits: |widths| (2..=3).contains(&widths.len()),
     },
@@ -553,7 +555,7 @@ pub const LINE_PLAN: [LineEntry; 4] = [
         number: Some(3),
         tag: "8-fairly-hard-3",
         stream: 22,
-        after: "8-medium",
+        after: "8-medium-blocks",
         first: 0,
         fits: |widths| (2..=3).contains(&widths.len()),
     },
@@ -788,6 +790,29 @@ mod tests {
         }
         for variant in VariantId::ALL {
             assert!(variant.id().chars().all(|c| c.is_ascii_lowercase()));
+        }
+    }
+
+    #[test]
+    fn the_samples_of_a_variant_stand_by_size_and_then_by_level() {
+        // The place of an entry in the list of the page: its size, its
+        // level, and a board with black cells after the plain one.
+        let rank = |level: Level| Level::ALL.iter().position(|&l| l == level);
+        let place = |n: usize, level: Level, holes: usize| (n, rank(level), holes);
+        let places: Vec<_> = PLAN.iter().map(|e| place(e.n, e.level, e.holes)).collect();
+        assert!(places.is_sorted(), "{places:?}");
+        // A fairly hard sample stands after the last sample of the plan of
+        // its size below its level, and so before the next level.
+        for line in &LINE_PLAN {
+            let at = PLAN.iter().position(|e| e.tag == line.after);
+            let at = at.expect("an entry of the plan");
+            let own = place(line.n, Level::FairlyHard, line.holes);
+            assert!(places[at] < own, "{}", line.tag);
+            assert!(
+                places.get(at + 1).is_none_or(|next| own < *next),
+                "{}",
+                line.tag
+            );
         }
     }
 
