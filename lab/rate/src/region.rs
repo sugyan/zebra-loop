@@ -44,6 +44,29 @@ use crate::board::{NONE, Topo, sorted};
 use crate::ladder::Technique;
 use crate::step::{Deduction, Focus, Step, SubKind};
 
+/// The regions that "colour-count" looks at.
+///
+/// Whatever the mode, "colour-count" keeps the equation of the whole board
+/// and what it does for a cut of two sides: in bulk it makes both sides
+/// lines, as "two-ways-in" does, and step by step it solves the equations
+/// of one side of the cut. A trace whose cap has "two-ways-in" never comes
+/// to such a step, since "two-ways-in" takes every 2-edge cut first. So in
+/// such a trace every step of "colour-count" in the mode [`Areas::Bands`]
+/// is on a band, and in the mode [`Areas::NumberedBands`] on a numbered one.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum Areas {
+    /// Every rectangle of cells, every lake, and one side of every cut of
+    /// two or three sides.
+    #[default]
+    All,
+    /// The rectangles that are bands: full rows or full columns, not the
+    /// whole board.
+    Bands,
+    /// The bands every bounding grid line of which carries a line count, so
+    /// that the number of their crossed boundary sides is known.
+    NumberedBands,
+}
+
 /// What is known about a region and its boundary.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Tally {
@@ -783,10 +806,22 @@ impl Regions {
         }
     }
 
-    /// Calls `visit` with every rectangle that is a region (it has an open
-    /// cell and misses one) and whose equations force something.
+    /// Whether `areas` takes in the rectangle of the cell rows `r1..=r2` and
+    /// columns `c1..=c2`.
+    fn admits(&self, areas: Areas, r1: usize, c1: usize, r2: usize, c2: usize) -> bool {
+        match areas {
+            Areas::All => true,
+            Areas::Bands => self.band(r1, c1, r2, c2).is_some(),
+            Areas::NumberedBands => self.band_total(r1, c1, r2, c2).is_some(),
+        }
+    }
+
+    /// Calls `visit` with every rectangle that `areas` takes in, that is a
+    /// region (it has an open cell and misses one) and whose equations force
+    /// something.
     fn rectangles(
         &self,
+        areas: Areas,
         mut visit: impl FnMut([usize; 4], usize, Verdict),
     ) -> Result<(), Contradiction> {
         let n = self.n;
@@ -794,6 +829,9 @@ impl Regions {
             for r2 in r1..n {
                 for c1 in 0..n {
                     for c2 in c1..n {
+                        if !self.admits(areas, r1, c1, r2, c2) {
+                            continue;
+                        }
                         let (tally, cells) = self.rectangle(r1, c1, r2, c2);
                         if cells == 0 || cells == self.n_open {
                             continue;
@@ -807,6 +845,15 @@ impl Regions {
             }
         }
         Ok(())
+    }
+
+    /// The lakes that `areas` takes in.
+    fn lakes_in(&self, areas: Areas) -> &[Lake] {
+        if areas == Areas::All {
+            &self.lakes
+        } else {
+            &[]
+        }
     }
 
     /// The tally of a lake.
@@ -827,8 +874,8 @@ impl Regions {
         tally
     }
 
-    /// Applies "colour-count" to every region once and sets what it proves.
-    /// Returns whether a side was set.
+    /// Applies "colour-count" to every region of `areas` once and sets what
+    /// it proves. Returns whether a side was set.
     ///
     /// The two sides of a 2-edge cut become lines whatever the colours of the
     /// cut's region, as "two-ways-in" sets them in a trace: the bulk path
@@ -843,6 +890,7 @@ impl Regions {
         &mut self,
         state: &mut State,
         topo: &Topo,
+        areas: Areas,
     ) -> Result<bool, Contradiction> {
         self.check_board()?;
         let mut progress = false;
@@ -855,14 +903,16 @@ impl Regions {
 
         self.sum_up(state);
         let mut hits = Vec::new();
-        self.rectangles(|rectangle, _, verdict| hits.push((rectangle, verdict)))?;
+        self.rectangles(areas, |rectangle, _, verdict| {
+            hits.push((rectangle, verdict))
+        })?;
         for ([r1, c1, r2, c2], verdict) in hits {
             self.rectangle_boundary(r1, c1, r2, c2, |side, dark| {
                 set(state, side, verdict.of(dark));
             });
         }
 
-        for lake in &self.lakes {
+        for lake in self.lakes_in(areas) {
             if lake.cells.is_empty() || lake.cells.len() == self.n_open {
                 continue;
             }
@@ -883,10 +933,12 @@ impl Regions {
             }
         }
         let mut cuts = Vec::new();
-        self.triangles(state, |cut| {
-            cuts.push(cut);
-            Ok(())
-        })?;
+        if areas == Areas::All {
+            self.triangles(state, |cut| {
+                cuts.push(cut);
+                Ok(())
+            })?;
+        }
         for cut in cuts {
             let Some(stamp) = self.split(state, topo, &cut) else {
                 continue;
@@ -900,7 +952,7 @@ impl Regions {
         Ok(progress)
     }
 
-    /// The steps of "colour-count".
+    /// The steps of "colour-count" on the regions of `areas`.
     ///
     /// Places: the regions by their number of open cells; among regions of
     /// one size the rectangles (bands included) by top row, left column,
@@ -910,6 +962,7 @@ impl Regions {
         &mut self,
         state: &State,
         topo: &Topo,
+        areas: Areas,
         all: bool,
         out: &mut Vec<Step>,
     ) -> Result<(), Contradiction> {
@@ -936,7 +989,9 @@ impl Regions {
 
         self.sum_up(state);
         let mut hits = Vec::new();
-        self.rectangles(|rectangle, cells, verdict| hits.push((rectangle, cells, verdict)))?;
+        self.rectangles(areas, |rectangle, cells, verdict| {
+            hits.push((rectangle, cells, verdict));
+        })?;
         for ([r1, c1, r2, c2], n_cells, verdict) in hits {
             let mut boundary = Vec::new();
             self.rectangle_boundary(r1, c1, r2, c2, |side, dark| boundary.push((side, dark)));
@@ -963,7 +1018,7 @@ impl Regions {
             });
         }
 
-        for lake in &self.lakes {
+        for lake in self.lakes_in(areas) {
             if lake.cells.is_empty() || lake.cells.len() == self.n_open {
                 continue;
             }
@@ -991,10 +1046,12 @@ impl Regions {
             .into_iter()
             .map(|pair| pair.to_vec())
             .collect();
-        self.triangles(state, |cut| {
-            cuts.push(cut.to_vec());
-            Ok(())
-        })?;
+        if areas == Areas::All {
+            self.triangles(state, |cut| {
+                cuts.push(cut.to_vec());
+                Ok(())
+            })?;
+        }
         for cut in cuts {
             let Some(stamp) = self.split(state, topo, &cut) else {
                 debug_assert!(false, "a cut read off the dual does not split the graph");

@@ -12,7 +12,7 @@ use crate::basic;
 use crate::board::{Topo, direction_flags, marks_of};
 use crate::labels::{BASE, FLOW_RULES, INSIDE_OUTSIDE_RULES, Labels, close_labels, label_steps};
 use crate::ladder::{Cap, Technique};
-use crate::region::Regions;
+use crate::region::{Areas, Regions};
 use crate::step::{Deduction, Outcome, Step, Trace};
 use crate::whatif;
 use crate::window::{Cache, Fixed, Registry, window_steps};
@@ -61,6 +61,8 @@ pub(crate) struct Solver {
     labels_fresh: bool,
     windows: Option<(Registry, Cache)>,
     regions: Option<Regions>,
+    /// The regions of "colour-count".
+    areas: Areas,
 }
 
 impl Solver {
@@ -80,6 +82,7 @@ impl Solver {
             labels_fresh: false,
             windows: None,
             regions: None,
+            areas: Areas::All,
         }
     }
 
@@ -198,7 +201,7 @@ impl Solver {
                 if technique == Technique::TwoWaysIn {
                     regions.two_ways_in_steps(base, &self.topo, all, out)
                 } else {
-                    regions.colour_count_steps(base, &self.topo, all, out)
+                    regions.colour_count_steps(base, &self.topo, self.areas, all, out)
                 }
             }
             Technique::WhatIf1
@@ -263,7 +266,14 @@ impl Solver {
 /// up to and including it, and the presets ([`crate::MEDIUM`] and so on)
 /// carry their cap in the field `cap`.
 pub fn trace(puzzle: &Puzzle, cap: impl Into<Cap>) -> Trace {
-    run(Solver::new(puzzle), Ok(()), cap.into())
+    trace_in(puzzle, cap, Areas::All)
+}
+
+/// Like [`trace`], with "colour-count" on the regions of `areas` only.
+pub fn trace_in(puzzle: &Puzzle, cap: impl Into<Cap>, areas: Areas) -> Trace {
+    let mut solver = Solver::new(puzzle);
+    solver.areas = areas;
+    run(solver, Ok(()), cap.into())
 }
 
 /// Like [`trace`], but starting from the givens plus `marks` (one entry per

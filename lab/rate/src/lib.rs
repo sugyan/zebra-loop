@@ -109,6 +109,15 @@
 //! light open cells: any other board has no loop, and "colour-count" reports
 //! it as a contradiction before it looks at a region.
 //!
+//! [`trace_in`], [`solvable_in`] and [`closure_in`] restrict "colour-count"
+//! to fewer regions, for experiments with what a person looks at: the
+//! [`Areas`] are all of the above, the bands of full rows or columns, or the
+//! bands whose bounding grid lines all carry a line count. A cut of two
+//! sides stays in every mode; the functions without the suffix look at all
+//! the regions. Each restriction makes a technique that is sound and
+//! monotone in its own right, so everything said here about one cap holds
+//! for a cap in one mode.
+//!
 //! **What-if** (14 to 17). Assume one mark on one unknown side and propagate
 //! the base rule set `Rules::ALL | Rules::JUNCTION` of the engine in
 //! synchronous rounds; a contradiction after `r` rounds proves the opposite
@@ -175,9 +184,10 @@ mod window;
 
 pub use lab_engine::{Contradiction, Mark};
 
-pub use closure::{closure, rating, solvable, solvable_from};
+pub use closure::{closure, closure_in, rating, solvable, solvable_from, solvable_in};
 pub use ladder::{
     Cap, EASY, EXPERT, Entry, HARD, LADDER, MEDIUM, PRESETS, Preset, Technique, Text, Tier,
 };
-pub use solver::{all_steps, next_step, trace, trace_from};
+pub use region::Areas;
+pub use solver::{all_steps, next_step, trace, trace_from, trace_in};
 pub use step::{Deduction, Focus, Outcome, Step, SubKind, TechniqueCount, Trace};

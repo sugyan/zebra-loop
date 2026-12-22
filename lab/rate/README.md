@@ -14,6 +14,10 @@ person would, and rates it by the techniques it needs.
   puzzle stays solvable under a cap. `closure` returns the marks reached.
 - `rating(puzzle)` is the lowest position on the ladder that solves the
   puzzle.
+- `trace_in`, `solvable_in` and `closure_in` take an `Areas` as well: the
+  regions that "colour-count" looks at, all of them (as the functions
+  without the suffix do), only bands of full rows or columns, or only bands
+  whose bounding grid lines carry line counts.
 
 The ladder `LADDER` is one table: seventeen techniques in five tiers (basic,
 flow, local, regions, what-if) with ids, names and one-sentence explanations
@@ -41,6 +45,9 @@ cargo test -p lab-rate -- --ignored    # larger samples, a few minutes
   picture, in which it is the cheapest technique with a step.
 - `tests/consistency.rs`: `solvable`, `closure`, `rating` and `trace` agree;
   more clues, more marks or a higher cap never solve less; traces replay.
+- `tests/areas.rs`: the modes of "colour-count": all regions is the
+  default, the band modes are sound, solve no more, count on their bands
+  only, and their bulk and step paths agree.
 - `tests/agnostic.rs`: the what-if caps contain the technique-agnostic tiers
   of `lab-engine`.
 - `tests/export.rs`: the serialized form.

@@ -17,8 +17,8 @@ use crate::labels::{
     BASE, CORNER_AUDIT_RULES, FLOW_RULES, INSIDE_OUTSIDE_RULES, Labels, close_labels,
 };
 use crate::ladder::{Cap, LADDER, Technique};
-use crate::region::Regions;
-use crate::solver::{is_directed, trace, trace_from};
+use crate::region::{Areas, Regions};
+use crate::solver::{is_directed, trace, trace_from, trace_in};
 use crate::whatif::attempt;
 use crate::window::{Cache, Fixed, Kind, Registry, apply_windows};
 
@@ -32,12 +32,15 @@ struct Plan {
     wide_patterns: bool,
     two_ways_in: bool,
     colour_count: bool,
+    /// The regions of "colour-count".
+    areas: Areas,
     /// The largest depth of a what-if.
     what_if: Option<u32>,
 }
 
 impl Plan {
-    /// The plan of `cap` for a puzzle with or without directed clues. `None`
+    /// The plan of `cap` for a puzzle with or without directed clues, with
+    /// "colour-count" on all its regions. `None`
     /// for the caps that the bulk machinery does not cover; they leave out a
     /// technique that a later one of the cap builds on, which no ladder
     /// position and no preset does.
@@ -71,6 +74,7 @@ impl Plan {
             wide_patterns: cap.contains(T::WidePatterns),
             two_ways_in: cap.contains(T::TwoWaysIn),
             colour_count: cap.contains(T::ColourCount),
+            areas: Areas::All,
             what_if: cap.what_if_depth(),
         };
         // The windows read the labels of the main state, which must then be
@@ -212,9 +216,10 @@ impl Workspace {
         self.regions.apply_two_ways_in(&mut self.state, &self.topo)
     }
 
-    fn colour_count(&mut self) -> Result<bool, Contradiction> {
+    fn colour_count(&mut self, areas: Areas) -> Result<bool, Contradiction> {
         self.ready_regions();
-        self.regions.apply_colour_count(&mut self.state, &self.topo)
+        self.regions
+            .apply_colour_count(&mut self.state, &self.topo, areas)
     }
 
     fn ready_regions(&mut self) {
@@ -245,7 +250,7 @@ impl Workspace {
             // The cheaper techniques get to act first after every change.
             let progress = self.windows(small)?
                 || (plan.two_ways_in && self.two_ways_in()?)
-                || (plan.colour_count && self.colour_count()?)
+                || (plan.colour_count && self.colour_count(plan.areas)?)
                 || self.windows(wide)?;
             if !progress {
                 return Ok(());
@@ -300,12 +305,18 @@ impl Workspace {
 /// The function keeps its working state between calls (per thread), so that
 /// a generator can call it in a tight loop.
 pub fn solvable(puzzle: &Puzzle, cap: impl Into<Cap>) -> bool {
+    solvable_in(puzzle, cap, Areas::All)
+}
+
+/// Like [`solvable`], with "colour-count" on the regions of `areas` only: the
+/// same answer as `trace_in(puzzle, cap, areas).solved`.
+pub fn solvable_in(puzzle: &Puzzle, cap: impl Into<Cap>, areas: Areas) -> bool {
     let cap = cap.into();
     match Plan::of(cap, is_directed(puzzle)) {
         Some(plan) => with_workspace(puzzle, |workspace| {
-            workspace.close(&plan).is_ok() && workspace.is_solved()
+            workspace.close(&Plan { areas, ..plan }).is_ok() && workspace.is_solved()
         }),
-        None => trace(puzzle, cap).solved,
+        None => trace_in(puzzle, cap, areas).solved,
     }
 }
 
@@ -331,10 +342,16 @@ pub fn solvable_from(puzzle: &Puzzle, marks: &[Mark], cap: impl Into<Cap>) -> bo
 /// marks of `trace(puzzle, cap)`, one per side. `None` if the trace ends in a
 /// contradiction, which only happens for a puzzle without a solution.
 pub fn closure(puzzle: &Puzzle, cap: impl Into<Cap>) -> Option<Vec<Mark>> {
+    closure_in(puzzle, cap, Areas::All)
+}
+
+/// Like [`closure`], with "colour-count" on the regions of `areas` only: the
+/// final marks of `trace_in(puzzle, cap, areas)`.
+pub fn closure_in(puzzle: &Puzzle, cap: impl Into<Cap>, areas: Areas) -> Option<Vec<Mark>> {
     let cap = cap.into();
     match Plan::of(cap, is_directed(puzzle)) {
         Some(plan) => with_workspace(puzzle, |workspace| {
-            let consistent = workspace.close(&plan).is_ok()
+            let consistent = workspace.close(&Plan { areas, ..plan }).is_ok()
                 && if workspace.state.is_decided() {
                     workspace.is_solved()
                 } else {
@@ -348,7 +365,7 @@ pub fn closure(puzzle: &Puzzle, cap: impl Into<Cap>) -> Option<Vec<Mark>> {
             consistent.then(|| marks_of(&workspace.state))
         }),
         None => {
-            let trace = trace(puzzle, cap);
+            let trace = trace_in(puzzle, cap, areas);
             (trace.outcome != crate::step::Outcome::Contradiction).then_some(trace.marks)
         }
     }
