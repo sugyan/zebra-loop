@@ -69,9 +69,39 @@ hash table or on the width of `usize`.
 
 `sample_black(n, k, rng)` draws `k` black cells uniformly from the sets that leave as
 many dark as light cells open, give every open cell two open neighbours and keep the
-open cells connected. `k` has to be even for even `n` and odd for odd `n`; without
-such a set the result is `None`. `sample_solution` redraws until the set admits a loop
-and then draws one loop uniformly.
+open cells connected. `k` has to be even for even `n` and odd for odd `n`.
+`sample_solution` redraws until the set admits a loop and then draws one loop uniformly.
+
+The result is `None` when no such set exists, but also when the tries run out although
+there are some: `sample_black` gives up after 100 000 draws, `sample_solution` after
+1000 sets in a row without a loop, or when `sample_black` does. `sample_black` starts to
+give up when about half of the cells are black at size 6, a third at size 8 and 28 % at
+size 10; `sample_solution` starts at about the same share on the small boards, at a
+quarter at size 10 and at a fifth at size 12. Just around there it also takes longest:
+seconds at size 10, and more than ten seconds at size 12.
+
+|  n | `k` | black | `sample_black` gives up | `sample_solution` gives up | mean time | longest |
+|---:|----:|------:|------------------------:|---------------------------:|----------:|--------:|
+|  6 |  16 |  44 % |                     0 % |                        0 % |     10 ms |   60 ms |
+|    |  18 |  50 % |                     2 % |                        7 % |     30 ms |   0.2 s |
+|    |  20 |  56 % |                    16 % |                       39 % |     40 ms |   0.1 s |
+|    |  24 |  67 % |                    50 % |                       75 % |     40 ms |   0.1 s |
+|  8 |  20 |  31 % |                     0 % |                        0 % |     0.2 s |   0.7 s |
+|    |  22 |  34 % |                     2 % |                       62 % |     0.3 s |   1.9 s |
+|    |  24 |  38 % |                    50 % |                       98 % |     0.1 s |   0.3 s |
+|    |  28 |  44 % |                    96 % |                      100 % |     60 ms |   0.1 s |
+| 10 |  24 |  24 % |                     0 % |                        0 % |     0.3 s |   1.2 s |
+|    |  26 |  26 % |                     0 % |                        5 % |     1.4 s |   5.8 s |
+|    |  28 |  28 % |                     4 % |                       87 % |     0.9 s |   4.8 s |
+|    |  32 |  32 % |                    76 % |                      100 % |     0.1 s |   0.3 s |
+| 12 |  30 |  21 % |                     0 % |                       15 % |     0.7 s |   1.5 s |
+|    |  32 |  22 % |                     0 % |                       55 % |       3 s |     5 s |
+|    |  34 |  24 % |                     0 % |                       90 % |       9 s |    13 s |
+
+These are the shares of the seeds from 0 on: 200 of them at the sizes 6 and 8, 200 and
+100 at size 10, 50 and 20 at size 12. The times are the CPU time of `sample_solution` in
+a release build on a 4-core x86-64 machine. When only a ring of a few cells is left
+open, sets are found again: from `k = 30` on at size 6, and with `k = 60` at size 8.
 
 ## Method
 
@@ -103,10 +133,11 @@ loop and stay in a `LoopTable`.
 | 14 | 5.6e25  | 95 660 | 12 910 377 |         0.3 s | 10 011 537 |            0.5 s |     240 MB |      41 µs |
 
 Counting keeps two layers of states (56 bytes per state of the widest layer). A table
-takes 24 bytes per kept state, and building it peaks about a tenth above its final
-size. At size 16, the largest board, counting takes a few seconds and some 40 MB,
-while a table has about a hundred million states and takes more than 2 GB. Forbidden
-and forced sides only remove states, so they never make a board more expensive.
+takes 24 bytes per kept state. While it is built it takes a fifth more than that at size
+6, 6 % more at size 8 and less than 4 % more from size 10 on. At size 16, the largest
+board, counting takes a few seconds and some 40 MB, while a table has about a hundred
+million states and takes more than 2 GB. Forbidden and forced sides only remove states,
+so they never make a board more expensive.
 
 ```bash
 cargo run --release -p zebra-loop-sampler --example cost -- 6 8 10 12 14

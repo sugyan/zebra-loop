@@ -11,8 +11,8 @@ const BLACK_TRIES: usize = 100_000;
 /// gives up.
 const SOLUTION_TRIES: usize = 1_000;
 
-/// Draws `k` black cells on an `n`×`n` board, as one flag per cell, such that a loop is not obviously
-/// impossible:
+/// Draws `k` black cells on an `n`×`n` board, as one flag per cell, such that a
+/// loop is not obviously impossible:
 ///
 /// - the open cells contain equally many dark and light cells;
 /// - every open cell has at least two open neighbours;
@@ -23,7 +23,9 @@ const SOLUTION_TRIES: usize = 1_000;
 ///
 /// Returns `None` if no such set exists for reasons of parity (`k` must be even
 /// for even `n` and odd for odd `n`) or because fewer than four cells would stay
-/// open, and also if a large fixed number of random candidates all fail.
+/// open. It also returns `None` if 100 000 random candidates all fail, which can
+/// happen although suitable sets exist: they are rare where many cells are black.
+/// The section "Random boards" of the README tells from which `k` on.
 ///
 /// # Panics
 /// If `n` is not in `2..=MAX_N`.
@@ -104,8 +106,10 @@ fn open_cells_are_plausible(grid: Grid, black: &[bool]) -> bool {
 /// [`LoopTable::sample`] returns for the table of the open board and the same
 /// generator; a caller that draws many open boards can keep that table.
 ///
-/// Returns `None` where [`sample_black`] does, and also if a large fixed number
-/// of sets in a row have no loop.
+/// Returns `None` where [`sample_black`] does, and also if 1000 sets in a row have
+/// no loop, although there may be sets that have one. With a `k` for which such
+/// sets are rare, a call can take many seconds from size 10 on, whether it finds
+/// one or not. The section "Random boards" of the README has numbers.
 ///
 /// # Panics
 /// If `n` is not in `2..=MAX_N`.
