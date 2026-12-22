@@ -13,14 +13,7 @@ import {
   type Solution,
 } from "../types";
 import type { Derived } from "../utils/derive";
-import {
-  CELL,
-  COUNT_FONT,
-  TALLY_FONT,
-  TICK,
-  TICK_GAP,
-  drawingBox,
-} from "../utils/geometry";
+import { CELL, TICK, TICK_GAP, layOut } from "../utils/geometry";
 
 /*
  * The widths of the strokes, in units of the viewBox. Everything but the thin
@@ -114,7 +107,8 @@ export function BoardDrawing({
     return count === null ? [] : [{ line, count }];
   });
 
-  const { left, top, width, height } = drawingBox(puzzle);
+  const { left, top, width, height, countFont, tallyFont, tallyRise } =
+    layOut(puzzle);
   const tallies = new Map(
     derived?.tallies.map((tally) => [lineId(tally.line), tally]),
   );
@@ -293,23 +287,35 @@ export function BoardDrawing({
           const at = line.index * CELL;
           const off = -TICK - TICK_GAP;
           const tally = tallies.get(lineId(line));
+          // Where a tally stands over its count, each has a place of its own.
+          const places =
+            line.vertical && tallyRise !== null
+              ? {
+                  tally: { x: at, y: off - tallyRise },
+                  count: { x: at, y: off },
+                }
+              : { tally: {}, count: {} };
           return (
             <text
               key={lineId(line)}
               data-line={lineId(line)}
               data-state={tally?.state}
               className="zebra-count"
-              fontSize={COUNT_FONT}
+              fontSize={countFont}
               {...(line.vertical
                 ? { x: at, y: off, textAnchor: "middle" }
                 : { x: off, y: at, dy: "0.36em", textAnchor: "end" })}
             >
               {tally && tally.drawn > 0 && (
-                <tspan className="zebra-tally" fontSize={TALLY_FONT}>
+                <tspan
+                  className="zebra-tally"
+                  fontSize={tallyFont}
+                  {...places.tally}
+                >
                   {`${tally.drawn}/`}
                 </tspan>
               )}
-              {count}
+              <tspan {...places.count}>{count}</tspan>
             </text>
           );
         })}

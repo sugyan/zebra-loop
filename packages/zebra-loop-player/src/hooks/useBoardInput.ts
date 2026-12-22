@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type PointerEvent } from "react";
 import type { BoardHandlers, Refusal } from "../components/BoardView";
 import { Grid, type Dir } from "../grid";
 import type { Puzzle } from "../types";
-import { CELL, drawingBox, sideAt } from "../utils/geometry";
+import { CELL, layOut, sideAt } from "../utils/geometry";
 import { closedSides } from "../utils/marks";
 
 /** How far a pointer moves before it is a drag: a share of a cell, in px. */
@@ -278,7 +278,7 @@ function positionOf(
 ): { x: number; y: number; slop: number } | null {
   const rect = board.getBoundingClientRect();
   if (rect.width === 0) return null;
-  const { left, top, width } = drawingBox(puzzle);
+  const { left, top, width } = layOut(puzzle);
   const cell = (rect.width * CELL) / width;
   return {
     x: (clientX - rect.left) / cell - left / CELL,

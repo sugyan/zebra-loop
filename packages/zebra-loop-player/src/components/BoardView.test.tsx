@@ -419,6 +419,17 @@ describe("the drawing of a board", () => {
           x,
         );
       }
+      // Above the board the tally has a line of its own, over its count.
+      const [, y] = empty!.split(" ").map(Number);
+      for (const text of all(svg, "text[text-anchor=middle]")) {
+        const [tally, count] = [...text.children];
+        const [tx, ty, small] = numbers(tally, "x", "y", "font-size");
+        const [cx, cy] = numbers(count, "x", "y");
+        const [at, font] = numbers(text, "x", "font-size");
+        expect([tx, cx]).toEqual([at, at]);
+        expect(ty).toBeLessThan(cy - 0.8 * font);
+        expect(ty - 0.8 * small).toBeGreaterThan(y);
+      }
     });
 
     it("draws the solved board with its tallies and without a cross", () => {

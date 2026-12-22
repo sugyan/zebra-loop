@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { easy8, medium10 } from "../fixtures";
 import { Grid } from "../grid";
 import { puzzleOf } from "../test-boards";
-import { drawingBox, sideAt } from "./geometry";
+import { layOut, sideAt } from "./geometry";
 
 describe("sideAt", () => {
   const grid = new Grid(4);
@@ -68,15 +68,53 @@ describe("sideAt", () => {
   });
 });
 
-describe("drawingBox", () => {
+describe("layOut", () => {
+  /** A board whose grid lines all have the count. */
+  const full = (n: number, count: number) => {
+    const counts = Array<number>(n - 1).fill(count);
+    return puzzleOf(n, { vertical: counts, horizontal: counts });
+  };
+
   it("has room for a count and its tally only where there are counts", () => {
-    const bare = drawingBox(puzzleOf(8));
+    const bare = layOut(puzzleOf(8));
     expect([bare.left, bare.top]).toEqual([18, 18]);
     expect([bare.width, bare.height]).toEqual([836, 836]);
-    const counted = drawingBox(easy8.puzzle);
+    const counted = layOut(easy8.puzzle);
     expect(counted.left).toBeGreaterThan(80);
     expect(counted.width - counted.left).toBe(818);
     // The tally of a 10×10 board can have two digits.
-    expect(drawingBox(medium10.puzzle).left).toBeGreaterThan(counted.left);
+    expect(layOut(medium10.puzzle).left).toBeGreaterThan(counted.left);
+  });
+
+  it("has numbers of at least 13 px and tallies of 10.5 px on a small phone", () => {
+    // What a screen of 360 px leaves for the board: its whole width, or less
+    // where the height of the window limits it.
+    for (const width of [344, 336]) {
+      for (const [n, count] of [
+        [2, 2],
+        [6, 6],
+        [8, 8],
+        [10, 8],
+        [10, 10],
+      ]) {
+        const drawing = layOut(full(n, count));
+        const px = width / drawing.width;
+        expect(drawing.countFont * px).toBeGreaterThanOrEqual(13);
+        expect(drawing.tallyFont * px).toBeGreaterThanOrEqual(10.5);
+      }
+    }
+  });
+
+  it("leaves a 6×6 board as it is, with every number in one line", () => {
+    const { countFont, tallyFont, tallyRise, top } = layOut(full(6, 6));
+    expect([countFont, tallyFont, tallyRise, top]).toEqual([36, 27, null, 71]);
+  });
+
+  it("puts a tally over its count where they could run into the next ones", () => {
+    const { tallyRise, countFont, tallyFont, top } = layOut(full(10, 10));
+    expect(tallyRise).toBeGreaterThan(countFont * 0.8);
+    expect(top).toBeGreaterThan(30 + tallyRise! + tallyFont * 0.8);
+    expect(layOut(full(10, 8)).tallyRise).toBeNull();
+    expect(layOut(full(8, 8)).tallyRise).toBeNull();
   });
 });
