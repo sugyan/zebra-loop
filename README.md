@@ -17,6 +17,7 @@ was chosen. The engine and the player are being built on it.
 | [zebra-loop-core](crates/zebra-loop-core/README.md) | Shared types: the ids of a board, puzzles, solutions, a player's marks, their text and serde forms, and a seedable random number generator. |
 | [zebra-loop-sampler](crates/zebra-loop-sampler/README.md) | The loops of a board: counting them exactly, listing them in a fixed order, drawing them uniformly, and random solved boards. |
 | [zebra-loop-solver](crates/zebra-loop-solver/README.md) | What can be derived about a puzzle: the state of a board with switchable propagation rules, an exact solver that finds its solutions, and a logic solver that goes step by step with named techniques and rates the puzzle. |
+| [zebra-loop-generator](crates/zebra-loop-generator/README.md) | Puzzles of a chosen difficulty from a seed, with exactly one solution and no clue to spare. |
 | [zebra-loop-player](packages/zebra-loop-player/README.md) | npm package: React components for playing a puzzle, with a pluggable engine for generating puzzles and giving hints. |
 | [zebra-loop-web](packages/zebra-loop-web/README.md) | npm package: the demo app, a web page around the player. |
 | [lab/](lab/README.md) | The research code behind the choice of the rules. The product does not depend on it. |

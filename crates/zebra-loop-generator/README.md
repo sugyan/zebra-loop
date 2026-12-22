@@ -1,3 +1,397 @@
 # zebra-loop-generator
 
-Zebra Loop puzzles of a chosen difficulty from a seed.
+Zebra Loop puzzles of a chosen difficulty from a seed. Every puzzle has exactly one
+solution, a person can reach it with the techniques of the difficulty, and no wall or
+count is there to spare.
+
+```rust
+use zebra_loop_core::Difficulty;
+use zebra_loop_generator::{Params, generate};
+use zebra_loop_solver::exact::unique_solution;
+
+let found = generate(8, 42, Some(Difficulty::Hard), &Params::default()).unwrap();
+
+assert_eq!(found.difficulty, Difficulty::Hard);
+assert!(found.exact);
+assert_eq!(unique_solution(&found.puzzle), Ok(found.solution));
+println!("{}", found.puzzle);
+```
+
+| Item | Description |
+|---|---|
+| `generate(n, seed, difficulty, &params)` | A puzzle of size `n` in `SIZES` (4 to 12). Without a difficulty, whatever the first board gives under the whole ladder. |
+| `Generated` | The puzzle, its solution, its difficulty, whether that is the one asked for (`exact`), and how many boards were tried. |
+| `Params` | The terrain (`Auto`), the most attempts (100) and a [band](#how-even-a-difficulty-is) (none), with their defaults. |
+| `Terrain` | Which cells are black: `Auto`, `Open`, `Scattered(k)` or `Rocks(k)`. |
+| `GenerateError` | A size, a number of attempts or a terrain that gives no puzzle. |
+| `full_clues`, `thin` | Two steps of the method, for programs that measure it. |
+| `bottlenecks`, `proposed_band` | How hard a puzzle is inside its difficulty. |
+| `GENERATOR_VERSION` | Goes up whenever a seed would give another puzzle. |
+
+A difficulty that no attempt gives is not an error: the hardest puzzle found comes back
+with `exact` false.
+
+## Method
+
+Each attempt has a random number generator of its own, `Rng64::new(sub_seed(seed,
+attempt))` with attempts from 0, and does this:
+
+1. **Terrain.** Black cells are drawn until they leave a loop.
+2. **Solution.** One loop is drawn uniformly from all loops of that board, with the
+   `LoopTable` of [`zebra-loop-sampler`](../zebra-loop-sampler/README.md).
+3. **All clues.** The count of every grid line, and a wall on every side between two open
+   cells that the loop does not cross.
+4. **Thinning.** Each clue is tried once and left out if the techniques up to the *cap*
+   still solve the puzzle: the walls in a random order, then the counts in a random
+   order. The walls go first so that the numbers carry the puzzle. The cap is the
+   difficulty asked for, or the top of the ladder.
+5. **Rating.** If the puzzle turns out to be easier than asked for, the next attempt
+   starts, with a new board. After `max_attempts` the hardest puzzle is returned, the
+   first one among equals.
+
+Why the result is what it is said to be:
+
+- **Solvable and unique.** With all clues in place every side that the loop does not
+  cross is known, and the easy techniques solve the puzzle. A clue only goes if the
+  puzzle stays solvable. The techniques of
+  [`zebra-loop-solver`](../zebra-loop-solver/README.md) are sound, so a puzzle that they
+  solve has one solution. No search is needed for that, and none is run.
+- **Minimal.** The techniques are monotone: with fewer clues they never reach more. A clue
+  that could not go when it was tried could not go later either, when there were fewer
+  clues around it. So one try for each is enough, and no single wall or count of the
+  result can be left out at the cap.
+
+A call is a pure function of its arguments. Everything random comes from `Rng64`, the
+arithmetic is integer arithmetic, and no hash table is involved, so a seed gives the same
+puzzle on every platform. The order of the random draws is documented at
+`Terrain::choose`, `Terrain::candidate` and `thin`.
+
+## Terrain
+
+A loop visits as many dark as light cells, so the number of black cells is even on a
+board of even size and odd on one of odd size. A number that does not fit is an error;
+it is not rounded.
+
+| Terrain | Black cells |
+|---|---|
+| `Open` | None; one on a board of odd size, as `Scattered(1)`. |
+| `Scattered(k)` | `k` cells, every set that leaves a loop equally likely (`sample_black`). |
+| `Rocks(k)` | `k` cells grown as clusters. The first is drawn from the whole board. Each further one is too, 15 times in 100; otherwise it is a random neighbour of a random black cell. |
+| `Auto` | One of a list for the size, by the first draw of each attempt. |
+
+The lists of `Auto`, with weights:
+
+| n | Terrains |
+|---:|---|
+| 4 | 3 open, 1 scattered-2 |
+| 5 | 2 open, 1 scattered-3, 1 rocks-5 |
+| 6 | 2 open, 2 scattered-2, 1 scattered-4, 1 rocks-4 |
+| 7 | 2 open, 2 scattered-3, 1 scattered-5, 1 rocks-3, 1 rocks-5 |
+| 8 | 2 open, 2 scattered-2, 1 scattered-4, 2 rocks-4, 1 rocks-6 |
+| 9 | 1 open, 2 scattered-3, 1 scattered-7, 2 rocks-5, 1 rocks-9 |
+| 10 | 1 open, 2 scattered-4, 1 scattered-8, 1 scattered-12, 2 rocks-6, 1 rocks-12 |
+| 11 | 1 open, 2 scattered-5, 1 scattered-9, 1 scattered-13, 2 rocks-7, 1 rocks-13 |
+| 12 | 1 open, 2 scattered-6, 1 scattered-12, 1 scattered-16, 2 rocks-8, 1 rocks-16 |
+
+They were chosen from the tables below: as many kinds of board as possible, as long as
+every difficulty comes up within 5 attempts for 95 of 100 seeds. The ladder reaches the
+difficulties easy, medium and hard so far, and medium is the one that is hard to get: a
+puzzle that is thinned under the cap medium often turns out easy. (Expert needs a
+measurement of its own once the ladder has it.)
+
+- Black cells cost yield, and scattered ones cost more than rocks. On 8×8 boards 57% of
+  the first attempts are medium without black cells, 28% with 8 scattered ones and 37%
+  with rocks of 8. From size 9 up there is room for everything on the lists.
+- They also take the place of clues. 16 scattered cells on a 10×10 board leave a third of
+  the grid lines with a number and no walls; rocks of 16 leave half of the numbers, an
+  open board two thirds of them and 11 walls.
+- **On 6×6 and 7×7 boards the aim cannot be met for medium by any terrain**: open 6×6
+  boards are the best of all with 19% of the attempts, which makes 56% within 5. An
+  attempt takes a fraction of a millisecond there, so the lists go for variety and
+  `max_attempts` is 100. For hard puzzles an open 6×6 board alone would meet the aim
+  (98%); the list gives 91%.
+- 4×4 boards gave no medium puzzle in 25 000 attempts, and few hard ones.
+
+One row per terrain; *tries* are the sets of black cells it took to find one with a loop.
+`exact at once`, `within 5` and `within 20` are percentages of the seeds.
+
+`cargo run --release -p zebra-loop-generator --example study -- terrains 6 medium 200`
+
+| Terrain | tries: median, 95%, max | exact at once | within 5 | within 20 | attempts | ms: median, 95% | terrain, table, thinning |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| open | 1, 1, 1 | 18.5 | 55.5 | 97.0 | 6.08 | 2.5, 11.2 | 0.0, 0.2, 2.2 |
+| scattered-2 | 1, 1, 1 | 16.5 | 57.0 | 98.0 | 5.78 | 1.6, 7.0 | 0.0, 0.1, 1.5 |
+| scattered-4 | 1, 3, 8 | 6.5 | 35.5 | 88.5 | 9.16 | 2.3, 9.2 | 0.1, 0.1, 2.1 |
+| scattered-6 | 2, 7, 16 | 5.5 | 31.0 | 76.0 | 10.85 | 2.6, 8.8 | 0.2, 0.1, 2.2 |
+| rocks-2 | 1, 3, 8 | 8.5 | 42.0 | 88.5 | 8.43 | 2.7, 10.6 | 0.0, 0.2, 2.5 |
+| rocks-4 | 3, 9, 19 | 9.0 | 43.5 | 91.0 | 8.16 | 2.3, 9.6 | 0.0, 0.1, 2.1 |
+| rocks-6 | 6, 24, 64 | 4.0 | 30.0 | 75.5 | 11.20 | 3.7, 9.7 | 0.1, 0.2, 3.2 |
+
+`cargo run --release -p zebra-loop-generator --example study -- terrains 8 medium 200`
+
+| Terrain | tries: median, 95%, max | exact at once | within 5 | within 20 | attempts | ms: median, 95% | terrain, table, thinning |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| open | 1, 1, 1 | 56.5 | 97.5 | 100.0 | 1.85 | 1.5, 8.2 | 0.0, 0.3, 1.2 |
+| scattered-2 | 1, 1, 1 | 57.5 | 95.0 | 100.0 | 1.94 | 1.3, 9.9 | 0.0, 0.2, 1.1 |
+| scattered-4 | 1, 2, 3 | 38.5 | 92.5 | 100.0 | 2.47 | 1.9, 7.6 | 0.0, 0.2, 1.7 |
+| scattered-6 | 2, 5, 8 | 32.5 | 85.0 | 100.0 | 3.00 | 1.8, 9.3 | 0.1, 0.1, 1.6 |
+| scattered-8 | 2, 9, 18 | 27.5 | 82.0 | 100.0 | 3.46 | 2.3, 8.9 | 0.1, 0.1, 2.0 |
+| scattered-10 | 4, 17, 43 | 25.0 | 72.5 | 99.5 | 4.29 | 3.4, 12.8 | 0.4, 0.1, 2.8 |
+| rocks-2 | 1, 3, 5 | 47.0 | 98.5 | 100.0 | 1.97 | 2.4, 8.4 | 0.0, 0.4, 1.9 |
+| rocks-4 | 2, 6, 11 | 43.0 | 93.5 | 100.0 | 2.27 | 2.8, 10.4 | 0.0, 0.4, 2.2 |
+| rocks-6 | 3, 12, 26 | 32.5 | 87.0 | 100.0 | 2.85 | 2.8, 10.1 | 0.0, 0.3, 2.4 |
+| rocks-8 | 6, 24, 45 | 36.5 | 89.5 | 100.0 | 2.81 | 2.5, 9.6 | 0.0, 0.2, 2.1 |
+| rocks-10 | 12, 44, 119 | 25.5 | 81.5 | 100.0 | 3.60 | 2.3, 9.9 | 0.1, 0.2, 2.0 |
+
+The exact ones of these puzzles, with medians, the steps in the order of the ladder, and
+the [bottlenecks](#how-even-a-difficulty-is) with their quartiles:
+
+| Terrain | walls | counts | lines with a count, % | steps | bottlenecks | places |
+|---|---:|---:|---:|---|---|---:|
+| open | 5 | 9 | 63 | 20 35 7 7 1 1 0 0 0 0 | 1 1 2 2 7 | 1 |
+| scattered-2 | 2 | 8 | 59 | 19 35 5 7 1 1 0 0 0 0 | 1 1 2 3 6 | 1 |
+| scattered-4 | 1 | 7 | 48 | 18 35 5 6 1 1 0 0 0 0 | 1 1 1 2 8 | 1 |
+| scattered-6 | 0 | 6 | 41 | 17 34 5 5 0 1 0 0 0 0 | 1 1 2 2 5 | 1 |
+| scattered-8 | 0 | 4 | 31 | 16 34 4 4 0 1 0 0 0 0 | 1 1 1 2 6 | 1 |
+| scattered-10 | 0 | 4 | 26 | 16 34 4 3 0 1 0 0 0 0 | 1 1 1 2 5 | 1 |
+| rocks-2 | 3 | 9 | 60 | 18 35 6 7 1 1 0 0 0 0 | 1 1 1 2 7 | 1 |
+| rocks-4 | 2 | 8 | 56 | 18 34 6 6 1 1 0 0 0 0 | 1 1 2 2 6 | 1 |
+| rocks-6 | 2 | 7 | 50 | 17 33 6 6 1 1 0 0 0 0 | 1 1 2 3 7 | 1 |
+| rocks-8 | 1 | 7 | 46 | 16 33 5 5 1 1 0 0 0 0 | 1 1 1 2 9 | 1 |
+| rocks-10 | 1 | 6 | 41 | 16 32 5 5 1 1 0 0 0 0 | 1 1 2 2 7 | 1 |
+
+`cargo run --release -p zebra-loop-generator --example study -- terrains 10 medium 200`
+
+| Terrain | tries: median, 95%, max | exact at once | within 5 | within 20 | attempts | ms: median, 95% | terrain, table, thinning |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| open | 1, 1, 1 | 81.5 | 100.0 | 100.0 | 1.25 | 10.1, 25.5 | 0.0, 6.5, 3.0 |
+| scattered-2 | 1, 1, 1 | 74.5 | 100.0 | 100.0 | 1.33 | 8.6, 24.1 | 0.0, 2.7, 5.0 |
+| scattered-4 | 1, 2, 2 | 76.5 | 100.0 | 100.0 | 1.30 | 7.4, 16.2 | 0.0, 1.3, 4.6 |
+| scattered-6 | 1, 3, 5 | 76.5 | 100.0 | 100.0 | 1.33 | 6.7, 16.1 | 0.0, 0.8, 5.4 |
+| scattered-8 | 1, 5, 11 | 59.0 | 100.0 | 100.0 | 1.65 | 6.4, 17.2 | 0.1, 0.6, 5.9 |
+| scattered-10 | 2, 9, 18 | 59.5 | 97.5 | 100.0 | 1.75 | 6.0, 16.6 | 0.2, 0.3, 3.6 |
+| scattered-12 | 4, 19, 39 | 55.0 | 98.0 | 100.0 | 1.80 | 5.7, 16.7 | 0.3, 0.3, 3.1 |
+| scattered-14 | 8, 27, 59 | 51.0 | 99.5 | 100.0 | 1.82 | 5.1, 16.0 | 0.5, 0.2, 2.9 |
+| scattered-16 | 14, 64, 144 | 42.5 | 93.5 | 100.0 | 2.28 | 7.3, 22.5 | 2.1, 0.2, 3.8 |
+| rocks-2 | 1, 2, 4 | 79.5 | 100.0 | 100.0 | 1.25 | 9.4, 22.0 | 0.0, 5.3, 4.8 |
+| rocks-4 | 2, 5, 10 | 75.0 | 100.0 | 100.0 | 1.36 | 10.2, 27.1 | 0.0, 3.1, 7.3 |
+| rocks-6 | 2, 8, 15 | 71.5 | 100.0 | 100.0 | 1.38 | 7.0, 18.1 | 0.0, 1.5, 3.8 |
+| rocks-8 | 4, 13, 18 | 66.5 | 100.0 | 100.0 | 1.50 | 6.9, 17.8 | 0.0, 1.2, 4.0 |
+| rocks-10 | 6, 24, 46 | 65.5 | 100.0 | 100.0 | 1.49 | 6.7, 16.6 | 0.0, 1.1, 4.0 |
+| rocks-12 | 11, 37, 82 | 70.0 | 98.5 | 100.0 | 1.49 | 4.5, 14.5 | 0.0, 0.7, 2.0 |
+| rocks-14 | 18, 71, 211 | 57.5 | 98.5 | 100.0 | 1.72 | 6.9, 16.8 | 0.1, 0.7, 5.8 |
+| rocks-16 | 31, 146, 310 | 56.0 | 97.5 | 100.0 | 1.83 | 9.5, 28.2 | 0.3, 1.1, 7.1 |
+
+| Terrain | walls | counts | lines with a count, % | steps | bottlenecks | places |
+|---|---:|---:|---:|---|---|---:|
+| open | 11 | 12 | 68 | 31 55 10 10 1 1 0 0 0 0 | 1 1 3 3 10 | 1 |
+| scattered-2 | 8 | 12 | 66 | 31 54 9 10 1 1 0 0 0 0 | 1 1 2 4 9 | 1 |
+| scattered-4 | 5 | 11 | 60 | 31 54 9 9 1 1 0 0 0 0 | 1 1 2 3 7 | 1 |
+| scattered-6 | 4 | 10 | 57 | 29 53 8 9 1 1 0 0 0 0 | 1 1 2 3 10 | 1 |
+| scattered-8 | 2 | 10 | 52 | 29 52 8 8 1 1 0 0 0 0 | 1 1 2 3 8 | 1 |
+| scattered-10 | 2 | 9 | 48 | 28 52 6 8 1 1 0 0 0 0 | 1 1 2 3 10 | 1 |
+| scattered-12 | 1 | 8 | 43 | 28 51 7 7 1 1 0 0 0 0 | 1 1 2 3 10 | 1 |
+| scattered-14 | 0 | 7 | 39 | 26 51 7 6 0 1 0 0 0 0 | 1 1 2 3 7 | 1 |
+| scattered-16 | 0 | 6 | 34 | 25 51 6 5 0 1 0 0 0 0 | 1 1 2 3 7 | 1 |
+| rocks-2 | 8 | 12 | 66 | 31 54 10 10 1 1 0 0 0 0 | 1 1 2 3 10 | 1 |
+| rocks-4 | 7 | 11 | 64 | 29 54 10 10 1 1 0 0 0 0 | 1 1 2 3 10 | 1 |
+| rocks-6 | 6 | 11 | 62 | 30 52 9 10 1 1 0 0 0 0 | 1 1 2 3 12 | 1 |
+| rocks-8 | 5 | 11 | 59 | 29 52 9 9 1 1 0 0 0 0 | 1 1 2 3 9 | 1 |
+| rocks-10 | 4 | 10 | 57 | 27 52 9 9 1 1 0 0 0 0 | 1 1 2 3 7 | 1 |
+| rocks-12 | 3 | 10 | 56 | 26 50 8 9 1 1 0 0 0 0 | 1 1 2 3 8 | 1 |
+| rocks-14 | 3 | 9 | 52 | 26 49 8 8 1 1 0 0 0 0 | 1 1 2 3 9 | 1 |
+| rocks-16 | 2 | 9 | 50 | 25 49 8 8 1 1 0 0 0 0 | 1 1 2 3 11 | 1 |
+
+`cargo run --release -p zebra-loop-generator --example study -- terrains 12 medium 100`
+(the first of its two tables)
+
+| Terrain | tries: median, 95%, max | exact at once | within 5 | within 20 | attempts | ms: median, 95% | terrain, table, thinning |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| open | 1, 1, 1 | 96.0 | 100.0 | 100.0 | 1.04 | 89.7, 113.9 | 0.0, 79.0, 9.8 |
+| scattered-2 | 1, 1, 1 | 89.0 | 100.0 | 100.0 | 1.13 | 44.5, 91.3 | 0.0, 34.9, 9.1 |
+| scattered-4 | 1, 2, 3 | 91.0 | 100.0 | 100.0 | 1.13 | 25.2, 55.8 | 0.0, 17.8, 8.5 |
+| scattered-6 | 1, 2, 3 | 90.0 | 100.0 | 100.0 | 1.12 | 19.9, 39.8 | 0.0, 11.7, 8.4 |
+| scattered-8 | 1, 4, 5 | 87.0 | 100.0 | 100.0 | 1.17 | 15.3, 36.8 | 0.0, 7.8, 8.1 |
+| scattered-10 | 2, 5, 6 | 86.0 | 100.0 | 100.0 | 1.18 | 11.6, 25.8 | 0.1, 4.2, 7.7 |
+| scattered-12 | 2, 8, 12 | 82.0 | 100.0 | 100.0 | 1.22 | 10.5, 29.7 | 0.4, 2.4, 7.2 |
+| scattered-14 | 4, 12, 24 | 75.0 | 99.0 | 100.0 | 1.33 | 9.4, 27.8 | 0.9, 1.6, 6.1 |
+| scattered-16 | 5, 22, 32 | 76.0 | 100.0 | 100.0 | 1.36 | 9.8, 29.5 | 1.2, 1.1, 7.2 |
+| scattered-18 | 12, 46, 79 | 77.0 | 100.0 | 100.0 | 1.29 | 9.5, 39.5 | 2.2, 0.6, 6.8 |
+| scattered-20 | 20, 75, 90 | 75.0 | 100.0 | 100.0 | 1.35 | 13.7, 37.1 | 4.1, 0.5, 7.0 |
+| scattered-22 | 35, 174, 260 | 69.0 | 100.0 | 100.0 | 1.45 | 17.4, 52.0 | 10.4, 0.4, 6.8 |
+| scattered-24 | 75, 339, 539 | 59.0 | 100.0 | 100.0 | 1.72 | 30.7, 140.1 | 24.0, 0.4, 6.7 |
+| rocks-2 | 1, 2, 3 | 88.0 | 100.0 | 100.0 | 1.13 | 52.6, 120.2 | 0.0, 45.8, 9.2 |
+| rocks-4 | 2, 4, 8 | 92.0 | 100.0 | 100.0 | 1.08 | 45.8, 89.6 | 0.0, 38.5, 8.8 |
+| rocks-6 | 2, 7, 13 | 92.0 | 100.0 | 100.0 | 1.08 | 36.2, 71.2 | 0.0, 27.4, 8.7 |
+| rocks-8 | 3, 12, 16 | 88.0 | 100.0 | 100.0 | 1.14 | 32.7, 75.1 | 0.0, 23.7, 9.1 |
+| rocks-10 | 5, 17, 25 | 93.0 | 100.0 | 100.0 | 1.08 | 25.5, 52.8 | 0.0, 15.0, 8.3 |
+| rocks-12 | 8, 27, 43 | 84.0 | 100.0 | 100.0 | 1.19 | 23.2, 65.6 | 0.0, 13.6, 8.3 |
+| rocks-14 | 9, 37, 62 | 90.0 | 100.0 | 100.0 | 1.12 | 23.7, 58.4 | 0.0, 10.4, 8.1 |
+| rocks-16 | 16, 52, 109 | 83.0 | 100.0 | 100.0 | 1.20 | 17.5, 45.8 | 0.1, 8.0, 7.9 |
+| rocks-18 | 24, 110, 136 | 85.0 | 100.0 | 100.0 | 1.19 | 17.2, 47.7 | 0.1, 6.8, 7.8 |
+| rocks-20 | 32, 170, 515 | 80.0 | 100.0 | 100.0 | 1.26 | 13.3, 40.9 | 0.2, 5.1, 7.5 |
+| rocks-22 | 73, 291, 474 | 78.0 | 100.0 | 100.0 | 1.24 | 13.5, 39.0 | 0.5, 5.1, 7.4 |
+| rocks-24 | 107, 558, 802 | 70.0 | 100.0 | 100.0 | 1.36 | 12.5, 37.7 | 1.4, 2.7, 7.2 |
+
+## Cost
+
+Release build, one thread of a 4-core x86-64 machine that had other work to do at the
+time. `MB` is the largest loop table on boards with no more black cells than the size
+needs; building it takes about a tenth more. The table is what makes large boards
+expensive, and black cells make it smaller. A call needs little memory beyond it.
+
+`cargo run --release -p zebra-loop-generator --example study -- auto 200 4 5 6 7 8 9 10 11 12`
+
+| n | Difficulty | exact at once | within 5 | within 20 | within 100 | attempts: mean, max | ms: median, 95%, max | MB |
+|---:|---|---:|---:|---:|---:|---:|---:|---:|
+| 4 | easy | 100.0 | 100.0 | 100.0 | 100.0 | 1.00, 1 | 0.1, 0.1, 3.8 | 0.0 |
+| 4 | medium | 0.0 | 0.0 | 0.0 | 0.0 | 100.00, 100 | 7.5, 11.7, 17.5 | 0.0 |
+| 4 | hard | 2.0 | 17.5 | 53.0 | 97.0 | 27.17, 100 | 1.5, 7.8, 12.1 | 0.0 |
+| 5 | easy | 100.0 | 100.0 | 100.0 | 100.0 | 1.00, 1 | 0.2, 0.2, 0.5 | 0.0 |
+| 5 | medium | 6.0 | 29.5 | 74.0 | 100.0 | 15.74, 68 | 2.0, 9.0, 12.1 | 0.0 |
+| 5 | hard | 13.5 | 54.5 | 95.0 | 100.0 | 7.07, 45 | 1.1, 5.4, 9.2 | 0.0 |
+| 6 | easy | 100.0 | 100.0 | 100.0 | 100.0 | 1.00, 1 | 0.3, 0.4, 4.5 | 0.0 |
+| 6 | medium | 13.0 | 59.5 | 96.5 | 100.0 | 6.37, 32 | 1.7, 10.5, 18.2 | 0.0 |
+| 6 | hard | 35.0 | 91.0 | 100.0 | 100.0 | 2.67, 12 | 1.3, 6.8, 11.8 | 0.0 |
+| 7 | easy | 100.0 | 100.0 | 100.0 | 100.0 | 1.00, 1 | 0.4, 2.3, 4.8 | 0.0 |
+| 7 | medium | 25.0 | 78.5 | 100.0 | 100.0 | 3.73, 18 | 2.1, 8.2, 19.7 | 0.0 |
+| 7 | hard | 58.5 | 98.5 | 100.0 | 100.0 | 1.74, 8 | 1.0, 5.2, 7.8 | 0.0 |
+| 8 | easy | 100.0 | 100.0 | 100.0 | 100.0 | 1.00, 1 | 0.8, 4.6, 5.2 | 0.2 |
+| 8 | medium | 53.0 | 95.5 | 100.0 | 100.0 | 1.99, 8 | 2.1, 9.4, 17.0 | 0.2 |
+| 8 | hard | 83.0 | 100.0 | 100.0 | 100.0 | 1.21, 4 | 1.5, 4.0, 7.0 | 0.2 |
+| 9 | easy | 100.0 | 100.0 | 100.0 | 100.0 | 1.00, 1 | 1.3, 1.8, 5.7 | 0.5 |
+| 9 | medium | 59.0 | 97.5 | 100.0 | 100.0 | 1.76, 8 | 3.1, 9.9, 16.4 | 0.5 |
+| 9 | hard | 93.0 | 100.0 | 100.0 | 100.0 | 1.08, 3 | 2.3, 6.6, 9.1 | 0.5 |
+| 10 | easy | 100.0 | 100.0 | 100.0 | 100.0 | 1.00, 1 | 2.2, 5.4, 8.0 | 2.4 |
+| 10 | medium | 67.5 | 100.0 | 100.0 | 100.0 | 1.43, 5 | 3.7, 10.6, 18.0 | 2.4 |
+| 10 | hard | 96.5 | 100.0 | 100.0 | 100.0 | 1.03, 2 | 3.8, 7.8, 11.9 | 2.4 |
+| 11 | easy | 100.0 | 100.0 | 100.0 | 100.0 | 1.00, 1 | 4.6, 13.2, 18.1 | 6.0 |
+| 11 | medium | 85.0 | 100.0 | 100.0 | 100.0 | 1.17, 3 | 7.9, 20.6, 28.3 | 6.0 |
+| 11 | hard | 98.5 | 100.0 | 100.0 | 100.0 | 1.01, 2 | 7.5, 16.3, 22.7 | 6.0 |
+| 12 | easy | 100.0 | 100.0 | 100.0 | 100.0 | 1.00, 1 | 11.1, 50.1, 57.8 | 24.4 |
+| 12 | medium | 84.0 | 100.0 | 100.0 | 100.0 | 1.21, 4 | 14.6, 61.9, 100.6 | 24.4 |
+| 12 | hard | 100.0 | 100.0 | 100.0 | 100.0 | 1.00, 1 | 15.0, 56.1, 63.8 | 24.4 |
+
+A difficulty that never comes up costs all attempts: 100 boards of size 12 are some
+seconds. Give fewer `max_attempts` where that matters.
+
+## How even a difficulty is
+
+A trace of the logic solver always takes the easiest technique that has a step. So a step
+of the puzzle's own difficulty is a *bottleneck*: nothing easier was left anywhere.
+`bottlenecks` counts them, and the table also has how many *places* on the board had a
+step of that technique at that moment. (For an easy puzzle every step is one.)
+
+`cargo run --release -p zebra-loop-generator --example study -- spread 300 6 8 10 12`
+
+| n | Difficulty | bottlenecks: min, quartiles, max | places: quartiles | one place, % | steps: min, quartiles, max | same transposed, % | mean difference |
+|---:|---|---|---|---:|---|---:|---:|
+| 6 | easy | 31 34 37 39 46 | 1 2 3 | 43.4 | 31 34 37 39 46 | 74.7 | 0.3 |
+| 6 | medium | 1 1 1 2 6 | 1 1 2 | 70.2 | 30 35 38 40 45 | 84.3 | 0.2 |
+| 6 | hard | 1 1 2 2 6 | 1 1 2 | 53.7 | 33 38 40 42 47 | 72.3 | 0.3 |
+| 8 | easy | 59 64 66 69 79 | 1 2 3 | 45.8 | 59 64 66 69 79 | 53.7 | 0.7 |
+| 8 | medium | 1 1 2 2 9 | 1 1 1 | 80.0 | 58 65 68 70 76 | 91.7 | 0.1 |
+| 8 | hard | 1 2 3 4 8 | 1 2 3 | 40.2 | 62 68 71 74 85 | 57.0 | 0.5 |
+| 10 | easy | 87 96 100 104 118 | 1 2 3 | 45.2 | 87 96 100 104 118 | 43.0 | 0.9 |
+| 10 | medium | 1 1 2 3 9 | 1 1 1 | 76.2 | 86 98 102 106 116 | 85.7 | 0.1 |
+| 10 | hard | 1 3 4 6 12 | 1 2 3 | 33.3 | 90 102 107 112 126 | 45.3 | 0.8 |
+| 12 | easy | 124 138 144 149 166 | 1 2 3 | 46.0 | 124 138 144 149 166 | 41.3 | 0.9 |
+| 12 | medium | 1 1 3 5 12 | 1 1 2 | 69.9 | 127 141 146 151 168 | 83.3 | 0.2 |
+| 12 | hard | 1 5 7 8 13 | 1 2 3 | 32.1 | 134 148 154 160 178 | 43.3 | 0.8 |
+
+| n | Difficulty | full-cell | two-open-sides | no-early-loop | line-count | row-count | ways-through | two-ways-in | line-colours | area-colours | what-if |
+|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 6 | easy | 9.5 | 19.1 | 4.4 | 3.9 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
+| 6 | medium | 9.7 | 19.8 | 3.2 | 3.5 | 0.4 | 1.0 | 0.1 | 0.0 | 0.0 | 0.0 |
+| 6 | hard | 10.8 | 19.6 | 3.7 | 2.6 | 0.2 | 1.0 | 0.2 | 1.8 | 0.0 | 0.0 |
+| 8 | easy | 17.5 | 33.9 | 7.5 | 7.8 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
+| 8 | medium | 18.4 | 34.6 | 6.1 | 6.7 | 0.8 | 0.9 | 0.1 | 0.0 | 0.0 | 0.0 |
+| 8 | hard | 19.9 | 34.6 | 6.6 | 4.9 | 0.4 | 1.3 | 0.2 | 3.0 | 0.0 | 0.0 |
+| 10 | easy | 27.9 | 51.7 | 10.2 | 10.5 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
+| 10 | medium | 29.4 | 52.2 | 8.4 | 8.9 | 1.0 | 1.1 | 0.2 | 0.0 | 0.0 | 0.0 |
+| 10 | hard | 32.2 | 51.7 | 8.6 | 6.5 | 0.6 | 2.2 | 0.6 | 4.4 | 0.0 | 0.0 |
+| 12 | easy | 41.6 | 74.8 | 13.6 | 13.4 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
+| 12 | medium | 43.6 | 75.2 | 12.2 | 12.0 | 1.3 | 1.6 | 0.4 | 0.0 | 0.0 | 0.0 |
+| 12 | hard | 48.6 | 74.1 | 11.5 | 8.0 | 1.0 | 3.3 | 0.8 | 6.8 | 0.0 | 0.0 |
+
+- The total number of steps differs little inside a difficulty: the quartiles are within a
+  tenth of the median. Easy puzzles are even.
+- Medium puzzles have few bottlenecks, and at least a quarter of them have a single one:
+  they are easy puzzles with one trick. The upper quartile is 2 to 5 times the lower one,
+  and single puzzles have up to 12. In seven of ten cases or more there is only one place
+  on the whole board to go on.
+- Hard puzzles have more of them from size 8 up, with quartiles up to a factor of 2 apart,
+  and there mostly two places or more to go on.
+- The count depends a little on the order in which the solver looks at the board. The last
+  two columns compare it with that of the same puzzle with rows and columns exchanged: the
+  mean difference is below 1. So a band should not be narrow.
+
+`Params::band` keeps a call to puzzles whose bottlenecks are in a range; a puzzle outside
+counts as a failed attempt. `exact` still speaks of the difficulty only. The bands of
+`proposed_band` have an upper end of twice the lower one: 2 to 4 for medium, and for hard
+2 to 4 up to size 8, 3 to 6 for 9 and 10, 4 to 8 above. This is what they cost;
+`within` counts exact puzzles in the band.
+
+`cargo run --release -p zebra-loop-generator --example study -- bands 300 6 8 10 12`
+
+| n | Difficulty | band | in it without | within 5 | within 20 | within 100 | attempts: without, with | ms: median, 95%, without | with |
+|---:|---|---|---:|---:|---:|---:|---:|---:|---:|
+| 6 | medium | 2 to 4 | 35.3 | 24.3 | 66.0 | 100.0 | 6.65, 18.30 | 1.6, 8.5 | 4.9, 19.6 |
+| 6 | hard | 2 to 4 | 52.7 | 65.0 | 98.3 | 100.0 | 2.77, 5.26 | 0.8, 3.3 | 1.6, 5.2 |
+| 8 | medium | 2 to 4 | 46.3 | 73.7 | 99.3 | 100.0 | 1.97, 4.37 | 1.8, 5.7 | 3.8, 14.5 |
+| 8 | hard | 2 to 4 | 66.0 | 96.7 | 100.0 | 100.0 | 1.25, 1.92 | 1.4, 3.0 | 2.1, 7.5 |
+| 10 | medium | 2 to 4 | 62.3 | 93.7 | 100.0 | 100.0 | 1.45, 2.49 | 4.7, 12.7 | 8.3, 31.8 |
+| 10 | hard | 3 to 6 | 61.0 | 99.3 | 100.0 | 100.0 | 1.04, 1.64 | 5.3, 12.5 | 10.9, 31.0 |
+| 12 | medium | 2 to 4 | 46.7 | 93.0 | 100.0 | 100.0 | 1.18, 2.39 | 16.1, 65.5 | 34.3, 143.8 |
+| 12 | hard | 4 to 8 | 66.7 | 99.7 | 100.0 | 100.0 | 1.00, 1.47 | 19.0, 67.2 | 24.6, 102.7 |
+
+A band takes about twice the attempts, for medium 6×6 boards three times. **It is off by
+default.** It would be cheap to turn on, but that the count says how long a person takes
+is an assumption that nobody has checked with players.
+
+## Looking at puzzles
+
+```bash
+cargo run --release -p zebra-loop-generator --example gallery -- 8 hard rocks-4 0 6
+```
+
+prints puzzles beside their solutions, with their compact form, their steps and their
+bottlenecks. The arguments are the size, the difficulty, the terrain (`auto`, `open`,
+`scattered-4`, `rocks-6`), the first seed and the number of puzzles.
+
+## Versions
+
+`GENERATOR_VERSION` goes up whenever any seed would give another puzzle: after a change of
+the method, of the lists of `Auto`, or of what the techniques of the solver reach. A call
+without a difficulty uses the whole ladder, so it changes with every technique that is
+added. [`tests/data/golden.txt`](tests/data/golden.txt) pins the puzzles of some seeds;
+its header says how to write it again.
+
+## Tests
+
+- `tests/method.rs`: the generator against a second implementation, written from the
+  documentation with every random draw, that solves by `trace` where the crate asks
+  `solvable`.
+- `tests/promises.rs`: some 800 puzzles of all sizes, terrains and difficulties. The exact
+  solver finds the solution and no other, the rating is right, no clue can be spared, the
+  black cells are those of the terrain, no wall touches a black cell. Results repeat,
+  seeds differ, and attempts are counted and limited.
+- `tests/golden.rs`: the pinned puzzles.
+- `tests/terrain.rs`: numbers and shapes of black cells, and the weights of `Auto`.
+- `tests/errors.rs`: every error.
+- `tests/serde.rs`: the serde forms, with the feature.
+
+`cargo test -p zebra-loop-generator` takes well under a minute. A larger sample of the
+promises takes some minutes:
+
+```bash
+cargo test -p zebra-loop-generator --release --test promises -- --ignored
+```
+
+## Features
+
+- `serde`: turns on the feature of the same name of `zebra-loop-core` and
+  `zebra-loop-solver`, and `Serialize` and `Deserialize` for `Generated`, `Params` and
+  `Terrain`. A terrain is `"auto"`, `"open"`, `{ "scattered": 4 }` or `{ "rocks": 6 }`,
+  a band `{ "start": 2, "end": 4 }`, and what is missing in the parameters has its
+  default.
