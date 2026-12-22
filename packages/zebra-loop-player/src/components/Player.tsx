@@ -282,11 +282,11 @@ function PuzzleSession({
       >
         <header
           data-slot="header"
-          className="flex w-full max-w-md items-center gap-3"
+          className="flex w-full max-w-md flex-wrap items-center gap-x-2 whitespace-nowrap"
         >
           <h1 className="text-xl font-bold">{texts.title}</h1>
           {difficulty && (
-            <span className="rounded-sm bg-gray-200 px-2 py-0.5 text-xs whitespace-nowrap">
+            <span className="rounded-sm bg-gray-200 px-2 py-0.5 text-xs">
               {texts.difficulties[difficulty]}
             </span>
           )}

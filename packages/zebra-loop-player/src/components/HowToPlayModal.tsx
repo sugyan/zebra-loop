@@ -56,7 +56,7 @@ export function HowToPlayModal({
           role="region"
           aria-labelledby={titleId}
           tabIndex={0}
-          className="flex flex-col gap-6 overflow-y-auto overscroll-contain px-5 py-4 text-sm leading-relaxed"
+          className="flex flex-col gap-6 overflow-y-auto overscroll-contain rounded-b-lg px-5 py-4 text-sm leading-relaxed focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-600"
         >
           {SECTIONS.map((Section, i) => (
             <Section key={i} texts={texts} />

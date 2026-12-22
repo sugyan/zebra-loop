@@ -136,7 +136,7 @@ export function PuzzleApp({
     callHost(onCleared);
   };
 
-  const field = "min-h-10 rounded-md border border-gray-400 bg-white px-3";
+  const field = "min-h-10 rounded-md border border-gray-400 bg-white";
   const seedErrorId = `${id}-seed-error`;
   return (
     <div lang={lang} className="zebra-app flex w-full flex-col items-center">
@@ -174,7 +174,7 @@ export function PuzzleApp({
             <label htmlFor={`${id}-size`}>{texts.size}</label>
             <select
               id={`${id}-size`}
-              className={field}
+              className={`${field} px-2`}
               value={size}
               onChange={(event) => setSize(Number(event.target.value))}
             >
@@ -187,7 +187,7 @@ export function PuzzleApp({
             <label htmlFor={`${id}-difficulty`}>{texts.difficulty}</label>
             <select
               id={`${id}-difficulty`}
-              className={field}
+              className={`${field} px-2`}
               value={difficulty}
               onChange={(event) =>
                 setDifficulty(event.target.value as Difficulty)
@@ -202,7 +202,7 @@ export function PuzzleApp({
             <label htmlFor={`${id}-seed`}>{texts.seed}</label>
             <input
               id={`${id}-seed`}
-              className={`${field} min-w-0`}
+              className={`${field} min-w-0 px-3`}
               type="text"
               inputMode="numeric"
               autoComplete="off"
