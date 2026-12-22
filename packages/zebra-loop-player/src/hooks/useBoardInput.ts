@@ -30,7 +30,10 @@ interface Stroke {
   x: number;
   y: number;
   dragging: boolean;
-  /** The cells it passed through that are not reported yet. */
+  /**
+   * The path that it has drawn and that is not reported yet: the cells it
+   * passed through, without the steps that it took back.
+   */
   cells: readonly number[];
 }
 
@@ -69,6 +72,10 @@ const NO_CELLS: readonly number[] = [];
 /**
  * Turns what a pointer does on a board into strokes and taps. One pointer
  * draws at a time, and any other is ignored until it is up.
+ *
+ * A stroke can be taken back as it is drawn: a step back into the cell before
+ * the last one takes the last step off its path. A step into an earlier cell
+ * of the path is a step like any other, so that one stroke can close a loop.
  */
 export function useBoardInput({
   puzzle,
@@ -85,10 +92,10 @@ export function useBoardInput({
   /** Reports the stroke so far; what follows starts from its last cell. */
   const report = (stroke: Stroke) => {
     const done = stroke.cells;
-    if (done.length < 2) return;
     stroke.cells = done.slice(-1);
     setCells(NO_CELLS);
-    onStroke(done);
+    // A path that is back in its first cell is no stroke.
+    if (done.length > 1) onStroke(done);
   };
 
   const settle = () => {
@@ -164,6 +171,10 @@ export function useBoardInput({
       const d = stepTowards(grid, cell, x, y);
       const next = d && grid.neighbor(cell, d);
       if (d === null || next === null) return false;
+      if (next === stroke.cells[stroke.cells.length - 2]) {
+        stroke.cells = stroke.cells.slice(0, -1);
+        continue;
+      }
       const side = grid.cellSide(cell, d)!;
       // Walls and black cells refuse the step, and show that they do. The
       // stroke carries on behind them.

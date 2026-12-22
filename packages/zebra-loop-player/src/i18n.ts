@@ -148,9 +148,9 @@ export const TEXTS: Record<Lang, Texts> = {
     hint: "Hint",
     used: (times) => `Used ${times} ${times === 1 ? "time" : "times"}`,
 
-    help: "Drag to draw a line; tap (click) a side for ×. Drag or tap again to erase.",
+    help: "Drag to draw, back to shorten. Tap (click) a side for ×. A new drag or tap erases.",
     helpTouch:
-      "Drag a finger to draw a line; tap a side for ×. Drag or tap again to erase.",
+      "Drag a finger to draw, back to shorten. Tap a side for ×. A new drag or tap erases.",
     solved: "Solved!",
     resetDone: "Board reset. Undo brings the lines and × marks back.",
     resetTitle: "Reset the board?",
@@ -193,10 +193,10 @@ export const TEXTS: Record<Lang, Texts> = {
       title: "Controls",
       line: "Draw a line",
       lineText:
-        "Drag through the cells, with a finger or the mouse. A line also takes the place of an ×.",
+        "Drag through the cells, with a finger or the mouse. Going back the way you came takes back the last steps of the drag. A line also takes the place of an ×.",
       erase: "Erase a line",
       eraseText:
-        "Drag along it again, or tap (click) one side to erase the line there. A drag that also passes a side without a line draws there and erases nothing.",
+        "Let go and drag along it again, or tap (click) one side to erase the line there. A drag that also passes a side without a line draws there and erases nothing. Here too, going back takes back the last steps.",
       cross: "Set an ×",
       crossText:
         "Tap (click) a side, the border between two cells, to note that the loop does not cross it. Tap again to take the × away. With a mouse, a right-click puts an × in place of a line too.",
@@ -255,9 +255,9 @@ export const TEXTS: Record<Lang, Texts> = {
     hint: "ヒント",
     used: (times) => `${times}回使いました`,
 
-    help: "ドラッグで線を引きます。辺をタップ（クリック）すると×。もう一度なぞるかタップすると消えます。",
+    help: "ドラッグで線を引き、戻ると取り消せます。辺をタップ（クリック）すると×。もう一度なぞるかタップで消えます。",
     helpTouch:
-      "なぞって線を引きます。辺をタップすると×がつきます。もう一度なぞるかタップすると消えます。",
+      "なぞって線を引き、戻ると取り消せます。辺をタップすると×。もう一度なぞるかタップで消えます。",
     solved: "クリア！",
     resetDone:
       "盤面をリセットしました。「元に戻す」を押すと、線と×が戻ります。",
@@ -300,10 +300,10 @@ export const TEXTS: Record<Lang, Texts> = {
       title: "操作",
       line: "線を引く",
       lineText:
-        "指でなぞるか、マウスでドラッグして、マスからマスへ線を引きます。×の上にも引けます。",
+        "指でなぞるか、マウスでドラッグして、マスからマスへ線を引きます。そのまま来た道を戻ると、戻ったぶんだけ取り消せます。×の上にも引けます。",
       erase: "線を消す",
       eraseText:
-        "引いた線をもう一度なぞると消えます。辺をタップ（クリック）すると、そこの線だけが消えます。なぞる途中で線のない辺を通ると、消さずに線を引きます。",
+        "いったん離してから、引いた線をもう一度なぞると消えます。辺をタップ（クリック）すると、そこの線だけが消えます。なぞる途中で線のない辺を通ると、消さずに線を引きます。消すときも、来た道を戻ると、戻ったぶんだけ取り消せます。",
       cross: "×をつける",
       crossText:
         "辺（マスとマスの境目）をタップ（クリック）すると、「輪はここを横切らない」という印の×がつきます。もう一度タップすると消えます。マウスの右クリックなら、線のある辺も×に変えられます。",

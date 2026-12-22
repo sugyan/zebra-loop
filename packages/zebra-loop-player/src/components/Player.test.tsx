@@ -80,7 +80,7 @@ const status = () =>
     (line) => line.textContent,
   );
 const HELP =
-  "Drag to draw a line; tap (click) a side for ×. Drag or tap again to erase.";
+  "Drag to draw, back to shorten. Tap (click) a side for ×. A new drag or tap erases.";
 
 const buttons = () =>
   [...container.querySelectorAll("button")].map(
@@ -208,6 +208,81 @@ describe("the pointer", () => {
     pointer("up", centre(4, 7));
     press("Undo");
     expect(lines()).toEqual([v(1, 0), v(1, 1)]);
+  });
+
+  it("takes back the last steps when it goes back, and may go on from there", () => {
+    const onAction = vi.fn();
+    open(comb4, { onAction });
+    pointer("down", centre(4, 0));
+    pointer("move", centre(4, 3));
+    pointer("move", centre(4, 2));
+    expect(lines()).toEqual([v(0, 0), v(0, 1)]);
+    pointer("move", centre(4, 10));
+    expect(lines()).toEqual([v(0, 0), v(0, 1), h(0, 2), h(1, 2)]);
+    // Over several cells in one move.
+    pointer("move", centre(4, 2));
+    pointer("move", centre(4, 1));
+    pointer("move", centre(4, 5));
+    pointer("up", centre(4, 5));
+    expect(lines()).toEqual([v(0, 0), h(0, 1)]);
+    expect(onAction.mock.calls).toEqual([
+      [{ type: "STROKE", cells: [0, 1, 5] }],
+    ]);
+    press("Undo");
+    expect(lines()).toEqual([]);
+  });
+
+  it("takes back what it erases in the same way", () => {
+    const onAction = vi.fn();
+    open(comb4, { onAction });
+    drag([4, 5, 6, 7]);
+    pointer("down", centre(4, 4));
+    pointer("move", centre(4, 7));
+    expect(lines()).toEqual([]);
+    pointer("move", centre(4, 5));
+    expect(lines()).toEqual([v(1, 1), v(1, 2)]);
+    pointer("up", centre(4, 5));
+    expect(lines()).toEqual([v(1, 1), v(1, 2)]);
+    expect(onAction).toHaveBeenLastCalledWith({
+      type: "STROKE",
+      cells: [4, 5],
+    });
+  });
+
+  it("does nothing when it goes back to where it began", () => {
+    const onAction = vi.fn();
+    open(comb4, { onAction });
+    // It begins on a side, where a tap would set a cross.
+    const start: At = [0.95, 0.5];
+    pointer("down", start);
+    pointer("move", centre(4, 2));
+    expect(lines()).toEqual([v(0, 0), v(0, 1)]);
+    pointer("move", start);
+    pointer("move", centre(4, 0));
+    expect([lines(), disabled("Undo")]).toEqual([[], [true]]);
+    pointer("up", start);
+    expect([lines(), crosses(), disabled("Undo")]).toEqual([[], [], [true]]);
+    expect(onAction).not.toHaveBeenCalled();
+  });
+
+  it("takes back only a step to the cell before, so that it can close a loop", () => {
+    const onAction = vi.fn();
+    open(comb4, { onAction });
+    const square = [v(0, 0), v(1, 0), h(0, 0), h(0, 1)];
+    pointer("down", centre(4, 0));
+    for (const cell of [1, 5, 4, 0]) pointer("move", centre(4, cell));
+    expect(lines()).toEqual(square);
+    // Round again, over a side that the path has passed before.
+    pointer("move", centre(4, 1));
+    expect(lines()).toEqual(square);
+    pointer("move", centre(4, 0));
+    pointer("move", centre(4, 4));
+    expect(lines()).toEqual([v(0, 0), v(1, 0), h(0, 1)]);
+    pointer("move", centre(4, 0));
+    pointer("up", centre(4, 0));
+    expect(onAction.mock.calls).toEqual([
+      [{ type: "STROKE", cells: [0, 1, 5, 4, 0] }],
+    ]);
   });
 
   it("draws every side on its way when it jumps, along the way it was moved", () => {
@@ -352,6 +427,13 @@ describe("the pointer", () => {
     act(() => vi.advanceTimersByTime(400));
     expect(lit()).toHaveLength(2);
     act(() => vi.advanceTimersByTime(300));
+    expect(lit()).toEqual([]);
+    // A step over a wall that is taken back is refused only once.
+    pointer("down", centre(4, at(2, 0)));
+    pointer("move", centre(4, at(2, 1)));
+    act(() => vi.advanceTimersByTime(700));
+    pointer("move", centre(4, at(2, 0)));
+    pointer("up", centre(4, at(2, 0)));
     expect(lit()).toEqual([]);
     // Out of a black cell that the stroke began in.
     drag([at(1, 1), at(2, 1)]);
