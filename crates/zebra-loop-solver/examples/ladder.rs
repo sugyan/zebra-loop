@@ -13,23 +13,26 @@
 //! not solve it.
 //!
 //! Prints for each kind of board and cap how many boards and attempts gave an
-//! exact puzzle, and for the exact puzzles the median numbers of walls and counts,
-//! the steps of each technique per puzzle, and in how many of 100 puzzles the
-//! technique has a step; then the times. The seeds are fixed, so only the times
-//! change from run to run.
+//! exact puzzle, the median numbers of walls and counts of these puzzles, and the
+//! times. Then, for the exact puzzles again, each technique with a step in any of
+//! them: in how many of 100 puzzles it has one, its steps per puzzle as the median
+//! and, in brackets, the mean. And for the cap expert how many `what-if` steps took
+//! how many rounds. The seeds are fixed, so only the times change from run to run.
 
 use std::time::{Duration, Instant};
 
 use zebra_loop_core::{Difficulty, Line, Puzzle, Rng64, SideId, Solution, sub_seed};
 use zebra_loop_sampler::sample_solution;
-use zebra_loop_solver::logic::{LADDER, solvable, trace};
+use zebra_loop_solver::logic::{LADDER, MAX_ROUNDS, Reason, solvable, trace};
 
-const KINDS: [(usize, usize); 4] = [(8, 0), (8, 2), (10, 0), (10, 2)];
-/// The caps that the techniques so far can tell apart, each with the one below.
-const CAPS: [(Difficulty, Option<Difficulty>); 3] = [
+/// The sizes and numbers of black cells.
+const KINDS: [(usize, usize); 7] = [(6, 0), (8, 0), (8, 2), (8, 6), (10, 0), (10, 2), (10, 8)];
+/// The caps, each with the one below.
+const CAPS: [(Difficulty, Option<Difficulty>); 4] = [
     (Difficulty::Easy, None),
     (Difficulty::Medium, Some(Difficulty::Easy)),
     (Difficulty::Hard, Some(Difficulty::Medium)),
+    (Difficulty::Expert, Some(Difficulty::Hard)),
 ];
 const ATTEMPTS: u64 = 3;
 
@@ -143,32 +146,45 @@ fn measure(boards: &[Solution], cap: Difficulty, below: Option<Difficulty>, seed
         micros(time, attempts) / 1000.0,
     );
 
-    let mut steps = [0; LADDER.len()];
-    let mut puzzles = [0; LADDER.len()];
+    // Per technique, its steps in every puzzle.
+    let mut steps: [Vec<usize>; LADDER.len()] = Default::default();
+    let mut rounds = [0; MAX_ROUNDS + 1];
     for puzzle in &exact {
         let trace = trace(puzzle);
         assert_eq!(trace.difficulty, Some(cap));
-        for (position, count) in trace.counts.iter().enumerate() {
-            steps[position] += count.steps;
-            puzzles[position] += usize::from(count.steps > 0);
+        for (steps, count) in steps.iter_mut().zip(&trace.counts) {
+            steps.push(count.steps);
+        }
+        for step in trace.steps {
+            if let Reason::WhatIf { rounds: taken, .. } = step.reason {
+                rounds[taken.len()] += 1;
+            }
         }
     }
     let per_puzzle = |count: usize| count as f64 / exact.len().max(1) as f64;
     let fired: Vec<String> = LADDER
         .iter()
-        .enumerate()
-        .filter(|&(position, _)| steps[position] > 0)
-        .map(|(position, rung)| {
-            let share = 100.0 * per_puzzle(puzzles[position]);
-            format!(
-                "{} {:.2} ({share:.0}%)",
-                rung.id,
-                per_puzzle(steps[position])
-            )
+        .zip(steps)
+        .filter(|(_, steps)| steps.iter().any(|&steps| steps > 0))
+        .map(|(rung, steps)| {
+            let puzzles = steps.iter().filter(|&&steps| steps > 0).count();
+            let share = 100.0 * per_puzzle(puzzles);
+            let mean = per_puzzle(steps.iter().sum());
+            let median = median(steps);
+            format!("{} {share:.0}% {median} ({mean:.2})", rung.id)
         })
         .collect();
     for line in fired.chunks(4) {
         println!("            {}", line.join(", "));
+    }
+    let taken: Vec<String> = rounds
+        .iter()
+        .enumerate()
+        .filter(|&(_, &count)| count > 0)
+        .map(|(rounds, count)| format!("{count} of {rounds}"))
+        .collect();
+    if !taken.is_empty() {
+        println!("            rounds of what-if: {}", taken.join(", "));
     }
 }
 
