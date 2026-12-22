@@ -1,0 +1,150 @@
+// @vitest-environment happy-dom
+import { StrictMode, act, type ReactNode } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { black8, tutorial6 } from "../fixtures";
+import { TEXTS, type Lang } from "../i18n";
+import { HowToPlayModal } from "./HowToPlayModal";
+
+// Lets React know that the updates below are wrapped in act().
+(
+  globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+).IS_REACT_ACT_ENVIRONMENT = true;
+
+let container: HTMLDivElement;
+let root: Root;
+
+function render(node: ReactNode) {
+  container = document.createElement("div");
+  document.body.appendChild(container);
+  root = createRoot(container);
+  act(() => root.render(node));
+}
+
+afterEach(() => {
+  act(() => root.unmount());
+  container.remove();
+});
+
+const dialog = () => container.querySelector("dialog")!;
+const button = (name: string) =>
+  [...container.querySelectorAll("button")].find(
+    (b) => (b.getAttribute("aria-label") ?? b.textContent) === name,
+  )!;
+
+describe.each<Lang>(["en", "ja"])("the window in %s", (lang) => {
+  const texts = TEXTS[lang];
+
+  it("has a section for the rules and one for the controls, with all their texts", () => {
+    render(<HowToPlayModal lang={lang} onClose={() => {}} />);
+    expect(dialog().lang).toBe(lang);
+    const titles = [...container.querySelectorAll("section > h3")].map(
+      (title) => title.textContent,
+    );
+    expect(titles).toEqual([texts.rules.title, texts.controls.title]);
+    for (const text of [
+      ...Object.values(texts.rules),
+      ...Object.values(texts.controls),
+    ]) {
+      expect(container.textContent).toContain(text);
+    }
+  });
+
+  it("calls the controls by the names that they have in the player", () => {
+    render(<HowToPlayModal lang={lang} onClose={() => {}} />);
+    const names = [...container.querySelectorAll("dt")].map(
+      (name) => name.textContent,
+    );
+    expect(names).toEqual(
+      expect.arrayContaining([
+        `${texts.undo} / ${texts.redo}`,
+        texts.reset,
+        texts.check,
+        texts.hint,
+      ]),
+    );
+    expect(texts.controls.autoCrossText).toContain(texts.autoCrosses);
+  });
+});
+
+describe("the pictures", () => {
+  it("are a puzzle, its solution, and a solved board with black cells", () => {
+    render(<HowToPlayModal lang="en" onClose={() => {}} />);
+    const boards = [...container.querySelectorAll(".zebra-board")].map(
+      (board) => ({
+        walls: board.querySelectorAll(".zebra-wall").length,
+        counts: [...board.querySelectorAll(".zebra-count")].map((count) =>
+          Number(count.textContent),
+        ),
+        black: board.querySelectorAll(".zebra-black").length,
+        lines: [...board.querySelectorAll(".zebra-segment")].map((line) =>
+          Number(line.getAttribute("data-side")),
+        ),
+      }),
+    );
+    // The captions speak of one wall, of five numbers and of the only 4 and
+    // the only 6 among them.
+    const first = { walls: 1, counts: [2, 2, 4, 6, 2], black: 0 };
+    expect(boards).toEqual([
+      { ...first, lines: [] },
+      { ...first, lines: tutorial6.solution.lines },
+      {
+        walls: 0,
+        counts: [2, 4, 2, 4, 4, 6, 6],
+        black: 2,
+        lines: black8.solution.lines,
+      },
+    ]);
+  });
+});
+
+describe("the window", () => {
+  it("opens with the focus on its content, which the keys then scroll", () => {
+    render(<HowToPlayModal lang="en" onClose={() => {}} />);
+    expect(dialog().open).toBe(true);
+    const content = document.activeElement!;
+    expect(dialog().contains(content)).toBe(true);
+    expect(content.querySelectorAll("section")).toHaveLength(2);
+    const name = document.getElementById(
+      dialog().getAttribute("aria-labelledby")!,
+    );
+    expect(name?.textContent).toBe("How to play");
+  });
+
+  it.each([
+    ["the button in its corner", () => button("Close").click()],
+    ["the button at its end", () => button("Got it").click()],
+    // The browser closes a dialog on Escape like this.
+    ["Escape", () => dialog().close()],
+    ["a click beside it", () => dialog().click()],
+  ])("is closed by %s", (_, close) => {
+    const onClose = vi.fn();
+    render(<HowToPlayModal lang="en" onClose={onClose} />);
+    act(() => container.querySelector<HTMLElement>("figure")!.click());
+    expect(onClose).not.toHaveBeenCalled();
+    act(close);
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(dialog().open).toBe(false);
+  });
+
+  it("stays open under StrictMode, which mounts it twice", () => {
+    const onClose = vi.fn();
+    render(
+      <StrictMode>
+        <HowToPlayModal lang="en" onClose={onClose} />
+      </StrictMode>,
+    );
+    expect(dialog().open).toBe(true);
+    expect(onClose).not.toHaveBeenCalled();
+    act(() => button("Close").click());
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("speaks the language of the browser unless the host sets one", () => {
+    const language = vi.spyOn(navigator, "language", "get");
+    onTestFinished(() => language.mockRestore());
+    language.mockReturnValue("ja-JP");
+    render(<HowToPlayModal onClose={() => {}} />);
+    expect(container.querySelector("h2")!.textContent).toBe("遊び方");
+  });
+});

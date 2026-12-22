@@ -7,6 +7,8 @@ export type {
   BoardViewProps,
   Refusal,
 } from "./components/BoardView";
+export { HowToPlayModal } from "./components/HowToPlayModal";
+export type { HowToPlayModalProps } from "./components/HowToPlayModal";
 export type { Lang } from "./i18n";
 
 // The game's state and reducer, for replaying a play that `<Player>` reported

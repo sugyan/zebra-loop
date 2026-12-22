@@ -53,6 +53,45 @@ export interface Texts {
   ruleNumber: string;
   /** What stands between two sentences. */
   sentenceGap: string;
+
+  close: string;
+  gotIt: string;
+  /** The rules in How to play. */
+  rules: {
+    title: string;
+    loop: string;
+    wall: string;
+    count: string;
+    noCount: string;
+    /** Under the picture of the fixture `tutorial6`, and under its solution. */
+    example: string;
+    exampleSolved: string;
+    black: string;
+    /** Under the picture of the solution of the fixture `black8`. */
+    blackExample: string;
+  };
+  /** The controls in How to play: the name of each, and what it does. */
+  controls: {
+    title: string;
+    line: string;
+    lineText: string;
+    erase: string;
+    eraseText: string;
+    cross: string;
+    crossText: string;
+    autoCross: string;
+    autoCrossText: string;
+    tally: string;
+    tallyText: string;
+    red: string;
+    redText: string;
+    undoText: string;
+    resetText: string;
+    checkText: string;
+    hintText: string;
+    keys: string;
+    keysText: string;
+  };
 }
 
 export const TEXTS: Record<Lang, Texts> = {
@@ -98,6 +137,52 @@ export const TEXTS: Record<Lang, Texts> = {
     ruleEarly: "A loop closes before every cell is visited.",
     ruleNumber: "A number can no longer be met.",
     sentenceGap: " ",
+
+    close: "Close",
+    gotIt: "Got it",
+    rules: {
+      title: "Rules",
+      loop: "Draw one closed loop that passes through every cell exactly once. The line runs from the centre of a cell to the centre of a neighbouring cell: up, down, left or right.",
+      wall: "The loop cannot cross a wall (thick line).",
+      count:
+        "A number outside the grid tells how many times the loop crosses that grid line, counted along the whole line from one edge of the board to the other.",
+      noCount: "Grid lines without a number can have any count.",
+      example: "A puzzle with one wall and five numbers",
+      exampleSolved:
+        "The same puzzle solved: the loop crosses the grid line with the 4 at four places, and the one with the 6 at all six",
+      black:
+        "Some boards have black cells. There the loop passes through every cell except the black ones exactly once and never enters a black cell.",
+      blackExample: "A solved puzzle with two black cells",
+    },
+    controls: {
+      title: "Controls",
+      line: "Draw a line",
+      lineText:
+        "Drag through the cells, with a finger or the mouse. A line also takes the place of an ×.",
+      erase: "Erase a line",
+      eraseText:
+        "Drag along it again, or tap (click) one side to erase the line there. A drag that goes on past the end of a line draws and erases nothing.",
+      cross: "Set an ×",
+      crossText:
+        "Tap (click) a side, the border between two cells, to note that the loop does not cross it. Tap again to take the × away. With a mouse, a right-click puts an × in place of a line too.",
+      autoCross: "Automatic ×",
+      autoCrossText:
+        "Once a cell has two lines, its remaining sides get a light ×. The switch “Auto ×” turns this off and on.",
+      tally: "2/4 beside the board",
+      tallyText:
+        "Two of the four crossings are drawn. The number turns pale when all of them are.",
+      red: "Red",
+      redText:
+        "A rule is broken: a cell has more than two lines, a loop closes before every cell is visited, or a number can no longer be met. A wall or a black cell that is in the way of your line flashes red.",
+      undoText: "One step back or forward. A whole drag is one step.",
+      resetText: "Takes all lines and × marks away. Undo brings them back.",
+      checkText:
+        "Compares your lines and × marks with the solution. A line that is not in it is shown dashed, and an × where the loop runs gets a dashed ring. What you have not marked yet is not judged.",
+      hintText: "There are no hints yet.",
+      keys: "Keyboard",
+      keysText:
+        "Ctrl+Z is Undo, and Ctrl+Y or Shift+Ctrl+Z is Redo (on a Mac Cmd+Z and Shift+Cmd+Z). Click the board first.",
+    },
   },
   ja: {
     title: "Zebra Loop",
@@ -141,5 +226,52 @@ export const TEXTS: Record<Lang, Texts> = {
     ruleEarly: "すべてのマスを通る前に輪が閉じています。",
     ruleNumber: "数字に合わなくなっています。",
     sentenceGap: "",
+
+    close: "閉じる",
+    gotIt: "わかりました",
+    rules: {
+      title: "ルール",
+      loop: "すべてのマスをちょうど1回ずつ通る、1本の輪を描きます。線はマスの中心から、上下左右のとなりのマスの中心へ進みます。",
+      wall: "壁（太線）は越えられません。",
+      count:
+        "盤の外の数字は、その格子線（盤の端から端まで続くマスの境目の線）を輪が横切る回数です。",
+      noCount: "数字のない格子線は何回でもかまいません。",
+      example: "壁が1つ、数字が5つある問題",
+      exampleSolved:
+        "その解答。輪は、4の格子線を4か所で、6の格子線を6か所すべてで横切っています",
+      black:
+        "黒マスのある盤面もあります。その場合は、黒マス以外のすべてのマスをちょうど1回ずつ通ります。黒マスには入れません。",
+      blackExample: "黒マスが2つある問題の解答",
+    },
+    controls: {
+      title: "操作",
+      line: "線を引く",
+      lineText:
+        "指でなぞるか、マウスでドラッグして、マスからマスへ線を引きます。×の上にも引けます。",
+      erase: "線を消す",
+      eraseText:
+        "引いた線をもう一度なぞると消えます。辺をタップ（クリック）すると、そこの線だけが消えます。なぞる途中で線のない辺を通ると、消さずに線を引きます。",
+      cross: "×をつける",
+      crossText:
+        "辺（マスとマスの境目）をタップ（クリック）すると、「輪はここを横切らない」という印の×がつきます。もう一度タップすると消えます。マウスの右クリックなら、線のある辺も×に変えられます。",
+      autoCross: "自動の×",
+      autoCrossText:
+        "線が2本入ったマスの残りの辺には、うすい×が自動でつきます。「×を自動でつける」のスイッチで切り替えられます。",
+      tally: "数字のそばの 2/4",
+      tallyText:
+        "4回のうち、いま2回分の線が引いてあるという意味です。回数がそろうと、数字がうすくなります。",
+      red: "赤い表示",
+      redText:
+        "ルールに合っていないところです。線が3本以上入ったマス、すべてのマスを通る前に閉じた輪、もう回数を合わせられない数字が赤くなります。線の行く手をふさぐ壁や黒マスも、一瞬赤く光ります。",
+      undoText:
+        "1手ずつ戻したり、やり直したりします。ひと続きになぞった線は、まとめて1手です。",
+      resetText: "線と×をすべて消します。「元に戻す」を押すと戻ります。",
+      checkText:
+        "いまある線と×を解答と比べます。解答にない線は点線になり、輪が通るはずの辺につけた×は点線の丸で囲まれます。まだ何もかいていない辺のことは教えません。",
+      hintText: "ヒントはまだ使えません。",
+      keys: "キーボード",
+      keysText:
+        "Ctrl+Z で元に戻し、Ctrl+Y か Shift+Ctrl+Z でやり直します（Mac では Cmd+Z と Shift+Cmd+Z）。先に盤面をクリックしてください。",
+    },
   },
 };
