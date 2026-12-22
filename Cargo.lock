@@ -169,6 +169,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "zebra-loop-generator"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "zebra-loop-core",
+ "zebra-loop-sampler",
+ "zebra-loop-solver",
+]
+
+[[package]]
 name = "zebra-loop-sampler"
 version = "0.1.0"
 dependencies = [

@@ -1,0 +1,119 @@
+//! From a seed to a puzzle.
+
+use std::ops::RangeInclusive;
+
+use zebra_loop_core::{Difficulty, Puzzle, Rng64, Solution, sub_seed};
+use zebra_loop_solver::logic::{LADDER, rating};
+
+use crate::clues::{full_clues, thin};
+use crate::error::GenerateError;
+use crate::terrain::Terrain;
+
+/// The board sizes that [`generate`] takes.
+pub const SIZES: RangeInclusive<usize> = 4..=12;
+
+/// What [`generate`] can be told besides size, seed and difficulty.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "serde",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(default)
+)]
+pub struct Params {
+    /// The black cells.
+    pub terrain: Terrain,
+    /// How many boards to try at most until one gives the difficulty asked for.
+    pub max_attempts: u32,
+}
+
+impl Default for Params {
+    /// `Auto` terrain and at most 100 attempts.
+    fn default() -> Params {
+        Params {
+            terrain: Terrain::Auto,
+            max_attempts: 100,
+        }
+    }
+}
+
+/// A puzzle with exactly one solution, as [`generate`] returns it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct Generated {
+    /// The puzzle.
+    pub puzzle: Puzzle,
+    /// Its only solution.
+    pub solution: Solution,
+    /// The lowest difficulty whose techniques solve the puzzle.
+    pub difficulty: Difficulty,
+    /// Whether that is the difficulty that was asked for. Always true when none
+    /// was asked for.
+    pub exact: bool,
+    /// How many boards were tried.
+    pub attempts: u32,
+}
+
+/// Makes a puzzle of size `n`.
+///
+/// Every attempt draws a solved board and takes clues away for as long as the
+/// techniques of `difficulty` solve the puzzle. The first puzzle that takes a
+/// technique of that difficulty is the result.
+/// If none of `max_attempts` boards gives one, the result is the most difficult
+/// puzzle that came up, the first of them if there are several; if it is easier than
+/// `difficulty`, `exact` is false. Without a `difficulty` the whole ladder is used
+/// and a puzzle of any difficulty will do.
+///
+/// The same arguments give the same result on every platform, for as long as
+/// [`GENERATOR_VERSION`](crate::GENERATOR_VERSION) stays the same.
+pub fn generate(
+    n: usize,
+    seed: u64,
+    difficulty: Option<Difficulty>,
+    params: &Params,
+) -> Result<Generated, GenerateError> {
+    if !SIZES.contains(&n) {
+        return Err(GenerateError::Size(n));
+    }
+    let cap = difficulty.unwrap_or(LADDER[LADDER.len() - 1].difficulty);
+    let mut best: Option<Generated> = None;
+    for attempts in 1..=params.max_attempts {
+        let seed = sub_seed(seed, u64::from(attempts - 1));
+        let (puzzle, solution) = attempt(n, seed, cap, params.terrain)?;
+        let reached = rating(&puzzle).expect("thinning keeps a puzzle solvable");
+        let exact = difficulty.is_none_or(|wanted| reached == wanted);
+        let found = Generated {
+            puzzle,
+            solution,
+            difficulty: reached,
+            exact,
+            attempts,
+        };
+        if exact {
+            return Ok(found);
+        }
+        if best.as_ref().is_none_or(|best| reached > best.difficulty) {
+            best = Some(found);
+        }
+    }
+    let best = best.ok_or(GenerateError::NoAttempts)?;
+    Ok(Generated {
+        attempts: params.max_attempts,
+        ..best
+    })
+}
+
+/// The puzzle that one seed of an attempt gives, with its solution.
+fn attempt(
+    n: usize,
+    seed: u64,
+    cap: Difficulty,
+    terrain: Terrain,
+) -> Result<(Puzzle, Solution), GenerateError> {
+    let mut rng = Rng64::new(seed);
+    let solution = terrain
+        .draw(n, &mut rng)?
+        .sample(&mut rng)
+        .expect("the black cells leave a loop");
+    let puzzle = thin(&full_clues(&solution), cap, &mut rng);
+    Ok((puzzle, solution))
+}

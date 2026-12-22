@@ -4,6 +4,7 @@ members = [
     "crates/zebra-loop-core",
     "crates/zebra-loop-sampler",
     "crates/zebra-loop-solver",
+    "crates/zebra-loop-generator",
     "lab/core",
     "lab/frontier",
     "lab/engine",
@@ -17,6 +18,7 @@ default-members = [
     "crates/zebra-loop-core",
     "crates/zebra-loop-sampler",
     "crates/zebra-loop-solver",
+    "crates/zebra-loop-generator",
 ]
 
 [workspace.package]
