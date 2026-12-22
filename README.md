@@ -15,6 +15,7 @@ was chosen. The engine and the player are being built on it.
 | Crate / directory | Description |
 |---|---|
 | [zebra-loop-core](crates/zebra-loop-core/README.md) | Shared types: the ids of a board, puzzles, solutions, a player's marks, their text and serde forms, and a seedable random number generator. |
+| [zebra-loop-sampler](crates/zebra-loop-sampler/README.md) | The loops of a board: counting them exactly, listing them in a fixed order, drawing them uniformly, and random solved boards. |
 | [lab/](lab/README.md) | The research code behind the choice of the rules. The product does not depend on it. |
 
 ## Development
