@@ -4,70 +4,8 @@
 // page does not let the window slide over it.
 
 import assert from "node:assert/strict";
-import { writeFileSync } from "node:fs";
-import { join } from "node:path";
-import { buildPage } from "../build.mjs";
-import { verifySample } from "./check-data.mjs";
-import { snake } from "./fixtures.mjs";
+import { countingPage } from "./counting-page.mjs";
 import { check } from "./harness.mjs";
-import * as M from "./model.mjs";
-
-const text = (en, ja) => ({ en, ja });
-
-// The note of a count of colours, as long as the longest of a samples file,
-// and true of the board of its step.
-export const LONG_NOTE = text(
-  "The area coloured like a checkerboard has 1 dark and 2 light cells. The loop alternates between dark and light cells, so 2 more lines leave the area from light cells than from dark cells. Look at the boundary of the area: so far 1 line leaves it from dark cells and 1 from light cells, so 2 more of the lines still to come have to leave from light cells than from dark cells. Exactly 2 boundary sides are still open at light cells: both are lines, and every boundary side still open at a dark cell gets an ×.",
-  "市松模様に塗り分けた範囲には、濃いマスが1個、薄いマスが2個あります。輪は濃いマスと薄いマスを交互に通るので、この範囲から外へ出る線は、薄いマスからのほうが濃いマスからより2本多くなります。この範囲の境目を見ると、いまは濃いマスから1本、薄いマスから1本出ています。これから出る線は、薄いマスからのほうが2本多くなければなりません。薄いマスの側でまだ決まっていない辺はちょうど2本なので、その2本は線になり、濃いマスの側でまだ決まっていない辺はすべて×になります。",
-);
-
-/**
- * A page with one board of eight by eight, as wide on a phone as the boards
- * of a samples file: numbers above and beside it, a count of nought down its
- * first grid line, and a trace whose third step counts the colours of three
- * cells in a long note. Returns the sample.
- */
-export function steadyPage(env) {
-  const art = M.fromAscii(snake(8));
-  const g = new M.Grid(8);
-  const [v, h, cell] = [(r, c) => g.vSide(r, c), (r, c) => g.hSide(r, c), (r, c) => g.cell(r, c)];
-  const count = (sides) => sides.filter((side) => art.lines[side]).length;
-  const sample = {
-    id: "st-count",
-    variant: "steady",
-    label: text("8×8 steady", "8×8 steady"),
-    puzzle: {
-      n: 8,
-      blocked: art.blocked,
-      clues: [
-        { kind: "line-count", vertical: true, index: 1, n: count(g.lineSides(true, 1)) },
-        { kind: "line-count", vertical: true, index: 4, n: count(g.lineSides(true, 4)) },
-        { kind: "line-count", vertical: false, index: 1, n: count(g.lineSides(false, 1)) },
-        // The loop runs down the first column: it crosses none of these.
-        { kind: "count", sides: [1, 2, 3, 4, 5, 6].map((r) => v(r, 0)), n: 0 },
-      ],
-    },
-    solution: art.lines,
-    steps: [
-      { technique: text("Corner", "かど"), marks: [[v(0, 6), "line"], [h(0, 7), "line"]] },
-      { technique: text("Next", "つぎ"), marks: [[v(1, 6), "line"]] },
-      // The three cells at the top of the last column: one dark, two light.
-      // Two lines leave them on the board of this step, and two more will.
-      {
-        id: "colour-count",
-        kind: "rectangle",
-        technique: text("Colour count", "市松の数え上げ"),
-        note: LONG_NOTE,
-        marks: [[v(2, 6), "line"], [h(2, 7), "line"]],
-        focus: { cells: [cell(0, 7), cell(1, 7), cell(2, 7)], points: [], sides: [v(0, 6), v(1, 6), v(2, 6), h(2, 7)], clues: [] },
-      },
-    ],
-  };
-  const doc = { version: 2, variants: [{ id: "steady", name: text("Steady", "不動"), rules: [text("A loop.", "輪。")] }], samples: [sample] };
-  verifySample(sample);
-  writeFileSync(join(env.outDir, "steady.html"), buildPage(env.template, doc));
-  return sample;
-}
 
 /**
  * Where the things stand that take a pointer, in the window: every switch
@@ -112,9 +50,9 @@ const NUMBER = { ja: "数字に合わなくなっています。", en: "A number
 
 for (const device of ["desktop", "phone"]) {
   check(`steady (${device}): a switch that turns a number red moves no switch: the line about it has its room`, async (session) => {
-    steadyPage(session.env);
+    countingPage(session.env);
     for (const lang of ["ja", "en"]) {
-      const board = await session.open("steady.html", { device, lang });
+      const board = await session.open("counting.html", { device, lang });
       const page = board.page;
       await board.sync();
       const g = board.grid;
@@ -142,8 +80,8 @@ for (const device of ["desktop", "phone"]) {
   });
 
   check(`steady (${device}): under a hint and beyond its room, what a switch adds or takes away leaves the status its height`, async (session) => {
-    steadyPage(session.env);
-    const board = await session.open("steady.html", { device, lang: "en" });
+    countingPage(session.env);
+    const board = await session.open("counting.html", { device, lang: "en" });
     const page = board.page;
     await board.sync();
     const g = board.grid;
@@ -183,7 +121,7 @@ for (const device of ["desktop", "phone"]) {
     // lines; the third comes with the switch, and where it needs a line
     // more, it takes that from the help line above it.
     for (const lang of ["ja", "en"]) {
-      const idle = await session.open("steady.html", { device, lang });
+      const idle = await session.open("counting.html", { device, lang });
       await idle.sync();
       await idle.drag([g.cell(3, 3), g.cell(3, 4), g.cell(4, 4), g.cell(4, 3), g.cell(3, 3), g.cell(2, 3)]);
       await idle.tap(g.vSide(7, 0));
@@ -203,8 +141,8 @@ for (const device of ["desktop", "phone"]) {
 }
 
 check("steady (phone): a line of legend that goes at the end of the page does not let the window slide", async (session) => {
-  steadyPage(session.env);
-  const board = await session.open("steady.html", { device: "phone" });
+  countingPage(session.env);
+  const board = await session.open("counting.html", { device: "phone" });
   const page = board.page;
   // The window stands on the end of the page, where the legends are.
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
@@ -229,10 +167,10 @@ check("steady (phone): a line of legend that goes at the end of the page does no
 });
 
 check("steady: where the board is fitted to what stands under it, a switch leaves the board its size", async (session) => {
-  steadyPage(session.env);
+  countingPage(session.env);
   // A window too narrow for two columns and high enough to hold the page:
   // the board is as large as the rest of the page lets it be.
-  const board = await session.open("steady.html", { viewport: { width: 800, height: 960 } });
+  const board = await session.open("counting.html", { viewport: { width: 800, height: 960 } });
   const page = board.page;
   const cell = (await board.sync()).cell;
   assert.ok(cell > 40 && cell < 80, `the board of this case is not fitted: cells of ${cell} px`);

@@ -7,6 +7,7 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { buildPage } from "../build.mjs";
 import { verifySample } from "./check-data.mjs";
+import { LONG_NOTE, NOUGHT_NOTE, PLACES_NOTE, countingPage } from "./counting-page.mjs";
 import { COMB, snake } from "./fixtures.mjs";
 import { CROSS, SEG, check } from "./harness.mjs";
 import * as M from "./model.mjs";
@@ -702,4 +703,104 @@ check("hints (phone): on a board of ten by ten the marks of a hint can be read, 
   assert.ok(of(all, "line")[0].width >= 2.5);
   await inScreen();
   await board.shot("hints-phone-ten-grid-line");
+});
+
+check("hints: a note that quotes numbers says that they are those of the route of the hints, where the board is ahead of it", async (session) => {
+  countingPage(session.env);
+  const AHEAD = {
+    ja: "※ 文中の本数は、ヒントの手順どおりに進めた盤面でのものです。",
+    en: "Note: the numbers in this sentence are those of the board on the hint's own route.",
+  };
+  const g = new M.Grid(8);
+  const [v, h, cell] = [(r, c) => g.vSide(r, c), (r, c) => g.hSide(r, c), (r, c) => g.cell(r, c)];
+  /** The lines under the note of the hint on show, as [class, text], and the sides of its ghosts. */
+  const shown = async (board) => ({
+    lines: await board.page.$$eval("#message > .sub", (nodes) => nodes.map((node) => [node.className.replace("sub", "").trim(), node.textContent])),
+    note: await board.text("#message .say"),
+    ghosts: await board.numbers("#l-ghost [data-side]"),
+  });
+  const cautions = (seen) => seen.lines.filter(([kind]) => kind === "caution").map(([, words]) => words);
+  /** Puts the next `count` hints on the board. */
+  const apply = async (board, count) => {
+    for (let k = 0; k < 2 * count; k++) await board.press("#hint");
+  };
+
+  for (const lang of ["ja", "en"]) {
+    // On the route of the hints no note needs the line: the count of
+    // colours, whose sides carry two lines of earlier steps, the x marks of
+    // the count of nought, and the count on the grid line, whose other
+    // places carry those x marks.
+    const route = await session.open("counting.html", { lang });
+    await apply(route, 2);
+    for (const [note, ghosts] of [[LONG_NOTE, [v(2, 6), h(2, 7)]], [NOUGHT_NOTE, [1, 2, 3, 4, 5, 6].map((r) => v(r, 0))], [PLACES_NOTE, [v(0, 0), v(7, 0)]]]) {
+      await route.press("#hint");
+      const seen = await shown(route);
+      assert.ok(seen.note.endsWith(note[lang]), `${lang}: the note on show is ${seen.note}`);
+      assert.deepEqual([seen.ghosts, cautions(seen)], [sorted(ghosts), []], `${lang}: ${note.en.slice(0, 30)}`);
+      await route.press("#hint");
+    }
+    await session.close();
+
+    // The count of colours after one of its two lines was drawn by hand:
+    // the note still speaks of two lines to come and of two open sides,
+    // the board has one of each, and the line under the note says whose
+    // numbers these are.
+    const hand = await session.open("counting.html", { lang });
+    await apply(hand, 2);
+    await hand.drag([cell(2, 6), cell(2, 7)]);
+    await hand.press("#hint");
+    let seen = await shown(hand);
+    assert.ok(seen.note.endsWith(LONG_NOTE[lang]));
+    assert.deepEqual([seen.ghosts, cautions(seen)], [[h(2, 7)], [AHEAD[lang]]]);
+    // It stands right under the note, before the legend of the shades, in the colour of that legend.
+    assert.deepEqual(seen.lines.map(([kind]) => kind), ["caution", "key", ""]);
+    const look = await hand.page.evaluate(() => {
+      const css = (selector) => getComputedStyle(document.querySelector(selector));
+      return { caution: [css("#message .caution").color, css("#message .caution").fontSize], key: [css("#message .key").color, css("#message .key").fontSize] };
+    });
+    assert.deepEqual(look.caution, look.key);
+    if (lang === "ja") await hand.shot("hints-ahead-of-the-route");
+    await session.close();
+
+    // The same while the hint is on show: the line comes with the mark
+    // that puts the board ahead, and goes with it.
+    const live = await session.open("counting.html", { lang });
+    await apply(live, 2);
+    await live.press("#hint");
+    assert.deepEqual(cautions(await shown(live)), []);
+    await live.drag([cell(2, 6), cell(2, 7)]);
+    seen = await shown(live);
+    assert.deepEqual([seen.ghosts, cautions(seen)], [[h(2, 7)], [AHEAD[lang]]]);
+    await live.press("#undo");
+    assert.equal((await live.status()).said.includes(AHEAD[lang]), false);
+    await session.close();
+
+    // The count on the grid line after one of its two crossings was drawn
+    // by hand: one crossing is needed and one place is open, not two.
+    const line = await session.open("counting.html", { lang });
+    await apply(line, 4);
+    await line.drag([cell(0, 0), cell(0, 1)]);
+    await line.press("#hint");
+    seen = await shown(line);
+    assert.ok(seen.note.endsWith(PLACES_NOTE[lang]));
+    assert.deepEqual([seen.ghosts, cautions(seen)], [[v(7, 0)], [AHEAD[lang]]]);
+    await session.close();
+
+    // A note that quotes no number of the board needs no such line,
+    // however far ahead the board is: a step without a count, and the count
+    // of nought with one of its x marks set by hand.
+    const plain = await session.open("counting.html", { lang });
+    await plain.drag([cell(0, 6), cell(0, 7)]);
+    await plain.press("#hint");
+    seen = await shown(plain);
+    assert.deepEqual([seen.ghosts, cautions(seen)], [[h(0, 7)], []]);
+    await plain.press("#hint");
+    await apply(plain, 2);
+    await plain.tap(v(3, 0));
+    await plain.press("#hint");
+    seen = await shown(plain);
+    assert.ok(seen.note.endsWith(NOUGHT_NOTE[lang]));
+    assert.deepEqual([seen.ghosts.length, cautions(seen)], [5, []]);
+    await session.close();
+  }
 });

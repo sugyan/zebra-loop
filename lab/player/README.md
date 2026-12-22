@@ -197,6 +197,17 @@ mark it stands for: 「交点：● 輪の内側　○ 輪の外側　◦ まだ
 points, as far as each kind shows, and 「■ 濃いマス　□ 薄いマス」 /
 "■ dark cells  □ light cells" for a checkerboard.
 
+The note of a step describes the board as the steps before it leave it. A
+note that counts (a step with the id `colour-count`, or `count` where its note
+quotes a number) can then be false of a board on which the player has gone
+ahead of the trace. The page tells that from the step and the board alone:
+where a side that the step marks or looks at (`marks`, `focus.sides`) carries
+a mark, an automatic × included, that no earlier step puts there, a line in
+the style of the legend stands right under the note: 「※ 文中の本数は、ヒントの手順どおりに進めた盤面でのものです。」 /
+"Note: the numbers in this sentence are those of the board on the hint's own
+route." It comes and goes with such a mark while the hint is on show; a
+board that holds no mark but those of the steps before has no such line.
+
 Under the buttons is the status line with the clock beside it. Whenever it has
 something new to say (a hint, what Check found, a solved puzzle), the page
 moves so that the line is in view, and with it the board that the line speaks
@@ -483,6 +494,8 @@ non-zero if a check fails. It needs Node 22 and a Playwright installation that
 `lab/README.md` (ids, loops, inside points, clue semantics). The checks use it to
 verify the demo samples and to compare what the page shows with what should be
 there. `tests/fixtures.mjs` holds the small boards for targeted checks.
+`tests/counting-page.mjs` builds a page of its own with one board whose trace
+has long notes that count, for the checks of the status under a hint.
 
 The page exposes a read-only `window.loopPlayer` for the checks. Nothing in it
 changes the page, and what it returns are copies; only `grid(n)` hands out the

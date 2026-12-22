@@ -426,6 +426,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 #message .sub, #status-room .sub { flex: none; display: block; font-size: 12px; }
 #message .sub { color: var(--faint); }
 #message .key { color: var(--soft); white-space: pre-wrap; }
+#message .caution { color: var(--soft); }
 #message .key span { white-space: nowrap; }
 #message .alarm { color: var(--bad); }
 #message.solved strong {
@@ -720,6 +721,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       checkSome: (k) => `解答と食い違う線・×が ${k} か所あります（点線で表示）。`,
       hintStep: (tech) => (tech ? `ヒント［${tech}］` : "ヒント"),
       hintAgain: "もう一度「ヒント」を押すと盤面に反映します。",
+      hintAhead: "※ 文中の本数は、ヒントの手順どおりに進めた盤面でのものです。",
       hintKeyPoints: "交点：",
       hintKeyIn: "● 輪の内側",
       hintKeyOut: "○ 輪の外側",
@@ -834,6 +836,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
           : `${k} marks on the board contradict the solution (shown dashed).`,
       hintStep: (tech) => (tech ? `Hint [${tech}]` : "Hint"),
       hintAgain: "Press Hint again to put it on the board.",
+      hintAhead: "Note: the numbers in this sentence are those of the board on the hint's own route.",
       hintKeyPoints: "Grid points: ",
       hintKeyIn: "● inside the loop",
       hintKeyOut: "○ outside the loop",
@@ -1572,7 +1575,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       undo: [],
       redo: [],
       flagged: new Set(), // marks that Check found to contradict the solution
-      hint: null, // { kind, id, technique, note, marks, focus } while a hint is highlighted
+      hint: null, // { kind, id, technique, note, marks, focus, own, earlier } while a hint is highlighted
       asking: false, // the "show the solution?" question is open
       note: null, // [text key, ...args] of the last one-off message
       complete: "", // "", "solution" or "other" (another loop that satisfies every clue)
@@ -2404,13 +2407,38 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   }
 
   /**
+   * Whether the board is ahead of the trace at the step of a hint: one of
+   * the sides that the step marks or looks at carries a mark (a line, an x,
+   * an automatic x) that no earlier step has put there. The note of a step
+   * describes the board as the steps before it leave it, so what it counts
+   * there (lines that leave an area, sides that are still open) can then be
+   * other numbers than the board shows.
+   */
+  function aheadOfTrace(hint) {
+    if (hint.kind !== "step") return false;
+    const marked = (s) => !P.dead[s] && !P.given[s] && (S.marks[s] !== NONE || D.auto[s] === 1);
+    return [...hint.own, ...hint.focus.sides].some((s) => !hint.earlier.has(s) && marked(s));
+  }
+
+  /**
+   * Whether the note of a hint, as the page shows it, quotes numbers of the
+   * board: the steps that count do, where their note holds a figure.
+   */
+  const quotesNumbers = (hint) => (hint.id === "colour-count" || hint.id === "count") && /[0-9０-９]/.test(bilingual(hint.note, "")[prefs.lang]);
+
+  /**
    * The next thing a hint would show, or null. Nothing on the board
    * contradicts the solution when this is asked.
    */
   function nextHint() {
+    // The sides that the steps before the one of the hint have marked.
+    const earlier = new Set();
     for (const step of P.steps) {
       const marks = step.marks.filter((mark) => !P.dead[mark[0]] && !P.given[mark[0]] && !onBoard(mark));
-      if (marks.length) return { kind: "step", id: step.id, technique: step.technique, note: step.note, marks, focus: step.focus };
+      if (marks.length) {
+        return { kind: "step", id: step.id, technique: step.technique, note: step.note, marks, focus: step.focus, own: step.marks.map((mark) => mark[0]), earlier };
+      }
+      for (const [side] of step.marks) earlier.add(side);
     }
     // No trace, or the trace is used up: one segment of the solution,
     // preferably one that continues a drawn path.
@@ -3595,6 +3623,9 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       add("strong", t("hintStep", say(S.hint.technique)));
       const body = S.hint.kind === "segment" ? t("hintSegment") : say(S.hint.note);
       if (body) add("span", ` ${body}`);
+      // The numbers of a note are those of the trace. Where the player is
+      // ahead of it at the place of the step, a line under the note says so.
+      if (quotesNumbers(S.hint) && aheadOfTrace(S.hint)) add("span", t("hintAhead"), "sub caution", box);
       // How to read what the hint draws, in a line of its own for each
       // kind of thing: the marks on its grid points, as far as each of them
       // is on the board, and the two shades of a checkerboard. A line
