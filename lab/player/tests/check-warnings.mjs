@@ -178,6 +178,14 @@ check("warnings: a loop through every open cell that breaks a clue is called tha
   await board.shot("warning-closed-loop-breaks-a-clue");
   await board.press('#lang button[data-lang="en"]');
   assert.deepEqual(await said(board), [CLOSED.en, true, "A number can no longer be met."]);
+  // The question before the solution takes the place of the line about the
+  // closed loop; the line about what is red stays under it, as the red stays
+  // on the board, and says both that a rule is broken and which.
+  await board.press("#solution");
+  assert.equal(await board.count("#confirm-yes"), 1);
+  assert.equal((await said(board))[2], "What is red breaks a rule. A number can no longer be met.");
+  await board.press("#confirm-no");
+  assert.deepEqual(await said(board), [CLOSED.en, true, "A number can no longer be met."]);
   // Check and Hint have their say as before; after them the line is back
   // with the next move that leaves the loop closed.
   await board.press("#check");

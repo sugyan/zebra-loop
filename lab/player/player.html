@@ -3759,12 +3759,13 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       add("span", t(COARSE.matches ? "idleTouch" : "idle"));
     }
     // What is red for a broken rule is said in words as well, in a line of
-    // its own under whatever else there is to say: that it breaks a rule,
-    // and which one where the page has a sentence for it. Under the line
-    // about the closed loop, which says the first already, only the second.
-    const breaks = S.complete || S.asking ? [] : ruleBreaks();
+    // its own under whatever else there is to say, the question before the
+    // solution included: that it breaks a rule, and which one where the
+    // page has a sentence for it. Under the line about the closed loop,
+    // which says the first already, only the second.
+    const breaks = S.complete ? [] : ruleBreaks();
     if (breaks.length) {
-      const said = !S.hint && !S.note && D.loop;
+      const said = !S.asking && !S.hint && !S.note && D.loop;
       const parts = [said ? "" : t("ruleBroken"), ...breaks.map((kind) => (kind ? t(`rule${kind}`) : ""))].filter(Boolean);
       if (parts.length) add("span", parts.join(t("sentenceGap")), "sub alarm", box);
     }

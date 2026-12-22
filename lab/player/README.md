@@ -322,7 +322,8 @@ On the board red is the colour of a broken rule and of nothing else (but for
 the moment in which a wall or a black cell lights up because it refused a
 stroke), and whatever is red is said in words as well. While something on the board is red,
 a line in the same colour stands under what the status line has to say (the
-help line, a message or a hint), never in its place: 「赤いところはルールに合っていません。」 / "What is red breaks a
+help line, a message, a hint or the question before the solution), never in
+its place: 「赤いところはルールに合っていません。」 / "What is red breaks a
 rule.", and after it which rule, one sentence for each kind that is on the
 board:
 

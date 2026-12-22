@@ -589,6 +589,13 @@ check("figures: a puzzle with a 0 brings the figure of a 0, where no line crosse
   await board.shot("figures-zero-phone");
   await language(board, "en");
   assert.equal((await readFigures(board)).find((figure) => figure.key === "figPost0").caption, CAPTIONS.en.figPost0);
+  await session.close();
+
+  // A board of corner numbers without a 0 has no such figure.
+  const none = await session.open("demo.html", { device: "phone", sample: "demo-posts-6" });
+  assert.ok(demo(session, "demo-posts-6").puzzle.clues.every((clue) => clue.kind !== "post" || clue.n !== 0));
+  const keys = (await readFigures(none)).map((figure) => figure.key);
+  assert.ok(keys.includes("figPost3") && !keys.includes("figPost0"), `the figures of a board without a 0: ${keys}`);
 });
 
 check("figures: each has what it shows printed under it in the language of the page, some with a mark", async (session) => {
