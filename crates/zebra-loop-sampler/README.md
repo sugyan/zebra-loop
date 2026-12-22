@@ -132,12 +132,14 @@ loop and stay in a `LoopTable`.
 | 12 | 1.08e18 | 13 943 |  1 333 112 |         27 ms |  1 015 294 |            42 ms |      24 MB |      20 µs |
 | 14 | 5.6e25  | 95 660 | 12 910 377 |         0.3 s | 10 011 537 |            0.5 s |     240 MB |      41 µs |
 
-Counting keeps two layers of states (56 bytes per state of the widest layer). A table
-takes 24 bytes per kept state. While it is built it takes a fifth more than that at size
-6, 6 % more at size 8 and less than 4 % more from size 10 on. At size 16, the largest
-board, counting takes a few seconds and some 40 MB, while a table has about a hundred
-million states and takes more than 2 GB. Forbidden and forced sides only remove states,
-so they never make a board more expensive.
+Counting keeps two layers of states, 56 bytes per state of the widest layer. The lists
+that hold them grow by doubling, so the peak is higher than that, 1.4 to 1.9 times as
+high on open boards of size 6 to 16. A table takes 24 bytes per kept state.
+While it is built it takes a fifth more than that at size 6, 6 % more at size 8 and less
+than 4 % more from size 10 on. At size 16, the largest board, counting takes a few
+seconds and some 60 MB, while a table has about a hundred million states and takes more
+than 2 GB. Forbidden and forced sides only remove states, so they never make a board
+more expensive.
 
 ```bash
 cargo run --release -p zebra-loop-sampler --example cost -- 6 8 10 12 14
