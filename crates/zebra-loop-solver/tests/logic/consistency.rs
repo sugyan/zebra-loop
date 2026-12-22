@@ -12,15 +12,8 @@ use zebra_loop_solver::logic::{
 use crate::common::{arbitrary_puzzles, clues_of, count_clues, wall_clues, with_clues};
 use crate::picture::draw;
 use crate::support::{
-    Case, agrees, cases, reveal, reveal_stretch, take, techniques, unknown_sides,
+    agrees, all_cases, cases, reveal, reveal_stretch, take, techniques, unknown_sides,
 };
-
-fn all_cases() -> Vec<Case> {
-    let mut all = cases(61, 6, 200);
-    all.extend(cases(81, 8, 50));
-    all.extend(cases(101, 10, 15));
-    all
-}
 
 /// What holds for the trace of any puzzle: how it ended, its difficulty and its
 /// counts follow from its steps, and `solvable` and `rating` say the same.

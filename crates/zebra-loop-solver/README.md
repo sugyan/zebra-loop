@@ -197,6 +197,7 @@ assert!(!solvable(&puzzle, Difficulty::Easy));
 | `all_steps` | Every step that one technique has on a board. |
 | `solvable` | Whether the techniques up to a difficulty solve a puzzle; the answer of a trace without its steps. |
 | `rating` | The lowest difficulty that solves a puzzle, `None` if the ladder does not. |
+| `describe` | A step in plain English. |
 
 ### The ladder
 
@@ -289,6 +290,12 @@ and numbers that the deduction rests on, as they are on the board before the ste
 open sides on it, and whether the count is reached or needs them all. That is enough to
 say the step in words in any language and to point at the board.
 
+`describe(step, puzzle)` does so in English, for a terminal. It counts rows and columns
+from 1 and calls the cell in row 2 and column 3 `r2c3`:
+
+> The vertical grid line between columns 1 and 2 has the count 2. There are 2 lines on it
+> already, so the 2 open sides are crosses.
+
 ## Cost
 
 Release build, one thread of an x86-64 machine: mean / median / maximum in microseconds
@@ -308,6 +315,7 @@ cargo test -p zebra-loop-solver --release --test timing -- --ignored --nocapture
 
 A call of `logic::solvable` on a puzzle that is being thinned out takes about 15 to 30
 microseconds on 8×8 boards and 20 to 50 on 10×10 boards, more for a higher difficulty.
+At the difficulty expert it takes about 100 on 8×8 and 250 on 10×10 boards.
 The example `ladder` prints these times. It thins solved boards that carry every wall
 and count for as long as the techniques up to a difficulty solve them, and shows what is
 left of the clues and how often each technique is used:
@@ -370,6 +378,7 @@ cargo test -p zebra-loop-solver --release --test 'frontier_*' --test logic -- --
   marks of the lab's colour count against those of `line-colours` and `area-colours`
   ([`tests/data/areas.txt`](tests/data/areas.txt)). The binaries `logic` and `areas` of
   `lab-pins` write the files.
+- `sentences.rs`: every number of a reason is in the sentence that `describe` makes of it.
 - `json.rs`: the serde forms, with the feature.
 
 `tests/common/mod.rs` holds what the test files share: the brute-force enumeration, the

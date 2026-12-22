@@ -9,6 +9,7 @@
 //!   other; more clues, more marks and another order of the steps.
 //! - `examples`: hand-built positions, one or more per technique.
 //! - `row_count`: the number of lines in a row against every loop of small boards.
+//! - `sentences`: every number of a reason is in the sentence about it.
 //! - `lab`: the marks reached against those of the research code.
 //! - `json`: the serde forms.
 
@@ -22,5 +23,6 @@ mod lab;
 mod naive;
 mod picture;
 mod row_count;
+mod sentences;
 mod soundness;
 mod support;

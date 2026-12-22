@@ -94,6 +94,14 @@ pub fn cases(seed: u64, n: usize, count: usize) -> Vec<Case> {
         .collect()
 }
 
+/// Cases of three sizes.
+pub fn all_cases() -> Vec<Case> {
+    let mut all = cases(61, 6, 200);
+    all.extend(cases(81, 8, 50));
+    all.extend(cases(101, 10, 15));
+    all
+}
+
 // ----- boards -----
 
 /// The sides without a mark.
