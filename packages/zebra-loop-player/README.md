@@ -196,7 +196,9 @@ interface ZebraLoopEngine {
 
 `./styles.css` is a Tailwind CSS v4 source file. The host runs Tailwind on it, for example with `@tailwindcss/vite`; the file itself tells Tailwind where the classes of this package are. `npm run build:css` writes a plain stylesheet to `dist/styles.css`.
 
-The board fills the width it is given, up to a maximum. That maximum and all colours of the board are CSS variables, listed in [`src/styles/app.css`](src/styles/app.css). Set them on `:root` or on an element around the board:
+The board fills the width it is given, up to a maximum. In `<Player>` it is also limited by the height of the window, so that the board and its controls are on the screen together, but it does not get narrower than 280 px for that. In a low and wide window, such as a phone on its side, the board stands on the left and everything else in a column beside it. A host that has something above the player sets `--zebra-player-max-height` to what is left of the window, for example `calc(100svh - 60px)`.
+
+These limits and all colours of the board are CSS variables, listed in [`src/styles/app.css`](src/styles/app.css). Set them on `:root` or on an element around the board:
 
 ```css
 .my-board {

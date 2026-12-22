@@ -179,7 +179,12 @@ export function BoardDrawing({
           : undefined
       }
       viewBox={`${-left} ${-top} ${width} ${height}`}
-      style={{ "--zebra-board-cells": width / CELL } as CSSProperties}
+      style={
+        {
+          "--zebra-board-cells": width / CELL,
+          "--zebra-board-ratio": width / height,
+        } as CSSProperties
+      }
     >
       <g data-layer="background">
         <rect className="zebra-background" width={size} height={size} />

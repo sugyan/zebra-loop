@@ -10,6 +10,7 @@ import {
 } from "react";
 import type { ZebraLoopEngine } from "../engine/types";
 import { useBoardInput } from "../hooks/useBoardInput";
+import { useRestHeight } from "../hooks/useRestHeight";
 import { TEXTS, browserLang, type Lang } from "../i18n";
 import { createInitialState, gameReducer } from "../state/reducer";
 import type { GameAction } from "../state/types";
@@ -149,6 +150,8 @@ function PuzzleSession({
     ({ puzzle, solution }) => createInitialState(puzzle, solution),
   );
   const rootRef = useRef<HTMLDivElement>(null);
+  const layoutRef = useRef<HTMLDivElement>(null);
+  useRestHeight(layoutRef);
 
   // The latest callbacks are read through a ref: a host that passes new
   // functions on every render sets off nothing by that.
@@ -290,89 +293,93 @@ function PuzzleSession({
       <div
         ref={rootRef}
         lang={lang}
-        className="zebra-player flex w-full flex-col items-center gap-1"
+        className="zebra-player w-full"
         onKeyDown={onKeyDown}
       >
-        <header
-          data-slot="header"
-          className="flex w-full max-w-md flex-wrap items-center gap-x-2 whitespace-nowrap"
-        >
-          <h1 className="text-xl font-bold">{texts.title}</h1>
-          {difficulty && (
-            <span className="rounded-sm bg-gray-200 px-2 py-0.5 text-xs">
-              {texts.difficulties[difficulty]}
-            </span>
-          )}
-          {onShowHowToPlay && (
-            <button
-              type="button"
-              onClick={onShowHowToPlay}
-              className="group flex size-10 cursor-pointer touch-manipulation items-center justify-center text-sm font-bold text-gray-600"
-              aria-label={texts.howToPlay}
-            >
-              <span className="flex size-7 items-center justify-center rounded-full border border-gray-400 group-hover:bg-gray-200">
-                ?
+        <div ref={layoutRef} className="zebra-layout">
+          <header
+            data-slot="header"
+            className="flex w-full max-w-md flex-wrap items-center gap-x-2 whitespace-nowrap zebra-beside:gap-x-1"
+          >
+            <h1 className="text-xl font-bold zebra-beside:text-base">
+              {texts.title}
+            </h1>
+            {difficulty && (
+              <span className="rounded-sm bg-gray-200 px-2 py-0.5 text-xs">
+                {texts.difficulties[difficulty]}
               </span>
-            </button>
-          )}
-          {onNewPuzzle && (
-            <button
-              type="button"
-              onClick={() => {
-                if (hasMarks && !state.completed) ask("leave");
-                else onNewPuzzle();
-              }}
-              className="ml-auto min-h-10 min-w-10 cursor-pointer touch-manipulation text-sm text-blue-700 underline hover:text-blue-900"
-            >
-              {texts.newPuzzle}
-            </button>
-          )}
-        </header>
-        <BoardDrawing
-          puzzle={puzzle}
-          board={boardOf(marks)}
-          loop={state.completed ? solution : undefined}
-          derived={derived}
-          wrong={wrong}
-          refused={input.refused}
-          label={texts.board(puzzle.n)}
-          handlers={input.handlers}
-        />
-        <div
-          data-slot="controls"
-          className="flex w-full flex-col items-center gap-1"
-        >
-          {hasCounts && (
-            <p className="text-xs text-gray-600">{texts.tallyNote}</p>
-          )}
-          <StatusLine
-            state={state}
+            )}
+            {onShowHowToPlay && (
+              <button
+                type="button"
+                onClick={onShowHowToPlay}
+                className="group -mx-1.5 flex size-10 cursor-pointer touch-manipulation items-center justify-center text-sm font-bold text-gray-600"
+                aria-label={texts.howToPlay}
+              >
+                <span className="flex size-7 items-center justify-center rounded-full border border-gray-400 group-hover:bg-gray-200">
+                  ?
+                </span>
+              </button>
+            )}
+            {onNewPuzzle && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (hasMarks && !state.completed) ask("leave");
+                  else onNewPuzzle();
+                }}
+                className="ml-auto min-h-10 min-w-10 cursor-pointer touch-manipulation text-sm text-blue-700 underline hover:text-blue-900"
+              >
+                {texts.newPuzzle}
+              </button>
+            )}
+          </header>
+          <BoardDrawing
+            puzzle={puzzle}
+            board={boardOf(marks)}
+            loop={state.completed ? solution : undefined}
             derived={derived}
-            notice={notice}
-            texts={texts}
+            wrong={wrong}
+            refused={input.refused}
+            label={texts.board(puzzle.n)}
+            handlers={input.handlers}
           />
-          <ZebraLoopTools
-            autoCrosses={autoCrosses}
-            onAutoCrossesChange={onAutoCrossesChange}
-            texts={texts}
-          />
-          <hr className="mt-1 mb-2 w-full max-w-md border-gray-300" />
-          <CommonControls
-            canUndo={canUndo}
-            onUndo={() => control({ type: "UNDO" })}
-            canRedo={canRedo}
-            onRedo={() => control({ type: "REDO" })}
-            canReset={hasMarks}
-            onReset={() => ask("reset")}
-            onCheck={() => control({ type: "CHECK" })}
-            onHint={requestHint}
-            allowCheck={assist !== "none"}
-            allowHint={assist === "hint"}
-            completed={state.completed}
-            checksUsed={checksUsed}
-            hintsUsed={hintsUsed}
-            texts={texts}
-          />
+          <div
+            data-slot="controls"
+            className="flex w-full flex-col items-center gap-1"
+          >
+            {hasCounts && (
+              <p className="text-xs text-gray-600">{texts.tallyNote}</p>
+            )}
+            <StatusLine
+              state={state}
+              derived={derived}
+              notice={notice}
+              texts={texts}
+            />
+            <ZebraLoopTools
+              autoCrosses={autoCrosses}
+              onAutoCrossesChange={onAutoCrossesChange}
+              texts={texts}
+            />
+            <hr className="mb-1 w-full max-w-md border-gray-300" />
+            <CommonControls
+              canUndo={canUndo}
+              onUndo={() => control({ type: "UNDO" })}
+              canRedo={canRedo}
+              onRedo={() => control({ type: "REDO" })}
+              canReset={hasMarks}
+              onReset={() => ask("reset")}
+              onCheck={() => control({ type: "CHECK" })}
+              onHint={requestHint}
+              allowCheck={assist !== "none"}
+              allowHint={assist === "hint"}
+              completed={state.completed}
+              checksUsed={checksUsed}
+              hintsUsed={hintsUsed}
+              texts={texts}
+            />
+          </div>
         </div>
       </div>
       {asking === "reset" && (

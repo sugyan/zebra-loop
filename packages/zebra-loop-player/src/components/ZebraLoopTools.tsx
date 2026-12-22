@@ -10,7 +10,8 @@ interface ZebraLoopToolsProps {
 /**
  * The tools that belong to this puzzle, right under its board: the switch for
  * the automatic crosses. The controls that any puzzle has are those of
- * `CommonControls`.
+ * `CommonControls`. In the column beside the board the tools come last, so that
+ * Undo is on the screen even where the window is lowest.
  */
 export function ZebraLoopTools({
   autoCrosses,
@@ -19,7 +20,7 @@ export function ZebraLoopTools({
 }: ZebraLoopToolsProps) {
   const noteId = useId();
   return (
-    <div className="flex w-full max-w-md flex-wrap items-center gap-x-3">
+    <div className="flex w-full max-w-md flex-wrap items-center gap-x-3 zebra-beside:order-last">
       <label className="flex min-h-10 cursor-pointer touch-manipulation items-center gap-2 text-sm select-none">
         <input
           type="checkbox"

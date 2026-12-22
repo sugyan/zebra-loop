@@ -9,6 +9,18 @@
 @source "../**/*.{ts,tsx}";
 
 /*
+ * A window that is low and wide, such as a phone on its side: the player has
+ * the board on the left and everything else in a column beside it.
+ */
+@custom-variant zebra-beside {
+  @media (max-height: 599px) {
+    @container zebra-player (min-width: 34rem) {
+      @slot;
+    }
+  }
+}
+
+/*
  * The look of the board. A host restyles it by setting any of these variables
  * outside a layer, on `:root` or on an element around the board.
  */
@@ -17,6 +29,12 @@
     /* How wide the board gets: in all, and per cell on a small board. */
     --zebra-board-max-width: 640px;
     --zebra-cell-max-width: 80px;
+    /* How high the player gets. By default that is the window as it is while
+       the bars of the browser show, so that nothing changes its size when they
+       go. A host with something above the player takes its height off. */
+    --zebra-player-max-height: 100svh;
+    /* The board does not get narrower than this for the sake of the height. */
+    --zebra-board-min-width: 280px;
 
     --zebra-background: #ffffff;
     /* The checkerboard: two faint greys, the darker one where row and column
@@ -67,6 +85,49 @@
     height: auto;
     fill: none;
     user-select: none;
+  }
+
+  .zebra-player {
+    container: zebra-player / inline-size;
+  }
+
+  .zebra-layout {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.25rem;
+
+    /* What the rest of the player leaves of the height. */
+    --zebra-board-room: calc(
+      var(--zebra-player-max-height) - var(--zebra-rest-height, 20rem)
+    );
+
+    @variant zebra-beside {
+      display: grid;
+      grid-template: auto 1fr / auto minmax(0, 28rem);
+      justify-content: center;
+      align-items: start;
+      column-gap: 1rem;
+
+      --zebra-board-room: var(--zebra-player-max-height);
+    }
+  }
+
+  .zebra-layout > .zebra-board {
+    max-width: min(
+      var(--zebra-board-max-width),
+      var(--zebra-board-cells) * var(--zebra-cell-max-width),
+      max(
+        var(--zebra-board-min-width),
+        var(--zebra-board-room) * var(--zebra-board-ratio)
+      )
+    );
+
+    @variant zebra-beside {
+      grid-area: 1 / 1 / span 2;
+      /* The column beside it needs its room too. */
+      width: calc(100cqw - 17rem);
+    }
   }
 
   .zebra-background {

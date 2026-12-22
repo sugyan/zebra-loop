@@ -33,7 +33,8 @@ it("shows the puzzle between its header and its controls, not the solution", () 
   onTestFinished(() => act(() => root.unmount()));
   act(() => root.render(<Player {...easy8} engine={engine} />));
 
-  const [header, board, controls] = container.firstElementChild!.children;
+  const [header, board, controls] =
+    container.querySelector(".zebra-layout")!.children;
   expect(header.getAttribute("data-slot")).toBe("header");
   expect(board.querySelectorAll("[data-cell]")).toHaveLength(64);
   expect(board.querySelectorAll("[data-layer=marks] [data-side]")).toHaveLength(
