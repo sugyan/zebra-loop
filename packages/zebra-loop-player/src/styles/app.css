@@ -228,12 +228,14 @@
     -webkit-tap-highlight-color: transparent;
   }
 
-  .zebra-playable:focus-visible {
-    outline: 2px solid var(--zebra-line);
-    outline-offset: 2px;
+  .zebra-playable:focus {
+    outline: none;
   }
 
-  .zebra-playable:focus:not(:focus-visible) {
-    outline: none;
+  /* The ring says where the keys go. While a pointer draws it would only be in
+     the way, though the board may have had the focus before. */
+  .zebra-playable:focus-visible:not([data-quiet]) {
+    outline: 2px solid var(--zebra-line);
+    outline-offset: 2px;
   }
 }

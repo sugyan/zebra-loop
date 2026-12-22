@@ -334,6 +334,13 @@ describe("the focus", () => {
     open(engine, { initialRequest: { n: 6, seed: 7n } });
     await answer();
     expect(focused()).toBe(board());
+    // Without a ring, as nobody has used a key.
+    expect(board()!.hasAttribute("data-quiet")).toBe(true);
+    press("New puzzle");
+    press("Generate");
+    await answer();
+    expect(focused()).toBe(board());
+    expect(board()!.hasAttribute("data-quiet")).toBe(false);
   });
 
   it("waits until How to play is closed", async () => {

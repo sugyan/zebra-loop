@@ -166,6 +166,18 @@ export function BoardDrawing({
       tabIndex={playable ? 0 : undefined}
       onContextMenu={playable ? (event) => event.preventDefault() : undefined}
       {...handlers}
+      // With `data-quiet` the board has the focus and does not show it. The
+      // attribute is not rendered, so that `<PuzzleApp>` can set it as well.
+      onPointerDownCapture={
+        playable
+          ? (event) => event.currentTarget.toggleAttribute("data-quiet", true)
+          : undefined
+      }
+      onBlur={
+        playable
+          ? (event) => event.currentTarget.removeAttribute("data-quiet")
+          : undefined
+      }
       viewBox={`${-left} ${-top} ${width} ${height}`}
       style={{ "--zebra-board-cells": width / CELL } as CSSProperties}
     >

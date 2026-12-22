@@ -1168,6 +1168,17 @@ describe("the keys", () => {
     expect(lines()).toEqual([]);
   });
 
+  it("show where they go until a pointer is used", () => {
+    open(comb4);
+    const isQuiet = () => board().hasAttribute("data-quiet");
+    act(() => find<SVGSVGElement>(".zebra-board").focus());
+    expect(isQuiet()).toBe(false);
+    tap(v(0, 0));
+    expect(isQuiet()).toBe(true);
+    act(() => button("Undo").focus());
+    expect(isQuiet()).toBe(false);
+  });
+
   it("still reach the player after a button was disabled by its own press", () => {
     open(comb4);
     tap(v(0, 0));

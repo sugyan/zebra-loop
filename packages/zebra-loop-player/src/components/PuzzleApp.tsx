@@ -99,6 +99,9 @@ export function PuzzleApp({
   const appRef = useRef<HTMLDivElement>(null);
   // Whether the focus has yet to follow from the form to the player, or back.
   const focusDueRef = useRef(false);
+  // Whether the puzzle came by itself. Nobody is at the keys then, and a ring
+  // round the board would only puzzle.
+  const quietRef = useRef(false);
 
   const onGeneratedRef = useRef(onGenerated);
   useEffect(() => {
@@ -117,6 +120,7 @@ export function PuzzleApp({
         const result = await engine.generatePuzzle(n, seed, difficulty);
         if (dropped) return;
         focusDueRef.current = true;
+        quietRef.current = asked === undefined;
         setGame(result);
         if (asked) {
           callHost(onGeneratedRef.current, n, seed.toString(), asked);
@@ -143,11 +147,11 @@ export function PuzzleApp({
     const root = app.getRootNode() as Partial<DocumentOrShadowRoot>;
     const focused = root.activeElement ?? document.activeElement;
     if (focused && focused !== document.body && !app.contains(focused)) return;
-    app
-      .querySelector<HTMLElement | SVGElement>(
-        game ? ".zebra-playable" : "form select",
-      )
-      ?.focus({ preventScroll: true });
+    const target = app.querySelector<HTMLElement | SVGElement>(
+      game ? ".zebra-playable" : "form select",
+    );
+    if (game && quietRef.current) target?.setAttribute("data-quiet", "");
+    target?.focus({ preventScroll: true });
   }, [game, showHowToPlay]);
 
   const submit = (event: FormEvent) => {
