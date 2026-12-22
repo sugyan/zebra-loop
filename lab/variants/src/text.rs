@@ -96,31 +96,60 @@ const BASE: [Rule; 3] = [
 /// The tip about counting on a checkerboard, for the variants whose harder
 /// puzzles need it. Like the first sentence of the base rule it comes in two
 /// forms: black cells have no colour, and only a board that has some says so.
-const CHECKERBOARD: [Tip; 2] = [
-    Tip {
-        en: "For harder puzzles: colour the cells like a checkerboard. The loop alternates between dark and light cells, so if a part of the board has k more dark cells than light ones, the lines that leave it from dark cells outnumber those that leave it from light cells by 2k.",
-        ja: "むずかしい問題のコツ：マスを市松模様（濃い・薄い）に塗り分けると、輪は濃いマスと薄いマスを交互に通ります。盤面のある範囲に濃いマスが薄いマスより k 個多ければ、その範囲から外へ出る線は、濃いマスからのほうが薄いマスからより 2k 本多くなります。",
-        when: Some(When::Open),
-    },
-    Tip {
-        en: "For harder puzzles: colour the cells other than the black ones like a checkerboard. The loop alternates between dark and light cells, so if a part of the board has k more dark cells than light ones, the lines that leave it from dark cells outnumber those that leave it from light cells by 2k.",
-        ja: "むずかしい問題のコツ：黒マス以外のマスを市松模様（濃い・薄い）に塗り分けると、輪は濃いマスと薄いマスを交互に通ります。盤面のある範囲に濃いマスが薄いマスより k 個多ければ、その範囲から外へ出る線は、濃いマスからのほうが薄いマスからより 2k 本多くなります。",
-        when: Some(When::Blocked),
-    },
-];
+/// A variant may end both forms with an example of its own, in English and
+/// in Japanese.
+macro_rules! checkerboard {
+    ($en:literal, $ja:literal) => {
+        [
+            Tip {
+                en: concat!(
+                    "For harder puzzles: colour the cells like a checkerboard. The loop alternates between dark and light cells, so if a part of the board has k more dark cells than light ones, the lines that leave it from dark cells outnumber those that leave it from light cells by 2k.",
+                    $en
+                ),
+                ja: concat!(
+                    "むずかしい問題のコツ：マスを市松模様（濃い・薄い）に塗り分けると、輪は濃いマスと薄いマスを交互に通ります。盤面のある範囲に濃いマスが薄いマスより k 個多ければ、その範囲から外へ出る線は、濃いマスからのほうが薄いマスからより 2k 本多くなります。",
+                    $ja
+                ),
+                when: Some(When::Open),
+            },
+            Tip {
+                en: concat!(
+                    "For harder puzzles: colour the cells other than the black ones like a checkerboard. The loop alternates between dark and light cells, so if a part of the board has k more dark cells than light ones, the lines that leave it from dark cells outnumber those that leave it from light cells by 2k.",
+                    $en
+                ),
+                ja: concat!(
+                    "むずかしい問題のコツ：黒マス以外のマスを市松模様（濃い・薄い）に塗り分けると、輪は濃いマスと薄いマスを交互に通ります。盤面のある範囲に濃いマスが薄いマスより k 個多ければ、その範囲から外へ出る線は、濃いマスからのほうが薄いマスからより 2k 本多くなります。",
+                    $ja
+                ),
+                when: Some(When::Blocked),
+            },
+        ]
+    };
+}
+
+/// The checkerboard tip as it stands.
+const CHECKERBOARD: [Tip; 2] = checkerboard!("", "");
+
+/// The checkerboard tip of line counts, with the part of the board that a
+/// numbered grid line cuts off as its example.
+const CHECKERBOARD_FORDS: [Tip; 2] = checkerboard!(
+    " For example, take all the cells on one side of a numbered grid line: if they have as many dark cells as light ones, half of the crossings of that line leave from dark cells and half from light cells.",
+    "たとえば、数字のある格子線の片側にあるマス全部を範囲にとります。濃いマスと薄いマスが同数なら、その格子線を横切る線の半分は濃いマスから、半分は薄いマスから出ます。"
+);
 
 /// The rule text of a variant: the base rule, then the variant's own
 /// sentences, and its tips, the one about the checkerboard last. A sentence
 /// or a tip with a condition is for the puzzles in which the condition holds;
 /// the others are for every puzzle of the variant.
 pub fn rule_text(variant: VariantId) -> RuleText {
-    let (name_en, name_ja, own, tips, checkerboard): (_, _, &[Rule], &[Tip], bool) = match variant {
+    let (name_en, name_ja, own, tips, checkerboard): (_, _, &[Rule], &[Tip], &[Tip]) = match variant
+    {
         VariantId::Walls => (
             "Walls only (base rule)",
             "壁のみ（基本ルール）",
             &[],
             &[],
-            true,
+            &CHECKERBOARD,
         ),
         VariantId::Posts => (
             "Corner numbers",
@@ -154,7 +183,7 @@ pub fn rule_text(variant: VariantId) -> RuleText {
                     when: None,
                 },
             ],
-            false,
+            &[],
         ),
         VariantId::OneWay => (
             "One-way",
@@ -193,7 +222,7 @@ pub fn rule_text(variant: VariantId) -> RuleText {
                     when: None,
                 },
             ],
-            false,
+            &[],
         ),
         VariantId::Fords => (
             "Line counts",
@@ -227,7 +256,7 @@ pub fn rule_text(variant: VariantId) -> RuleText {
                     when: Some(When::Walls),
                 },
             ],
-            true,
+            &CHECKERBOARD_FORDS,
         ),
         VariantId::Lakes => (
             "Lakes",
@@ -249,15 +278,14 @@ pub fn rule_text(variant: VariantId) -> RuleText {
                     when: None,
                 },
             ],
-            true,
+            &CHECKERBOARD,
         ),
     };
-    let shared: &[Tip] = if checkerboard { &CHECKERBOARD } else { &[] };
     RuleText {
         name_en,
         name_ja,
         rules: [&BASE[..], own].concat(),
-        tips: [tips, shared].concat(),
+        tips: [tips, checkerboard].concat(),
     }
 }
 
@@ -452,23 +480,40 @@ mod tests {
             (open.when, blocked.when),
             (Some(When::Open), Some(When::Blocked))
         );
-        assert_eq!(
-            blocked.en.replace(" other than the black ones", ""),
-            open.en
-        );
-        assert_eq!(blocked.ja.replace("黒マス以外の", ""), open.ja);
         assert!(open.en.contains("checkerboard") && open.ja.contains("市松模様"));
-        for variant in VariantId::ALL {
-            let tips = rule_text(variant).tips;
-            let shared = matches!(
-                variant,
-                VariantId::Walls | VariantId::Fords | VariantId::Lakes
+        // A variant may add an example of its own to both forms; the
+        // variant without clues has the tip as it stands.
+        assert!(rule_text(VariantId::Walls).tips.ends_with(&CHECKERBOARD));
+        let forms = [
+            (VariantId::Walls, CHECKERBOARD),
+            (VariantId::Fords, CHECKERBOARD_FORDS),
+            (VariantId::Lakes, CHECKERBOARD),
+        ];
+        for (variant, form) in forms {
+            assert!(rule_text(variant).tips.ends_with(&form), "{variant}");
+            assert_eq!(
+                form[1].en.replace(" other than the black ones", ""),
+                form[0].en
             );
-            assert_eq!(tips.ends_with(&CHECKERBOARD), shared, "{variant}");
-            let of_colours = tips
+            assert_eq!(form[1].ja.replace("黒マス以外の", ""), form[0].ja);
+            for (tip, plain) in form.into_iter().zip(CHECKERBOARD) {
+                assert_eq!(tip.when, plain.when);
+                let en = tip.en.strip_prefix(plain.en).expect("the tip first");
+                let ja = tip.ja.strip_prefix(plain.ja).expect("the tip first");
+                assert_eq!(en.is_empty(), ja.is_empty(), "{variant}");
+                if !en.is_empty() {
+                    assert!(en.starts_with(" For example, "), "{variant}: {en}");
+                    assert!(ja.starts_with("たとえば、"), "{variant}: {ja}");
+                }
+            }
+        }
+        for variant in VariantId::ALL {
+            let of_colours = rule_text(variant)
+                .tips
                 .iter()
                 .filter(|tip| tip.en.contains("checkerboard") || tip.ja.contains("市松"))
                 .count();
+            let shared = forms.iter().any(|&(other, _)| other == variant);
             assert_eq!(of_colours, if shared { 2 } else { 0 }, "{variant}");
         }
     }

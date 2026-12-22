@@ -446,6 +446,58 @@ fn the_colours_of_a_part_of_the_board_give_the_lines_that_leave_it() {
 }
 
 #[test]
+fn the_cells_on_one_side_of_a_grid_line_give_the_colours_of_its_crossings() {
+    says(
+        VariantId::Fords,
+        "For example, take all the cells on one side of a numbered grid line: if they have as many dark cells as light ones, half of the crossings of that line leave from dark cells and half from light cells.",
+    );
+    let mut even = 0;
+    for lp in loops() {
+        let grid = lp.grid();
+        for (vertical, index) in [false, true]
+            .into_iter()
+            .flat_map(|vertical| (1..lp.n).map(move |index| (vertical, index)))
+        {
+            let crossings = grid.line_sides(vertical, index);
+            for before in [true, false] {
+                // The cells on one side of the line; black cells have no
+                // colour and are no part of it.
+                let part = |cell: CellId| {
+                    let (r, c) = grid.cell_rc(cell);
+                    let at = if vertical { c } else { r };
+                    (at < index) == before && !lp.blocked[cell]
+                };
+                let surplus: i32 = (0..grid.n_cells())
+                    .filter(|&cell| part(cell))
+                    .map(|cell| if grid.is_dark(cell) { 1 } else { -1 })
+                    .sum();
+                let (mut dark, mut light) = (0, 0);
+                for side in (0..grid.n_sides()).filter(|&side| lp.lines[side]) {
+                    let (a, b) = grid.side_cells(side);
+                    if part(a) == part(b) {
+                        continue;
+                    }
+                    // Whatever leaves the cells on one side of a grid line
+                    // crosses that line.
+                    assert!(crossings.contains(&side), "{}", lp.to_ascii());
+                    let from = if part(a) { a } else { b };
+                    *(if grid.is_dark(from) {
+                        &mut dark
+                    } else {
+                        &mut light
+                    }) += 1;
+                }
+                if surplus == 0 {
+                    even += 1;
+                    assert_eq!(dark, light, "line {index} of\n{}", lp.to_ascii());
+                }
+            }
+        }
+    }
+    assert!(even > 0);
+}
+
+#[test]
 fn a_region_that_is_passed_in_one_go_is_crossed_twice_and_ends_at_its_dead_ends() {
     says(VariantId::Lakes, "exactly twice");
     says(VariantId::Lakes, "has k - 1 lines between its cells");
