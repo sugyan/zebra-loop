@@ -196,7 +196,7 @@ export const TEXTS: Record<Lang, Texts> = {
         "Drag through the cells, with a finger or the mouse. A line also takes the place of an ×.",
       erase: "Erase a line",
       eraseText:
-        "Drag along it again, or tap (click) one side to erase the line there. A drag that goes on past the end of a line draws and erases nothing.",
+        "Drag along it again, or tap (click) one side to erase the line there. A drag that also passes a side without a line draws there and erases nothing.",
       cross: "Set an ×",
       crossText:
         "Tap (click) a side, the border between two cells, to note that the loop does not cross it. Tap again to take the × away. With a mouse, a right-click puts an × in place of a line too.",
