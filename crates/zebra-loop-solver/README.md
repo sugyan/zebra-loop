@@ -156,10 +156,23 @@ cargo test -p zebra-loop-solver --release --test timing -- --ignored --nocapture
 - `tests/lab.rs`: the same solutions, node counts, marks and round counts as the engine of
   the [lab](../../lab/engine/README.md), from which this one was ported, for 396 puzzles
   of sizes 4 to 10 that are kept in [`tests/data/lab.txt`](tests/data/lab.txt).
+- `tests/frontier_exact.rs`: the solver against the loop tables of
+  [`zebra-loop-sampler`](../zebra-loop-sampler/README.md) on boards that no enumeration
+  reaches: the numbers and the lists of loops of boards with walls and black cells, line
+  counts sifted from those lists, lines marked by a player, boards that are cut in two,
+  sizes up to 16×16.
+- `tests/frontier_boards.rs`: propagation and the solver on solved boards that
+  `zebra-loop-sampler` draws uniformly, dressed with walls and line counts: nothing may
+  contradict the board the clues were read from, and puzzles that are thinned out until
+  no clue can be spared have that board as their only solution.
 - `tests/timing.rs`: the measurements of the Cost section, run on request.
 
-Tests against the loop tables of `zebra-loop-sampler`, on boards that no enumeration
-reaches, are to come once both crates are in.
+`cargo test -p zebra-loop-solver` takes well under a minute. Both `frontier_` files have
+longer runs with many more boards, up to 14×14 for the sampled ones:
+
+```bash
+cargo test -p zebra-loop-solver --release --test 'frontier_*' -- --ignored
+```
 
 `tests/common/mod.rs` holds what the test files share: the brute-force enumeration, the
 clues that hold in a solved board, and a snapshot of everything a state shows.

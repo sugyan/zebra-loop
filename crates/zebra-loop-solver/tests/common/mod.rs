@@ -330,6 +330,17 @@ pub fn mark_in(lp: &Solution, side: SideId) -> Mark {
     }
 }
 
+/// Asserts that every decided side of `state` has the mark it has in `lp`.
+pub fn assert_marks_agree(state: &State, lp: &Solution, context: &str) {
+    for side in 0..state.grid().n_sides() {
+        let mark = state.mark(side);
+        assert!(
+            mark == Mark::Unknown || mark == mark_in(lp, side),
+            "{context}: side {side} is {mark:?}"
+        );
+    }
+}
+
 /// Asserts that every mark, label and label relation of `state` holds in
 /// every one of `solutions`.
 pub fn assert_agrees(state: &State, solutions: &[Solution], context: &str) {
