@@ -145,8 +145,13 @@ export function PuzzleApp({
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (pending) return;
-    const seed =
-      seedText.trim() === "" ? engine.randomSeed() : parseSeed(seedText);
+    let seed: bigint | null;
+    try {
+      seed = seedText.trim() === "" ? engine.randomSeed() : parseSeed(seedText);
+    } catch (error) {
+      setFailure(engineFailure(error));
+      return;
+    }
     if (seed === null) {
       setFailure({ kind: "seed" });
       return;

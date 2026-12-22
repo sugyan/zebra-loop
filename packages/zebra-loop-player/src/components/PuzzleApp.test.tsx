@@ -272,6 +272,31 @@ describe("an engine that fails", () => {
   });
 });
 
+describe("an engine that has no random seed", () => {
+  it("is reported like one that fails, and a typed seed still works", async () => {
+    const { engine, asked, answer } = engineOf();
+    const randomSeed = () => {
+      throw new Error("no randomness");
+    };
+    open({ ...engine, randomSeed });
+    fill("Seed", "x");
+    press("Generate");
+    fill("Seed", "");
+    press("Generate");
+    expect(asked).toEqual([]);
+    expect(alert()).toMatch(/^The puzzle could not be generated/);
+    expect(text()).toContain("no randomness");
+    expect(text()).not.toContain("Last seed");
+    expect(button("Generate").disabled).toBe(false);
+    fill("Seed", "3");
+    press("Generate");
+    expect(alert()).toBeNull();
+    await answer();
+    expect(asked).toEqual([[6, 3n, "easy"]]);
+    expect(boardSize()).toBe(6);
+  });
+});
+
 describe("the focus", () => {
   const focused = () => document.activeElement;
   const board = () => container.querySelector(".zebra-playable");

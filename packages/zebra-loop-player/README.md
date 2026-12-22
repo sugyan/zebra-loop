@@ -42,7 +42,7 @@ import { PuzzleApp } from "zebra-loop-player";
 | `onGenerated(n, seed, difficulty)` | Called with what the player asked for in the form once the puzzle is there, the seed as a decimal string. The puzzle itself may have another difficulty, which the player shows. Not for `initialRequest`. |
 | `onCleared()`                      | Called when the player leaves the puzzle.                                                                                                                                                                  |
 
-The form offers the sizes in `PUZZLE_SIZES` and the difficulties in `DIFFICULTIES`. Without a typed seed it takes one from `engine.randomSeed()`; `parseSeed` reads a seed as the form does. If the engine fails the form says so in the language of the player and shows the message of the error under that. The focus goes to the board when a puzzle appears, so that Undo and Redo work by key at once, and back to the form when the puzzle is left.
+The form offers the sizes in `PUZZLE_SIZES` and the difficulties in `DIFFICULTIES`. Without a typed seed it takes one from `engine.randomSeed()`; `parseSeed` reads a seed as the form does. If the engine fails, also in `randomSeed()`, the form says so in the language of the player and shows the message of the error under that. The focus goes to the board when a puzzle appears, so that Undo and Redo work by key at once, and back to the form when the puzzle is left.
 
 `<HowToPlayModal lang? onClose>` is the window with the rules and the controls, for a host that shows it on its own. It is open for as long as it is rendered.
 
