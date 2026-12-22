@@ -2,7 +2,7 @@
 
 The demo app of Zebra Loop, built with React, TypeScript, Vite and Tailwind CSS v4 on top of [`zebra-loop-player`](../zebra-loop-player/README.md).
 
-For now it shows three fixed puzzles, with and without their solutions, so that the drawing of the board can be looked at. Generating puzzles in the browser, with the Rust crates as WebAssembly in a Web Worker and the parameters of the puzzle in the URL, is still to come.
+For now it has four fixed puzzles to play, without hints. Generating puzzles in the browser, with the Rust crates as WebAssembly in a Web Worker and the parameters of the puzzle in the URL, is still to come.
 
 ## Development
 
