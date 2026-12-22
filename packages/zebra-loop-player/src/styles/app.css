@@ -220,9 +220,10 @@
     pointer-events: all;
   }
 
-  /* A drag on a board that is played draws, and does not scroll the page. */
+  /* One finger on a board that is played draws, and does not scroll the page.
+     Two zoom it: a board that fills the screen could not be left otherwise. */
   .zebra-playable {
-    touch-action: none;
+    touch-action: pinch-zoom;
     -webkit-touch-callout: none;
     -webkit-tap-highlight-color: transparent;
   }

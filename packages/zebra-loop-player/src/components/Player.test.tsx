@@ -388,28 +388,93 @@ describe("the pointer", () => {
     expect(lines()).toEqual([]);
   });
 
-  it("is one at a time: a second one is ignored", () => {
-    open(comb4);
+  it("is one at a time: a hand beside the pen or the mouse is ignored", () => {
+    for (const pointerType of ["pen", "mouse"]) {
+      open(comb4);
+      pointer("down", centre(4, 0), { pointerType });
+      pointer("move", centre(4, 1), { pointerType });
+      const other = { pointerId: 2 };
+      pointer("down", middle(4, v(2, 1)), other);
+      pointer("down", middle(4, v(3, 1)), { pointerId: 3 });
+      pointer("move", centre(4, 8), other);
+      pointer("up", middle(4, v(2, 1)), other);
+      pointer("up", middle(4, v(3, 1)), { pointerId: 3 });
+      pointer("move", centre(4, 2), { pointerType });
+      pointer("up", centre(4, 2), { pointerType });
+      expect([lines(), crosses()]).toEqual([[v(0, 0), v(0, 1)], []]);
+      reset();
+    }
+  });
+
+  it("ends its stroke for a second finger, and the two of them mark nothing", () => {
+    const onAction = vi.fn();
+    open(comb4, { onAction });
+    const second = { pointerId: 2 };
     pointer("down", centre(4, 0));
     pointer("move", centre(4, 1));
-    const other = { pointerId: 2 };
-    pointer("down", middle(4, v(2, 1)), other);
-    pointer("move", centre(4, 8), other);
-    pointer("up", middle(4, v(2, 1)), other);
+    pointer("down", middle(4, v(2, 1)), second);
+    expect(onAction.mock.calls).toEqual([[{ type: "STROKE", cells: [0, 1] }]]);
     pointer("move", centre(4, 2));
+    pointer("move", centre(4, 8), second);
+    pointer("up", centre(4, 8), second);
+    // Neither does one that comes while the first is still there.
+    pointer("down", middle(4, v(2, 1)), second);
+    pointer("up", middle(4, v(2, 1)), second);
     pointer("up", centre(4, 2));
-    expect([lines(), crosses()]).toEqual([[v(0, 0), v(0, 1)], []]);
+    // Two that come down together are no tap.
+    pointer("down", middle(4, v(2, 1)));
+    pointer("down", middle(4, v(2, 0)), second);
+    pointer("up", middle(4, v(2, 1)));
+    pointer("up", middle(4, v(2, 0)), second);
+    expect([lines(), crosses()]).toEqual([[v(0, 0)], []]);
+    expect(onAction).toHaveBeenCalledTimes(1);
+    drag([12, 13]);
+    expect(lines()).toEqual([v(0, 0), v(3, 0)]);
+    press("Undo");
+    press("Undo");
+    expect([lines(), disabled("Undo")]).toEqual([[], [true]]);
+  });
+
+  it("draws again after the end of another finger was missed", () => {
+    open(comb4);
+    pointer("down", centre(4, 0));
+    pointer("down", centre(4, 9), { pointerId: 2 });
+    pointer("up", centre(4, 0));
+    // The only finger on the screen, says the browser.
+    const next = { pointerId: 3, isPrimary: true };
+    pointer("down", centre(4, 12), next);
+    pointer("move", centre(4, 13), next);
+    pointer("up", centre(4, 13), next);
+    expect(lines()).toEqual([v(3, 0)]);
   });
 
   it("that the browser takes away leaves its stroke, but is no tap", () => {
-    open(comb4);
+    const onAction = vi.fn();
+    open(comb4, { onAction });
     pointer("down", centre(4, 0));
     pointer("move", centre(4, 1));
     pointer("cancel", [0, 0]);
     expect(lines()).toEqual([v(0, 0)]);
+    expect(onAction.mock.calls).toEqual([[{ type: "STROKE", cells: [0, 1] }]]);
     pointer("down", middle(4, v(2, 1)));
     pointer("cancel", [0, 0]);
     expect(crosses()).toEqual([]);
+  });
+
+  it("that is taken away for a pinch leaves one step, and the next draws", () => {
+    open(comb4);
+    const second = { pointerId: 2 };
+    pointer("down", centre(4, 0));
+    pointer("move", centre(4, 1));
+    pointer("down", middle(4, v(3, 2)), second);
+    pointer("cancel", [0, 0]);
+    pointer("cancel", [0, 0], second);
+    expect([lines(), crosses()]).toEqual([[v(0, 0)], []]);
+    drag([12, 13]);
+    expect(lines()).toEqual([v(0, 0), v(3, 0)]);
+    press("Undo");
+    press("Undo");
+    expect([lines(), disabled("Undo")]).toEqual([[], [true]]);
   });
 
   it("whose end the board did not hear of can draw again", () => {

@@ -140,10 +140,16 @@ export function BoardView({
     // To the browser a quick stroke is a fling, even though nothing scrolls,
     // and it takes the next tap, on Undo say, for the one that stops the
     // fling: the tap has no click. A stroke whose moves are cancelled is no
-    // fling. React listens passively, so the listener is set by hand.
+    // fling. The moves of two fingers on the board are left to the browser,
+    // which zooms the page with them, and so is what follows once it does.
+    // React listens passively, so the listener is set by hand.
     const svg = svgRef.current;
     if (!playable || !svg) return;
-    const cancel = (event: TouchEvent) => event.preventDefault();
+    const cancel = (event: TouchEvent) => {
+      if (event.targetTouches.length === 1 && event.cancelable) {
+        event.preventDefault();
+      }
+    };
     svg.addEventListener("touchmove", cancel, { passive: false });
     return () => svg.removeEventListener("touchmove", cancel);
   }, [playable]);

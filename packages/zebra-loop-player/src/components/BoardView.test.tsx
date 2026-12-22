@@ -478,13 +478,18 @@ describe("BoardView", () => {
     expect(svg.getAttribute("tabindex")).toBe("0");
     // It lies over everything else.
     expect(svg.lastElementChild!.getAttribute("class")).toBe("zebra-touch");
-    // Neither the menu of a right-click nor the fling of a quick stroke.
-    for (const type of ["contextmenu", "touchmove"]) {
+    const isPrevented = (type: string, fingers = 0) => {
       const event = new Event(type, { bubbles: true, cancelable: true });
+      Object.assign(event, { targetTouches: Array(fingers).fill({}) });
       act(() => {
         svg.lastElementChild!.dispatchEvent(event);
       });
-      expect(event.defaultPrevented).toBe(true);
-    }
+      return event.defaultPrevented;
+    };
+    // Neither the menu of a right-click nor the fling of a quick stroke, but
+    // the zoom of two fingers.
+    expect(isPrevented("contextmenu")).toBe(true);
+    expect(isPrevented("touchmove", 1)).toBe(true);
+    expect(isPrevented("touchmove", 2)).toBe(false);
   });
 });

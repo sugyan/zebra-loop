@@ -71,7 +71,9 @@ const NO_CELLS: readonly number[] = [];
 
 /**
  * Turns what a pointer does on a board into strokes and taps. One pointer
- * draws at a time, and any other is ignored until it is up.
+ * draws at a time, and any other is ignored until it is up. Two fingers do not
+ * draw: the browser zooms the page with them, so the second one ends the stroke
+ * of the first as it is, and nothing starts until one finger is alone again.
  *
  * A stroke can be taken back as it is drawn: a step back into the cell before
  * the last one takes the last step off its path. A step into an earlier cell
@@ -86,6 +88,8 @@ export function useBoardInput({
 }: BoardInputOptions): BoardInput {
   const grid = new Grid(puzzle.n);
   const strokeRef = useRef<Stroke | null>(null);
+  // The fingers on the board, by their pointer ids.
+  const fingersRef = useRef(new Set<number>());
   const [cells, setCells] = useState(NO_CELLS);
   const { refused, refuse } = useRefusals();
 
@@ -104,6 +108,19 @@ export function useBoardInput({
 
   const onPointerDown = (event: PointerEvent<SVGSVGElement>) => {
     const before = strokeRef.current;
+    if (event.pointerType === "touch") {
+      const fingers = fingersRef.current;
+      // It is the only finger on the screen: the end of any other was missed.
+      if (event.isPrimary) fingers.clear();
+      fingers.add(event.pointerId);
+      if (fingers.size > 1) {
+        if (before && fingers.has(before.id)) {
+          strokeRef.current = null;
+          report(before);
+        }
+        return;
+      }
+    }
     if (before && before.id !== event.pointerId) return;
     // The same pointer goes down again: its last stroke ended unnoticed.
     if (before) report(before);
@@ -192,6 +209,7 @@ export function useBoardInput({
   };
 
   const end = (event: PointerEvent<SVGSVGElement>, cancelled: boolean) => {
+    fingersRef.current.delete(event.pointerId);
     const stroke = strokeRef.current;
     if (!stroke || stroke.id !== event.pointerId) return;
     strokeRef.current = null;
