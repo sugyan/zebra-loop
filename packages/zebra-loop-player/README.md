@@ -30,7 +30,7 @@ function App() {
 
 `<Player puzzle solution engine />` is the surface that a puzzle will be played on. Today it is only a frame around the board: its other props are typed, and have no effect yet.
 
-`zebra-loop-player/fixtures` has three puzzles with their solutions, for tests and demos.
+`zebra-loop-player/fixtures` has four puzzles with their solutions, for tests and demos.
 
 ## Data
 
