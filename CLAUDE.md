@@ -16,7 +16,8 @@ component.
 
 - `lab/`: the rule research that chose the rules, six Rust crates and a
   single-file sample page. It is finished; `docs/rule-lab.md` is its report.
-  Do not change `lab/` or the report except to fix an error in them.
+  Do not change `lab/` or the report except to fix an error in them, or to
+  add to the writers of pinned test data in `lab/pins`.
 - `crates/`: the product's Rust crates (`zebra-loop-core` and what is built on
   it). They do not depend on the lab crates.
 - `packages/`: the product's npm packages (`zebra-loop-player`,
