@@ -5,6 +5,7 @@ use std::ops::RangeInclusive;
 use zebra_loop_core::{Difficulty, Puzzle, Rng64, Solution, sub_seed};
 use zebra_loop_solver::logic::{LADDER, rating};
 
+use crate::bottlenecks::bottlenecks;
 use crate::clues::{full_clues, thin};
 use crate::error::GenerateError;
 use crate::terrain::Terrain;
@@ -24,14 +25,18 @@ pub struct Params {
     pub terrain: Terrain,
     /// How many boards to try at most until one gives the difficulty asked for.
     pub max_attempts: u32,
+    /// If given, a puzzle is only taken if its number of [`bottlenecks`] is in this
+    /// range; one outside counts as a failed attempt, like one of a lower difficulty.
+    pub band: Option<RangeInclusive<usize>>,
 }
 
 impl Default for Params {
-    /// `Auto` terrain and at most 100 attempts.
+    /// `Auto` terrain, at most 100 attempts and no band.
     fn default() -> Params {
         Params {
             terrain: Terrain::Auto,
             max_attempts: 100,
+            band: None,
         }
     }
 }
@@ -57,7 +62,7 @@ pub struct Generated {
 ///
 /// Every attempt draws a solved board and takes clues away for as long as the
 /// techniques of `difficulty` solve the puzzle. The first puzzle that takes a
-/// technique of that difficulty is the result.
+/// technique of that difficulty, and is in the band if there is one, is the result.
 /// If none of `max_attempts` boards gives one, the result is the most difficult
 /// puzzle that came up, the first of them if there are several; if it is easier than
 /// `difficulty`, `exact` is false. Without a `difficulty` the whole ladder is used
@@ -75,6 +80,12 @@ pub fn generate(
         return Err(GenerateError::Size(n));
     }
     let cap = difficulty.unwrap_or(LADDER[LADDER.len() - 1].difficulty);
+    let in_band = |puzzle: &Puzzle| {
+        params
+            .band
+            .as_ref()
+            .is_none_or(|band| bottlenecks(puzzle).is_some_and(|number| band.contains(&number)))
+    };
     let mut best: Option<Generated> = None;
     for attempts in 1..=params.max_attempts {
         let seed = sub_seed(seed, u64::from(attempts - 1));
@@ -88,7 +99,7 @@ pub fn generate(
             exact,
             attempts,
         };
-        if exact {
+        if exact && in_band(&found.puzzle) {
             return Ok(found);
         }
         if best.as_ref().is_none_or(|best| reached > best.difficulty) {

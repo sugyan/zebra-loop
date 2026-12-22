@@ -6,7 +6,7 @@ mod common;
 
 use common::{generated, params, reached_difficulties, terrains};
 use zebra_loop_core::{Difficulty, Line, Puzzle, Rng64, SideId, Solution, sub_seed};
-use zebra_loop_generator::{Generated, Params, Terrain};
+use zebra_loop_generator::{Generated, Params, Terrain, bottlenecks};
 use zebra_loop_sampler::{Field, LoopTable, count_loops, sample_black, sample_solution};
 use zebra_loop_solver::logic::trace;
 
@@ -120,8 +120,12 @@ fn expected(n: usize, seed: u64, target: Option<Difficulty>, params: &Params) ->
             .unwrap();
         let solution = LoopTable::new(&field).sample(&mut rng).unwrap();
         let puzzle = thinned(&solution, target.unwrap_or(Difficulty::Expert), &mut rng);
-        let difficulty = trace(&puzzle).difficulty.unwrap();
+        let trace = trace(&puzzle);
+        let difficulty = trace.difficulty.unwrap();
+        let hardest = trace.steps.iter().map(|step| step.technique.difficulty());
+        let own = hardest.filter(|&d| d == difficulty).count();
         let exact = target.is_none_or(|target| target == difficulty);
+        let banded = params.band.clone().is_none_or(|b| b.contains(&own));
         let found = Generated {
             puzzle,
             solution,
@@ -129,7 +133,7 @@ fn expected(n: usize, seed: u64, target: Option<Difficulty>, params: &Params) ->
             exact,
             attempts: attempt + 1,
         };
-        if exact {
+        if exact && banded {
             return found;
         }
         all.push(found);
@@ -184,6 +188,25 @@ fn every_call_does_what_the_method_says_on_larger_boards() {
             );
         }
     }
+}
+
+#[test]
+fn a_band_rejects_puzzles_outside_it() {
+    let (mut moved, mut missed) = (0, 0);
+    for seed in 0..40 {
+        let free = params(Terrain::Auto, 3);
+        let banded = Params {
+            band: Some(2..=3),
+            ..free.clone()
+        };
+        let target = Some(Difficulty::Hard);
+        let found = generated(8, seed, target, &banded);
+        assert_eq!(found, expected(8, seed, target, &banded), "{seed}");
+        moved += usize::from(found.puzzle != generated(8, seed, target, &free).puzzle);
+        missed +=
+            usize::from(found.exact && !(2..=3).contains(&bottlenecks(&found.puzzle).unwrap()));
+    }
+    assert!(moved > 5 && missed > 5, "{moved} {missed}");
 }
 
 /// A terrain of scattered cells is that of the sampler, so its solved boards are

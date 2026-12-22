@@ -30,6 +30,7 @@ pub fn params(terrain: Terrain, max_attempts: u32) -> Params {
     Params {
         terrain,
         max_attempts,
+        ..Params::default()
     }
 }
 

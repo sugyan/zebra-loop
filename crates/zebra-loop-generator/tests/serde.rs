@@ -24,16 +24,17 @@ fn terrains() {
 #[test]
 fn parameters_can_be_left_out() {
     let default = Params::default();
-    let form = json!({ "terrain": "auto", "max_attempts": 100 });
+    let form = json!({ "terrain": "auto", "max_attempts": 100, "band": null });
     assert_eq!(to_value(&default).unwrap(), form);
     assert_eq!(from_value::<Params>(form).unwrap(), default);
     assert_eq!(from_value::<Params>(json!({})).unwrap(), default);
 
     let params = Params {
         terrain: Terrain::Rocks(4),
+        band: Some(2..=4),
         ..default
     };
-    let form = json!({ "terrain": { "rocks": 4 } });
+    let form = json!({ "terrain": { "rocks": 4 }, "band": { "start": 2, "end": 4 } });
     assert_eq!(from_value::<Params>(form).unwrap(), params);
     assert_eq!(
         from_value::<Params>(to_value(&params).unwrap()).unwrap(),

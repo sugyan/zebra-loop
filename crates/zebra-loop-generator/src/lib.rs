@@ -1,10 +1,12 @@
 #![doc = include_str!("../README.md")]
 
+mod bottlenecks;
 mod clues;
 mod error;
 mod generate;
 mod terrain;
 
+pub use bottlenecks::{bottlenecks, proposed_band};
 pub use clues::{full_clues, thin};
 pub use error::GenerateError;
 pub use generate::{Generated, Params, SIZES, generate};
