@@ -3,7 +3,8 @@
 //! A technique goes through its *places* in canonical order. At a place it has a
 //! step, or none, or it finds that no solution agrees with the marks.
 //! [`steps_of`] gives that sequence. It is lazy, so that taking the first step
-//! costs no more than the way to it.
+//! costs no more than the way to it; only `area-colours` has to look at all of its
+//! places before it knows which one is the first.
 //!
 //! [`apply`] is the same deduction in bulk, for the closures of
 //! [`solvable`](super::solvable): it sets the marks of all places and builds no

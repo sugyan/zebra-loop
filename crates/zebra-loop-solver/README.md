@@ -145,8 +145,9 @@ assert_eq!(answer(&counted), "it would take too long to say");
 
 On a 10×10 board a node costs 1 to 5 microseconds as long as the search does not probe,
 and 30 to 200 microseconds once it does, which is what a long search does nearly all the
-time. With a limit of 10 000 nodes a search takes up to half a second as a rule and two
-seconds at worst.
+time. So 10 000 nodes take about a quarter of a second on the board above, and would
+take two seconds if every one of them cost as much as the dearest that were measured.
+The test `nodes` in `tests/timing.rs` prints such costs.
 
 Two kinds of board are settled before the search, because propagation does not see that
 they have no solution and a search would take exponential time to prove it:
