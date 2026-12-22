@@ -3,7 +3,9 @@
 mod common;
 
 use common::{EXAMPLE, example};
-use zebra_loop_core::{ArtError, Expected, Grid, Line, Puzzle, PuzzleError, Rng64, Solution};
+use zebra_loop_core::{
+    ArtError, Expected, Grid, Line, Puzzle, PuzzleError, Rng64, Solution, SolutionError,
+};
 
 /// A text without what the parser ignores: white space at the end of a line, blank
 /// lines before and after the art.
@@ -255,6 +257,76 @@ fn errors_name_the_line_and_what_was_expected() {
     );
 }
 
+#[test]
+fn error_messages() {
+    let (line, column) = (4, 7);
+    let count = PuzzleError::OddCount {
+        line: Line {
+            vertical: true,
+            index: 3,
+        },
+        count: 5,
+    };
+    let cases = [
+        (ArtError::Empty, "the text is blank"),
+        (
+            ArtError::Unexpected {
+                line,
+                column,
+                expected: Expected::Corner,
+            },
+            "line 4, column 7: expected `+`",
+        ),
+        (
+            ArtError::Size { line, n: 17 },
+            "line 4: expected a frame of 2 to 16 cells, found 17",
+        ),
+        (
+            ArtError::Count { line, error: count },
+            "line 4: the count 5 of vertical line 3 is odd",
+        ),
+        (
+            ArtError::Solution {
+                line,
+                error: SolutionError::NoOpenCell,
+            },
+            "line 4: the board has no open cell",
+        ),
+    ];
+    for (error, message) in cases {
+        assert_eq!(error.to_string(), message);
+    }
+
+    let expected = [
+        (Expected::Frame, "the frame `+---+...---+`"),
+        (Expected::CellRow, "a row of cells `| ... |`"),
+        (Expected::LineRow, "a row of a grid line `+   +...   +`"),
+        (
+            Expected::Count,
+            "spaces or a count that ends at its grid line",
+        ),
+        (Expected::Cell, "a cell `.` or `#`"),
+        (
+            Expected::LoopCell,
+            "a cell `─`, `│`, `┌`, `┐`, `└`, `┘` or `#`",
+        ),
+        (
+            Expected::LineOnBoard,
+            "a piece of the loop that stays on the board",
+        ),
+        (Expected::VerticalSide, "a wall `|` or a space"),
+        (Expected::HorizontalSide, "a wall `---` or three spaces"),
+        (Expected::Space, "a space"),
+        (Expected::Corner, "`+`"),
+        (Expected::FrameSide, "`|`"),
+        (Expected::EndOfLine, "the end of the line"),
+        (Expected::EndOfArt, "nothing after the frame"),
+    ];
+    for (expected, message) in expected {
+        assert_eq!(expected.to_string(), message);
+    }
+}
+
 /// Whatever is read is the art of what it is read as: no edit of one character
 /// is overlooked.
 #[test]
@@ -398,4 +470,43 @@ fn art_without_a_single_loop_is_refused() {
         matches!(error, ArtError::Solution { line: 1, .. }),
         "{error}"
     );
+}
+
+/// From size 10 on the margin is wider, and with it the column of every cell.
+#[test]
+fn a_line_off_a_board_is_refused_with_its_place() {
+    for (n, margin) in [(4, 2), (9, 2), (10, 3), (16, 3)] {
+        // The ring along the frame.
+        let last = n - 1;
+        let down = (1..n).map(|r| r * n + last);
+        let left = (0..last).rev().map(|c| last * n + c);
+        let up = (1..last).rev().map(|r| r * n);
+        let cycle: Vec<usize> = (0..n).chain(down).chain(left).chain(up).collect();
+        let black = (0..n * n).map(|cell| !cycle.contains(&cell)).collect();
+        let art = Solution::from_cycle(n, black, &cycle).unwrap().to_string();
+
+        // Each corner of the ring, made to lead over the frame.
+        let (first_row, last_row) = (2, 2 * n);
+        let (first_column, last_column) = (margin + 3, margin + 3 + 4 * last);
+        for (corner, line, column) in [
+            ('┌', first_row, first_column),
+            ('┐', first_row, last_column),
+            ('└', last_row, first_column),
+            ('┘', last_row, last_column),
+        ] {
+            let art = art.replacen(corner, "│", 1);
+            assert_eq!(
+                art.parse::<Solution>(),
+                Err(ArtError::Unexpected {
+                    line,
+                    column,
+                    expected: Expected::LineOnBoard,
+                }),
+                "\n{art}"
+            );
+            // It is the column of the character itself.
+            let row = art.lines().nth(line - 1).unwrap();
+            assert_eq!(row.chars().nth(column - 1), Some('│'));
+        }
+    }
 }

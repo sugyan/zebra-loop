@@ -282,9 +282,28 @@ mod tests {
         assert!(board.is_solved_by(&solution));
         board.set(2, Mark::Line).unwrap();
         assert!(!board.is_solved_by(&solution));
+    }
 
-        // A board of another size.
-        let small = Puzzle::from_ids(2, &[], &[], &[None], &[None]).unwrap();
-        assert!(!Board::new(&small).is_solved_by(&solution));
+    #[test]
+    fn a_board_is_not_solved_by_a_loop_of_another_size() {
+        let open = |n: usize| {
+            let none = vec![None; n - 1];
+            Board::new(&Puzzle::from_ids(n, &[], &[], &none, &none).unwrap())
+        };
+        // The sides 0 to 3 are all sides of a 2×2 board, and the top row of a 5×5
+        // board, where the ring along the frame crosses them too.
+        let square = Solution::from_ids(2, &[0, 1, 2, 3]).unwrap();
+        let cycle = [0, 1, 2, 3, 4, 9, 14, 19, 24, 23, 22, 21, 20, 15, 10, 5];
+        let black = (0..25).map(|cell| !cycle.contains(&cell)).collect();
+        let ring = Solution::from_cycle(5, black, &cycle).unwrap();
+        let (mut small, mut large) = (open(2), open(5));
+        for side in 0..4 {
+            assert!(square.has_line(side) && ring.has_line(side));
+            small.set(side, Mark::Line).unwrap();
+            large.set(side, Mark::Line).unwrap();
+        }
+        assert!(small.is_solved_by(&square));
+        assert!(!small.is_solved_by(&ring));
+        assert!(!large.is_solved_by(&square));
     }
 }

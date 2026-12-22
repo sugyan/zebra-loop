@@ -261,6 +261,23 @@ mod tests {
     }
 
     #[test]
+    fn below_u128_uses_all_bits_for_the_widest_bounds() {
+        // Above 2^127 a draw takes two whole words, the first one high, and those
+        // that are too large are taken again.
+        for bound in [(1 << 127) + 1, 3 << 126, u128::MAX] {
+            let mut plain = Rng64::new(8);
+            let mut rng = Rng64::new(8);
+            for _ in 0..100 {
+                let kept = std::iter::repeat_with(|| {
+                    u128::from(plain.next_u64()) << 64 | u128::from(plain.next_u64())
+                })
+                .find(|&x| x < bound);
+                assert_eq!(Some(rng.below_u128(bound)), kept);
+            }
+        }
+    }
+
+    #[test]
     fn shuffle_is_a_permutation() {
         let mut rng = Rng64::new(3);
         let mut v: Vec<u32> = (0..50).collect();
