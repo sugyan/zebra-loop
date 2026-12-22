@@ -212,13 +212,18 @@ pub fn rule_text(variant: VariantId) -> RuleText {
             ],
             &[
                 Tip {
-                    en: "The loop comes back across a grid line as often as it goes over it, so every number is even.",
-                    ja: "輪は格子線を越えた回数だけ戻ってくるので、数字は必ず偶数です。",
+                    en: "A grid line that has been crossed as often as its number says is crossed nowhere else: every other place on it gets an ×.",
+                    ja: "数字と同じ回数だけ横切った格子線は、もうほかの場所では横切れません。残りの場所はすべて×です。",
                     when: None,
                 },
                 Tip {
-                    en: "The loop cannot cross a grid line where a wall lies on it, so a wall never adds to a number.",
-                    ja: "格子線のうち壁のあるところは横切れないので、回数には入りません。",
+                    en: "When the places still open on a grid line are exactly as many as the crossings it still needs, the loop crosses at every one of them. A number as large as the board is wide, for example, means the loop crosses that line at every place.",
+                    ja: "まだ横切れる場所の数が、足りない回数とちょうど同じなら、輪はその全部で横切ります。たとえば、盤の幅と同じ数字の格子線は、すべての場所で横切ります。",
+                    when: None,
+                },
+                Tip {
+                    en: "A place with a wall on it cannot be crossed, so it does not count as a place.",
+                    ja: "壁のある場所は横切れないので、場所の数には入れません。",
                     when: Some(When::Walls),
                 },
             ],
@@ -313,7 +318,7 @@ mod tests {
                 VariantId::Walls => (0, 2),
                 VariantId::Posts => (2, 3),
                 VariantId::OneWay => (3, 3),
-                VariantId::Fords => (2, 4),
+                VariantId::Fords => (2, 5),
                 VariantId::Lakes => (1, 4),
             };
             assert_eq!((text.rules.len() - 3, text.tips.len()), sizes, "{variant}");
@@ -358,7 +363,7 @@ mod tests {
                 VariantId::Lakes => &[None, None, open, blocked],
                 VariantId::Posts => &[None, walls, None],
                 VariantId::OneWay => &[None, None, None],
-                VariantId::Fords => &[None, walls, open, blocked],
+                VariantId::Fords => &[None, None, walls, open, blocked],
             };
             assert_eq!(conditions, expected, "{variant}");
             for (place, tip) in tips.iter().enumerate() {
@@ -400,6 +405,42 @@ mod tests {
         assert!(one_way.en.contains("ledge") && one_way.ja.contains("段差"));
         assert!(!one_way.en.contains("number") && !one_way.ja.contains("数字"));
         assert!(!posts.en.contains("ledge") && !posts.ja.contains("段差"));
+    }
+
+    #[test]
+    fn the_tips_of_line_counts_are_the_counts_a_player_makes() {
+        // The two counts that the easy puzzles run on, in the words of the
+        // hints: a place (場所) is where the loop could cross the line, it
+        // is open while it can still be crossed (まだ横切れる), and the mark
+        // on one that is not crossed is ×.
+        let tips = rule_text(VariantId::Fords).tips;
+        let (reached, needs_all, wall) = (tips[0], tips[1], tips[2]);
+        assert!(reached.en.contains("as often as its number says"));
+        assert!(reached.en.ends_with("every other place on it gets an ×."));
+        assert!(
+            reached.ja.contains("数字と同じ回数")
+                && reached.ja.ends_with("残りの場所はすべて×です。")
+        );
+        assert!(needs_all.en.starts_with("When the places still open on a grid line are exactly as many as the crossings it still needs"));
+        assert!(
+            needs_all
+                .ja
+                .starts_with("まだ横切れる場所の数が、足りない回数とちょうど同じなら")
+        );
+        assert!(needs_all.en.contains("for example") && needs_all.ja.contains("たとえば"));
+        assert_eq!(wall.when, Some(When::Walls));
+        for tip in [reached, needs_all, wall] {
+            assert!(
+                tip.en.contains("place") && tip.ja.contains("場所"),
+                "{}",
+                tip.en
+            );
+        }
+        // A crossing is counted in 回, never in 本, which counts the sides
+        // at a number on a grid point.
+        for tip in &tips[..3] {
+            assert!(!tip.ja.contains('本'), "{}", tip.ja);
+        }
     }
 
     #[test]

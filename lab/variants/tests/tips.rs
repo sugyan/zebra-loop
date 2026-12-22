@@ -139,18 +139,98 @@ fn hands(grid: Grid, from: CellId, to: CellId) -> (PointId, PointId) {
 }
 
 #[test]
-fn a_grid_line_is_crossed_an_even_number_of_times() {
-    says(VariantId::Fords, "every number is even");
+fn the_places_of_a_grid_line_are_counted_as_the_tips_say() {
+    says(
+        VariantId::Fords,
+        "A grid line that has been crossed as often as its number says is crossed nowhere else: every other place on it gets an ×.",
+    );
+    says(
+        VariantId::Fords,
+        "When the places still open on a grid line are exactly as many as the crossings it still needs, the loop crosses at every one of them.",
+    );
+    says(
+        VariantId::Fords,
+        "A number as large as the board is wide, for example, means the loop crosses that line at every place.",
+    );
+    says(
+        VariantId::Fords,
+        "A place with a wall on it cannot be crossed, so it does not count as a place.",
+    );
+    // What a place of a grid line shows on a board that the loop solves.
+    #[derive(Clone, Copy, PartialEq, Eq)]
+    enum Shown {
+        Line,
+        Cross,
+        Wall,
+        Open,
+    }
+    use Shown::{Cross, Line, Open, Wall};
+    let (mut reached, mut needs_all, mut whole, mut beside_a_wall) = (0, 0, 0, 0);
     for lp in loops() {
         let grid = lp.grid();
-        for vertical in [false, true] {
-            for index in 1..lp.n {
-                let sides = grid.line_sides(vertical, index);
-                let crossed = sides.iter().filter(|&&side| lp.lines[side]).count();
-                assert_eq!(crossed % 2, 0, "line {index} of\n{}", lp.to_ascii());
+        for (vertical, index) in [false, true]
+            .into_iter()
+            .flat_map(|vertical| (1..lp.n).map(move |index| (vertical, index)))
+        {
+            // A grid line has as many places as the board is wide.
+            let places = grid.line_sides(vertical, index);
+            assert_eq!(places.len(), lp.n);
+            let number = places.iter().filter(|&&side| lp.lines[side]).count();
+            // The loop comes back across the line as often as it goes over.
+            assert_eq!(number % 2, 0, "line {index} of\n{}", lp.to_ascii());
+            if number == lp.n {
+                whole += 1;
+                assert!(places.iter().all(|&side| lp.lines[side]));
+            }
+            // Every board that the loop solves: a place it crosses has its
+            // line or is still open; another one is beside a black cell,
+            // which the page marks in no way, or it has a wall or an × or
+            // is still open.
+            let choices: Vec<&[Shown]> = places
+                .iter()
+                .map(|&side| {
+                    let (a, b) = grid.side_cells(side);
+                    if lp.lines[side] {
+                        &[Line, Open][..]
+                    } else if lp.blocked[a] || lp.blocked[b] {
+                        &[Cross][..]
+                    } else {
+                        &[Cross, Wall, Open][..]
+                    }
+                })
+                .collect();
+            let boards: usize = choices.iter().map(|choice| choice.len()).product();
+            for mut board in 0..boards {
+                let mut shown = Vec::with_capacity(places.len());
+                for choice in &choices {
+                    shown.push(choice[board % choice.len()]);
+                    board /= choice.len();
+                }
+                let count = |what: Shown| shown.iter().filter(|&&place| place == what).count();
+                let (drawn, open, walls) = (count(Line), count(Open), count(Wall));
+                let needs = number - drawn;
+                // The places still open that the loop crosses.
+                let crossed = (0..places.len())
+                    .filter(|&i| shown[i] == Open && lp.lines[places[i]])
+                    .count();
+                assert_eq!(crossed, needs);
+                if needs == 0 && open > 0 {
+                    // Crossed as often as the number says: nowhere else.
+                    reached += 1;
+                    assert_eq!(crossed, 0);
+                }
+                if open == needs && open > 0 {
+                    // As many places as crossings still needed: every one.
+                    needs_all += 1;
+                    assert_eq!(crossed, open);
+                    // With a wall on the line the count comes out only if
+                    // the wall is not taken for a place.
+                    beside_a_wall += usize::from(walls > 0);
+                }
             }
         }
     }
+    assert!(reached > 0 && needs_all > 0 && whole > 0 && beside_a_wall > 0);
 }
 
 #[test]
