@@ -59,6 +59,10 @@ check("assists: automatic x marks surround a cell with two segments and are neve
   assert.deepEqual(await board.sides(CROSS), [g.vSide(1, 1)]);
   assert.deepEqual(await board.numbers("#l-x path.x.auto"), [g.hSide(0, 1)]);
   assert.deepEqual(await board.numbers("#l-x path.x:not(.auto)"), [g.vSide(1, 1)]);
+  // The automatic x is smaller than the player's, not only lighter.
+  const sizes = await board.page.$$eval("#l-x path.x", (nodes) => nodes.map((node) => [node.classList.contains("auto"), node.getBBox().width]));
+  const [own] = sizes.filter(([auto]) => !auto).map(([, width]) => width);
+  for (const [auto, width] of sizes) if (auto) assert.ok(width <= own * 0.8 && width >= own * 0.6, `an automatic x is ${width} wide, the player's ${own}`);
 
   // Switched off, only the user's marks remain. The choice survives a
   // reload, and so does the board: with the marks of the user, and no other.

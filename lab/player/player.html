@@ -2708,8 +2708,12 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     const cellRect = (cell, attrs) =>
       `<rect x="${q(ox + g.cellC(cell) * cs)}" y="${q(oy + g.cellR(cell) * cs)}" width="${q(cs)}" height="${q(cs)}" ${attrs}/>`;
     /** The two strokes of an x on the middle of side `s`, as path data. */
-    const xPath = (s) => {
-      const [mx, my, a] = [sideMidX(s), sideMidY(s), l.xR];
+    // An automatic x is drawn smaller than one of the player's, so that the
+    // two can be told apart by their size as well as by their grey.
+    const AUTO_X = 0.72;
+    /** The path of an x on side `s`, `size` times as large as one of the player's. */
+    const xPath = (s, size = 1) => {
+      const [mx, my, a] = [sideMidX(s), sideMidY(s), l.xR * size];
       return `M${q(mx - a)} ${q(my - a)}L${q(mx + a)} ${q(my + a)}M${q(mx - a)} ${q(my + a)}L${q(mx + a)} ${q(my - a)}`;
     };
 
@@ -3112,7 +3116,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       for (let s = 0; s < g.nSides && !play.bare; s++) {
         const user = m[s] === CROSS;
         if (!user && !d.auto[s]) continue;
-        const path = xPath(s);
+        const path = xPath(s, user ? 1 : AUTO_X);
         const flagged = user && play.flagged.has(s);
         if (p.ledge[s]) x += `<circle class="x-halo" cx="${q(sideMidX(s))}" cy="${q(sideMidY(s))}" r="${q(l.xR * 1.8)}"/>`;
         x += `<path class="x-case" stroke-width="${q(xW + 2.4)}" d="${path}"/>`;

@@ -372,7 +372,8 @@ on the board and never look at the solution. While an assist is on, a line of
 legend under the switches says how to read what it shows.
 
 - 「×を自動でつける」 / **Auto ×** (on): the remaining sides of a cell with two
-  segments get a light ×. These are not marks of yours: they are not stored
+  segments get a light ×, smaller than one the player sets (about seven tenths
+  of its size), so that the two are told apart without comparing greys. These are not marks of yours: they are not stored
   and not part of undo, and a tap makes one a mark of yours. The legend says
   which marks they are: 「うすい×は自動でついたものです。線が2本入ったマスの残りの辺につきます。」 /
   "The light × marks are automatic: they go on the remaining sides of a cell
