@@ -94,10 +94,11 @@ The lists of `Auto`, with weights:
 | 12 | 1 open, 2 scattered-6, 1 scattered-12, 1 scattered-16, 2 rocks-8, 1 rocks-16 |
 
 They were chosen from the tables below: as many kinds of board as possible, as long as
-every difficulty comes up within 5 attempts for 95 of 100 seeds. The ladder reaches the
-difficulties easy, medium and hard so far, and medium is the one that is hard to get: a
-puzzle that is thinned under the cap medium often turns out easy. (Expert needs a
-measurement of its own once the ladder has it.)
+the difficulties easy, medium and hard come up within 5 attempts for 95 of 100 seeds. Of
+these, medium is the one that is hard to get: a puzzle that is thinned under the cap
+medium often turns out easy. Expert and master are about as hard to get, for the same
+reason. With the same lists they meet the aim from size 9 up; at size 8 expert does and
+master just misses it, with 94.5%.
 
 - Black cells cost yield, and scattered ones cost more than rocks. On 8×8 boards 57% of
   the first attempts are medium without black cells, 28% with 8 scattered ones and 37%
@@ -110,10 +111,41 @@ measurement of its own once the ladder has it.)
   attempt takes a fraction of a millisecond there, so the lists go for variety and
   `max_attempts` is 100. For hard puzzles an open 6×6 board alone would meet the aim
   (98%); the list gives 91%.
-- 4×4 boards gave no medium puzzle in 25 000 attempts, and few hard ones.
+- 4×4 boards gave no medium puzzle in 25 000 attempts and few hard ones, and in 20 000
+  attempts each no expert and no master puzzle. On 5×5 boards 3 attempts in 100 give an
+  expert puzzle and 2 a master puzzle, so that some calls end without one.
+- **On 6×6 and 7×7 boards expert and master puzzles miss the aim** too. No terrain meets it
+  on 6×6 boards: open ones are the best again, with 80% and 76% within 5. `max_attempts`
+  makes up for it: all calls below gave the difficulty that was asked for.
+- For expert and master puzzles black cells cost more yield than for the others, most of
+  all scattered ones at the cap master.
 
-One row per terrain; *tries* are the sets of black cells it took to find one with a loop.
-`exact at once`, `within 5` and `within 20` are percentages of the seeds.
+The last point in numbers. Each entry has the percentages of 200 seeds that gave an exact
+puzzle at once and within 5 attempts, from the runs of `study terrains` for these sizes and
+difficulties:
+
+| Terrain | 6 expert | 6 master | 8 expert | 8 master | 10 expert | 10 master |
+|---|---:|---:|---:|---:|---:|---:|
+| open | 30.5, 80.0 | 23.5, 76.0 | 72.0, 99.0 | 65.5, 99.5 | 87.0, 100.0 | 85.5, 100.0 |
+| scattered-2 | 15.5, 53.5 | 8.5, 35.0 | 43.0, 98.0 | 39.0, 94.0 | 84.0, 100.0 | 82.0, 100.0 |
+| scattered-4 | 6.0, 32.5 | 1.0, 12.0 | 32.0, 92.0 | 25.5, 81.5 | 77.0, 100.0 | 62.0, 100.0 |
+| scattered-6 | 2.0, 14.0 | 0.5, 2.5 | 23.0, 77.5 | 14.5, 57.5 | 66.0, 100.0 | 45.0, 99.0 |
+| scattered-8 |  |  | 26.5, 73.5 | 10.5, 38.0 | 54.0, 97.5 | 45.5, 95.0 |
+| scattered-10 |  |  | 15.0, 54.5 | 7.5, 24.0 | 49.0, 97.5 | 40.0, 87.5 |
+| scattered-12 |  |  |  |  | 45.5, 96.0 | 26.0, 75.5 |
+| scattered-14 |  |  |  |  | 33.0, 91.0 | 18.0, 60.5 |
+| scattered-16 |  |  |  |  | 32.5, 83.5 | 16.5, 49.5 |
+| rocks-2 | 16.5, 55.0 | 11.5, 49.0 | 56.5, 98.5 | 49.0, 94.5 | 84.5, 100.0 | 81.0, 100.0 |
+| rocks-4 | 9.0, 34.0 | 10.0, 28.0 | 44.0, 97.0 | 38.0, 93.5 | 82.0, 100.0 | 78.5, 100.0 |
+| rocks-6 | 5.0, 32.5 | 1.5, 13.5 | 40.5, 91.5 | 30.5, 79.0 | 73.5, 100.0 | 72.5, 100.0 |
+| rocks-8 |  |  | 33.5, 87.0 | 22.0, 68.5 | 67.5, 100.0 | 62.0, 98.0 |
+| rocks-10 |  |  | 22.0, 80.5 | 13.0, 60.0 | 67.0, 99.0 | 57.0, 97.5 |
+| rocks-12 |  |  |  |  | 58.0, 98.0 | 44.5, 95.5 |
+| rocks-14 |  |  |  |  | 63.5, 99.5 | 41.0, 93.5 |
+| rocks-16 |  |  |  |  | 50.5, 97.5 | 38.0, 88.0 |
+
+In full for medium, one row per terrain; *tries* are the sets of black cells it took to
+find one with a loop. `exact at once`, `within 5` and `within 20` are percentages of the seeds.
 
 `cargo run --release -p zebra-loop-generator --example study -- terrains 6 medium 200`
 
@@ -244,36 +276,61 @@ expensive, and black cells make it smaller. A call needs little memory beyond it
 
 | n | Difficulty | exact at once | within 5 | within 20 | within 100 | attempts: mean, max | ms: median, 95%, max | MB |
 |---:|---|---:|---:|---:|---:|---:|---:|---:|
-| 4 | easy | 100.0 | 100.0 | 100.0 | 100.0 | 1.00, 1 | 0.1, 0.1, 3.8 | 0.0 |
-| 4 | medium | 0.0 | 0.0 | 0.0 | 0.0 | 100.00, 100 | 7.5, 11.7, 17.5 | 0.0 |
-| 4 | hard | 2.0 | 17.5 | 53.0 | 97.0 | 27.17, 100 | 1.5, 7.8, 12.1 | 0.0 |
-| 5 | easy | 100.0 | 100.0 | 100.0 | 100.0 | 1.00, 1 | 0.2, 0.2, 0.5 | 0.0 |
-| 5 | medium | 6.0 | 29.5 | 74.0 | 100.0 | 15.74, 68 | 2.0, 9.0, 12.1 | 0.0 |
-| 5 | hard | 13.5 | 54.5 | 95.0 | 100.0 | 7.07, 45 | 1.1, 5.4, 9.2 | 0.0 |
-| 6 | easy | 100.0 | 100.0 | 100.0 | 100.0 | 1.00, 1 | 0.3, 0.4, 4.5 | 0.0 |
-| 6 | medium | 13.0 | 59.5 | 96.5 | 100.0 | 6.37, 32 | 1.7, 10.5, 18.2 | 0.0 |
-| 6 | hard | 35.0 | 91.0 | 100.0 | 100.0 | 2.67, 12 | 1.3, 6.8, 11.8 | 0.0 |
-| 7 | easy | 100.0 | 100.0 | 100.0 | 100.0 | 1.00, 1 | 0.4, 2.3, 4.8 | 0.0 |
-| 7 | medium | 25.0 | 78.5 | 100.0 | 100.0 | 3.73, 18 | 2.1, 8.2, 19.7 | 0.0 |
-| 7 | hard | 58.5 | 98.5 | 100.0 | 100.0 | 1.74, 8 | 1.0, 5.2, 7.8 | 0.0 |
-| 8 | easy | 100.0 | 100.0 | 100.0 | 100.0 | 1.00, 1 | 0.8, 4.6, 5.2 | 0.2 |
-| 8 | medium | 53.0 | 95.5 | 100.0 | 100.0 | 1.99, 8 | 2.1, 9.4, 17.0 | 0.2 |
-| 8 | hard | 83.0 | 100.0 | 100.0 | 100.0 | 1.21, 4 | 1.5, 4.0, 7.0 | 0.2 |
-| 9 | easy | 100.0 | 100.0 | 100.0 | 100.0 | 1.00, 1 | 1.3, 1.8, 5.7 | 0.5 |
-| 9 | medium | 59.0 | 97.5 | 100.0 | 100.0 | 1.76, 8 | 3.1, 9.9, 16.4 | 0.5 |
-| 9 | hard | 93.0 | 100.0 | 100.0 | 100.0 | 1.08, 3 | 2.3, 6.6, 9.1 | 0.5 |
-| 10 | easy | 100.0 | 100.0 | 100.0 | 100.0 | 1.00, 1 | 2.2, 5.4, 8.0 | 2.4 |
-| 10 | medium | 67.5 | 100.0 | 100.0 | 100.0 | 1.43, 5 | 3.7, 10.6, 18.0 | 2.4 |
-| 10 | hard | 96.5 | 100.0 | 100.0 | 100.0 | 1.03, 2 | 3.8, 7.8, 11.9 | 2.4 |
-| 11 | easy | 100.0 | 100.0 | 100.0 | 100.0 | 1.00, 1 | 4.6, 13.2, 18.1 | 6.0 |
-| 11 | medium | 85.0 | 100.0 | 100.0 | 100.0 | 1.17, 3 | 7.9, 20.6, 28.3 | 6.0 |
-| 11 | hard | 98.5 | 100.0 | 100.0 | 100.0 | 1.01, 2 | 7.5, 16.3, 22.7 | 6.0 |
-| 12 | easy | 100.0 | 100.0 | 100.0 | 100.0 | 1.00, 1 | 11.1, 50.1, 57.8 | 24.4 |
-| 12 | medium | 84.0 | 100.0 | 100.0 | 100.0 | 1.21, 4 | 14.6, 61.9, 100.6 | 24.4 |
-| 12 | hard | 100.0 | 100.0 | 100.0 | 100.0 | 1.00, 1 | 15.0, 56.1, 63.8 | 24.4 |
+| 4 | easy | 100.0 | 100.0 | 100.0 | 100.0 | 1.00, 1 | 0.1, 0.1, 0.1 | 0.0 |
+| 4 | medium | 0.0 | 0.0 | 0.0 | 0.0 | 100.00, 100 | 10.7, 11.7, 12.2 | 0.0 |
+| 4 | hard | 2.0 | 17.5 | 53.0 | 97.0 | 27.17, 100 | 1.5, 7.3, 8.8 | 0.0 |
+| 4 | expert | 0.0 | 0.0 | 0.0 | 0.0 | 100.00, 100 | 12.7, 17.2, 21.5 | 0.0 |
+| 4 | master | 0.0 | 0.0 | 0.0 | 0.0 | 100.00, 100 | 13.9, 17.2, 20.2 | 0.0 |
+| 5 | easy | 100.0 | 100.0 | 100.0 | 100.0 | 1.00, 1 | 0.1, 0.2, 0.2 | 0.0 |
+| 5 | medium | 6.0 | 29.5 | 74.0 | 100.0 | 15.74, 68 | 1.8, 8.3, 10.8 | 0.0 |
+| 5 | hard | 13.5 | 54.5 | 95.0 | 100.0 | 7.07, 45 | 0.9, 4.2, 6.9 | 0.0 |
+| 5 | expert | 3.5 | 17.0 | 47.0 | 97.5 | 29.25, 100 | 6.4, 24.1, 28.3 | 0.0 |
+| 5 | master | 1.5 | 7.0 | 29.0 | 84.0 | 46.55, 100 | 11.3, 32.2, 35.0 | 0.0 |
+| 6 | easy | 100.0 | 100.0 | 100.0 | 100.0 | 1.00, 1 | 0.2, 0.3, 0.3 | 0.0 |
+| 6 | medium | 13.0 | 59.5 | 96.5 | 100.0 | 6.37, 32 | 1.5, 6.7, 10.9 | 0.0 |
+| 6 | hard | 35.0 | 91.0 | 100.0 | 100.0 | 2.67, 12 | 0.8, 2.6, 4.8 | 0.0 |
+| 6 | expert | 19.0 | 69.5 | 99.0 | 100.0 | 4.95, 27 | 2.8, 10.8, 19.8 | 0.0 |
+| 6 | master | 17.0 | 55.5 | 92.5 | 100.0 | 7.28, 53 | 5.2, 23.2, 47.7 | 0.0 |
+| 7 | easy | 100.0 | 100.0 | 100.0 | 100.0 | 1.00, 1 | 0.4, 0.5, 0.6 | 0.0 |
+| 7 | medium | 25.0 | 78.5 | 100.0 | 100.0 | 3.73, 18 | 1.8, 5.7, 10.3 | 0.0 |
+| 7 | hard | 58.5 | 98.5 | 100.0 | 100.0 | 1.74, 8 | 0.9, 2.6, 5.2 | 0.0 |
+| 7 | expert | 33.0 | 79.5 | 100.0 | 100.0 | 3.38, 17 | 4.4, 14.7, 27.0 | 0.0 |
+| 7 | master | 25.0 | 71.0 | 99.0 | 100.0 | 4.52, 28 | 7.5, 27.0, 52.7 | 0.0 |
+| 8 | easy | 100.0 | 100.0 | 100.0 | 100.0 | 1.00, 1 | 0.7, 0.9, 1.0 | 0.2 |
+| 8 | medium | 53.0 | 95.5 | 100.0 | 100.0 | 1.99, 8 | 1.7, 5.9, 8.7 | 0.2 |
+| 8 | hard | 83.0 | 100.0 | 100.0 | 100.0 | 1.21, 4 | 1.5, 3.1, 5.2 | 0.2 |
+| 8 | expert | 48.0 | 98.5 | 100.0 | 100.0 | 1.94, 6 | 7.1, 20.4, 23.4 | 0.2 |
+| 8 | master | 46.0 | 94.5 | 100.0 | 100.0 | 2.22, 11 | 11.5, 34.1, 57.9 | 0.2 |
+| 9 | easy | 100.0 | 100.0 | 100.0 | 100.0 | 1.00, 1 | 1.2, 1.6, 1.8 | 0.5 |
+| 9 | medium | 59.0 | 97.5 | 100.0 | 100.0 | 1.76, 8 | 2.3, 7.7, 16.3 | 0.5 |
+| 9 | hard | 93.0 | 100.0 | 100.0 | 100.0 | 1.08, 3 | 2.4, 3.9, 6.9 | 0.5 |
+| 9 | expert | 67.0 | 100.0 | 100.0 | 100.0 | 1.52, 5 | 9.9, 23.3, 31.0 | 0.5 |
+| 9 | master | 53.0 | 97.0 | 100.0 | 100.0 | 1.92, 9 | 20.4, 49.7, 102.7 | 0.5 |
+| 10 | easy | 100.0 | 100.0 | 100.0 | 100.0 | 1.00, 1 | 2.8, 7.6, 7.9 | 2.4 |
+| 10 | medium | 67.5 | 100.0 | 100.0 | 100.0 | 1.43, 5 | 4.1, 11.4, 19.5 | 2.4 |
+| 10 | hard | 96.5 | 100.0 | 100.0 | 100.0 | 1.03, 2 | 3.9, 8.3, 10.9 | 2.4 |
+| 10 | expert | 72.5 | 100.0 | 100.0 | 100.0 | 1.39, 5 | 17.5, 38.4, 53.8 | 2.4 |
+| 10 | master | 59.0 | 98.5 | 100.0 | 100.0 | 1.65, 7 | 30.1, 68.4, 127.9 | 2.4 |
+| 11 | easy | 100.0 | 100.0 | 100.0 | 100.0 | 1.00, 1 | 4.2, 11.5, 14.8 | 6.0 |
+| 11 | medium | 85.0 | 100.0 | 100.0 | 100.0 | 1.17, 3 | 6.4, 16.1, 22.5 | 6.0 |
+| 11 | hard | 98.5 | 100.0 | 100.0 | 100.0 | 1.01, 2 | 6.9, 15.2, 19.1 | 6.0 |
+| 11 | expert | 76.5 | 100.0 | 100.0 | 100.0 | 1.28, 4 | 31.3, 70.7, 107.0 | 6.0 |
+| 11 | master | 68.5 | 99.5 | 100.0 | 100.0 | 1.47, 7 | 54.4, 126.5, 210.7 | 6.0 |
+| 12 | easy | 100.0 | 100.0 | 100.0 | 100.0 | 1.00, 1 | 9.5, 44.3, 61.0 | 24.4 |
+| 12 | medium | 84.0 | 100.0 | 100.0 | 100.0 | 1.21, 4 | 15.2, 60.5, 98.7 | 24.4 |
+| 12 | hard | 100.0 | 100.0 | 100.0 | 100.0 | 1.00, 1 | 15.5, 61.2, 78.0 | 24.4 |
+| 12 | expert | 92.0 | 100.0 | 100.0 | 100.0 | 1.08, 2 | 50.9, 131.5, 171.3 | 24.4 |
+| 12 | master | 75.0 | 100.0 | 100.0 | 100.0 | 1.33, 5 | 95.2, 220.1, 297.1 | 24.4 |
 
-A difficulty that never comes up costs all attempts: 100 boards of size 12 are some
-seconds. Give fewer `max_attempts` where that matters.
+Expert and master puzzles cost more than the others, since `solvable` takes longer at
+these caps: 18 and 30 ms on 10×10 boards (medians), and up to 0.13 s; on 12×12 boards 50
+and 95 ms, and up to 0.3 s.
+
+A difficulty that never comes up costs all attempts. For expert and master on 4×4 boards
+that is 20 ms. No other size but 5×5 had such a call, which takes 40 ms there. If a
+[band](#how-even-a-difficulty-is) or a terrain rules out every puzzle, 100 attempts at the
+cap master take about 0.1 s on 6×6 boards, 1 s on 8×8, 3 s on 10×10 and 10 s on 12×12
+boards. Give fewer `max_attempts` where that matters.
 
 ## How even a difficulty is
 
@@ -289,30 +346,46 @@ step of that technique at that moment. (For an easy puzzle every step is one.)
 | 6 | easy | 31 34 37 39 46 | 1 2 3 | 43.4 | 31 34 37 39 46 | 74.7 | 0.3 |
 | 6 | medium | 1 1 1 2 6 | 1 1 2 | 70.2 | 30 35 38 40 45 | 84.3 | 0.2 |
 | 6 | hard | 1 1 2 2 6 | 1 1 2 | 53.7 | 33 38 40 42 47 | 72.3 | 0.3 |
+| 6 | expert | 1 1 2 3 6 | 1 2 5 | 25.4 | 33 40 42 44 49 | 90.7 | 0.1 |
+| 6 | master | 1 1 2 3 7 | 3 5 8 | 9.8 | 34 41 43 45 51 | 68.3 | 0.4 |
 | 8 | easy | 59 64 66 69 79 | 1 2 3 | 45.8 | 59 64 66 69 79 | 53.7 | 0.7 |
 | 8 | medium | 1 1 2 2 9 | 1 1 1 | 80.0 | 58 65 68 70 76 | 91.7 | 0.1 |
 | 8 | hard | 1 2 3 4 8 | 1 2 3 | 40.2 | 62 68 71 74 85 | 57.0 | 0.5 |
+| 8 | expert | 1 2 3 4 14 | 1 2 5 | 29.9 | 61 70 74 77 87 | 83.7 | 0.2 |
+| 8 | master | 1 1 2 4 15 | 2 4 6 | 14.3 | 62 72 76 80 90 | 65.3 | 0.4 |
 | 10 | easy | 87 96 100 104 118 | 1 2 3 | 45.2 | 87 96 100 104 118 | 43.0 | 0.9 |
 | 10 | medium | 1 1 2 3 9 | 1 1 1 | 76.2 | 86 98 102 106 116 | 85.7 | 0.1 |
 | 10 | hard | 1 3 4 6 12 | 1 2 3 | 33.3 | 90 102 107 112 126 | 45.3 | 0.8 |
+| 10 | expert | 1 2 3 5 11 | 1 3 11 | 27.2 | 86 106 110 114 134 | 83.0 | 0.2 |
+| 10 | master | 1 2 3 5 15 | 2 4 6 | 13.7 | 97 109 115 120 141 | 60.3 | 0.6 |
 | 12 | easy | 124 138 144 149 166 | 1 2 3 | 46.0 | 124 138 144 149 166 | 41.3 | 0.9 |
 | 12 | medium | 1 1 3 5 12 | 1 1 2 | 69.9 | 127 141 146 151 168 | 83.3 | 0.2 |
 | 12 | hard | 1 5 7 8 13 | 1 2 3 | 32.1 | 134 148 154 160 178 | 43.3 | 0.8 |
+| 12 | expert | 1 3 4 7 16 | 2 4 20 | 22.0 | 133 151 159 165 185 | 77.7 | 0.3 |
+| 12 | master | 1 2 4 6 20 | 2 4 6 | 15.7 | 137 156 164 172 192 | 52.0 | 0.7 |
 
-| n | Difficulty | full-cell | two-open-sides | no-early-loop | line-count | row-count | ways-through | two-ways-in | line-colours | area-colours | what-if |
-|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 6 | easy | 9.5 | 19.1 | 4.4 | 3.9 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
-| 6 | medium | 9.7 | 19.8 | 3.2 | 3.5 | 0.4 | 1.0 | 0.1 | 0.0 | 0.0 | 0.0 |
-| 6 | hard | 10.8 | 19.6 | 3.7 | 2.6 | 0.2 | 1.0 | 0.2 | 1.8 | 0.0 | 0.0 |
-| 8 | easy | 17.5 | 33.9 | 7.5 | 7.8 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
-| 8 | medium | 18.4 | 34.6 | 6.1 | 6.7 | 0.8 | 0.9 | 0.1 | 0.0 | 0.0 | 0.0 |
-| 8 | hard | 19.9 | 34.6 | 6.6 | 4.9 | 0.4 | 1.3 | 0.2 | 3.0 | 0.0 | 0.0 |
-| 10 | easy | 27.9 | 51.7 | 10.2 | 10.5 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
-| 10 | medium | 29.4 | 52.2 | 8.4 | 8.9 | 1.0 | 1.1 | 0.2 | 0.0 | 0.0 | 0.0 |
-| 10 | hard | 32.2 | 51.7 | 8.6 | 6.5 | 0.6 | 2.2 | 0.6 | 4.4 | 0.0 | 0.0 |
-| 12 | easy | 41.6 | 74.8 | 13.6 | 13.4 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
-| 12 | medium | 43.6 | 75.2 | 12.2 | 12.0 | 1.3 | 1.6 | 0.4 | 0.0 | 0.0 | 0.0 |
-| 12 | hard | 48.6 | 74.1 | 11.5 | 8.0 | 1.0 | 3.3 | 0.8 | 6.8 | 0.0 | 0.0 |
+| n | Difficulty | full-cell | two-open-sides | no-early-loop | line-count | row-count | ways-through | two-ways-in | line-colours | area-colours | what-if | deep-what-if |
+|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 6 | easy | 9.5 | 19.1 | 4.4 | 3.9 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
+| 6 | medium | 9.7 | 19.8 | 3.2 | 3.5 | 0.4 | 1.0 | 0.1 | 0.0 | 0.0 | 0.0 | 0.0 |
+| 6 | hard | 10.8 | 19.6 | 3.7 | 2.6 | 0.2 | 1.0 | 0.2 | 1.8 | 0.0 | 0.0 | 0.0 |
+| 6 | expert | 10.5 | 19.8 | 3.0 | 3.0 | 0.1 | 1.1 | 0.1 | 2.0 | 1.2 | 1.0 | 0.0 |
+| 6 | master | 10.9 | 19.4 | 3.0 | 2.8 | 0.1 | 0.8 | 0.2 | 2.2 | 0.8 | 0.6 | 1.9 |
+| 8 | easy | 17.5 | 33.9 | 7.5 | 7.8 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
+| 8 | medium | 18.4 | 34.6 | 6.1 | 6.7 | 0.8 | 0.9 | 0.1 | 0.0 | 0.0 | 0.0 | 0.0 |
+| 8 | hard | 19.9 | 34.6 | 6.6 | 4.9 | 0.4 | 1.3 | 0.2 | 3.0 | 0.0 | 0.0 | 0.0 |
+| 8 | expert | 20.6 | 34.0 | 5.6 | 4.6 | 0.3 | 1.6 | 0.3 | 3.7 | 1.7 | 1.3 | 0.0 |
+| 8 | master | 20.8 | 33.7 | 5.1 | 4.6 | 0.3 | 1.4 | 0.2 | 4.0 | 1.6 | 1.2 | 3.1 |
+| 10 | easy | 27.9 | 51.7 | 10.2 | 10.5 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
+| 10 | medium | 29.4 | 52.2 | 8.4 | 8.9 | 1.0 | 1.1 | 0.2 | 0.0 | 0.0 | 0.0 | 0.0 |
+| 10 | hard | 32.2 | 51.7 | 8.6 | 6.5 | 0.6 | 2.2 | 0.6 | 4.4 | 0.0 | 0.0 | 0.0 |
+| 10 | expert | 33.2 | 50.9 | 8.1 | 6.1 | 0.5 | 2.2 | 0.5 | 5.3 | 2.1 | 1.3 | 0.0 |
+| 10 | master | 33.7 | 50.8 | 7.3 | 6.0 | 0.5 | 2.1 | 0.4 | 5.8 | 2.5 | 1.9 | 4.0 |
+| 12 | easy | 41.6 | 74.8 | 13.6 | 13.4 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
+| 12 | medium | 43.6 | 75.2 | 12.2 | 12.0 | 1.3 | 1.6 | 0.4 | 0.0 | 0.0 | 0.0 | 0.0 |
+| 12 | hard | 48.6 | 74.1 | 11.5 | 8.0 | 1.0 | 3.3 | 0.8 | 6.8 | 0.0 | 0.0 | 0.0 |
+| 12 | expert | 49.0 | 73.1 | 10.7 | 7.5 | 0.8 | 3.4 | 0.7 | 7.5 | 3.1 | 1.8 | 0.0 |
+| 12 | master | 49.8 | 72.5 | 9.8 | 7.7 | 0.7 | 3.0 | 0.6 | 7.9 | 3.8 | 2.6 | 4.9 |
 
 - The total number of steps differs little inside a difficulty: the quartiles are within a
   tenth of the median. Easy puzzles are even.
@@ -322,28 +395,43 @@ step of that technique at that moment. (For an easy puzzle every step is one.)
   on the whole board to go on.
 - Hard puzzles have more of them from size 8 up, with quartiles up to a factor of 2 apart,
   and there mostly two places or more to go on.
+- The bottlenecks of expert puzzles are colour counts of areas and short what-ifs. The
+  upper quartile is 2 to 3 times the lower one. In a quarter of the cases there is only one
+  place to go on; in as many there are five or more.
+- The bottlenecks of master puzzles are the long what-ifs. The upper quartile is 2.5 to 4
+  times the lower one, and the tail is long: at least a quarter of these puzzles have one
+  or two, and single ones up to 20. In half of the cases there are four places or more.
 - The count depends a little on the order in which the solver looks at the board. The last
   two columns compare it with that of the same puzzle with rows and columns exchanged: the
   mean difference is below 1. So a band should not be narrow.
 
 `Params::band` keeps a call to puzzles whose bottlenecks are in a range; a puzzle outside
 counts as a failed attempt. `exact` still speaks of the difficulty only. The bands of
-`proposed_band` have an upper end of twice the lower one: 2 to 4 for medium, and for hard
-2 to 4 up to size 8, 3 to 6 for 9 and 10, 4 to 8 above. This is what they cost;
+`proposed_band` have an upper end of twice the lower one: 2 to 4 for medium; for hard 2 to
+4 up to size 8, 3 to 6 for 9 and 10, 4 to 8 above; for expert and master 2 to 4 up to size
+10, 3 to 6 above. This is what they cost;
 `within` counts exact puzzles in the band.
 
 `cargo run --release -p zebra-loop-generator --example study -- bands 300 6 8 10 12`
 
 | n | Difficulty | band | in it without | within 5 | within 20 | within 100 | attempts: without, with | ms: median, 95%, without | with |
 |---:|---|---|---:|---:|---:|---:|---:|---:|---:|
-| 6 | medium | 2 to 4 | 35.3 | 24.3 | 66.0 | 100.0 | 6.65, 18.30 | 1.6, 8.5 | 4.9, 19.6 |
-| 6 | hard | 2 to 4 | 52.7 | 65.0 | 98.3 | 100.0 | 2.77, 5.26 | 0.8, 3.3 | 1.6, 5.2 |
-| 8 | medium | 2 to 4 | 46.3 | 73.7 | 99.3 | 100.0 | 1.97, 4.37 | 1.8, 5.7 | 3.8, 14.5 |
-| 8 | hard | 2 to 4 | 66.0 | 96.7 | 100.0 | 100.0 | 1.25, 1.92 | 1.4, 3.0 | 2.1, 7.5 |
-| 10 | medium | 2 to 4 | 62.3 | 93.7 | 100.0 | 100.0 | 1.45, 2.49 | 4.7, 12.7 | 8.3, 31.8 |
-| 10 | hard | 3 to 6 | 61.0 | 99.3 | 100.0 | 100.0 | 1.04, 1.64 | 5.3, 12.5 | 10.9, 31.0 |
-| 12 | medium | 2 to 4 | 46.7 | 93.0 | 100.0 | 100.0 | 1.18, 2.39 | 16.1, 65.5 | 34.3, 143.8 |
-| 12 | hard | 4 to 8 | 66.7 | 99.7 | 100.0 | 100.0 | 1.00, 1.47 | 19.0, 67.2 | 24.6, 102.7 |
+| 6 | medium | 2 to 4 | 35.3 | 24.3 | 66.0 | 100.0 | 6.65, 18.30 | 1.8, 7.4 | 5.1, 21.5 |
+| 6 | hard | 2 to 4 | 52.7 | 65.0 | 98.3 | 100.0 | 2.77, 5.26 | 1.1, 3.7 | 2.2, 7.9 |
+| 6 | expert | 2 to 4 | 58.0 | 41.3 | 90.0 | 100.0 | 5.59, 9.20 | 4.4, 15.4 | 7.7, 27.8 |
+| 6 | master | 2 to 4 | 47.0 | 28.0 | 67.7 | 99.3 | 7.95, 18.35 | 5.9, 26.8 | 15.9, 59.7 |
+| 8 | medium | 2 to 4 | 46.3 | 73.7 | 99.3 | 100.0 | 1.97, 4.37 | 1.7, 5.8 | 4.2, 16.1 |
+| 8 | hard | 2 to 4 | 66.0 | 96.7 | 100.0 | 100.0 | 1.25, 1.92 | 2.2, 4.5 | 2.6, 9.3 |
+| 8 | expert | 2 to 4 | 55.7 | 79.7 | 100.0 | 100.0 | 1.97, 3.61 | 7.1, 20.3 | 13.4, 47.9 |
+| 8 | master | 2 to 4 | 52.0 | 71.7 | 99.3 | 100.0 | 2.19, 4.48 | 11.0, 30.6 | 27.6, 115.9 |
+| 10 | medium | 2 to 4 | 62.3 | 93.7 | 100.0 | 100.0 | 1.45, 2.49 | 3.9, 11.3 | 6.9, 23.6 |
+| 10 | hard | 3 to 6 | 61.0 | 99.3 | 100.0 | 100.0 | 1.04, 1.64 | 4.7, 10.8 | 6.0, 17.4 |
+| 10 | expert | 2 to 4 | 54.0 | 90.3 | 100.0 | 100.0 | 1.36, 2.73 | 18.1, 36.6 | 32.3, 121.0 |
+| 10 | master | 2 to 4 | 48.7 | 80.0 | 99.7 | 100.0 | 1.61, 3.54 | 36.3, 88.2 | 66.3, 265.3 |
+| 12 | medium | 2 to 4 | 46.7 | 93.0 | 100.0 | 100.0 | 1.18, 2.39 | 14.6, 56.5 | 30.9, 119.0 |
+| 12 | hard | 4 to 8 | 66.7 | 99.7 | 100.0 | 100.0 | 1.00, 1.47 | 14.0, 49.4 | 19.3, 78.1 |
+| 12 | expert | 3 to 6 | 50.7 | 93.3 | 100.0 | 100.0 | 1.08, 2.30 | 50.3, 123.4 | 101.7, 435.4 |
+| 12 | master | 3 to 6 | 47.3 | 89.3 | 100.0 | 100.0 | 1.34, 2.89 | 88.0, 215.7 | 197.9, 788.0 |
 
 A band takes about twice the attempts, for medium 6×6 boards three times. **It is off by
 default.** It would be cheap to turn on, but that the count says how long a person takes
@@ -372,7 +460,7 @@ its header says how to write it again.
 - `tests/method.rs`: the generator against a second implementation, written from the
   documentation with every random draw, that solves by `trace` where the crate asks
   `solvable`.
-- `tests/promises.rs`: some 800 puzzles of all sizes, terrains and difficulties. The exact
+- `tests/promises.rs`: some 1200 puzzles of all sizes, terrains and difficulties. The exact
   solver finds the solution and no other, the rating is right, no clue can be spared, the
   black cells are those of the terrain, no wall touches a black cell. Results repeat,
   seeds differ, and attempts are counted and limited.
