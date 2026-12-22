@@ -54,9 +54,15 @@ impl Rules {
     /// two crossed sides, so its corners are neither all equal nor alternating.)
     pub const LABEL_DIAG: Rules = Rules(1 << 6);
 
-    /// A side whose end points are known equal becomes `Cross`; known different:
-    /// `Line`. Contradiction: a decided side whose mark disagrees with the known
-    /// relation of its end points.
+    /// What the labels say about the sides. The loop separates the points as a river
+    /// separates its two banks: the points inside are on one bank, those outside, the
+    /// frame among them, on the other. The loop crosses a side exactly when the end
+    /// points of the side are on different banks.
+    ///
+    /// So an `Unknown` side becomes `Line` if its end points are known to have
+    /// different labels, and `Cross` if they are known to have equal ones.
+    /// Contradiction: a decided side whose mark disagrees with the known relation of
+    /// its end points.
     pub const BANK: Rules = Rules(1 << 7);
 
     /// Not part of any preset. A cell with fewer than two `Line` sides has to be

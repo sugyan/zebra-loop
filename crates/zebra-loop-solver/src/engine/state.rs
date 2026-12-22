@@ -237,6 +237,9 @@ impl Queues {
 
 /// Everything the engine knows about one puzzle at one moment.
 ///
+/// The functions that take the id of a side, cell or point expect one of the
+/// puzzle's board and may panic for any other.
+///
 /// - **Sides.** Every side is [`Mark::Unknown`], [`Mark::Line`] or
 ///   [`Mark::Cross`]. Sides that are decided by the board itself (the *givens*)
 ///   are set when the state is built and can never be undone: the sides of
@@ -634,9 +637,16 @@ impl State {
         (root == FRAME).then_some(parity)
     }
 
-    /// `Some(true)` if the two points are known to have different labels,
-    /// `Some(false)` if they are known to have the same label, `None` if they
-    /// are in different classes.
+    /// Whether the two points are known to **differ**, that is, to lie on different
+    /// sides of the loop:
+    ///
+    /// - `Some(true)`: one is inside the loop and the other outside. If they are the
+    ///   end points of a side, the loop crosses it.
+    /// - `Some(false)`: both are inside or both outside. The loop does not cross a
+    ///   side between them.
+    /// - `None`: neither is known; the points are in different classes.
+    ///
+    /// The value is what [`State::relate`] takes as `differ`.
     pub fn relation(&self, p: PointId, q: PointId) -> Option<bool> {
         let (root_p, parity_p) = self.find(p);
         let (root_q, parity_q) = self.find(q);
