@@ -2,6 +2,7 @@
 resolver = "3"
 members = [
     "crates/zebra-loop-core",
+    "crates/zebra-loop-sampler",
     "lab/core",
     "lab/frontier",
     "lab/engine",
@@ -10,7 +11,7 @@ members = [
     "lab/cli",
 ]
 # What a plain `cargo build` or `cargo test` works on: the product, not the lab.
-default-members = ["crates/zebra-loop-core"]
+default-members = ["crates/zebra-loop-core", "crates/zebra-loop-sampler"]
 
 [workspace.package]
 edition = "2024"
@@ -26,6 +27,7 @@ all = { level = "warn", priority = -1 }
 
 [workspace.dependencies]
 zebra-loop-core = { path = "crates/zebra-loop-core" }
+zebra-loop-sampler = { path = "crates/zebra-loop-sampler" }
 lab-core = { path = "lab/core" }
 lab-frontier = { path = "lab/frontier" }
 lab-engine = { path = "lab/engine" }
