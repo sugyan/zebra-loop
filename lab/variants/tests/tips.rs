@@ -501,7 +501,10 @@ fn the_cells_on_one_side_of_a_grid_line_give_the_colours_of_its_crossings() {
 fn a_region_that_is_passed_in_one_go_is_crossed_twice_and_ends_at_its_dead_ends() {
     says(VariantId::Lakes, "exactly twice");
     says(VariantId::Lakes, "has k - 1 lines between its cells");
-    says(VariantId::Lakes, "is an end of the visit");
+    says(
+        VariantId::Lakes,
+        "A cell from which only one side leads to another cell of its region is an end of the visit",
+    );
     let mut dead_ends = 0;
     for lp in loops() {
         let grid = lp.grid();
@@ -553,15 +556,29 @@ fn a_region_that_is_passed_in_one_go_is_crossed_twice_and_ends_at_its_dead_ends(
             let last = cycle[leaves[0]];
             let first = cycle[(leaves[0] + cycle.len() + 1 - cells.len()) % cycle.len()];
             for &cell in &cells {
-                let ways_on = Dir::ALL
+                // The sides of the cell that lead to another cell of the
+                // region, and those of them that the loop crosses.
+                let (ways_on, lines_on) = Dir::ALL
                     .into_iter()
-                    .filter_map(|d| grid.neighbor(cell, d))
-                    .filter(|&next| member[next])
-                    .count();
+                    .filter_map(|d| Some((grid.cell_side(cell, d)?, grid.neighbor(cell, d)?)))
+                    .filter(|&(_, next)| member[next])
+                    .fold((0, 0), |(ways, lines), (side, _)| {
+                        (ways + 1, lines + usize::from(lp.lines[side]))
+                    });
                 if ways_on == 1 {
                     dead_ends += 1;
                     assert!(cell == first || cell == last, "{}", lp.to_ascii());
                 }
+                // A wall or an × between two cells of the region takes a
+                // way on away, and the loop does not cross it. A cell is an
+                // end of the visit exactly when the loop crosses at most
+                // one side that leads on, so it is one all the same.
+                assert_eq!(
+                    lines_on <= 1,
+                    cell == first || cell == last,
+                    "{}",
+                    lp.to_ascii()
+                );
             }
         }
     }

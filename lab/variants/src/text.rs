@@ -280,7 +280,7 @@ pub fn rule_text(variant: VariantId) -> RuleText {
                     when: None,
                 },
                 Tip {
-                    en: "A cell with only one way on to another cell of its region is an end of the visit: the loop enters or leaves the region there.",
+                    en: "A cell from which only one side leads to another cell of its region is an end of the visit: the loop enters or leaves the region there.",
                     ja: "同じ領域のマスへ進める方向が1つしかないマスは、通り抜けの端になります。輪はそのマスで領域に入るか、領域から出ます。",
                     when: None,
                 },
