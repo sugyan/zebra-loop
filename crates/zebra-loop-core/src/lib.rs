@@ -1,5 +1,6 @@
 //! Shared types of Zebra Loop: the ids of a board, puzzles and solutions.
 
+mod art;
 mod board;
 mod difficulty;
 mod grid;
@@ -8,6 +9,7 @@ mod puzzle;
 mod rng;
 mod solution;
 
+pub use art::{ArtError, Expected};
 pub use board::{Board, Mark, MarkError, Marks};
 pub use difficulty::{Difficulty, DifficultyError};
 pub use grid::{CellId, Dir, Grid, Line, MAX_N, PointId, SideId};
