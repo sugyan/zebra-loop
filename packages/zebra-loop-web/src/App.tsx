@@ -65,8 +65,9 @@ function App() {
   };
 
   return (
-    <div className="mx-auto max-w-2xl px-2 [--zebra-player-max-height:calc(100svh-2.5rem)] [@media(max-height:599px)]:max-w-4xl">
-      {/* The player gets what this leaves of the height of the window. */}
+    <div className="mx-auto max-w-2xl px-2 [--zebra-player-max-height:calc(100svh-2.75rem)] [@media(max-height:599px)]:max-w-4xl">
+      {/* The player gets what this leaves of the height of the window, but for
+          a little space under it. */}
       <header className="flex h-10 justify-end">
         <div role="group" aria-label={texts.language} className="flex">
           {LANGUAGES.map(({ lang: other, name }) => (
