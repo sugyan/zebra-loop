@@ -18,6 +18,7 @@ npm run build          # type-check and build for production
 npm run preview        # serve the production build
 npm run lint           # ESLint
 npm run format:check   # Prettier
+npm run typecheck      # tsc
 npm test               # Vitest (there are no tests here yet)
 ```
 

@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "format:check": "prettier --check .",
+    "typecheck": "tsc -b",
     "test": "vitest run --passWithNoTests",
     "preview": "vite preview"
   },
