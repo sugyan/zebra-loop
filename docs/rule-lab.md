@@ -547,7 +547,8 @@ over the 592 that have one, as 3 of the 595 need only *two ways in*):
   a fourth, on 58%, 46%, 94% and 84%.
 - **Counting along a row does not replace it.** Players count the lines
   along a row from the number beside it, the frame standing for the other
-  side (7.5), which is the identity of 5.7 for a band of one row. Handed to
+  side (7.5), and from the crossings above and below it (7.6), which is the
+  identity of 5.7 for a band of one row. Handed to
   the rater as plain counts, it solves 13 of the 595 puzzles of the tier
   with the basic techniques and 20 with the local ones. With it in every
   tier, a puzzle that needs one line still comes from 99% to 100% of the
@@ -561,7 +562,7 @@ For Line counts the ladder therefore gives four tiers up to *regions*, not
 three: *basic*, *local*, one line, *regions*, with the what-ifs above. The
 sample page has four puzzles of the new one, under the level name "Fairly
 hard" between Medium and Hard (example `band_tier`; `lab samples` writes
-the four).
+the four). Six players took its three 8×8 puzzles in round five (7.7).
 
 ### 5.9 Limits of these numbers
 
@@ -1244,7 +1245,8 @@ the page's hints to judge them. Each played two candidates: the 6×6 first
 puzzle and the 8×8 puzzles of the first tiers. It gave each candidate a mark
 from 1 to 5 for clarity (can the rules be learned from the page alone) and one
 for depth (is there something to find), and said which of its two it would
-play again.
+play again. Round five is different: one candidate, from its first puzzle
+up to the hard one (7.7).
 
 ### 7.1 Round one
 
@@ -1562,7 +1564,7 @@ not say: the control had been played once, in round one. Four more players
 each took Walls only and Line counts from the first puzzle to the 8×8 hard
 one, two in each order, in both languages, on the phone and in the desktop
 window, on the page of round three. They were instances of a second language
-model, a weaker solver than the first (7.6).
+model, a weaker solver than the first (7.8).
 
 | Player | Candidates, in the order played | Clarity | Depth | Hard puzzle | Would open again |
 |---|---|---:|---:|---|---|
@@ -1641,28 +1643,233 @@ reported requests to outside hosts while the page was open. They were not
 the page's: a browser that opened it and asked for a hint requested nothing
 but the file itself, and its source names no outside host.
 
-### 7.6 What this is worth
+### 7.6 After rounds three and four
+
+The page, its texts and the rating were reworked in three passes. The first
+answers round three and was made before round four had been read; the second
+answers round four and the study of 5.8, and was planned while the first
+pair of round five (7.7) was still playing; the third answers round four and
+that pair.
+
+- *The counts in words.* The tips of Line counts are the counts a player
+  makes, in the words of the hints: a grid line that has been crossed as
+  often as its number says is crossed nowhere else; a grid line whose open
+  places are as many as the crossings it still needs is crossed at every one
+  of them; a place with a wall on it, or beside a black cell, is no place. A
+  hint that rests on the second count quotes both numbers. "Two exits" is
+  named "Two open sides", and the steps of One-way that find the only way
+  into a cell or out of it have a name of their own, "One way in, one way
+  out". The sentences of a colour count are shorter (the longest of the
+  samples from 231 to 182 characters in Japanese and from 479 to 383 in
+  English). One-way got a third tip, the inside and outside of grid points
+  with what a ledge says of its two ends, and its rule the sentence that a
+  line along the frame goes the way of the arrow beside it.
+- *A board that stays put.* Nothing moves under the pointer: the room under
+  the board is kept, a switch never refits the board, and on a phone a long
+  hint scrolls in a box of its own while the board stays in view. The number
+  of a line count stands alone while the loop does not cross its line, and
+  with the crossings so far before it once it does ("1/4", "2/4"); a
+  numbered grid line is drawn stronger and turns red along its whole length
+  when its number can no longer be met. When the board is ahead of the route
+  of the hints, a hint that counts still quotes the numbers of its route and
+  says under them that they are those of the route, not of the board. The
+  tips of the harder tiers have figures, and on a wide window the figures
+  wrap before the board shrinks. Changing the candidate brings the puzzle
+  last played there on this visit, else the one of the same size and level,
+  else the first.
+- *A level of its own.* The rating got the count of colours on one side of a
+  numbered grid line as a form of its own, and the sample file four puzzles
+  that need it and nothing above it: "Fairly hard", three of 8×8, one of
+  them with two black cells, and one of 10×10 (5.8). The tip of that level
+  is the rule of one grid line: colour the cells like a checkerboard, look
+  at the cells along one side of a grid line, and the loop crosses that line
+  as often from dark cells as from light ones: "A grid line with the number
+  4, for example, is crossed twice from dark cells and twice from light
+  cells." On boards with black cells it says what one cell more of a colour
+  does. It has a figure of its own. A second tip, for the hard level,
+  carries the count over to any part of the board. A hint of the new level
+  has its own name and sentence, "Colours along a line": the cells on one
+  side of the line with the number 4 are 8 dark and 8 light, so two of the
+  four crossings come from dark cells; those two are drawn, so every other
+  place where the loop could cross from a dark cell gets an ×. On a puzzle
+  with line counts the page draws the cells as a faint checkerboard from
+  the first visit on; a switch turns it off.
+- *What players counted and the page did not say.* The players of round four
+  held what the cells of a row still need against a number, and the first
+  pair of round five counted the lines along a row from the crossings above
+  and below it; no tip said it. That count is a tip now, with a figure: the
+  lines that join the cells of a row are as many as its cells, less half the
+  sum of the numbers of the two grid lines beside it, so a row along the
+  frame beside a 2 is one straight run. After the third pass the tip got a
+  form for boards with black cells, which counts only the cells that are not
+  black. The two shades of the checkerboard that a hint, a figure of a tip
+  and the legend draw are further apart (a contrast of 1.70 where it was
+  1.23), and the two greys of the checkerboard on the board a little further
+  apart too; the puzzles of a candidate stand in the list by size and then
+  by level, and what the star and the tick of the list mean stands under the
+  selectors.
+- *How it was checked.* As before, every claim of a tip was tried on every
+  loop of small boards, and the sentence of every step is found again by a
+  test's own counting, on the 3,583 steps of the 44 samples and, in a
+  larger run, on the steps of 3,888 generated puzzles. None of the three
+  passes changed a puzzle, a solution or what a step puts on the board in
+  the 40 samples that were there before, and the tables of section 5 come
+  out byte for byte.
+
+What was left as it is: the steps found by trying every way through a block
+still say only that (94 of the 3,583 steps of the samples); a what-if says
+that a rule is broken, not which; the rating has no step for the count along
+a row, so no hint names it; the rules panel shows every tip of a candidate
+at every level; with the rules open, no board of Line counts of 8×8 or
+10×10 fits a desktop window of 1280×900; Reset still clears the count of
+hints, a hint is still counted when it is shown, and the history of Undo
+still ends at a reload.
+
+### 7.7 Round five: the new level
+
+Can a newcomer climb to the new level, and does the page carry them there?
+Six players, instances of the second model as in round four, took Line
+counts alone, with no second candidate: the first puzzle, the easy and the
+medium one, the three 8×8 puzzles of "Fairly hard" in their order (the third
+has two black cells), and then the hard puzzle as far as they got. Two
+played before the second and third pass of 7.6, on a page that had the four
+puzzles and, of the tips, the three counts of places and one checkerboard
+tip whose example was one side of a numbered line. Four played after them,
+with the row tip, the two checkerboard tips and the checkerboard on the
+board.
+
+| Player | Page | Fairly hard 1 | 2 | 3 | Hard puzzle |
+|---|---|---:|---:|---:|---|
+| Japanese, phone | before | 25 min | 40 min | 20 min | hints to the end (65 presses) |
+| English, desktop | before | 35 min | 40 min | 25 min | stopped after 14 hints |
+| Japanese, phone | after | 30 min | 60 min | 25 min | no hint, 50 min |
+| English, desktop | after | 20 min | 30 min | 15 min | 1 hint, then walked the rest |
+| Japanese, desktop | after | 25 min | 30 min | 25 min | finished after 2 hints |
+| English, phone | after | 25 min | 30 min | 25 min | no hint, 35 min |
+
+All six gave a clarity of 4 and a depth of 4. All 36 plays of the six
+puzzles below the hard one were solved without a hint; three players also
+opened the 10×10 puzzle of the level, and none went past its opening. The
+minutes are the players' own estimates.
+
+- **The level holds.** Its three puzzles needed no hint in any of the 18
+  plays. Asked whether it is a good level, three say yes, one "mostly yes",
+  one "partly", and one that its first and third puzzle are and its second
+  is not; all six would play more of the level, the two Japanese phone
+  players more like its first and third puzzle.
+- **Its puzzles are uneven.** The second took every player the longest, 30
+  to 60 minutes, and four of them the deepest case work: chains of 4 to 8
+  steps for the two before, a chain of 12 steps and two of 8 to 10 after;
+  the other two guessed there and did not refute the other branches. Four
+  of the six call it the hardest of the three, one of them harder than the
+  hard puzzle, and three ask for another order by difficulty (a fourth
+  would move the puzzle with black cells later). The third, with its black
+  cells, was the favourite: five of the six gave it the top mark for fun.
+  On the route of the rating the first puzzle has one count of colours
+  along a line, the third two and a step through a block, and the second
+  three, a step through a block and one of *two ways in*. So a tier of the
+  rating is not yet a difficulty.
+- **The count along a row carries.** Before it was a tip, both players
+  counted along rows unprompted and named it as what the page left out.
+  After, all four call it their main tool from the first puzzle to the hard
+  one ("the single most useful tip", "the workhorse"), on columns as much
+  as on rows, and found it clear from its words and its figure with the sum
+  ("made that tip usable immediately", said one). Two note that it does not
+  say that both grid lines need a number; one of them applied it where one
+  has none.
+- **The rule of one grid line helps where it is found.** Before, with the
+  older tip, one player never got a decisive step from the checkerboard and
+  the other used it on halves of the board and on one small rectangle.
+  After, all four could apply the tip from its words and figure. It decided
+  something for one of them in all three puzzles and in the hard one, for
+  one in the second and third, for one in the third only, through the
+  sentence on black cells, and for one in the second only and together with
+  other facts. So the level does not force the rule yet: what the rating
+  needs there, a player can replace by the count along a row and by case
+  splits of a few steps. All four say that the tip tells what the count is
+  and not where to use it. The hints use it where the crossings from one
+  colour are all drawn, or where a colour has as many open places as
+  crossings still to come. One player first read the Japanese of the tip as
+  speaking of the one row of cells next to the line, and another saw that
+  it can be read so; two found that the form for boards without black cells
+  leaves out the condition that the other form states.
+- **The cliff stays above the new level.** In the hard puzzle the two before
+  stalled, both partly over a loop that would close early and that they had
+  missed. One let the hints finish the puzzle (65 presses of Hint over two
+  passes; a hint takes one press to show and one to apply); the other
+  stopped after 14 hints. Of the four after, two finished it without a hint,
+  in 35 and 50 minutes, by listing the eight or nine shapes that the strip
+  of two rows above a line with the number 2 can take (one of them did not
+  refute the shapes it did not take), and two took hints: one finished
+  after two, the other took one and then walked the rest. The hint that
+  decided it is the step of round four, the count of colours on a block of
+  three by three cells; none of the six found that block unaided. The tip
+  for the hard level says the count, and its figure shows such a block, but
+  all four say that it gives no advice on which part to choose. Asked where
+  the cliff is, the two before and two of the four after put it between
+  Fairly hard and Hard, one inside the new level, at its second puzzle, and
+  one sees none: the hard puzzle is "a slope rather than a cliff for a
+  patient player".
+- **What the hints lack.** All six faulted the step that tries every way
+  through a block of four cells, which is on the route of the second and the
+  third puzzle of the level: it gives no reason, and it shows grid points
+  inside and outside the loop, which no tip of Line counts teaches. All six
+  name not closing a loop early as a deduction the puzzles need, most of
+  them as one they used most; the hints have it as a technique, and no tip
+  said it. No hint names the count along a row, the players' main tool,
+  because the rating has no such step.
+- **The page.** With the rules open, an 8×8 board does not fit a desktop
+  window of 1280×900, and on the phone the rules panel is about two and a
+  half screens tall. Three of the four after found that the rules and tips
+  change without notice when a puzzle has black cells. One saw signs that a
+  hint is counted again when it is shown again after a reload, as round four
+  had found (7.5). The marks of every player survived a change of puzzle and
+  a reload.
+- **Below the new level.** Two of the four after found the easy puzzle as
+  hard as the medium one or harder: they counted along rows and split
+  cases where the hints of the easy puzzle need only the basic techniques,
+  cell by cell.
+
+After the round the tips were reworded for what it found, and these texts
+have not been played. The base rule has a tip, in every candidate: "Never
+close a loop early: when the two ends of one chain of lines are neighbours,
+the side between them gets an ×, unless that line completes the whole loop."
+The row tip says that both grid lines need a number. The tip of one grid
+line speaks of all the cells on one side of the line, gives the condition
+on boards without black cells too, and ends with where it decides
+something: "Once the crossings from one colour are all drawn, every other
+place where the loop could cross from a cell of that colour gets an ×." The
+tip for the hard level names two kinds of parts worth trying, a row or
+column between two numbered grid lines and a small block most of whose
+outline is already decided. The new claims were tried on every loop of the
+small boards, as those of the other tips are, and no puzzle, solution or
+step of the samples changed.
+
+### 7.8 What this is worth
 
 - The players are language models: instances of one model in rounds one to
-  three, of a second one in round four. They read a screenshot with unlimited
-  patience, know the vocabulary of loop puzzles from their training (the
-  players who got through the hard puzzle of One-way did it with the inside
-  and outside of grid points, which the rules panel did not teach; the page
-  draws them only with a switch that is off at first), do not get bored, and
-  may be kinder or harsher than people. Their marks are not measurements, and
-  where eight of them agree, that is less than eight people agreeing.
+  three, of a second one in rounds four and five. They read a screenshot with
+  unlimited patience, know the vocabulary of loop puzzles from their training
+  (the players who got through the hard puzzle of One-way did it with the
+  inside and outside of grid points, which the rules panel did not teach; the
+  page draws them only with a switch that is off at first), do not get bored,
+  and may be kinder or harsher than people. Their marks are not measurements,
+  and where eight of them agree, that is less than eight people agreeing.
 - The players of rounds one to three are strong solvers: in round three seven
   of eight finished every puzzle up to the hard tier without a hint. What
   they say about difficulty is about the order of the tiers, not about how
-  hard a tier is for a newcomer. Those of round four are weaker: three of the
-  four took hints in the hard puzzle of Line counts, which all seven of round
-  three had finished without one. The marks of the two groups are not on one
-  scale.
+  hard a tier is for a newcomer. Those of rounds four and five are weaker:
+  three of the four of round four took hints in the hard puzzle of Line
+  counts, which all seven of round three had finished without one. The marks
+  of the two groups are not on one scale.
 - Rounds one and two had one or two plays of a candidate each, with two of the
   five candidates per player, and the three rounds used three versions of the
   page. Round three has seven plays of Line counts, five of Lakes and four of
   One-way; round four has four plays each of the control and of Line counts.
-  Corner numbers was not played again.
+  Corner numbers was not played again. Round five has six plays of Line
+  counts alone, two before and four after a change of the page: the two
+  groups are different players, so what differs between them is not the
+  page alone.
 - In round three a player's second candidate came only after the first had
   been played through, hint walks included. In the four comparisons that
   include One-way the candidate played first was chosen every time; in the
@@ -1682,23 +1889,46 @@ For the product they mean:
 - Hints have to give the reason for the case at hand, show what it rests on,
   and use the words of the tips. A step that the rating finds by trying every
   way through a block needs a reason a person can repeat, or it must not be on
-  the route of a puzzle below the top tier.
+  the route of a puzzle below the top tier. A count that players make has to
+  be a step that a hint can name: no hint names the count along a row, the
+  main tool of the players of round five (7.7).
 - Aids stay book-keeping unless switched on. The colouring of chains is
   book-keeping that players of Line counts and One-way wanted from the easy
   tier on, because the two ends of a long chain cannot be matched by eye.
 - The idea a harder tier needs has to be taught before that tier, with a
   figure and with a puzzle that needs it exactly once: the count on a
   checkerboard for Line counts, grid points inside and outside for One-way.
+  For Line counts the tier of one grid line is meant as that step (5.8),
+  but in round five its puzzles could still be solved around the count
+  (7.7); the choice of an area, which the tier above asks for, has no tier
+  that teaches it before.
 - The technique ladder of the chosen rule has to be built from the deductions
   people name, because a tier that the rating reaches by counting colours
   while a person reaches it by a simpler idea is mislabelled. For Lakes these
   are the sides inside a region, its two crossings and above all the ends of a
   visit, and with them the present hard tier is not hard. For Line counts: a
-  line that has its number, a line that needs every place it has left, a small
-  number that cuts the board in two, what a row or a band still needs, and
-  only then the count on a checkerboard. For One-way: the way in and the way
-  out of a cell, parallel lines, the direction of a line along the frame, and
-  grid points inside and outside.
+  loop that would close early, a line that has its number, a line that needs
+  every place it has left, what a row still needs, a small number that cuts
+  the board in two, the colours along one grid line, and only then the count
+  on a chosen area. For One-way: the way in and the way out of a cell,
+  parallel lines, the direction of a line along the frame, and grid points
+  inside and outside.
+- A tier is not yet a difficulty. Of the three puzzles of one tier, the
+  second took each of six players the longest; one player took 25 to 60
+  minutes over the three (7.7). Inside a tier the generator has to grade by
+  what the route asks besides the technique of the tier: how many counts of
+  colours, whether each stands where the crossings from one colour are
+  complete, and no step that tries every way.
+- Tips belong to levels. A tip should show from the level that needs it on
+  and say where it bites; the rules panel of Line counts, with every tip and
+  figure, fills about two and a half screens of a phone. The easy level
+  runs on the basic techniques, cell by cell, and a player who starts by
+  counting along rows makes it harder than it is (7.7).
+- Black cells are terrain as well as clues. The studies have boards with
+  none and with two, and the puzzle with two black cells was the favourite
+  of round five. How many black cells a board should have, and in what
+  shapes, was not studied; it is a question for the generator of the
+  product.
 - On a phone a hint may not move the board, and the marks of One-way need a
   drawing that can be read at the smallest cells the page draws (about 35 px
   on a 10×10 board on a phone; players had trouble at 41).
@@ -1742,18 +1972,25 @@ recommendation:
 
 1. **Line counts.** It is learned in a minute, and in round three it was the
    candidate most often chosen: by five of the seven players who had it, with
-   a clarity of 3 to 5 and a depth of 3 to 5, both 4 in most plays (7.4). Its
-   tiers come in the order in which a solver meets them. A number for a whole
-   grid line was not found as a clue of a loop or path through every cell;
-   the count itself is known: for a part of a grid line on two boards of one
-   author, for the marked sides of a line, and for lines of other kinds
-   (6.4). What it needs before it is a
-   product: its hard tier is a cliff (all seven players finished the hard
-   puzzle only on paper, six of them by splitting cases), so the count on a
-   checkerboard has to be taught with a figure and met first in a puzzle that
-   needs it once; the steps its easier puzzles run on have
-   to be named, in the ladder, the tips and the hints (7.6); and it needs
-   walls, more of them on larger boards (5.4).
+   a clarity of 3 to 5 and a depth of 3 to 5, both 4 in most plays (7.4).
+   Against the control alone, all four players of round four chose it
+   (7.5). Its tiers come in the order in which a solver meets them. A number
+   for a whole grid line was not found as a clue of a loop or path through
+   every cell; the count itself is known: for a part of a grid line on two
+   boards of one author, for the marked sides of a line, and for lines of
+   other kinds (6.4). Its hard tier was a cliff (all seven players of round
+   three finished the hard puzzle only on paper, six of them by splitting
+   cases), and so is that of the control (7.5). Between medium and hard the
+   rating now has a tier of its own, the colours along one grid line, which
+   nearly every board gives (5.8); six players solved its three puzzles
+   without a hint. In the hard puzzle, two of the four who also had a tip
+   for the count along a row finished without a hint, by listing the shapes
+   of a strip; one finished after two hints, and one took one hint and then
+   walked the rest (7.7). What it needs before it is a product: a ladder,
+   tips and hints in the words of the deductions that players make, and a
+   grading inside a tier, whose puzzles are uneven (7.7, 7.8); a way to
+   teach the choice of an area, which the top tier asks for; and walls,
+   more of them on larger boards (5.4).
 2. **One-way.** It has the most in it: the most even profile of techniques
    (5.3), a depth of 5 from the two players who learned it first, and a form
    that was not found published, though its constraint was, on one board
@@ -1770,5 +2007,12 @@ recommendation:
 4. **Corner numbers** measured well (5.2, 5.3) and is, seen from the other
    grid, Slitherlink through every dot (6.2). **Walls only** is the control
    and is shallow (5.3).
+
+For Line counts the levels of a product would be four: easy (the basic
+techniques), medium (the local techniques), hard (the colours along one grid
+line) and expert (the count on a chosen area, and what-ifs above it), with
+the count along a row as a step of its own that the rating has still to get
+(7.8). On the sample page the third is "Fairly hard" and the fourth "Hard"
+and "Expert".
 
 The choice will be recorded here.
