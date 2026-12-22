@@ -94,6 +94,11 @@ fn step_of(board: &State, step: &lab_rate::Step) -> Step {
 /// rung of the ladder solves.
 pub fn steps(puzzle: &Puzzle) -> (Vec<Step>, Trace) {
     let trace = lab_rate::trace(puzzle, lab_rate::Cap::FULL);
+    (steps_of(puzzle, &trace), trace)
+}
+
+/// The steps of a trace of `puzzle` in the shape of the page.
+pub fn steps_of(puzzle: &Puzzle, trace: &Trace) -> Vec<Step> {
     // The sentence of a step is written for the marks it is taken on.
     let mut board = State::new(puzzle);
     let mut steps = Vec::with_capacity(trace.steps.len());
@@ -103,7 +108,7 @@ pub fn steps(puzzle: &Puzzle) -> (Vec<Step>, Trace) {
             board.set(deduction.side, deduction.mark);
         }
     }
-    (steps, trace)
+    steps
 }
 
 /// The techniques above the basic rung that a trace uses, as in
