@@ -57,9 +57,9 @@ impl Puzzle {
             .find(|size| size.to_string() == n)
             .ok_or(CompactError::Size)?;
         let grid = Grid::new(n);
-        let black = decode(Field::Black, black, grid.n_cells())?;
-        let walls = decode(Field::Walls, walls, grid.n_sides())?;
-        let counts = decode(Field::Counts, counts, grid.n_lines() * COUNT_BITS)?;
+        let black = decode(CompactField::Black, black, grid.n_cells())?;
+        let walls = decode(CompactField::Walls, walls, grid.n_sides())?;
+        let counts = decode(CompactField::Counts, counts, grid.n_lines() * COUNT_BITS)?;
         let counts = grid
             .lines()
             .zip(counts.chunks(COUNT_BITS))
@@ -96,7 +96,7 @@ fn encode(bits: &[bool]) -> String {
 }
 
 /// The `len` bits of a field.
-fn decode(field: Field, text: &str, len: usize) -> Result<Vec<bool>, CompactError> {
+fn decode(field: CompactField, text: &str, len: usize) -> Result<Vec<bool>, CompactError> {
     let mut bits = Vec::with_capacity(text.len() * 6);
     for c in text.chars() {
         let value = BASE64
@@ -121,7 +121,7 @@ fn decode(field: Field, text: &str, len: usize) -> Result<Vec<bool>, CompactErro
 
 /// One of the three fields of the compact form.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Field {
+pub enum CompactField {
     /// One bit per cell.
     Black,
     /// One bit per side.
@@ -130,7 +130,7 @@ pub enum Field {
     Counts,
 }
 
-impl fmt::Display for Field {
+impl fmt::Display for CompactField {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
             Self::Black => "black cells",
@@ -150,15 +150,15 @@ pub enum CompactError {
     /// The second part is not a board size in `2..=MAX_N`, in plain decimal.
     Size,
     /// A field has a character that is no digit of base64url.
-    Base64 { field: Field, found: char },
+    Base64 { field: CompactField, found: char },
     /// A field does not have the number of characters that the size asks for.
     Length {
-        field: Field,
+        field: CompactField,
         expected: usize,
         found: usize,
     },
     /// A bit after the end of a field's data is set.
-    UnusedBits(Field),
+    UnusedBits(CompactField),
     /// Five bits stand for a count that is larger than the board size.
     CountCode { line: Line, code: u8 },
 }

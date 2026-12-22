@@ -14,7 +14,7 @@ mod solution;
 
 pub use art::{ArtError, Expected};
 pub use board::{Board, Mark, MarkError, Marks};
-pub use compact::{CompactError, Field};
+pub use compact::{CompactError, CompactField};
 pub use difficulty::{Difficulty, DifficultyError};
 pub use grid::{CellId, Dir, Grid, Line, MAX_N, PointId, SideId};
 pub use puzzle::{Puzzle, PuzzleError};

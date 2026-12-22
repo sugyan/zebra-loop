@@ -3,7 +3,7 @@
 mod common;
 
 use common::{EXAMPLE_COMPACT, example};
-use zebra_loop_core::{CompactError, Field, Line, Puzzle};
+use zebra_loop_core::{CompactError, CompactField, Line, Puzzle};
 
 #[test]
 fn the_example_of_the_readme() {
@@ -28,7 +28,11 @@ fn random_puzzles_round_trip() {
 #[test]
 fn malformed_texts_are_refused() {
     use CompactError::*;
-    let (black, walls, counts) = (Field::Black, Field::Walls, Field::Counts);
+    let (black, walls, counts) = (
+        CompactField::Black,
+        CompactField::Walls,
+        CompactField::Counts,
+    );
     let base64 = |field, found| Base64 { field, found };
     let length = |field, expected, found| Length {
         field,
