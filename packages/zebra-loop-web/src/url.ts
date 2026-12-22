@@ -16,14 +16,43 @@ import {
  * browser, so that it always belongs to what is on the screen.
  */
 
-/** The puzzle that the URL asks for; `null` if it names none that there is. */
-export function requestFromUrl(): PuzzleRequest | null {
+/** What the URL says about a puzzle. */
+export interface PuzzleLink {
+  /** The puzzle that it names; `null` if it names none that there is. */
+  request: PuzzleRequest | null;
+  /** The parameters that are valid. */
+  parts: Partial<PuzzleRequest>;
+  /** The names of those that are not. */
+  invalid: string[];
+}
+
+/**
+ * Reads the parameters of the puzzle. It takes a size, a seed and, if there is
+ * one, a difficulty that are all valid to name a puzzle: with another
+ * difficulty in place of one that there is not, it would be another puzzle.
+ */
+export function linkFromUrl(): PuzzleLink {
   const params = new URLSearchParams(window.location.search);
-  const n = PUZZLE_SIZES.find((size) => String(size) === params.get("n"));
-  const seed = parseSeed(params.get("seed") ?? "");
-  if (n === undefined || seed === null) return null;
-  const difficulty = normalizeDifficultyParam(params.get("difficulty"));
-  return { n, seed, difficulty };
+  const read = {
+    n: PUZZLE_SIZES.find((size) => String(size) === params.get("n")),
+    seed: parseSeed(params.get("seed") ?? "") ?? undefined,
+    difficulty: normalizeDifficultyParam(params.get("difficulty")),
+  };
+  const invalid = Object.entries(read)
+    .filter(([name, value]) => params.has(name) && value === undefined)
+    .map(([name]) => name);
+  const { n, seed, difficulty } = read;
+  const named = n !== undefined && seed !== undefined && invalid.length === 0;
+  return {
+    request: named ? { n, seed, difficulty } : null,
+    parts: read,
+    invalid,
+  };
+}
+
+/** Takes parameters out of the URL. */
+export function dropFromUrl(names: readonly string[]) {
+  replaceParams(Object.fromEntries(names.map((name) => [name, null])));
 }
 
 /** The language that the URL asks for, else that of the browser. */
@@ -41,7 +70,7 @@ export function putPuzzleInUrl(
 }
 
 export function takePuzzleFromUrl() {
-  replaceParams({ n: null, seed: null, difficulty: null });
+  dropFromUrl(["n", "seed", "difficulty"]);
 }
 
 export function putLangInUrl(lang: Lang) {

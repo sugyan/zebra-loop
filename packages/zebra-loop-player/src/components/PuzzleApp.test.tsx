@@ -535,6 +535,29 @@ describe("initialRequest", () => {
   });
 });
 
+describe("initialForm", () => {
+  it("fills the form with what it has, and generates nothing", () => {
+    const { engine, asked } = engineOf();
+    open(engine, { initialForm: { n: 10, difficulty: "hard" } });
+    expect(form()).toEqual({ size: "10", difficulty: "hard", seed: "" });
+    unmount();
+    open(engine, { initialForm: { n: 7, seed: 0n } });
+    expect(form()).toEqual({ size: "6", difficulty: "easy", seed: "0" });
+    expect(text()).not.toContain("Last seed");
+    expect(asked).toEqual([]);
+    press("Generate");
+    expect(asked).toEqual([[6, 0n, "easy"]]);
+  });
+
+  it("is not read beside an initial request", () => {
+    open(engineOf().engine, {
+      initialRequest: { n: 8, seed: 7n },
+      initialForm: { n: 10, seed: 8n, difficulty: "hard" },
+    });
+    expect(form()).toEqual({ size: "8", difficulty: "easy", seed: "7" });
+  });
+});
+
 describe("How to play", () => {
   const window = () => container.querySelector("dialog[open] h2")?.textContent;
 

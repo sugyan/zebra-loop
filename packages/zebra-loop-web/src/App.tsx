@@ -2,10 +2,11 @@ import { useEffect, useState } from "react";
 import { PuzzleApp, type Lang } from "zebra-loop-player";
 import { FixtureEngine } from "./engine/fixture-engine";
 import {
+  dropFromUrl,
   langFromUrl,
+  linkFromUrl,
   putLangInUrl,
   putPuzzleInUrl,
-  requestFromUrl,
   takePuzzleFromUrl,
 } from "./url";
 import "zebra-loop-player/styles.css";
@@ -16,14 +17,19 @@ const LANGUAGES: { lang: Lang; name: string }[] = [
 ];
 
 /** What the page says around the app. */
-const TEXTS: Record<Lang, { language: string; standIn: string }> = {
+const TEXTS: Record<
+  Lang,
+  { language: string; noPuzzle: string; standIn: string }
+> = {
   en: {
     language: "Language",
+    noPuzzle: "The link does not lead to a puzzle. Choose one here.",
     standIn:
       "This demo does not generate puzzles yet: it has one fixed puzzle per size, whatever the seed and the difficulty, and no hints.",
   },
   ja: {
     language: "言語",
+    noPuzzle: "このリンクでは問題を開けません。ここで選んでください。",
     standIn:
       "このデモはまだ問題を自動で作れないため、シードや難易度に関係なく、サイズごとに決まった1問が出ます（ヒントもありません）。",
   },
@@ -35,13 +41,23 @@ const TEXTS: Record<Lang, { language: string; standIn: string }> = {
  */
 function App() {
   const [engine] = useState(() => new FixtureEngine());
-  const [initialRequest] = useState(requestFromUrl);
+  const [link] = useState(linkFromUrl);
+  // Whether to say that the link, though it speaks of a puzzle, names none.
+  const [noPuzzle, setNoPuzzle] = useState(
+    !link.request &&
+      (link.invalid.length > 0 ||
+        Object.values(link.parts).some((part) => part !== undefined)),
+  );
   const [lang, setLang] = useState(langFromUrl);
   const texts = TEXTS[lang];
 
   useEffect(() => {
     document.documentElement.lang = lang;
   }, [lang]);
+
+  useEffect(() => {
+    if (link.invalid.length > 0) dropFromUrl(link.invalid);
+  }, [link]);
 
   const choose = (chosen: Lang) => {
     setLang(chosen);
@@ -67,11 +83,23 @@ function App() {
         </div>
       </header>
       <main>
+        {noPuzzle && (
+          <p
+            role="status"
+            className="mx-auto mb-3 max-w-md rounded-md bg-amber-100 px-3 py-2 text-center text-sm"
+          >
+            {texts.noPuzzle}
+          </p>
+        )}
         <PuzzleApp
           engine={engine}
-          initialRequest={initialRequest}
+          initialRequest={link.request}
+          initialForm={link.parts}
           lang={lang}
-          onGenerated={putPuzzleInUrl}
+          onGenerated={(n, seed, difficulty) => {
+            putPuzzleInUrl(n, seed, difficulty);
+            setNoPuzzle(false);
+          }}
           onCleared={takePuzzleFromUrl}
         />
       </main>

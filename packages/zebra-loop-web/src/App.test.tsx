@@ -44,6 +44,9 @@ const press = (name: string) =>
   );
 /** Lets the engine finish. */
 const wait = () => act(() => vi.advanceTimersByTimeAsync(1000));
+/** What the page says about the link. */
+const notice = () =>
+  container.querySelector("main > [role=status]")?.textContent;
 const cells = () => container.querySelectorAll("[data-cell]").length;
 
 describe("the puzzle in the URL", () => {
@@ -56,25 +59,67 @@ describe("the puzzle in the URL", () => {
     expect(search()).toBe("?n=8&seed=18446744073709551615&difficulty=Hard");
   });
 
-  it("may have no difficulty, or one that there is not", () => {
+  it("may have no difficulty", () => {
     const generate = vi.spyOn(FixtureEngine.prototype, "generatePuzzle");
-    open("?n=10&seed=1&difficulty=extreme");
+    open("?n=10&seed=1");
     expect(generate.mock.calls).toEqual([[10, 1n, undefined]]);
+    expect(notice()).toBeUndefined();
   });
 
   it.each([
-    "",
-    "?n=8",
-    "?seed=1",
-    "?n=7&seed=1",
-    "?n=08&seed=1",
-    "?n=8&seed=-1",
-    "?n=8&seed=x",
-  ])("is none if it is not whole: %j", (url) => {
-    const generate = vi.spyOn(FixtureEngine.prototype, "generatePuzzle");
-    open(url);
-    expect(generate).not.toHaveBeenCalled();
+    ["?n=8", "?n=8", ["8", "easy", ""]],
+    ["?seed=1", "?seed=1", ["6", "easy", "1"]],
+    ["?difficulty=Hard", "?difficulty=Hard", ["6", "hard", ""]],
+    [
+      "?n=7&seed=1&difficulty=hard",
+      "?seed=1&difficulty=hard",
+      ["6", "hard", "1"],
+    ],
+    ["?n=08&seed=1&ref=x", "?seed=1&ref=x", ["6", "easy", "1"]],
+    ["?n=8&seed=-1", "?n=8", ["8", "easy", ""]],
+    [
+      "?n=8&seed=18446744073709551616&lang=en",
+      "?n=8&lang=en",
+      ["8", "easy", ""],
+    ],
+    ["?n=8&seed=1&difficulty=extreme", "?n=8&seed=1", ["8", "easy", "1"]],
+    ["?n=x&seed=x&difficulty=x", "", ["6", "easy", ""]],
+  ])(
+    "is none if it is not whole, and the form has what is valid: %s",
+    (url, left, values) => {
+      const generate = vi.spyOn(FixtureEngine.prototype, "generatePuzzle");
+      open(url);
+      expect(generate).not.toHaveBeenCalled();
+      expect(notice()).toBe(
+        "The link does not lead to a puzzle. Choose one here.",
+      );
+      const fields = container.querySelectorAll<
+        HTMLSelectElement | HTMLInputElement
+      >("form select, form input");
+      expect([...fields].map((field) => field.value)).toEqual(values);
+      expect(search()).toBe(left);
+    },
+  );
+
+  it("is not missed where the URL does not speak of one", () => {
+    open("?ref=x&lang=en");
+    expect(notice()).toBeUndefined();
     expect(text()).toContain("Generate");
+    expect(search()).toBe("?ref=x&lang=en");
+  });
+
+  it("is no longer missed once one is generated", async () => {
+    open("?n=8&seed=x");
+    press("日本語");
+    expect(notice()).toBe(
+      "このリンクでは問題を開けません。ここで選んでください。",
+    );
+    press("問題を作る");
+    await wait();
+    expect(cells()).toBe(64);
+    expect(notice()).toBeUndefined();
+    press("新しい問題");
+    expect(notice()).toBeUndefined();
   });
 
   it("is written when one is generated and taken away when it is left", async () => {

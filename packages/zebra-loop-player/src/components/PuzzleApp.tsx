@@ -26,6 +26,12 @@ export interface PuzzleAppProps {
    * somewhere, such as a URL. Only that of the first render counts.
    */
   initialRequest?: PuzzleRequest | null;
+  /**
+   * What the form holds at first, for a host that knows only a part of a
+   * puzzle. Only that of the first render counts, and none beside an
+   * `initialRequest`, whose values the form has.
+   */
+  initialForm?: Partial<PuzzleRequest>;
   /** The language of the texts. By default that of the browser. */
   lang?: Lang;
   /**
@@ -65,6 +71,7 @@ interface Pending extends PuzzleRequest {
 export function PuzzleApp({
   engine,
   initialRequest,
+  initialForm,
   lang = browserLang(),
   onGenerated,
   onCleared,
@@ -80,13 +87,14 @@ export function PuzzleApp({
   // A preference of the player, which is kept while no puzzle is on the screen.
   const [autoCrosses, setAutoCrosses] = useState(true);
 
+  const filled = initialRequest ?? initialForm;
   const [size, setSize] = useState<number>(
-    PUZZLE_SIZES.find((n) => n === initialRequest?.n) ?? PUZZLE_SIZES[0],
+    PUZZLE_SIZES.find((n) => n === filled?.n) ?? PUZZLE_SIZES[0],
   );
   const [difficulty, setDifficulty] = useState<Difficulty>(
-    initialRequest?.difficulty ?? DIFFICULTIES[0],
+    filled?.difficulty ?? DIFFICULTIES[0],
   );
-  const [seedText, setSeedText] = useState(lastSeed ?? "");
+  const [seedText, setSeedText] = useState(filled?.seed?.toString() ?? "");
   const id = useId();
   const appRef = useRef<HTMLDivElement>(null);
   // Whether the focus has yet to follow from the form to the player, or back.
