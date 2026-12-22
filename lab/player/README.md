@@ -149,7 +149,7 @@ controls beside it.
 | Ctrl/Cmd+Z, Shift+Ctrl/Cmd+Z or Ctrl+Y | Undo, redo. Every action is one step, a whole stroke included. |
 
 **Reset** clears the board and the clock, at once and without a question; the
-status line then says how to take it back: 「盤面をリセットしました。「戻す」を押すと、線と×が元に戻ります。」 /
+status line then says how to take it back: 「盤面をリセットしました。「元に戻す」を押すと、線と×が戻ります。」 /
 "Board reset. Undo brings the lines and × marks back." What a puzzle has earned
 stays (see below). **Check** marks the
 segments and × marks that contradict the stored solution and says how many

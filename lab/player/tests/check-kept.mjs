@@ -488,7 +488,7 @@ check("kept: a puzzle that the player has solved has a mark behind its name in t
   // In Japanese the line after a Reset says the same.
   await board.press('#lang button[data-lang="ja"]');
   await board.press("#reset");
-  assert.equal(await board.text("#message"), "盤面をリセットしました。「戻す」を押すと、線と×が元に戻ります。");
+  assert.equal(await board.text("#message"), "盤面をリセットしました。「元に戻す」を押すと、線と×が戻ります。");
 
   // An entry of an earlier page, which did not keep what was earned apart
   // from the run: a run that the player solved has earned the mark.

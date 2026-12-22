@@ -736,7 +736,7 @@ check("language: Japanese in a Japanese browser, English on request, remembered"
   assert.equal(await page.getAttribute("html", "lang"), "ja");
   assert.ok(await pressed(board, '#lang button[data-lang="ja"]'));
   assert.deepEqual(await rules(), variant.rules.ja);
-  assert.deepEqual(await labels(), ["戻す", "進む", "リセット", "チェック", "ヒント", "解答", "×を自動でつける", "向きを表示", "内側・外側を表示", "線を色分け"]);
+  assert.deepEqual(await labels(), ["元に戻す", "やり直す", "リセット", "チェック", "ヒント", "解答", "×を自動でつける", "向きを表示", "内側・外側を表示", "線を色分け"]);
   assert.equal(await board.text("#rules-title"), "ルール");
   assert.equal(await board.text("#message"), "ドラッグで線を引きます。辺をタップ（クリック）すると×。もう一度なぞるかタップすると消えます。");
   assert.equal(await page.title(), "ループパズル 試遊ページ");
@@ -825,8 +825,8 @@ check("language: a first visit follows the language of the browser, a choice mad
 
   // Japanese for a browser whose language starts with "ja", English for every other.
   for (const [locale, lang, undo] of [
-    ["ja-JP", "ja", "戻す"],
-    ["ja", "ja", "戻す"],
+    ["ja-JP", "ja", "元に戻す"],
+    ["ja", "ja", "元に戻す"],
     ["en-US", "en", "Undo"],
     ["en-GB", "en", "Undo"],
     ["fr-FR", "en", "Undo"],
@@ -851,7 +851,7 @@ check("language: a first visit follows the language of the browser, a choice mad
   await board.press('#lang button[data-lang="ja"]');
   assert.equal((await stored(board)).lang, "ja");
   await board.page.reload();
-  assert.deepEqual(await shown(board), ["ja", "戻す"]);
+  assert.deepEqual(await shown(board), ["ja", "元に戻す"]);
   await board.shot("language-chosen-ja-in-english-browser");
   await board.press('#lang button[data-lang="en"]');
   await board.page.reload();
@@ -1167,7 +1167,7 @@ check("preferences: without localStorage the page works and forgets silently", a
     assert.equal((await board.sides(SEG)).length, 2);
     await board.page.reload();
     assert.deepEqual([await switchedOn(board, "#t-points"), await switchedOn(board, "#t-autox")], [false, true]);
-    assert.equal(await board.text("#undo"), "戻す");
+    assert.equal(await board.text("#undo"), "元に戻す");
     await session.close();
   }
 });

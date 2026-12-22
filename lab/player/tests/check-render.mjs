@@ -969,6 +969,31 @@ check("layout: a 375 px wide phone screen", async (session) => {
   }
 });
 
+check("layout (phone): the buttons under the board stand in one row, each label on one line", async (session) => {
+  const LABELS = { ja: ["元に戻す", "やり直す", "リセット", "チェック", "ヒント", "解答"], en: ["Undo", "Redo", "Reset", "Check", "Hint", "Solution"] };
+  for (const device of ["phone", "narrow"]) {
+    for (const lang of ["ja", "en"]) {
+      const board = await session.open("demo.html", { device, lang, sample: "demo-mixed-10" });
+      const buttons = await board.page.$$eval("#actions button", (nodes) =>
+        nodes.map((node) => {
+          const words = document.createRange();
+          words.selectNodeContents(node);
+          return { text: node.textContent, lines: new Set([...words.getClientRects()].map((rect) => Math.round(rect.top))).size, ...node.getBoundingClientRect().toJSON() };
+        }),
+      );
+      const where = `${device}, ${lang}`;
+      assert.deepEqual(buttons.map((button) => button.text), LABELS[lang], where);
+      for (const button of buttons) {
+        assert.ok(Math.abs(button.top - buttons[0].top) <= 0.5, `${where}: ${button.text} is not in the row`);
+        assert.equal(button.lines, 1, `${where}: ${button.text} takes ${button.lines} lines`);
+        assert.ok(button.right <= buttons[0].left + (device === "phone" ? 390 : 375) - 2 * buttons[0].left + 0.5, `${where}: ${button.text} leaves the screen`);
+      }
+      if (lang === "ja" && device === "phone") await board.shot("buttons-phone-ja", "#actions");
+      await session.close();
+    }
+  }
+});
+
 check("layout: Japanese breaks its lines between phrases, and no line holds the end of a sentence alone", async (session) => {
   const { env } = session;
   // A puzzle whose one hint is as long as the hints of the sample puzzles are.
