@@ -297,7 +297,7 @@ fn the_places_of_a_grid_line_are_counted_as_the_tips_say() {
 fn the_lines_along_a_row_are_its_cells_less_half_the_numbers_beside_it() {
     says(
         VariantId::Fords,
-        "The lines that join the cells of a row (or column) are as many as its cells, less half the sum of the numbers of the two grid lines beside it (the frame counts as 0).",
+        "The lines that join the cells of a row (or column) are as many as its cells, less half the sum of the numbers of the two grid lines beside it (both need a number; the frame counts as 0).",
     );
     says(
         VariantId::Fords,
@@ -307,7 +307,13 @@ fn the_lines_along_a_row_are_its_cells_less_half_the_numbers_beside_it() {
     // not black, which is what this test counts.
     says(
         VariantId::Fords,
-        "The lines that join the cells of a row (or column) are as many as its cells other than the black ones, less half the sum of the numbers of the two grid lines beside it (the frame counts as 0).",
+        "The lines that join the cells of a row (or column) are as many as its cells other than the black ones, less half the sum of the numbers of the two grid lines beside it (both need a number; the frame counts as 0).",
+    );
+    // The tip of any part of the board names such a row as a part worth
+    // trying, by the lines that leave it.
+    says(
+        VariantId::Fords,
+        "Parts worth trying: a row or column between two numbered grid lines, which as many lines leave as the two numbers say together,",
     );
     says(
         VariantId::Fords,
@@ -351,6 +357,22 @@ fn the_lines_along_a_row_are_its_cells_less_half_the_numbers_beside_it() {
             // The grid lines beside the row are the lines of rows or columns
             // that the row lies between.
             let (before, after) = (number(column, at), number(column, at + 1));
+            // The lines that leave the row, from any of its cells to a cell
+            // that is not in the row: as many as the two grid lines are
+            // crossed together.
+            let mut leaving = 0;
+            for from in (0..n).map(cell) {
+                for d in Dir::ALL {
+                    let (Some(side), Some(to)) = (grid.cell_side(from, d), grid.neighbor(from, d))
+                    else {
+                        continue;
+                    };
+                    let (r, c) = grid.cell_rc(to);
+                    let outside = if column { c != at } else { r != at };
+                    leaving += i64::from(outside && lp.lines[side]);
+                }
+            }
+            assert_eq!(leaving, before + after, "row {at} (column: {column})");
             let cells = open.len() as i64;
             assert_eq!(
                 2 * lines,
@@ -635,11 +657,30 @@ fn the_colours_of_a_part_of_the_board_give_the_lines_that_leave_it() {
     }
 }
 
-/// The crossings of a grid line by the colour of their cell on one side of
-/// it, dark first, and the open cells on that side, dark minus light. The
-/// side is the one before the line (above it or left of it) or the one
-/// after it.
-fn crossings_from(lp: &Loop, vertical: bool, index: usize, before: bool) -> ([usize; 2], i32) {
+/// One side of a grid line as its tips count it.
+struct OneSide {
+    /// The crossings of the line by the colour of their cell on this side,
+    /// dark first.
+    from: [usize; 2],
+    /// The places of the line by the colour of their cell on this side,
+    /// dark first: a place beside a black cell is none.
+    places: [usize; 2],
+    /// The open cells on this side, dark minus light.
+    surplus: i32,
+}
+
+impl OneSide {
+    /// What the count gives the colours, dark first: the number of the line
+    /// split in two halves, and two more crossings from the colour with a
+    /// cell more for each such cell.
+    fn gives(&self) -> [i32; 2] {
+        let number = (self.from[0] + self.from[1]) as i32;
+        [number / 2 + self.surplus, number / 2 - self.surplus]
+    }
+}
+
+/// The side before a grid line (above it or left of it) or the one after it.
+fn one_side(lp: &Loop, vertical: bool, index: usize, before: bool) -> OneSide {
     let grid = lp.grid();
     let side_of = |cell: CellId| {
         let (r, c) = grid.cell_rc(cell);
@@ -649,15 +690,33 @@ fn crossings_from(lp: &Loop, vertical: bool, index: usize, before: bool) -> ([us
         .filter(|&cell| side_of(cell) && !lp.blocked[cell])
         .map(|cell| if grid.is_dark(cell) { 1 } else { -1 })
         .sum();
-    let mut from = [0, 0];
+    let (mut from, mut places) = ([0, 0], [0, 0]);
     for side in grid.line_sides(vertical, index) {
-        if lp.lines[side] {
-            let (a, b) = grid.side_cells(side);
-            let cell = if side_of(a) { a } else { b };
-            from[usize::from(!grid.is_dark(cell))] += 1;
+        let (a, b) = grid.side_cells(side);
+        if lp.blocked[a] || lp.blocked[b] {
+            continue;
         }
+        let colour = usize::from(!grid.is_dark(if side_of(a) { a } else { b }));
+        places[colour] += 1;
+        from[colour] += usize::from(lp.lines[side]);
     }
-    (from, surplus)
+    OneSide {
+        from,
+        places,
+        surplus,
+    }
+}
+
+/// The last sentence of the tips of one grid line on one side of it: the
+/// crossings from a colour are what the count gives it, so once that many
+/// are drawn, no other place of that colour on that side is crossed.
+/// Returns whether there is such a place to get an ×.
+fn every_other_place_gets_a_cross(seen: &OneSide, at: &str) -> [bool; 2] {
+    let gives = seen.gives();
+    [0, 1].map(|colour| {
+        assert_eq!(seen.from[colour] as i32, gives[colour], "{at}");
+        seen.places[colour] > seen.from[colour]
+    })
 }
 
 /// The grid lines of a board, horizontal ones first.
@@ -668,25 +727,38 @@ fn grid_lines(n: usize) -> impl Iterator<Item = (bool, usize)> {
 }
 
 #[test]
-fn the_cells_along_a_grid_line_give_the_colours_of_its_crossings() {
+fn without_black_cells_one_side_of_a_grid_line_gives_its_crossings_in_halves() {
     says(
         VariantId::Fords,
-        "So look at the cells along one side of a grid line: the loop crosses that grid line as often from dark cells as from light cells.",
+        "Now take all the cells on one side of a grid line. On a board without black cells they are as many dark as light, so the loop crosses that grid line as often from the dark cells of that side as from its light cells.",
     );
     says(
         VariantId::Fords,
         "A grid line with the number 4, for example, is crossed twice from dark cells and twice from light cells.",
     );
-    // Lines crossed twice, four times, and more often.
-    let mut numbers = [0usize; 3];
+    says(
+        VariantId::Fords,
+        "Once the crossings from one colour are all drawn, every other place where the loop could cross from a cell of that colour gets an ×.",
+    );
+    // Lines crossed twice, four times, and more often, and the sides of a
+    // line with a place of a colour beyond its crossings.
+    let (mut numbers, mut crossed_out) = ([0usize; 3], 0);
     for lp in loops().iter().filter(|lp| !lp.blocked.contains(&true)) {
         let grid = lp.grid();
         for (vertical, index) in grid_lines(lp.n) {
             for before in [true, false] {
+                let seen = one_side(lp, vertical, index, before);
+                let at = format!("line {index} of\n{}", lp.to_ascii());
+                // On a board without black cells, the cells on one side of
+                // a grid line are as many dark as light.
+                assert_eq!(seen.surplus, 0, "{at}");
+                crossed_out += every_other_place_gets_a_cross(&seen, &at)
+                    .iter()
+                    .filter(|&&any| any)
+                    .count();
                 // The crossings by the colour of their cell in the row or
-                // column along the line: on an open board the cells on one
-                // side of a line other than those have as many dark cells
-                // as light ones, so it comes to the same.
+                // column along the line: a crossing goes from a cell of that
+                // row, so it comes to the same as all the cells on the side.
                 let along = if before { index - 1 } else { index };
                 let mut from = [0, 0];
                 for side in grid.line_sides(vertical, index) {
@@ -702,8 +774,8 @@ fn the_cells_along_a_grid_line_give_the_colours_of_its_crossings() {
                     };
                     from[usize::from(!grid.is_dark(cell))] += 1;
                 }
-                assert_eq!(from[0], from[1], "line {index} of\n{}", lp.to_ascii());
-                assert_eq!(from, crossings_from(lp, vertical, index, before).0);
+                assert_eq!(from[0], from[1], "{at}");
+                assert_eq!(from, seen.from);
                 let number = from[0] + from[1];
                 if number == 4 {
                     assert_eq!(from, [2, 2]);
@@ -717,28 +789,35 @@ fn the_cells_along_a_grid_line_give_the_colours_of_its_crossings() {
         }
     }
     assert!(numbers.iter().all(|&count| count > 0), "{numbers:?}");
+    assert!(crossed_out > 0);
 }
 
 #[test]
 fn the_cells_on_one_side_of_a_grid_line_give_the_colours_of_its_crossings() {
     says(
         VariantId::Fords,
-        "So count all the cells on one side of a grid line: if they have as many dark cells as light ones, the loop crosses that grid line as often from dark cells of that side as from light cells.",
+        "Now count all the cells on one side of a grid line. If they are as many dark as light, the loop crosses that grid line as often from the dark cells of that side as from its light cells.",
     );
     says(
         VariantId::Fords,
-        "If one colour has one cell more, two more crossings come from cells of that colour.",
+        "If one colour has one cell more, two more crossings come from the cells of that colour.",
+    );
+    says(
+        VariantId::Fords,
+        "Once the crossings from one colour are all drawn, every other place where the loop could cross from a cell of that colour gets an ×.",
     );
     // Sides with as many cells of each colour, and with one more of one
     // colour. On a board six cells wide no side of a line has two more: the
     // three cells of a colour along the line could not take four more
-    // crossings.
-    let mut surpluses = [0usize; 2];
+    // crossings. Of both kinds, the sides with a place of a colour beyond
+    // its crossings.
+    let (mut surpluses, mut crossed_out) = ([0usize; 2], [0usize; 2]);
     let boards = loops().into_iter().filter(|lp| lp.blocked.contains(&true));
     for lp in boards {
         for (vertical, index) in grid_lines(lp.n) {
             for before in [true, false] {
-                let (from, surplus) = crossings_from(&lp, vertical, index, before);
+                let seen = one_side(&lp, vertical, index, before);
+                let (from, surplus) = (seen.from, seen.surplus);
                 let at = format!("line {index} of\n{}", lp.to_ascii());
                 match surplus {
                     0 => assert_eq!(from[0], from[1], "{at}"),
@@ -749,10 +828,16 @@ fn the_cells_on_one_side_of_a_grid_line_give_the_colours_of_its_crossings() {
                 // Whatever the surplus: twice as many more crossings.
                 assert_eq!(from[0] as i32 - from[1] as i32, 2 * surplus, "{at}");
                 surpluses[surplus.unsigned_abs() as usize] += 1;
+                let any = every_other_place_gets_a_cross(&seen, &at);
+                crossed_out[surplus.unsigned_abs() as usize] += usize::from(any.contains(&true));
             }
         }
     }
     assert!(surpluses.iter().all(|&count| count > 0), "{surpluses:?}");
+    assert!(
+        crossed_out.iter().all(|&count| count > 0),
+        "{crossed_out:?}"
+    );
 }
 
 #[test]

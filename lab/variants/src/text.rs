@@ -145,18 +145,18 @@ const CHECKERBOARD: [Tip; 2] = checkerboard!("", "");
 /// of the board, which needs no second form.
 const CHECKERBOARD_FORDS: [Tip; 3] = [
     Tip {
-        en: "For fairly hard puzzles: colour the cells like a checkerboard. The loop alternates between dark and light cells. So look at the cells along one side of a grid line: the loop crosses that grid line as often from dark cells as from light cells. A grid line with the number 4, for example, is crossed twice from dark cells and twice from light cells.",
-        ja: "ややむずかしい問題のコツ：マスを市松模様（濃い・薄い）に塗り分けると、輪は濃いマスと薄いマスを交互に通ります。そのため、格子線の片側に並ぶマスを見ると、輪がその格子線を横切る回数は、濃いマスからと薄いマスからで同じになります。たとえば数字4の格子線は、濃いマスから2回、薄いマスから2回横切ります。",
+        en: "For fairly hard puzzles: colour the cells like a checkerboard. The loop alternates between dark and light cells. Now take all the cells on one side of a grid line. On a board without black cells they are as many dark as light, so the loop crosses that grid line as often from the dark cells of that side as from its light cells. A grid line with the number 4, for example, is crossed twice from dark cells and twice from light cells. Once the crossings from one colour are all drawn, every other place where the loop could cross from a cell of that colour gets an ×.",
+        ja: "ややむずかしい問題のコツ：マスを市松模様（濃い・薄い）に塗り分けると、輪は濃いマスと薄いマスを交互に通ります。そこで、格子線の片側にあるマス全部を見ます。黒マスのない盤面では濃いマスと薄いマスが同数なので、輪がその格子線を横切る回数は、その側の濃いマスからと薄いマスからで同じになります。たとえば数字4の格子線は、濃いマスから2回、薄いマスから2回横切ります。片方の色からの回数がそろったら、その色のマスから横切れる残りの場所はすべて×です。",
         when: Some(When::Open),
     },
     Tip {
-        en: "For fairly hard puzzles: colour the cells other than the black ones like a checkerboard. The loop alternates between dark and light cells. So count all the cells on one side of a grid line: if they have as many dark cells as light ones, the loop crosses that grid line as often from dark cells of that side as from light cells. If one colour has one cell more, two more crossings come from cells of that colour.",
-        ja: "ややむずかしい問題のコツ：黒マス以外のマスを市松模様（濃い・薄い）に塗り分けると、輪は濃いマスと薄いマスを交互に通ります。そのため、格子線の片側にあるマス全部を数えて、濃いマスと薄いマスが同数なら、輪がその格子線を横切る回数は、その側の濃いマスからと薄いマスからで同じになります。どちらかの色が1個多ければ、その色のマスから横切る回数が2回多くなります。",
+        en: "For fairly hard puzzles: colour the cells other than the black ones like a checkerboard. The loop alternates between dark and light cells. Now count all the cells on one side of a grid line. If they are as many dark as light, the loop crosses that grid line as often from the dark cells of that side as from its light cells. If one colour has one cell more, two more crossings come from the cells of that colour. Once the crossings from one colour are all drawn, every other place where the loop could cross from a cell of that colour gets an ×.",
+        ja: "ややむずかしい問題のコツ：黒マス以外のマスを市松模様（濃い・薄い）に塗り分けると、輪は濃いマスと薄いマスを交互に通ります。そこで、格子線の片側にあるマス全部を数えます。濃いマスと薄いマスが同数なら、輪がその格子線を横切る回数は、その側の濃いマスからと薄いマスからで同じになります。どちらかの色が1個多ければ、その色のマスから横切る回数が2回多くなります。片方の色からの回数がそろったら、その色のマスから横切れる残りの場所はすべて×です。",
         when: Some(When::Blocked),
     },
     Tip {
-        en: "For hard puzzles: the same count works for any part of the board, not only for one side of a grid line. If a part has k more dark cells than light ones, the lines that leave it from dark cells outnumber those that leave it from light cells by 2k.",
-        ja: "むずかしい問題のコツ：同じ数え方は、格子線の片側だけでなく、盤面のどんな範囲にも使えます。範囲の中に濃いマスが薄いマスより k 個多ければ、その範囲から外へ出る線は、濃いマスからのほうが薄いマスからより 2k 本多くなります。",
+        en: "For hard puzzles: the same count works for any part of the board, not only for one side of a grid line. If a part has k more dark cells than light ones, the lines that leave it from dark cells outnumber those that leave it from light cells by 2k. Parts worth trying: a row or column between two numbered grid lines, which as many lines leave as the two numbers say together, and a small block most of whose outline is already decided.",
+        ja: "むずかしい問題のコツ：同じ数え方は、格子線の片側だけでなく、盤面のどんな範囲にも使えます。範囲の中に濃いマスが薄いマスより k 個多ければ、その範囲から外へ出る線は、濃いマスからのほうが薄いマスからより 2k 本多くなります。試しやすい範囲は、数字のある2本の格子線にはさまれた行や列（外へ出る線の数は、2つの数字の合計です）と、輪郭のほとんどがすでに決まっている小さなブロックです。",
         when: None,
     },
 ];
@@ -293,13 +293,13 @@ pub fn rule_text(variant: VariantId) -> RuleText {
                     when: Some(When::Blocked),
                 },
                 Tip {
-                    en: "The lines that join the cells of a row (or column) are as many as its cells, less half the sum of the numbers of the two grid lines beside it (the frame counts as 0). For example, if the grid line next to a row along the frame has the number 2, the row has just one line fewer than cells, so all its cells are joined in one straight run.",
-                    ja: "行（または列）の中でマスどうしをつなぐ線の本数は、その行のマスの数から、両側の格子線の数字の合計の半分を引いた数です（外枠は0と数えます）。たとえば、外枠沿いの行のとなりの格子線の数字が2なら、線はマスの数より1本少ないだけなので、その行のマスはすべてまっすぐ1本につながります。",
+                    en: "The lines that join the cells of a row (or column) are as many as its cells, less half the sum of the numbers of the two grid lines beside it (both need a number; the frame counts as 0). For example, if the grid line next to a row along the frame has the number 2, the row has just one line fewer than cells, so all its cells are joined in one straight run.",
+                    ja: "行（または列）の中でマスどうしをつなぐ線の本数は、その行のマスの数から、両側の格子線の数字の合計の半分を引いた数です（両側とも数字が必要です。外枠は0と数えます）。たとえば、外枠沿いの行のとなりの格子線の数字が2なら、線はマスの数より1本少ないだけなので、その行のマスはすべてまっすぐ1本につながります。",
                     when: Some(When::Open),
                 },
                 Tip {
-                    en: "The lines that join the cells of a row (or column) are as many as its cells other than the black ones, less half the sum of the numbers of the two grid lines beside it (the frame counts as 0). For example, if the grid line next to a row along the frame has the number 2, the row has just one line fewer than such cells, so all of them are joined in one straight run.",
-                    ja: "行（または列）の中でマスどうしをつなぐ線の本数は、その行の黒マス以外のマスの数から、両側の格子線の数字の合計の半分を引いた数です（外枠は0と数えます）。たとえば、外枠沿いの行のとなりの格子線の数字が2なら、線は黒マス以外のマスの数より1本少ないだけなので、それらのマスはすべてまっすぐ1本につながります。",
+                    en: "The lines that join the cells of a row (or column) are as many as its cells other than the black ones, less half the sum of the numbers of the two grid lines beside it (both need a number; the frame counts as 0). For example, if the grid line next to a row along the frame has the number 2, the row has just one line fewer than such cells, so all of them are joined in one straight run.",
+                    ja: "行（または列）の中でマスどうしをつなぐ線の本数は、その行の黒マス以外のマスの数から、両側の格子線の数字の合計の半分を引いた数です（両側とも数字が必要です。外枠は0と数えます）。たとえば、外枠沿いの行のとなりの格子線の数字が2なら、線は黒マス以外のマスの数より1本少ないだけなので、それらのマスはすべてまっすぐ1本につながります。",
                     when: Some(When::Blocked),
                 },
             ],
@@ -481,11 +481,20 @@ mod tests {
                 let of_walls = tip.when == walls || aside;
                 assert_eq!(tip.en.contains("wall"), of_walls, "{variant}: {}", tip.en);
                 assert_eq!(tip.ja.contains('壁'), of_walls, "{variant}: {}", tip.ja);
-                let of_black_cells = tip.when == blocked;
+                // And one is for boards without black cells and names them
+                // to say why the colours on one side of a grid line are
+                // equal there: because the board has none.
+                let none = variant == VariantId::Fords && tip.en.contains("without black cells");
+                let of_black_cells = tip.when == blocked || none;
                 assert_eq!(tip.en.contains("black"), of_black_cells, "{variant}");
                 assert_eq!(tip.ja.contains("黒マス"), of_black_cells, "{variant}");
             }
         }
+        let none = tip_saying(VariantId::Fords, "On a board without black cells");
+        assert_eq!(none.when, open);
+        assert_eq!(none.en.matches("black").count(), 1);
+        assert_eq!(none.ja.matches("黒マス").count(), 1);
+        assert!(none.ja.contains("黒マスのない盤面では"));
         let aside = tip_saying(VariantId::OneWay, "(a wall, an ×)");
         assert!(
             aside
@@ -632,11 +641,13 @@ mod tests {
             blocked.ja
         );
         assert!(blocked.en != row.en && blocked.ja != row.ja);
+        // The count needs a number on both grid lines beside the row, and
+        // the frame stands for a grid line with the number 0.
         assert!(row.en.starts_with(
-            "The lines that join the cells of a row (or column) are as many as its cells, less half the sum of the numbers of the two grid lines beside it (the frame counts as 0)."
+            "The lines that join the cells of a row (or column) are as many as its cells, less half the sum of the numbers of the two grid lines beside it (both need a number; the frame counts as 0)."
         ));
         assert!(row.ja.starts_with(
-            "行（または列）の中でマスどうしをつなぐ線の本数は、その行のマスの数から、両側の格子線の数字の合計の半分を引いた数です（外枠は0と数えます）。"
+            "行（または列）の中でマスどうしをつなぐ線の本数は、その行のマスの数から、両側の格子線の数字の合計の半分を引いた数です（両側とも数字が必要です。外枠は0と数えます）。"
         ));
         // Its example is a row along the frame beside a grid line with the
         // number 2.
@@ -713,35 +724,62 @@ mod tests {
             (Some(When::Open), Some(When::Blocked), None)
         );
         // The two forms of the tip of one line colour the cells alike but
-        // for the black ones, and then count in their own way: along the
-        // line on an open board, all the cells on one side where black
-        // cells can make the colours unequal.
+        // for the black ones, and then count all the cells on one side of
+        // a grid line: on a board without black cells they are as many
+        // dark as light, on a board with some they need not be.
         let colouring = |text: &'static str, then: &str| text.split_once(then).expect("a count").0;
         assert_eq!(
-            colouring(blocked.en, " So ").replace(" other than the black ones", ""),
-            colouring(open.en, " So ")
+            colouring(blocked.en, " Now ").replace(" other than the black ones", ""),
+            colouring(open.en, " Now ")
         );
         assert_eq!(
-            colouring(blocked.ja, "そのため").replace("黒マス以外の", ""),
-            colouring(open.ja, "そのため")
+            colouring(blocked.ja, "そこで").replace("黒マス以外の", ""),
+            colouring(open.ja, "そこで")
         );
         assert!(
             open.en
-                .contains("look at the cells along one side of a grid line")
+                .contains(" Now take all the cells on one side of a grid line. On a board without black cells they are as many dark as light, so the loop crosses")
         );
-        assert!(open.ja.contains("格子線の片側に並ぶマスを見ると"));
-        assert!(
-            blocked
-                .en
-                .contains("count all the cells on one side of a grid line")
-        );
-        assert!(blocked.ja.contains("格子線の片側にあるマス全部を数えて"));
+        assert!(open.ja.contains(
+            "そこで、格子線の片側にあるマス全部を見ます。黒マスのない盤面では濃いマスと薄いマスが同数なので、"
+        ));
+        assert!(blocked.en.contains(
+            " Now count all the cells on one side of a grid line. If they are as many dark as light, the loop crosses"
+        ));
+        assert!(blocked.ja.contains(
+            "そこで、格子線の片側にあるマス全部を数えます。濃いマスと薄いマスが同数なら、"
+        ));
+        // Both say what the equal colours give in the same words, and end
+        // with where the count decides something, in the words of the
+        // hint that counts the colours on one side of a grid line: the
+        // other places where the loop could cross from a cell of a colour
+        // (横切れる場所) get an × once the crossings of that colour are
+        // drawn.
+        let even = "the loop crosses that grid line as often from the dark cells of that side as from its light cells.";
+        let even_ja =
+            "輪がその格子線を横切る回数は、その側の濃いマスからと薄いマスからで同じになります。";
+        let last = " Once the crossings from one colour are all drawn, every other place where the loop could cross from a cell of that colour gets an ×.";
+        let last_ja =
+            "片方の色からの回数がそろったら、その色のマスから横切れる残りの場所はすべて×です。";
         for tip in [open, blocked] {
             assert!(tip.en.starts_with("For fairly hard puzzles: "));
             assert!(tip.ja.starts_with("ややむずかしい問題のコツ："));
+            assert!(
+                tip.en.contains(even) && tip.ja.contains(even_ja),
+                "{}",
+                tip.en
+            );
+            assert!(
+                tip.en.ends_with(last) && tip.ja.ends_with(last_ja),
+                "{}",
+                tip.en
+            );
+            assert_eq!(tip.en.matches("place").count(), 1);
+            assert_eq!(tip.ja.matches("場所").count(), 1);
         }
         // The tip of any part of the board makes the claim of the tip of
-        // the other variants, after the hard puzzles that need it.
+        // the other variants, after the hard puzzles that need it, and
+        // names two kinds of parts worth trying.
         assert!(
             area.en
                 .starts_with("For hard puzzles: the same count works for any part")
@@ -750,9 +788,19 @@ mod tests {
         let [plain, _] = CHECKERBOARD;
         let en = "k more dark cells than light ones, the lines that leave it from dark cells outnumber those that leave it from light cells by 2k.";
         let ja = "濃いマスが薄いマスより k 個多ければ、その範囲から外へ出る線は、濃いマスからのほうが薄いマスからより 2k 本多くなります。";
-        for tip in [area, plain] {
-            assert!(tip.en.ends_with(en) && tip.ja.ends_with(ja), "{}", tip.en);
-        }
+        assert!(plain.en.ends_with(en) && plain.ja.ends_with(ja));
+        let (claim, parts) = area.en.split_once(" Parts worth trying: ").expect("parts");
+        assert!(claim.ends_with(en), "{claim}");
+        let (claim_ja, parts_ja) = area.ja.split_once("試しやすい範囲は、").expect("parts");
+        assert!(claim_ja.ends_with(ja), "{claim_ja}");
+        assert!(parts.starts_with(
+            "a row or column between two numbered grid lines, which as many lines leave as the two numbers say together, and a small block"
+        ));
+        assert!(parts_ja.starts_with(
+            "数字のある2本の格子線にはさまれた行や列（外へ出る線の数は、2つの数字の合計です）と、"
+        ));
+        assert!(parts.ends_with("most of whose outline is already decided."));
+        assert!(parts_ja.ends_with("輪郭のほとんどがすでに決まっている小さなブロックです。"));
     }
 
     #[test]

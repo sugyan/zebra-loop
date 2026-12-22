@@ -2585,15 +2585,42 @@ mod tests {
     fn a_count_on_one_side_of_a_grid_line_goes_by_the_words_of_its_tip() {
         let name = line_name();
         assert_eq!(name, text("Colours along a line", "格子線の色分け"));
-        // The tip of one grid line speaks of the colours of the cells along
-        // a grid line in the same words.
+        // The tips of one grid line speak of the colours of the cells on
+        // one side of a grid line in the same words, in both forms, and
+        // end with where the count decides something as the sentence of a
+        // colour whose crossings are all drawn has it: every other place
+        // where the loop could cross from a cell of that colour (横切れる
+        // 場所) gets an ×.
         let tips = rule_text(VariantId::Fords).tips;
-        let tip = tips
+        let forms: Vec<_> = tips
             .iter()
-            .find(|tip| tip.en.contains("colour the cells"))
-            .expect("a tip of one grid line");
-        assert!(tip.en.contains("grid line") && tip.en.starts_with("For fairly hard puzzles"));
-        assert!(tip.ja.contains("格子線") && tip.ja.contains("塗り分け"));
+            .filter(|tip| tip.en.contains("colour the cells"))
+            .collect();
+        assert_eq!(forms.len(), 2);
+        let cross = Some(Mark::Cross);
+        let tally = Tally {
+            lines: [2, 1],
+            open: [3, 1],
+        };
+        let drawn = line_side(4, [8, 8], [2, 2], tally, cross, None);
+        for tip in forms {
+            assert!(tip.en.contains("grid line") && tip.en.starts_with("For fairly hard puzzles"));
+            assert!(tip.ja.contains("格子線") && tip.ja.contains("塗り分け"));
+            let words = "格子線の片側にあるマス全部";
+            assert!(tip.ja.contains(words) && drawn.ja.contains(words));
+            for words in [
+                "every other place where",
+                "could cross from a",
+                "gets an ×.",
+            ] {
+                assert!(tip.en.contains(words), "{words}: {}", tip.en);
+                assert!(drawn.en.contains(words), "{words}: {}", drawn.en);
+            }
+            for words in ["マスから", "横切れる", "場所", "×です。"] {
+                assert!(tip.ja.contains(words), "{words}: {}", tip.ja);
+                assert!(drawn.ja.contains(words), "{words}: {}", drawn.ja);
+            }
+        }
         // It is the name of no technique: the ladder keeps "colour-count"
         // under its own.
         for entry in &LADDER {
