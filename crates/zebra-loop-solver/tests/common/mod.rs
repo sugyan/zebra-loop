@@ -241,6 +241,15 @@ pub fn arbitrary_puzzles(
     puzzles
 }
 
+/// The presets, each containing the one before, and the rules outside them on
+/// top.
+pub const PRESETS: [Rules; 4] = [
+    Rules::BASIC,
+    Rules::FLOW,
+    Rules::ALL,
+    Rules::ALL.union(Rules::EXTRA),
+];
+
 /// A random rule set: any subset of the nine rules.
 pub fn random_rules(rng: &mut Rng64) -> Rules {
     Rules::from_bits(rng.below(1 << Rules::NAMED.len()) as u16)

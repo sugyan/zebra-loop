@@ -16,3 +16,6 @@ serde = ["zebra-loop-core/serde"]
 
 [dependencies]
 zebra-loop-core.workspace = true
+
+[dev-dependencies]
+zebra-loop-sampler.workspace = true

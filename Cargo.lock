@@ -170,6 +170,7 @@ name = "zebra-loop-solver"
 version = "0.1.0"
 dependencies = [
  "zebra-loop-core",
+ "zebra-loop-sampler",
 ]
 
 [[package]]
