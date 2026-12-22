@@ -1322,6 +1322,9 @@ for (const device of ["phone", "desktop"]) {
     const light = (rgb) => rgb.reduce((sum, value) => sum + value, 0) / 3;
     assert.ok(light(tints.dark) < light(tints.light) && light(tints.light) < 255, `shades ${tints.dark} and ${tints.light}`);
     assert.ok(light(tints.dark) > 220, `the dark shade ${tints.dark} is not faint`);
+    // Faint, but far enough apart to tell at a glance on a phone which
+    // cells are dark.
+    assert.ok(light(tints.light) - light(tints.dark) >= 18, `shades ${tints.dark} and ${tints.light} are too close`);
     for (const rgb of [tints.dark, tints.light]) assert.ok(Math.max(...rgb) - Math.min(...rgb) <= 12, `the shade ${rgb} is no grey`);
     // Under everything else: right above the white of the board. At the
     // centre of a tinted cell only the background lies under its tint.

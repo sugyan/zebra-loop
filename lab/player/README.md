@@ -232,7 +232,10 @@ never hides what the hint proposes.
   `two-ways-in`) gets an outline round all of its cells. For `colour-count`
   the cells are a checkerboard in two shades: a cell is dark when its row and
   its column, both counted from 0, add up to an even number, so the top-left
-  cell of the board is dark. That is the convention of the notes, which give
+  cell of the board is dark. The light shade is a mere tint of the hint's
+  colour, the dark one a deeper, duller amber at half strength, so that a
+  glance tells them apart, while a line, an ×, the grid and the bright orange
+  of what the hint proposes stay readable on both. That is the convention of the notes, which give
   the numbers of dark and light cells. A region that is a tinted region the
   step rests on has one outline, that of the tinted region, and its cells stay
   as they are under it; as a checkerboard they are two shades of the region's
@@ -489,7 +492,8 @@ legend under the switches says how to read what it shows.
   when solved, the plain colour of a line after the solution was shown, with
   dark arrows.
 - 「市松模様」 / **Checkerboard** (on; only for puzzles with a line count):
-  every open cell is tinted in one of two faint greys, the darker where its
+  every open cell is tinted in one of two faint greys, far enough apart to
+  be told at a glance on a phone, the darker where its
   row and its column, counted from 0, add up to an even number. These are
   the dark and light cells of the tips and of the hint of a count of
   colours. Black cells keep their own look. The tints lie under everything

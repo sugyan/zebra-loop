@@ -16,6 +16,8 @@ const text = (en, ja) => ({ en, ja });
 const sorted = (list) => [...list].sort((a, b) => a - b);
 const near = (a, b, tolerance = 1) => Math.abs(a - b) <= tolerance;
 const HINT = "rgb(242, 160, 7)";
+// The deeper amber of the dark cells of a checkerboard that a hint paints.
+const HINT_DEEP = "rgb(196, 119, 0)";
 const INSIDE = "rgb(14, 143, 131)";
 const OUTSIDE = "rgb(95, 107, 122)";
 const WHITE = "rgb(255, 255, 255)";
@@ -207,6 +209,23 @@ async function drawn(board) {
 }
 
 const of = (list, what) => list.filter((one) => one.what === what);
+
+/** The channels of a CSS colour, `#rrggbb` or `rgb(...)`, as [r, g, b]. */
+const channels = (colour) => (colour.startsWith("#") ? [1, 3, 5].map((at) => parseInt(colour.slice(at, at + 2), 16)) : colour.match(/[\d.]+/g).slice(0, 3).map(Number));
+/** A colour laid over white at an opacity, as [r, g, b]. */
+const overWhite = (colour, opacity) => channels(colour).map((channel) => channel * opacity + 255 * (1 - opacity));
+/** The contrast of two colours [r, g, b], as WCAG measures it: 1 for the same, 21 for black on white. */
+function contrast(a, b) {
+  const luminance = (rgb) => {
+    const [r, g, bl] = rgb.map((channel) => {
+      const c = channel / 255;
+      return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+  };
+  const [high, low] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (high + 0.05) / (low + 0.05);
+}
 
 /** The lines under the text of a hint that say how to read it: their text and the symbols drawn in them. */
 const keys = (board) =>
@@ -525,8 +544,19 @@ check("hints: a region is outlined, one that is counted by colour is a checkerbo
   let all = await drawn(board);
   assert.deepEqual(shades(all), { 0: "dark", 1: "light", 4: "light", 5: "dark" });
   const [dark, light] = [of(all, "cell").find((one) => one.cell === 0), of(all, "cell").find((one) => one.cell === 1)];
-  assert.deepEqual([dark.fill, light.fill], [HINT, HINT]);
+  assert.deepEqual([dark.fill, light.fill], [HINT_DEEP, HINT]);
   assert.ok(dark.fillOpacity >= light.fillOpacity + 0.2 && light.fillOpacity > 0 && dark.fillOpacity <= 0.5, `the shades are ${dark.fillOpacity} and ${light.fillOpacity}`);
+  // Laid over the white of the board, a glance tells the dark cells from
+  // the light ones, and every mark on a dark cell stays readable: a line,
+  // an x, the ink of an x that the hint proposes, the bright orange of
+  // what it proposes, and the grid lines between the cells.
+  const [deep, pale] = [overWhite(dark.fill, dark.fillOpacity), overWhite(light.fill, light.fillOpacity)];
+  assert.ok(contrast(deep, pale) >= 1.6, `the two shades are too close: ${deep} and ${pale}`);
+  const ink = await board.page.evaluate(() => Object.fromEntries(["--ink", "--x", "--hint", "--hint-ink", "--rule"].map((name) => [name, getComputedStyle(document.documentElement).getPropertyValue(name).trim()])));
+  for (const name of ["--ink", "--x", "--hint-ink"]) assert.ok(contrast(channels(ink[name]), deep) >= 3, `${name} on a dark cell: ${contrast(channels(ink[name]), deep)}`);
+  const distance = Math.hypot(...channels(ink["--hint"]).map((channel, k) => channel - deep[k]));
+  assert.ok(distance >= 100, `the orange of a hint is ${distance} from a dark cell`);
+  for (const shade of [deep, pale]) assert.ok(contrast(channels(ink["--rule"]), shade) >= 1.2, `a grid line on ${shade}`);
   // An outline round the region, and the boundary sides that are still open
   // traced, but for those the hint puts a mark on.
   assert.equal(of(all, "region").length, 1);
@@ -543,11 +573,7 @@ check("hints: a region is outlined, one that is counted by colour is a checkerbo
   const white = await board.page.$eval("#l-bg rect.bg", (node) => getComputedStyle(node).fill);
   assert.deepEqual(lines[0].symbols.map((symbol) => symbol.background), [white, white]);
   assert.deepEqual(lines[0].symbols.map((symbol) => alpha(symbol.image)), [dark.fillOpacity, light.fillOpacity]);
-  assert.ok(lines[0].symbols.every((symbol) => symbol.image.replace(/\s/g, "").includes("rgba(242,160,7,")), lines[0].symbols[0].image);
-  // Laid over the white, the two are clearly apart.
-  const over = (opacity) => [242, 160, 7].map((channel) => channel * opacity + 255 * (1 - opacity));
-  const apart = (a, b) => Math.max(...a.map((channel, k) => Math.abs(channel - b[k])));
-  assert.ok(apart(over(dark.fillOpacity), over(light.fillOpacity)) >= 50, "the two shades are too close");
+  assert.deepEqual(lines[0].symbols.map((symbol) => channels(symbol.image)), [channels(dark.fill), channels(light.fill)], lines[0].symbols[0].image);
   await board.shot("hints-desktop-checkerboard");
   await board.press('#lang button[data-lang="en"]');
   assert.deepEqual((await keys(board)).map((line) => line.text), [SHADES.en]);
@@ -632,10 +658,10 @@ check("hints: a region is outlined, one that is counted by colour is a checkerbo
   await board.press("#hint");
   all = await drawn(board);
   assert.deepEqual(shades(all), { 10: "dark", 11: "light", 14: "light", 15: "dark" });
-  assert.deepEqual(Object.fromEntries(of(all, "cell").map((one) => [one.cell, one.fill])), { 10: HINT, 11: WHITE, 14: HINT, 15: BLACK });
+  assert.deepEqual(Object.fromEntries(of(all, "cell").map((one) => [one.cell, one.fill])), { 10: HINT_DEEP, 11: WHITE, 14: HINT, 15: BLACK });
   assert.equal(of(all, "region").length, 1);
   lines = await keys(board);
-  assert.ok(lines[0].symbols.every((symbol) => symbol.image.replace(/\s/g, "").includes("rgba(242,160,7,")), lines[0].symbols[0].image);
+  assert.deepEqual(lines[0].symbols.map((symbol) => channels(symbol.image)), [channels(HINT_DEEP), channels(HINT)], lines[0].symbols[0].image);
   await board.shot("hints-desktop-checkerboard-half-tinted");
 });
 

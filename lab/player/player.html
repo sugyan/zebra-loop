@@ -184,10 +184,11 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 /* With the checkerboard on, every open cell is tinted in one of two faint
    shades, dark where its row and its column add up to an even number. They
    are greys, under everything else, so that what a hint paints in its own
-   colour stays the stronger. */
+   colour stays the stronger, and far enough apart to be told at a glance on
+   a phone. */
 .board .shade { fill: #5a6378; }
-.board .shade.dark { fill-opacity: 0.13; }
-.board .shade.light { fill-opacity: 0.035; }
+.board .shade.dark { fill-opacity: 0.18; }
+.board .shade.light { fill-opacity: 0.03; }
 .board .grid { stroke: var(--rule); stroke-width: 1; shape-rendering: crispEdges; }
 /* A grid line with a number is a shade stronger than the others, so that
    the number is seen to belong to a line and not to a row. It is red along
@@ -258,14 +259,17 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .board .hint-cross path { fill: none; stroke: var(--hint-ink); stroke-linecap: round; }
 .board .hint-cross.open circle { fill-opacity: 0.12; stroke-width: 2; animation: none; }
 /* What the step of a hint looks at. The cells of a region that is counted by
-   colour are tinted as a checkerboard, in two shades. */
+   colour are tinted as a checkerboard, in two shades: the light one a mere
+   tint of the hint's colour, the dark one a deeper, duller amber, so that a
+   glance tells which cells are dark and the bright orange of what the hint
+   proposes stands out on both. */
 .board .focus-cell { fill: var(--hint); fill-opacity: 0.13; }
-.board .focus-cell.dark { fill-opacity: 0.36; }
-.board .focus-cell.light { fill-opacity: 0.09; }
+.board .focus-cell.dark { fill: var(--hint-edge); fill-opacity: 0.5; }
+.board .focus-cell.light { fill-opacity: 0.07; }
 /* A cell of a tinted region keeps its hue, by which the region is known: a
    hint only makes it darker, and for a checkerboard darker or lighter. */
 .board .focus-cell.own { fill: #000; fill-opacity: 0.1; }
-.board .focus-cell.own.dark { fill-opacity: 0.22; }
+.board .focus-cell.own.dark { fill: #000; fill-opacity: 0.22; }
 .board .focus-cell.own.light { fill: #fff; fill-opacity: 0.5; }
 .board .focus-region { fill: none; stroke: var(--hint-edge); stroke-linejoin: round; stroke-linecap: round; }
 .board .focus-side { stroke: var(--hint); stroke-opacity: 0.75; stroke-linecap: round; fill: none; }
@@ -399,10 +403,10 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .dot-out { background: #fff; border: 1.6px solid var(--outside); }
 .dot-open { width: 8px; height: 8px; vertical-align: 0; background: #fff; border: 1.6px solid var(--hint); }
 /* The two shades of a checkerboard as the cells on the board have them: the
-   colour of a hint over the white of the board. */
+   colours of a hint over the white of the board. */
 .shade-dark, .shade-light { width: 11px; height: 11px; border: 1px solid var(--hint-edge); }
-.shade-dark { background: linear-gradient(rgb(242 160 7 / 0.36), rgb(242 160 7 / 0.36)), #fff; }
-.shade-light { background: linear-gradient(rgb(242 160 7 / 0.09), rgb(242 160 7 / 0.09)), #fff; }
+.shade-dark { background: linear-gradient(rgb(196 119 0 / 0.5), rgb(196 119 0 / 0.5)), #fff; }
+.shade-light { background: linear-gradient(rgb(242 160 7 / 0.07), rgb(242 160 7 / 0.07)), #fff; }
 
 /* Status: what the page has to say, and the clock beside it. The message
    shares its place with the room that is always kept for it, which is not
