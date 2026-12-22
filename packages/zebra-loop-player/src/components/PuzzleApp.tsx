@@ -1,9 +1,22 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import type { GenerateResult, ZebraLoopEngine } from "../engine/types";
 import { TEXTS, browserLang, type Lang } from "../i18n";
-import { DIFFICULTIES, PUZZLE_SIZES, type Difficulty } from "../types";
+import {
+  DIFFICULTIES,
+  PUZZLE_SIZES,
+  type Board,
+  type Difficulty,
+} from "../types";
 import { callHost } from "../utils/host";
 import { parseSeed } from "../utils/seed";
+import {
+  forgetBoard,
+  keepAutoCrosses,
+  keepBoard,
+  keptAutoCrosses,
+  keptBoard,
+  type GameStorage,
+} from "../utils/storage";
 import { HowToPlayModal } from "./HowToPlayModal";
 import { Player } from "./Player";
 
@@ -32,6 +45,14 @@ export interface PuzzleAppProps {
    * `initialRequest`, whose values the form has.
    */
   initialForm?: Partial<PuzzleRequest>;
+  /**
+   * Where to keep the marks on the board, such as `window.sessionStorage`, so
+   * that they are there again when the same puzzle comes back after a reload.
+   * They are kept until the board is empty or the player leaves the puzzle. The
+   * switch for the automatic crosses is kept as well, and nothing else. By
+   * default nothing is kept. A storage that throws is one that keeps nothing.
+   */
+  storage?: GameStorage;
   /** The language of the texts. By default that of the browser. */
   lang?: Lang;
   /**
@@ -61,6 +82,11 @@ interface Pending extends PuzzleRequest {
   asked?: Difficulty;
 }
 
+/** The puzzle on the screen, with the marks that were kept for it. */
+interface Game extends GenerateResult {
+  board?: Board;
+}
+
 /**
  * The whole app for one puzzle at a time: the form that asks for a puzzle, the
  * player, and How to play.
@@ -72,6 +98,7 @@ export function PuzzleApp({
   engine,
   initialRequest,
   initialForm,
+  storage,
   lang = browserLang(),
   onGenerated,
   onCleared,
@@ -80,12 +107,14 @@ export function PuzzleApp({
   const [pending, setPending] = useState<Pending | null>(
     initialRequest ?? null,
   );
-  const [game, setGame] = useState<GenerateResult | null>(null);
+  const [game, setGame] = useState<Game | null>(null);
   const [failure, setFailure] = useState<Failure | null>(null);
   const [lastSeed, setLastSeed] = useState(initialRequest?.seed.toString());
   const [showHowToPlay, setShowHowToPlay] = useState(false);
   // A preference of the player, which is kept while no puzzle is on the screen.
-  const [autoCrosses, setAutoCrosses] = useState(true);
+  const [autoCrosses, setAutoCrosses] = useState(() =>
+    keptAutoCrosses(storage),
+  );
 
   const filled = initialRequest ?? initialForm;
   const [size, setSize] = useState<number>(
@@ -103,10 +132,10 @@ export function PuzzleApp({
   // round the board would only puzzle.
   const quietRef = useRef(false);
 
-  const onGeneratedRef = useRef(onGenerated);
+  const hostRef = useRef({ onGenerated, storage });
   useEffect(() => {
-    onGeneratedRef.current = onGenerated;
-  }, [onGenerated]);
+    hostRef.current = { onGenerated, storage };
+  }, [onGenerated, storage]);
 
   // The one place that generates, for the initial request and for the form. An
   // answer that comes after the app is gone is dropped, and the host does not
@@ -121,9 +150,10 @@ export function PuzzleApp({
         if (dropped) return;
         focusDueRef.current = true;
         quietRef.current = asked === undefined;
-        setGame(result);
+        const board = keptBoard(hostRef.current.storage, result.puzzle);
+        setGame({ ...result, board });
         if (asked) {
-          callHost(onGeneratedRef.current, n, seed.toString(), asked);
+          callHost(hostRef.current.onGenerated, n, seed.toString(), asked);
         }
       } catch (error) {
         if (dropped) return;
@@ -174,6 +204,9 @@ export function PuzzleApp({
   };
 
   const leave = () => {
+    // The player has left the marks for good, also where the next puzzle turns
+    // out to be the same.
+    if (game) forgetBoard(storage, game.puzzle);
     focusDueRef.current = true;
     setGame(null);
     // The next puzzle is a new one unless the player types this seed again.
@@ -194,11 +227,16 @@ export function PuzzleApp({
           <Player
             puzzle={game.puzzle}
             solution={game.solution}
+            initialBoard={game.board}
+            onBoardChange={(board) => keepBoard(storage, game.puzzle, board)}
             difficulty={game.difficulty}
             engine={engine}
             lang={lang}
             autoCrosses={autoCrosses}
-            onAutoCrossesChange={setAutoCrosses}
+            onAutoCrossesChange={(on) => {
+              setAutoCrosses(on);
+              keepAutoCrosses(storage, on);
+            }}
             onNewPuzzle={leave}
             onShowHowToPlay={() => setShowHowToPlay(true)}
           />

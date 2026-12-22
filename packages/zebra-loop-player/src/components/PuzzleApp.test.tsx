@@ -6,6 +6,8 @@ import type { GenerateResult, ZebraLoopEngine } from "../engine/types";
 import { easy8, tutorial6 } from "../fixtures";
 import type { Lang } from "../i18n";
 import type { Difficulty } from "../types";
+import { encodePuzzle } from "../utils/encoding";
+import type { GameStorage } from "../utils/storage";
 import { PuzzleApp, type PuzzleAppProps } from "./PuzzleApp";
 
 // Lets React know that the updates below are wrapped in act().
@@ -562,6 +564,228 @@ describe("initialForm", () => {
       initialForm: { n: 10, seed: 8n, difficulty: "hard" },
     });
     expect(form()).toEqual({ size: "8", difficulty: "easy", seed: "7" });
+  });
+});
+
+describe("the storage", () => {
+  const KEY = `zebra-loop:board:${encodePuzzle(tutorial6.puzzle)}`;
+  const request = { n: 6, seed: 1n };
+
+  /** A storage in memory, which can be looked into. */
+  function storageOf(entries: Record<string, string> = {}) {
+    const items = new Map(Object.entries(entries));
+    const storage: GameStorage = {
+      getItem: (key) => items.get(key) ?? null,
+      setItem: (key, value) => void items.set(key, value),
+      removeItem: (key) => void items.delete(key),
+    };
+    return { items, storage };
+  }
+  /** Opens the app anew, as a reload does, with the puzzle on the screen. */
+  async function reload(
+    storage: GameStorage | undefined,
+    result: Partial<GenerateResult> = {},
+  ) {
+    unmount();
+    container?.remove();
+    const { engine, answer } = engineOf();
+    open(engine, { storage, initialRequest: request });
+    await answer(result);
+  }
+  const marks = () =>
+    container.querySelectorAll(".zebra-segment, .zebra-cross:not(.zebra-auto)")
+      .length;
+  /** Presses keys on the board; `+` stands for Shift. */
+  const keys = (...names: string[]) => {
+    for (const name of names) {
+      const init = { key: name.replace("+", ""), shiftKey: name[0] === "+" };
+      act(() => {
+        container
+          .querySelector(".zebra-playable")!
+          .dispatchEvent(
+            new KeyboardEvent("keydown", { bubbles: true, ...init }),
+          );
+      });
+    }
+  };
+  const answerQuestion = () =>
+    act(() =>
+      [...container.querySelectorAll("dialog button")]
+        .at(-1)!
+        .dispatchEvent(new MouseEvent("click", { bubbles: true })),
+    );
+
+  it("brings the marks back after a reload, and only the marks", async () => {
+    const { items, storage } = storageOf();
+    await reload(storage);
+    expect(items.size).toBe(0);
+    keys("+ArrowRight", "x", "ArrowRight");
+    press("Check");
+    expect([...items]).toEqual([[KEY, '{"lines":[0],"crosses":[1]}']]);
+    await reload(storage);
+    expect(marks()).toBe(2);
+    expect(button("Undo").disabled).toBe(true);
+    expect(text()).not.toContain("Used");
+    // Each change is kept, also one of Undo.
+    keys("x", "ArrowRight");
+    press("Undo");
+    keys("ArrowRight", "+ArrowDown");
+    expect(items.get(KEY)).toBe('{"lines":[0,31],"crosses":[1]}');
+    // A request from the form finds the marks of an equal puzzle too.
+    unmount();
+    const { engine, answer } = engineOf();
+    open(engine, { storage });
+    press("Generate");
+    await answer(structuredClone({ puzzle: tutorial6.puzzle }));
+    expect(marks()).toBe(3);
+  });
+
+  it("holds nothing for a board that is empty again", async () => {
+    const { items, storage } = storageOf();
+    await reload(storage);
+    markBoard();
+    expect(items.size).toBe(1);
+    press("Undo");
+    expect(items.size).toBe(0);
+    press("Redo");
+    expect(items.size).toBe(1);
+    press("Reset");
+    answerQuestion();
+    expect(items.size).toBe(0);
+    await reload(storage);
+    expect(marks()).toBe(0);
+  });
+
+  it("starts clean after a puzzle was left, though the next is the same", async () => {
+    const { items, storage } = storageOf();
+    const { engine, answer } = engineOf();
+    open(engine, { storage, initialRequest: request });
+    await answer();
+    markBoard();
+    press("New puzzle");
+    expect(items.size).toBe(1);
+    answerQuestion();
+    expect(items.size).toBe(0);
+    press("Generate");
+    await answer();
+    expect(marks()).toBe(0);
+  });
+
+  it("keeps the marks of each puzzle apart", async () => {
+    const { items, storage } = storageOf();
+    await reload(storage);
+    markBoard();
+    // The same board with one clue less is another puzzle.
+    const { puzzle } = tutorial6;
+    const other = { ...puzzle, walls: [] };
+    await reload(storage, { puzzle: other });
+    expect(marks()).toBe(0);
+    keys("+ArrowRight", "+ArrowRight");
+    expect(items.size).toBe(2);
+    await reload(storage);
+    expect(marks()).toBe(1);
+    await reload(storage, { puzzle: other });
+    expect(marks()).toBe(2);
+  });
+
+  it("brings back a completed puzzle as completed", async () => {
+    const { lines } = tutorial6.solution;
+    const { storage } = storageOf({
+      [KEY]: JSON.stringify({ lines, crosses: [] }),
+    });
+    await reload(storage);
+    expect(text()).toContain("Solved!");
+  });
+
+  it("keeps the switch for the automatic crosses while it is off", async () => {
+    const { items, storage } = storageOf();
+    const turned = () =>
+      container.querySelector<HTMLInputElement>("[role=switch]")!;
+    await reload(storage);
+    expect(turned().checked).toBe(true);
+    act(() => turned().click());
+    expect([...items]).toEqual([["zebra-loop:auto-crosses", "off"]]);
+    await reload(storage);
+    expect(turned().checked).toBe(false);
+    act(() => turned().click());
+    expect(items.size).toBe(0);
+  });
+
+  it.each([
+    "",
+    "{",
+    "null",
+    "7",
+    '"lines"',
+    "[1,2]",
+    '{"lines":"0","crosses":{}}',
+    '{"lines":[39,-1,1000,null]}',
+  ])("with garbage in it is one without the game: %j", async (garbage) => {
+    const { items, storage } = storageOf({
+      [KEY]: garbage,
+      "zebra-loop:auto-crosses": garbage,
+    });
+    await reload(storage);
+    expect([boardSize(), marks(), alert()]).toEqual([6, 0, null]);
+    expect(
+      container.querySelector<HTMLInputElement>("[role=switch]")!.checked,
+    ).toBe(true);
+    markBoard();
+    expect(items.get(KEY)).toBe('{"lines":[],"crosses":[0]}');
+  });
+
+  it.each(["getItem", "setItem", "removeItem"] as const)(
+    "that throws at %s does not stop the game",
+    async (method) => {
+      const { storage } = storageOf();
+      const reported = vi.fn();
+      vi.stubGlobal("reportError", reported);
+      onTestFinished(() => {
+        vi.unstubAllGlobals();
+      });
+      const broken = vi.fn(() => {
+        throw new DOMException("no", "QuotaExceededError");
+      });
+      const { engine, answer } = engineOf();
+      open(engine, {
+        storage: { ...storage, [method]: broken },
+        initialRequest: request,
+      });
+      await answer();
+      markBoard();
+      expect(marks()).toBe(1);
+      act(() =>
+        container.querySelector<HTMLInputElement>("[role=switch]")!.click(),
+      );
+      press("Undo");
+      expect(marks()).toBe(0);
+      markBoard();
+      press("New puzzle");
+      answerQuestion();
+      expect(form().size).toBe("6");
+      expect(broken).toHaveBeenCalled();
+      expect(reported).not.toHaveBeenCalled();
+      expect(alert()).toBeNull();
+    },
+  );
+
+  it("is none unless the host gives one", async () => {
+    const used = vi.spyOn(Storage.prototype, "setItem");
+    onTestFinished(() => used.mockRestore());
+    await reload(undefined);
+    markBoard();
+    expect(used).not.toHaveBeenCalled();
+    await reload(undefined);
+    expect(marks()).toBe(0);
+  });
+
+  it("works with that of the browser", async () => {
+    onTestFinished(() => sessionStorage.clear());
+    await reload(sessionStorage);
+    markBoard();
+    expect(sessionStorage.length).toBe(1);
+    await reload(sessionStorage);
+    expect(marks()).toBe(1);
   });
 });
 

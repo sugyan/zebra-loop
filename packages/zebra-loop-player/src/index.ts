@@ -2,6 +2,7 @@
 // player, and How to play. A host that brings its own puzzles takes `<Player>`.
 export { PuzzleApp } from "./components/PuzzleApp";
 export type { PuzzleAppProps, PuzzleRequest } from "./components/PuzzleApp";
+export type { GameStorage } from "./utils/storage";
 
 // The surface a puzzle is played on, and the drawing of a board alone.
 export { Player } from "./components/Player";
@@ -15,9 +16,9 @@ export type { Lang } from "./i18n";
 
 // The game's state and reducer, for replaying a play that `<Player>` reported
 // through `onAction`: reducing its actions, in order, from
-// `createInitialState(puzzle, solution, initialBoard)` rebuilds the game. `boardOf` and
-// `derive` give what `<BoardView>` needs to draw it, and `marksOf` leads there
-// from a stored `Board`.
+// `createInitialState(puzzle, solution, initialBoard)` rebuilds the game.
+// `boardOf` and `derive` give what `<BoardView>` needs to draw it, and `marksOf`
+// leads there from a stored `Board`.
 export type {
   GameAction,
   GameState,
