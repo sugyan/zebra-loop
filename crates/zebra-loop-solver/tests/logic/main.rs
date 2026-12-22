@@ -5,11 +5,14 @@
 //!   the crate with it, reasons included.
 //! - `soundness`: every technique alone, against all loops of small boards and
 //!   along walks towards a known solution.
+//! - `consistency`: traces, `solvable`, `rating` and `next_step` against each
+//!   other; more clues, more marks and another order of the steps.
 //! - `examples`: hand-built positions, one or more per technique.
 //! - `row_count`: the number of lines in a row against every loop of small boards.
 
 #[path = "../common/mod.rs"]
 mod common;
+mod consistency;
 mod examples;
 mod naive;
 mod picture;
