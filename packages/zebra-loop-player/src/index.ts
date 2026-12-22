@@ -7,11 +7,7 @@ export type { PuzzleAppProps, PuzzleRequest } from "./components/PuzzleApp";
 export { Player } from "./components/Player";
 export type { PlayerProps } from "./components/Player";
 export { BoardView } from "./components/BoardView";
-export type {
-  BoardHandlers,
-  BoardViewProps,
-  Refusal,
-} from "./components/BoardView";
+export type { BoardViewProps } from "./components/BoardView";
 export { HowToPlayModal } from "./components/HowToPlayModal";
 export type { HowToPlayModalProps } from "./components/HowToPlayModal";
 export { browserLang } from "./i18n";
@@ -20,7 +16,8 @@ export type { Lang } from "./i18n";
 // The game's state and reducer, for replaying a play that `<Player>` reported
 // through `onAction`: reducing its actions, in order, from
 // `createInitialState(puzzle, solution)` rebuilds the game. `boardOf` and
-// `derive` give what `<BoardView>` needs to draw it.
+// `derive` give what `<BoardView>` needs to draw it, and `marksOf` leads there
+// from a stored `Board`.
 export type {
   GameAction,
   GameState,
@@ -29,7 +26,7 @@ export type {
   Marks,
 } from "./state/types";
 export { createInitialState, gameReducer } from "./state/reducer";
-export { boardOf } from "./utils/marks";
+export { boardOf, marksOf } from "./utils/marks";
 export { derive } from "./utils/derive";
 export type { Derived, Tally, TallyState } from "./utils/derive";
 

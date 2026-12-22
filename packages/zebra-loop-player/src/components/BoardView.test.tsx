@@ -1,13 +1,15 @@
 // @vitest-environment happy-dom
-import { act } from "react";
+import { act, type ComponentProps } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 import * as fixtures from "../fixtures";
 import { Grid } from "../grid";
-import { marksOf, puzzleOf, tour, sidesAlong } from "../test-boards";
+import { marksOn, puzzleOf, tour, sidesAlong } from "../test-boards";
 import type { Board, Puzzle } from "../types";
 import { derive } from "../utils/derive";
-import { BoardView, type BoardViewProps } from "./BoardView";
+import { BoardDrawing } from "./BoardView";
+
+type BoardDrawingProps = ComponentProps<typeof BoardDrawing>;
 
 // Lets React know that the updates below are wrapped in act().
 (
@@ -19,10 +21,10 @@ const { tutorial6, easy8, black8 } = fixtures;
 let root: Root | null = null;
 
 /** Draws a board and gives its SVG. */
-function draw(props: BoardViewProps): SVGSVGElement {
+function draw(props: BoardDrawingProps): SVGSVGElement {
   const container = document.createElement("div");
   root = createRoot(container);
-  act(() => root!.render(<BoardView {...props} />));
+  act(() => root!.render(<BoardDrawing {...props} />));
   return container.querySelector("svg")!;
 }
 
@@ -54,7 +56,7 @@ const painted = (svg: Element) =>
     .slice(1)
     .map((stroke) => stroke.split(/[ L]/).map(Number));
 
-describe("BoardView", () => {
+describe("the drawing of a board", () => {
   it.each([
     { name: "tutorial6", cells: 36, black: [], walls: [39], counts: 5 },
     { name: "easy8", cells: 64, black: [], walls: [41, 52, 73], counts: 10 },
@@ -292,13 +294,13 @@ describe("BoardView", () => {
     });
     const drawMarks = (
       board: Partial<Board>,
-      props: Partial<BoardViewProps> = {},
+      props: Partial<BoardDrawingProps> = {},
       { puzzle = counted, autoCrosses = true } = {},
     ) =>
       draw({
         puzzle,
         board: { lines: [], crosses: [], ...board },
-        derived: derive(puzzle, marksOf(puzzle.n, board), { autoCrosses }),
+        derived: derive(puzzle, marksOn(puzzle.n, board), { autoCrosses }),
         ...props,
       });
     const counts = (svg: Element) =>

@@ -17,6 +17,22 @@ export function closedSides(puzzle: Puzzle): boolean[] {
   );
 }
 
+/**
+ * The marks that a board in the wire format holds, the reverse of `boardOf`.
+ * Sides that the puzzle closes or that it does not have are left out, as they
+ * take no mark.
+ */
+export function marksOf(puzzle: Puzzle, { lines, crosses }: Board): Marks {
+  const closed = closedSides(puzzle);
+  const marks = closed.map((): Mark => "unknown");
+  const put = (sides: readonly number[], mark: Mark) => {
+    for (const side of sides) if (closed[side] === false) marks[side] = mark;
+  };
+  put(lines, "line");
+  put(crosses, "cross");
+  return marks;
+}
+
 /** The marks in the wire format. */
 export function boardOf(marks: Marks): Board {
   const sidesWith = (wanted: Mark) =>

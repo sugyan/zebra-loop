@@ -115,7 +115,17 @@ const game = actions.reduce(gameReducer, createInitialState(puzzle, solution));
 | `wrong`   | The sides whose marks are drawn dashed.                                                           |
 | `label`   | The accessible name of the board.                                                                 |
 
-`refused` and `handlers` are what `<Player>` makes the board playable with.
+A board in the wire format holds all that this needs. `marksOf` turns it into the marks that `derive` takes, and `boardOf` turns marks into a board again:
+
+```tsx
+import { BoardView, derive, marksOf } from "zebra-loop-player";
+
+const derived = derive(puzzle, marksOf(puzzle, board), { autoCrosses: true });
+
+<BoardView puzzle={puzzle} board={board} derived={derived} />;
+```
+
+A board that one can play on is `<Player>`, with `assist="none"` where the host gives no help.
 
 `zebra-loop-player/fixtures` has four puzzles with their solutions, for tests and demos.
 

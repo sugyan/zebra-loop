@@ -4,7 +4,7 @@ import { Grid } from "../grid";
 import {
   comb4,
   loopThrough,
-  marksOf,
+  marksOn,
   otherLoop4,
   puzzleOf,
   sidesAlong,
@@ -21,7 +21,7 @@ const h = (r: number, c: number) => grid.hSide(r, c);
 const sorted = (sides: Iterable<number>) => [...sides].sort((a, b) => a - b);
 
 const look = (puzzle: Puzzle, board: Partial<Board>, autoCrosses = true) =>
-  derive(puzzle, marksOf(puzzle.n, board), { autoCrosses });
+  derive(puzzle, marksOn(puzzle.n, board), { autoCrosses });
 
 const fixtures = [
   ["tutorial6", tutorial6],
@@ -262,12 +262,12 @@ describe("broken lines", () => {
 describe("isComplete", () => {
   it.each(fixtures)("holds for the loop of %s alone", (_, { solution }) => {
     const { n, lines } = solution;
-    expect(isComplete(marksOf(n, { lines }), solution)).toBe(true);
-    expect(isComplete(marksOf(n, { lines: lines.slice(1) }), solution)).toBe(
+    expect(isComplete(marksOn(n, { lines }), solution)).toBe(true);
+    expect(isComplete(marksOn(n, { lines: lines.slice(1) }), solution)).toBe(
       false,
     );
-    const extra = marksOf(n, {}).findIndex((_, side) => !lines.includes(side));
-    expect(isComplete(marksOf(n, { lines: [...lines, extra] }), solution)).toBe(
+    const extra = marksOn(n, {}).findIndex((_, side) => !lines.includes(side));
+    expect(isComplete(marksOn(n, { lines: [...lines, extra] }), solution)).toBe(
       false,
     );
   });
@@ -276,8 +276,8 @@ describe("isComplete", () => {
     const { solution } = comb4;
     const { lines } = solution;
     expect(
-      isComplete(marksOf(4, { lines, crosses: [v(0, 1)] }), solution),
+      isComplete(marksOn(4, { lines, crosses: [v(0, 1)] }), solution),
     ).toBe(true);
-    expect(isComplete(marksOf(4, otherLoop4), solution)).toBe(false);
+    expect(isComplete(marksOn(4, otherLoop4), solution)).toBe(false);
   });
 });

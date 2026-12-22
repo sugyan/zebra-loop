@@ -1,7 +1,8 @@
 import type { Fixture } from "./fixtures";
 import { Grid } from "./grid";
-import type { Mark, Marks } from "./state/types";
+import type { Marks } from "./state/types";
 import type { Board, Puzzle, Solution } from "./types";
+import { marksOf } from "./utils/marks";
 
 /*
  * Small boards for the tests, and what the tests need to play on a board.
@@ -45,12 +46,9 @@ export function tour({ n, lines }: Solution): number[] {
   return path;
 }
 
-/** The marks that a board in the wire format holds. */
-export function marksOf(n: number, { lines, crosses }: Partial<Board>): Marks {
-  const marks = Array<Mark>(new Grid(n).nSides).fill("unknown");
-  for (const side of lines ?? []) marks[side] = "line";
-  for (const side of crosses ?? []) marks[side] = "cross";
-  return marks;
+/** Marks on an `n`×`n` board without givens. */
+export function marksOn(n: number, board: Partial<Board>): Marks {
+  return marksOf(puzzleOf(n), { lines: [], crosses: [], ...board });
 }
 
 /**

@@ -68,18 +68,26 @@ export interface BoardViewProps {
   derived?: Derived;
   /** The sides whose marks are wrong. They are drawn dashed. */
   wrong?: ReadonlySet<number>;
-  /** What lights up because it refused a stroke. */
-  refused?: readonly Refusal[];
   /** The accessible name of the board. */
   label?: string;
+}
+
+interface BoardDrawingProps extends BoardViewProps {
+  /** What lights up because it refused a stroke. */
+  refused?: readonly Refusal[];
   /** Makes the board take the pointer and the focus. */
   handlers?: BoardHandlers;
 }
 
+/** Draws a puzzle and what is marked on it, for looking at only. */
+export function BoardView(props: BoardViewProps) {
+  return <BoardDrawing {...props} />;
+}
+
 /**
- * Draws a puzzle, and what is marked on it, as an SVG that fills the width it
- * is given up to a maximum (see `.zebra-board` in `styles/app.css`, which also
- * has the colours).
+ * The drawing of a board, which `<Player>` also makes playable. It is an SVG
+ * that fills the width it is given up to a maximum (see `.zebra-board` in
+ * `styles/app.css`, which also has the colours).
  *
  * The top left corner of the board is the origin of the drawing, and a cell is
  * 100 units wide. The layers are groups with a `data-layer`, from the bottom:
@@ -88,7 +96,7 @@ export interface BoardViewProps {
  * grid lines and their counts a `data-line` (`v1` for the vertical line 1, `h1`
  * for the horizontal one) and, with `derived`, a `data-state`.
  */
-export function BoardView({
+export function BoardDrawing({
   puzzle,
   board,
   loop,
@@ -97,7 +105,7 @@ export function BoardView({
   refused = [],
   label,
   handlers,
-}: BoardViewProps) {
+}: BoardDrawingProps) {
   const grid = new Grid(puzzle.n);
   const size = puzzle.n * CELL;
   const cells = Array.from({ length: grid.nCells }, (_, cell) => cell);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Grid } from "../grid";
-import { comb4, marksOf, walled4 } from "../test-boards";
+import { comb4, marksOn, walled4 } from "../test-boards";
 import type { Board } from "../types";
 import { boardOf } from "./marks";
 import { strokeMarks } from "./stroke";
@@ -17,7 +17,7 @@ function after(
   cells: number[],
   { puzzle } = comb4,
 ): Board {
-  return boardOf(strokeMarks(puzzle, marksOf(4, before), cells));
+  return boardOf(strokeMarks(puzzle, marksOn(4, before), cells));
 }
 
 const row = [at(1, 0), at(1, 1), at(1, 2), at(1, 3)];
@@ -119,7 +119,7 @@ describe("a stroke", () => {
   });
 
   it("that changes nothing gives the marks themselves", () => {
-    const marks = marksOf(4, { lines: [v(0, 0)] });
+    const marks = marksOn(4, { lines: [v(0, 0)] });
     for (const cells of [[], [at(0, 0)], [at(2, 0), at(2, 1)]]) {
       expect(strokeMarks(walled4.puzzle, marks, cells)).toBe(marks);
     }
@@ -128,7 +128,7 @@ describe("a stroke", () => {
   });
 
   it("leaves the marks before it as they are", () => {
-    const marks = marksOf(4, { lines: [v(1, 0)] });
+    const marks = marksOn(4, { lines: [v(1, 0)] });
     strokeMarks(comb4.puzzle, marks, row);
     expect(boardOf(marks).lines).toEqual([v(1, 0)]);
   });

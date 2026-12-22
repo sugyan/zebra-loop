@@ -18,7 +18,7 @@ import { derive, isComplete } from "../utils/derive";
 import { callHost } from "../utils/host";
 import { boardOf } from "../utils/marks";
 import { strokeMarks } from "../utils/stroke";
-import { BoardView } from "./BoardView";
+import { BoardDrawing } from "./BoardView";
 import { CommonControls } from "./CommonControls";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { StatusLine, type Notice } from "./StatusLine";
@@ -313,7 +313,7 @@ function PuzzleSession({
             </button>
           )}
         </header>
-        <BoardView
+        <BoardDrawing
           puzzle={puzzle}
           board={boardOf(marks)}
           loop={state.completed ? solution : undefined}
