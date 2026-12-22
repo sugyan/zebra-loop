@@ -48,7 +48,8 @@ or belongs to a black cell leaves the field without any loop.
 
 `Field::from_puzzle` takes the black cells of a puzzle and its walls, as forbidden
 sides. It ignores the line counts, so a field can have more loops than the puzzle has
-solutions.
+solutions. `Field::with_black` takes one flag per cell, as the `black_flags` of a puzzle,
+a solution or another field give them.
 
 Cells and sides have the ids of
 [`zebra-loop-core`](../zebra-loop-core/README.md#conventions).

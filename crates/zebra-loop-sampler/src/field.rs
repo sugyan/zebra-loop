@@ -50,11 +50,7 @@ impl Field {
     /// counts are ignored, so the loops of the field are a superset of the
     /// solutions of the puzzle.
     pub fn from_puzzle(puzzle: &Puzzle) -> Field {
-        let grid = puzzle.grid();
-        let black = (0..grid.n_cells())
-            .map(|cell| puzzle.is_black(cell))
-            .collect();
-        let mut field = Field::with_black(puzzle.n(), black);
+        let mut field = Field::with_black(puzzle.n(), puzzle.black_flags().to_vec());
         for side in puzzle.walls() {
             field.forbid(side);
         }
@@ -94,6 +90,16 @@ impl Field {
         self.black[cell]
     }
 
+    /// The black cells, ascending.
+    pub fn black_cells(&self) -> impl Iterator<Item = CellId> {
+        (0..self.black.len()).filter(|&cell| self.black[cell])
+    }
+
+    /// One flag per cell, true if black, as [`Field::with_black`] takes them.
+    pub fn black_flags(&self) -> &[bool] {
+        &self.black
+    }
+
     /// The number of cells the loop has to visit.
     pub fn n_open(&self) -> usize {
         self.black.iter().filter(|&&black| !black).count()
@@ -108,11 +114,6 @@ impl Field {
     /// Whether `side` has been forced.
     pub fn is_forced(&self, side: SideId) -> bool {
         self.forced[side]
-    }
-
-    /// Per cell: true if black.
-    pub(crate) fn black(&self) -> &[bool] {
-        &self.black
     }
 
     /// Whether the loop could cross `side` at all: both of its cells are open and
@@ -153,6 +154,8 @@ mod tests {
         let field = Field::with_black(3, black);
         assert_eq!(field.n_open(), 8);
         assert!((0..9).all(|cell| field.is_black(cell) == (cell == 4)));
+        assert_eq!(field.black_cells().collect::<Vec<_>>(), [4]);
+        assert_eq!(field, Field::with_black(3, field.black_flags().to_vec()));
         assert_eq!(sides(&field, Field::is_forbidden), []);
         assert_eq!(sides(&field, Field::is_forced), []);
     }

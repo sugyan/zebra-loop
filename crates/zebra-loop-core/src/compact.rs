@@ -21,9 +21,6 @@ impl Puzzle {
     /// The puzzle on one line, made of letters, digits, `-`, `_` and `.`.
     pub fn to_compact(&self) -> String {
         let grid = self.grid();
-        let black: Vec<bool> = (0..grid.n_cells())
-            .map(|cell| self.is_black(cell))
-            .collect();
         let walls: Vec<bool> = (0..grid.n_sides())
             .map(|side| self.has_wall(side))
             .collect();
@@ -37,7 +34,7 @@ impl Puzzle {
         format!(
             "{VERSION}.{}.{}.{}.{}",
             grid.n(),
-            encode(&black),
+            encode(self.black_flags()),
             encode(&walls),
             encode(&counts)
         )

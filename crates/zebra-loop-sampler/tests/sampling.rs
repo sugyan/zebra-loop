@@ -4,7 +4,7 @@ mod common;
 
 use std::collections::BTreeMap;
 
-use common::{black_in, drawn, field_with, lines_of, rectangle};
+use common::{drawn, field_with, lines_of, rectangle};
 use zebra_loop_core::{CellId, Dir, Grid, Rng64, Solution, sub_seed};
 use zebra_loop_sampler::{Field, LoopTable, count_loops, sample_black, sample_solution};
 
@@ -333,7 +333,7 @@ fn solved_boards_are_valid_loops() {
                 .unwrap_or_else(|| panic!("no solved board for n {n}, k {k}"));
             assert_eq!(lp.n(), n);
             assert_eq!(lp.n_open(), n * n - k);
-            assert!(is_plausible(n, &black_in(&lp)));
+            assert!(is_plausible(n, lp.black_flags()));
         }
     }
 }
@@ -396,7 +396,8 @@ fn solved_boards_never_use_a_black_set_without_loops() {
     let mut rng = Rng64::new(8);
     for _ in 0..200 * n_solvable {
         let lp = sample_solution(n, k, &mut rng).unwrap();
-        let at = sets.binary_search(&black_in(&lp)).expect("a plausible set");
+        let black = lp.black_flags().to_vec();
+        let at = sets.binary_search(&black).expect("a plausible set");
         hits[at] += 1;
     }
     let (solvable, unsolvable): (Vec<_>, Vec<_>) =

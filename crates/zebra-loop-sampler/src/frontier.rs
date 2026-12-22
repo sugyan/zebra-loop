@@ -199,7 +199,7 @@ impl Scan {
                 return None;
             }
         }
-        let last = field.black().iter().rposition(|&black| !black)?;
+        let last = field.black_flags().iter().rposition(|&black| !black)?;
         let open = || (0..=last).filter(|&cell| !field.is_black(cell));
         let n_dark = open().filter(|&cell| grid.is_dark(cell)).count();
         if 2 * n_dark != field.n_open() {

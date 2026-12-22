@@ -20,7 +20,8 @@ other crate of the workspace builds on them.
 `Puzzle` and `Solution` keep their fields private and are checked however they are
 made, so a value of these types is always well formed. For a `Solution` that means
 that it is one loop; for a `Puzzle` it does not mean that a loop fits, or that only
-one does.
+one does. Both list their black cells with `black_cells`, and give them with
+`black_flags` as one flag per cell, the shape that `Puzzle::new` and `Solution::new` take.
 
 ```rust
 use zebra_loop_core::{Line, Puzzle, Solution};

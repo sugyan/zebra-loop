@@ -3,7 +3,7 @@
 
 mod common;
 
-use common::{black_in, black_of, lines_of};
+use common::lines_of;
 use zebra_loop_core::{CellId, Grid, Rng64, SideId, Solution, sub_seed};
 use zebra_loop_sampler::{Field, LoopTable, count_loops, sample_black};
 
@@ -71,7 +71,7 @@ impl Symmetry {
 
     fn field(self, field: &Field) -> Field {
         let grid = field.grid();
-        let mut image = Field::with_black(field.n(), self.cells(grid, &black_of(field)));
+        let mut image = Field::with_black(field.n(), self.cells(grid, field.black_flags()));
         for side in 0..grid.n_sides() {
             if field.is_forbidden(side) {
                 image.forbid(self.side(grid, side));
@@ -85,7 +85,7 @@ impl Symmetry {
 
     fn solution(self, solution: &Solution) -> Solution {
         let grid = solution.grid();
-        let black = self.cells(grid, &black_in(solution));
+        let black = self.cells(grid, solution.black_flags());
         let lines = self.sides(grid, &lines_of(solution));
         Solution::new(solution.n(), black, lines).expect("a turned loop is a loop")
     }

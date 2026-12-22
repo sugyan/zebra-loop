@@ -135,6 +135,17 @@ impl Solution {
         self.black[cell]
     }
 
+    /// The black cells, ascending.
+    pub fn black_cells(&self) -> impl Iterator<Item = CellId> {
+        ids::ids(&self.black)
+    }
+
+    /// One flag per cell, true if black, as the constructors of a solution and of a
+    /// puzzle take them.
+    pub fn black_flags(&self) -> &[bool] {
+        &self.black
+    }
+
     /// Number of open cells, which is also the number of sides crossed.
     pub fn n_open(&self) -> usize {
         self.black.iter().filter(|&&black| !black).count()
@@ -176,7 +187,7 @@ impl Solution {
 
     /// Whether `puzzle` has the same size and the same black cells.
     pub(crate) fn is_on_board_of(&self, puzzle: &Puzzle) -> bool {
-        self.grid == puzzle.grid() && puzzle.has_black_cells(&self.black)
+        self.grid == puzzle.grid() && self.black == puzzle.black_flags()
     }
 
     /// The open cells in travel order, clockwise from the first one in reading
@@ -362,6 +373,8 @@ mod tests {
         let s = Solution::from_cycle(3, black(3, &[0]), &cycle).unwrap();
         assert_eq!(s.cycle(), cycle);
         assert!(s.is_black(0) && !s.is_black(1));
+        assert_eq!(s.black_cells().collect::<Vec<_>>(), [0]);
+        assert_eq!(s.black_flags(), black(3, &[0]));
     }
 
     #[test]

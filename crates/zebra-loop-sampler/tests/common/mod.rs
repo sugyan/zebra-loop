@@ -25,20 +25,6 @@ pub fn rectangle(n: usize, rows: usize, cols: usize, top: usize, left: usize) ->
     Field::with_black(n, black)
 }
 
-/// Per cell: true if black.
-pub fn black_of(field: &Field) -> Vec<bool> {
-    (0..field.grid().n_cells())
-        .map(|cell| field.is_black(cell))
-        .collect()
-}
-
-/// Per cell: true if black.
-pub fn black_in(solution: &Solution) -> Vec<bool> {
-    (0..solution.grid().n_cells())
-        .map(|cell| solution.is_black(cell))
-        .collect()
-}
-
 /// Per side: true if the loop crosses it. The canonical order of loops is the
 /// lexicographic order of these vectors.
 pub fn lines_of(solution: &Solution) -> Vec<bool> {
@@ -51,7 +37,7 @@ pub fn lines_of(solution: &Solution) -> Vec<bool> {
 /// crossed, every forced side crossed.
 pub fn fits(solution: &Solution, field: &Field) -> bool {
     solution.grid() == field.grid()
-        && black_in(solution) == black_of(field)
+        && solution.black_flags() == field.black_flags()
         && (0..field.grid().n_sides()).all(|side: SideId| {
             if solution.has_line(side) {
                 !field.is_forbidden(side)

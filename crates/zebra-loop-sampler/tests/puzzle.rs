@@ -4,7 +4,7 @@ mod common;
 
 use common::fits;
 use zebra_loop_core::{Grid, Puzzle, Rng64, SideId, Solution};
-use zebra_loop_sampler::{Field, LoopTable, count_loops};
+use zebra_loop_sampler::{Field, LoopTable, count_loops, sample_solution};
 
 /// The loops of the open board of size `n`.
 fn all_loops(n: usize) -> Vec<Solution> {
@@ -72,6 +72,41 @@ fn check(field: &Field, loops: &[Solution]) -> usize {
 fn puzzle(n: usize, black: &[usize], walls: &[SideId]) -> Puzzle {
     let counts = vec![None; n - 1];
     Puzzle::from_ids(n, black, walls, &counts, &counts).unwrap()
+}
+
+/// The black cells of a solution go into the constructors of a puzzle and of a
+/// field as they are.
+#[test]
+fn puzzles_and_fields_are_made_from_the_flags_of_a_solution() {
+    let mut rng = Rng64::new(67);
+    for (n, k) in [(5, 3), (6, 0), (6, 4), (8, 6)] {
+        let solution = sample_solution(n, k, &mut rng).unwrap();
+        let (grid, black) = (solution.grid(), solution.black_flags());
+        let walls = (0..grid.n_sides())
+            .map(|side| !solution.has_line(side))
+            .collect();
+        let counts = grid.lines().map(|line| Some(solution.crossings(line)));
+        let puzzle = Puzzle::new(n, black.to_vec(), walls, counts.collect()).unwrap();
+        assert!(solution.satisfies(&puzzle));
+
+        // With a wall wherever the loop does not go there is no other loop.
+        let field = Field::from_puzzle(&puzzle);
+        assert_eq!(count_loops(&field), 1);
+        let board = Field::with_black(n, black.to_vec());
+        assert!(LoopTable::new(&board).rank(&solution).is_some());
+
+        let cells: Vec<usize> = solution.black_cells().collect();
+        assert_eq!(cells.len(), k);
+        assert!(cells.iter().all(|&cell| solution.is_black(cell)));
+        for (listed, flags) in [
+            (puzzle.black_cells().collect(), puzzle.black_flags()),
+            (field.black_cells().collect(), field.black_flags()),
+            (board.black_cells().collect(), board.black_flags()),
+        ] {
+            let listed: Vec<usize> = listed;
+            assert_eq!((&listed, flags), (&cells, black));
+        }
+    }
 }
 
 #[test]

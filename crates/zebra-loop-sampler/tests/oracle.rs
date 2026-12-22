@@ -5,7 +5,7 @@ mod common;
 
 use std::collections::BTreeSet;
 
-use common::{black_in, black_of, field_with, fits, lines_of};
+use common::{field_with, fits, lines_of};
 use zebra_loop_core::{CellId, Dir, Grid, Rng64, SideId, Solution, sub_seed};
 use zebra_loop_sampler::{Field, LoopTable, count_loops, sample_black};
 
@@ -99,7 +99,8 @@ fn loops_ignoring_forced(field: &Field) -> Vec<Vec<bool>> {
     search.grow(start, 1);
     assert_eq!(search.closed, 2 * search.loops.len());
     for lines in &search.loops {
-        Solution::new(field.n(), black_of(field), lines.clone()).expect("the search found a loop");
+        Solution::new(field.n(), field.black_flags().to_vec(), lines.clone())
+            .expect("the search found a loop");
     }
     search.loops.into_iter().collect()
 }
@@ -122,7 +123,7 @@ fn check(field: &Field, expected: &[Vec<bool>]) {
     let mut listed = BTreeSet::new();
     for (index, lines) in expected.iter().enumerate() {
         let lp = table.nth(index as u128);
-        assert_eq!(black_in(&lp), black_of(field));
+        assert_eq!(lp.black_flags(), field.black_flags());
         assert!(fits(&lp, field), "loop {index} on {field:?}");
         // The canonical order is the lexicographic order of the flags per side.
         let found = lines_of(&lp);

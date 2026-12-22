@@ -67,7 +67,7 @@ fn satisfies_by_walking(solution: &Solution, puzzle: &Puzzle) -> bool {
 /// A puzzle that `solution` solves: some of the walls and counts it allows.
 fn puzzle_of(solution: &Solution, share: u64, rng: &mut Rng64) -> Puzzle {
     let grid = solution.grid();
-    let black = (0..grid.n_cells()).map(|c| solution.is_black(c)).collect();
+    let black = solution.black_flags().to_vec();
     let walls = (0..grid.n_sides())
         .map(|s| !solution.has_line(s) && rng.chance(share, 16))
         .collect();
@@ -95,7 +95,7 @@ fn every_loop_can_be_built_from_its_parts() {
         assert_eq!(distinct.len(), loops.len());
         for s in &loops {
             let grid = s.grid();
-            let black: Vec<bool> = (0..grid.n_cells()).map(|c| s.is_black(c)).collect();
+            let black = s.black_flags().to_vec();
             let lines: Vec<bool> = (0..grid.n_sides()).map(|side| s.has_line(side)).collect();
             let ids: Vec<SideId> = s.lines().collect();
             assert_eq!(ids.len(), s.n_open());
@@ -122,7 +122,7 @@ fn a_changed_loop_is_no_loop() {
     // side gives another loop.
     for s in boards().concat() {
         let grid = s.grid();
-        let black: Vec<bool> = (0..grid.n_cells()).map(|c| s.is_black(c)).collect();
+        let black = s.black_flags().to_vec();
         for changed in 0..grid.n_sides() {
             let lines = (0..grid.n_sides())
                 .map(|side| s.has_line(side) != (side == changed))

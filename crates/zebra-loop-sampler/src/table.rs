@@ -75,7 +75,7 @@ impl LoopTable {
     pub fn new(field: &Field) -> LoopTable {
         let no_loop = LoopTable {
             grid: field.grid(),
-            black: field.black().to_vec(),
+            black: field.black_flags().to_vec(),
             count: 0,
             layers: Vec::new(),
         };

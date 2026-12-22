@@ -173,6 +173,11 @@ impl Puzzle {
         ids::ids(&self.black)
     }
 
+    /// One flag per cell, true if black, as [`Puzzle::new`] takes them.
+    pub fn black_flags(&self) -> &[bool] {
+        &self.black
+    }
+
     /// The sides that carry a wall, ascending.
     pub fn walls(&self) -> impl Iterator<Item = SideId> {
         ids::ids(&self.walls)
@@ -185,11 +190,6 @@ impl Puzzle {
             .lines()
             .zip(&self.counts)
             .filter_map(|(line, &count)| Some((line, count?)))
-    }
-
-    /// Whether `black` marks the same cells as this puzzle's black ones.
-    pub(crate) fn has_black_cells(&self, black: &[bool]) -> bool {
-        self.black == black
     }
 }
 
@@ -305,6 +305,7 @@ mod tests {
         assert!(p.is_black(4) && !p.is_open(4));
         assert!(!p.is_black(3) && p.is_open(3));
         assert_eq!(p.black_cells().collect::<Vec<_>>(), [4]);
+        assert!((0..9).all(|cell| p.black_flags()[cell] == (cell == 4)));
         assert_eq!(p.walls().collect::<Vec<_>>(), [11]);
         assert_eq!(p.counts().collect::<Vec<_>>(), [(V1, 2), (H2, 0)]);
         for line in p.grid().lines() {
