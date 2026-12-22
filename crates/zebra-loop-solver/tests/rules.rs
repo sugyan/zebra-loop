@@ -201,6 +201,18 @@ fn loop_abstains_while_a_cell_has_three_lines() {
     state.set(closing, Line);
     assert_eq!(propagate(&mut state, Rules::LOOP), Ok(false));
     assert_eq!(propagate(&mut state, Rules::CELL), Err(Contradiction));
+
+    // The same when the path was there first and its ends are still known.
+    let mut state = hand_built(6, &[], &path);
+    for (side, mark) in overfull {
+        state.set(side, mark);
+    }
+    for rules in [Rules::LOOP, Rules::JUNCTION] {
+        let start = state.checkpoint();
+        assert!(propagate(&mut state, rules).is_ok(), "{rules}");
+        assert_eq!(state.mark(closing), Mark::Unknown, "{rules}");
+        state.rollback(start);
+    }
 }
 
 // ----- EXACT -----

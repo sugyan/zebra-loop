@@ -6,10 +6,11 @@
 //! depend on the lab, so the file was written once, by a program that used the
 //! lab crates. It has 396 puzzles of sizes 4 to 10 with walls, black cells and
 //! line counts. Most were read off loops that `lab-frontier` drew uniformly and
-//! then thinned out: until no clue could go without a second solution, by a few
-//! clues more, or with one clue changed. The others are boards without clues,
-//! boards that are settled before the search, and twelve on which the search
-//! runs out of patience.
+//! thinned out, three quarters of them until no clue could go without a second
+//! solution; some then lost a few clues more, or got one that does not fit. The
+//! others are boards without clues, boards that are settled before the search,
+//! and twelve on which the search runs out of patience. Puzzles that take more
+//! than 5000 nodes were left out.
 //!
 //! Every line that does not start with `#` is a puzzle, with fields separated
 //! by spaces:
