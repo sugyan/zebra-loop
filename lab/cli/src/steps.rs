@@ -133,7 +133,7 @@ pub fn techniques_used(trace: &Trace) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::notes::door_name;
+    use crate::notes::{door_name, line_name};
     use crate::study::Scale;
     use lab_core::{Loop, Rng64, sub_seed};
     use lab_engine::State;
@@ -177,10 +177,16 @@ mod tests {
                     }
                     let technique = Technique::from_id(step.id).expect("a technique of the ladder");
                     // A step goes by the name of its technique; one at a
-                    // single cell may go by the name of the door argument.
+                    // single cell may go by the name of the door argument,
+                    // and a count of colours on one side of a numbered grid
+                    // line goes by the name of that.
                     let door =
                         technique == Technique::CellPatterns && step.technique == door_name();
-                    assert!(step.technique == technique.name().into() || door);
+                    let line = technique == Technique::ColourCount
+                        && step.kind == Some(SubKind::Band)
+                        && step.focus.clues.len() == 1
+                        && step.technique == line_name();
+                    assert!(step.technique == technique.name().into() || door || line);
                     assert!(!step.note.en.is_empty() && !step.note.ja.is_empty());
                     assert!(step.focus.cells.iter().all(|&c| c < grid.n_cells()));
                     assert!(step.focus.points.iter().all(|&p| p < grid.n_points()));

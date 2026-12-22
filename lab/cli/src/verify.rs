@@ -271,10 +271,11 @@ fn number_in(label: &Value, n: usize, level: Level) -> Option<usize> {
 /// for the puzzle: the same marks in the same order, each with the same
 /// technique, kind, note and highlights (the clues a step rests on are among
 /// them), and under the name the lab gives the step, which for a step at one
-/// cell is that of its technique or that of the argument its note gives; the
-/// label of a puzzle of this size and tier with this many blocked cells,
-/// numbered or not. The steps are those of the trace with "colour-count" on
-/// the regions of the tier.
+/// cell, or a count of colours on one side of a numbered grid line, is that
+/// of its technique or that of the argument its note gives; the label of a
+/// puzzle of this size and tier with this many blocked cells, numbered or
+/// not. The steps are those of the trace with "colour-count" on the regions
+/// of the tier.
 fn check_derived(sample: &SampleIn<'_>, tier: Tier, solution: &Loop, problems: &mut Vec<String>) {
     let (expected, trace) = steps(&sample.puzzle, tier.areas);
     let expected: Vec<Value> = expected
@@ -1026,7 +1027,8 @@ mod tests {
         assert!(verdict.samples[0].notes.contains(&"tier lines".to_string()));
 
         // The steps of the trace with colour counts anywhere, or on every
-        // band between numbered grid lines, are not its steps.
+        // band between numbered grid lines, are not its steps, nor is a
+        // step on one side of a grid line under the name of the technique.
         let puzzle: Puzzle = serde_json::from_value(sample["puzzle"].clone()).expect("a puzzle");
         for areas in [lab_rate::Areas::All, lab_rate::Areas::NumberedBands] {
             let (other, _) = steps(&puzzle, areas);
@@ -1036,6 +1038,20 @@ mod tests {
             doc["samples"][0]["steps"] = other;
             assert_complains(&doc, "is not the step the puzzle takes");
         }
+        let count = sample["steps"]
+            .as_array()
+            .expect("steps")
+            .iter()
+            .position(|step| step["id"] == "colour-count")
+            .expect("a count of colours");
+        assert_eq!(
+            sample["steps"][count]["technique"],
+            json!({"en": "Colours along a line", "ja": "格子線の色分け"})
+        );
+        let mut doc = good.clone();
+        doc["samples"][0]["steps"][count]["technique"] =
+            json!({"en": "Colour count", "ja": "市松の数え上げ"});
+        assert_complains(&doc, "technique or note differ");
 
         // The label of its level, with a number or without, the same in
         // both languages, and with its black cells.

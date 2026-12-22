@@ -19,9 +19,9 @@ use lab_variants::{OneWayProfile, Options, VariantId, thin_to};
 use super::{
     Barred, Blocker, Door, Ends, Leaving, OneWayOnly, Tally, Verdict, Window, barred_ledge,
     colour_count, door, door_name, flow_bank, inside_outside_bank, interior_needs_all,
-    interior_reached, junction_third_way, line_needs_all, line_reached, outline_needs_all,
-    outline_reached, post_needs_all, post_reached, post_zero, shown_with, two_exits, what_if,
-    window,
+    interior_reached, junction_third_way, line_name, line_needs_all, line_reached, line_side,
+    outline_needs_all, outline_reached, post_needs_all, post_reached, post_zero, shown_with,
+    two_exits, what_if, window,
 };
 use crate::boards::{board, sample_board_seed, thin_seed};
 use crate::samples::{LINE_PLAN, LINES, PLAN, Search, Tier, sample_file};
@@ -891,18 +891,56 @@ impl<'a> Board<'a> {
                 assert_eq!(with(&|dark, light| dark + light == 2), verdicts, "{at}");
                 (Leaving::Lake, "lake", "")
             }
-            (SubKind::Band, clues @ (&[_] | &[_, _])) => {
-                let numbers = self.band_numbers(cells, &outline, clues);
+            (SubKind::Band, &[_]) => {
+                // All the cells on one side of one grid line: the number of
+                // the line is split between the colours by twice the
+                // surplus, and each colour's crossings are all drawn or
+                // need all its open places.
+                let [number] = self.band_numbers(cells, &outline, &step.focus.clues)[..] else {
+                    unreachable!("one line count");
+                };
+                assert_eq!(total, number, "{at}");
+                assert_eq!(
+                    with(&|dark, light| dark + light == number),
+                    verdicts,
+                    "{at}"
+                );
+                let targets = [(number + 2 * surplus) / 2, (number - 2 * surplus) / 2];
+                assert_eq!(targets, leaving, "{at}");
+                assert!(targets.iter().all(|&target| target >= 0), "{at}");
+                for colour in 0..2 {
+                    match verdicts[colour] {
+                        Some(Mark::Line) => {
+                            assert_eq!(targets[colour] - lines[colour], open[colour], "{at}");
+                        }
+                        Some(_) => assert_eq!(targets[colour], lines[colour], "{at}"),
+                        None => {}
+                    }
+                }
+                let colours = if surplus == 0 { "equal" } else { "unequal" };
+                let tally = Tally {
+                    lines: lines.map(|sides| sides as usize),
+                    open: open.map(|sides| sides as usize),
+                };
+                let from = leaving.map(|count| count as usize);
+                let cells = [n_dark, n_light];
+                let sentence = line_side(
+                    number as usize,
+                    cells,
+                    from,
+                    tally,
+                    verdicts[0],
+                    verdicts[1],
+                );
+                return (format!("colour-count/line: {colours} colours"), sentence);
+            }
+            (SubKind::Band, &[_, _]) => {
+                let numbers = self.band_numbers(cells, &outline, &step.focus.clues);
                 let sum: i64 = numbers.iter().sum();
                 assert_eq!(total, sum, "{at}");
                 assert_eq!(with(&|dark, light| dark + light == sum), verdicts, "{at}");
-                let second = numbers.get(1).map(|&number| number as usize);
-                let how = if second.is_some() {
-                    ", two numbers"
-                } else {
-                    ", one number"
-                };
-                (Leaving::Band(numbers[0] as usize, second), "band", how)
+                let (first, second) = (numbers[0] as usize, numbers[1] as usize);
+                (Leaving::Band(first, second), "band", ", two numbers")
             }
             (SubKind::Rectangle | SubKind::Band | SubKind::Cut, &[]) => {
                 let name = match kind {
@@ -1340,13 +1378,19 @@ fn fits_a_phone(note: &Text, at: &str) {
 }
 
 impl Board<'_> {
-    /// The name a step goes by: that of its technique, or that of "one way
-    /// in, one way out" for a step of "cell-patterns" that this proof finds
-    /// to be that argument.
+    /// The name a step goes by: that of its technique, that of "one way in,
+    /// one way out" for a step of "cell-patterns" that this proof finds to
+    /// be that argument, or that of the tips of one grid line for a step of
+    /// "colour-count" on a band that rests on one line count.
     fn name_of(&self, step: &lab_rate::Step) -> Text {
         let door = step.technique == Technique::CellPatterns && self.door(step).is_some();
+        let line = step.technique == Technique::ColourCount
+            && step.kind == Some(SubKind::Band)
+            && step.focus.clues.len() == 1;
         if door {
             door_name()
+        } else if line {
+            line_name()
         } else {
             step.technique.name().into()
         }
@@ -1538,13 +1582,13 @@ const ON_A_TRACE: [&str; 65] = [
     "cell-patterns: the way in is taken",
     "cell-patterns: the way out is taken",
     "colour-count/band: equal colours, has to leave",
-    "colour-count/band: equal colours, one number",
     "colour-count/band: equal colours, two numbers",
-    "colour-count/band: unequal colours, one number",
     "colour-count/band: unequal colours, two numbers",
     "colour-count/cut: equal colours, has to leave",
     "colour-count/lake: equal colours",
     "colour-count/lake: unequal colours",
+    "colour-count/line: equal colours",
+    "colour-count/line: unequal colours",
     "colour-count/rectangle: equal colours",
     "colour-count/rectangle: equal colours, has to leave",
     "colour-count/rectangle: unequal colours",
@@ -1640,6 +1684,12 @@ fn the_sentences_of_more_generated_puzzles_are_true() {
     expected.extend(RARE);
     expected.sort_unstable();
     assert_eq!(cases, expected);
+    // The sentence of one side of a numbered grid line, with as many cells
+    // of each colour and with more of one.
+    for colours in ["equal", "unequal"] {
+        let case = format!("colour-count/line: {colours} colours");
+        assert!(seen[&case] > 0, "{case}");
+    }
 }
 
 /// The loop of the boards made by hand: it turns round the grid point in

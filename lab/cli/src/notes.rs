@@ -12,9 +12,11 @@
 //!
 //! Each case has a function that writes its sentence from the few facts the
 //! sentence states; [`shown_with`] finds the case of a step and reads the
-//! facts off the board. A step goes by the name of its technique, with one
-//! exception: a step of "cell-patterns" whose sentence is the argument of the
-//! one-way variant's first tip is named after that argument.
+//! facts off the board. A step goes by the name of its technique, with two
+//! exceptions: a step of "cell-patterns" whose sentence is the argument of
+//! the one-way variant's first tip is named after that argument, and a step
+//! of "colour-count" on all the cells on one side of a grid line with a line
+//! count is named after the tips of line counts on one grid line.
 
 use lab_core::{CellId, Clue, Dir, SideId};
 use lab_engine::{Mark, Outcome, Rules, State, propagate_rounds};
@@ -446,10 +448,10 @@ pub(crate) enum Leaving {
     AtLeastOnce,
     /// The region is a lake: exactly two lines leave it.
     Lake,
-    /// The region is a band between the frame and one grid line with this
-    /// number, or between two grid lines with these numbers: as many lines
-    /// leave it as the numbers say.
-    Band(usize, Option<usize>),
+    /// The region is a band between two grid lines with these numbers: as
+    /// many lines leave it as the numbers say. A band between the frame and
+    /// one grid line has a sentence of its own, [`line_side`].
+    Band(usize, usize),
 }
 
 /// What a "colour-count" step proves of the open boundary sides at the cells
@@ -549,19 +551,13 @@ pub(crate) fn colour_count(
             }
         }
         Leaving::Band(first, second) => {
-            let total = first + second.unwrap_or(0);
+            let total = first + second;
             let [from_dark, from_light] = split(total);
             targets = Some([from_dark, from_light]);
-            let (lines_en, lines_ja) = match second {
-                None => (
-                    format!("the grid line with the number {first}"),
-                    format!("数字{first}の格子線"),
-                ),
-                Some(second) => (
-                    format!("the grid lines with the numbers {first} and {second}"),
-                    format!("数字{first}と数字{second}の格子線"),
-                ),
-            };
+            let (lines_en, lines_ja) = (
+                format!("the grid lines with the numbers {first} and {second}"),
+                format!("数字{first}と数字{second}の格子線"),
+            );
             let (from_en, from_ja) = if from_dark == from_light {
                 (
                     format!("{from_dark} from each colour"),
@@ -727,6 +723,153 @@ pub(crate) fn colour_count(
                     ja += "です。";
                 }
             }
+        }
+    }
+    text(en, ja)
+}
+
+/// The name a step of "colour-count" goes by where its sentence is
+/// [`line_side`]: the words of the tips of line counts on one grid line.
+pub(crate) fn line_name() -> Text {
+    text("Colours along a line", "格子線の色分け")
+}
+
+/// A number of crossings in English, as in "crossed twice".
+fn times(count: usize) -> String {
+    match count {
+        1 => "once".into(),
+        2 => "twice".into(),
+        _ => format!("{count} times"),
+    }
+}
+
+/// "colour-count" on all the cells on one side of a grid line with the
+/// number `number`: `dark` dark and `light` light cells, and `from` the
+/// crossings of the line from dark and from light cells, as the tip of one
+/// grid line splits the number: as many from each colour, or twice the
+/// surplus more from the colour with more cells. The places of the line, by
+/// the colour of their cell on this side, are `tally`: those the loop
+/// crosses and those still open. The verdicts are what the step marks at
+/// the open places of each colour, as for [`colour_count`].
+pub(crate) fn line_side(
+    number: usize,
+    [dark, light]: [usize; 2],
+    from: [usize; 2],
+    tally: Tally,
+    at_dark: Verdict,
+    at_light: Verdict,
+) -> Text {
+    // The two colours: in a sentence, at its head, and in Japanese.
+    const COLOURS: [(&str, &str, &str); 2] = [("dark", "Dark", "濃い"), ("light", "Light", "薄い")];
+    let mut en = format!(
+        "The checkerboard area is one whole side of the grid line with the number {number}: \
+         {dark} dark and {light} light cells."
+    );
+    let mut ja = format!(
+        "市松模様の範囲は、数字{number}の格子線の片側にあるマス全部で、濃いマス{dark}個・\
+         薄いマス{light}個です。"
+    );
+    let surplus = dark.abs_diff(light);
+    let more = usize::from(light > dark);
+    if surplus == 0 {
+        let [from_dark, from_light] = from;
+        en += &format!(
+            " As the colours are equal, the loop crosses this grid line {} from dark cells and \
+             {} from light cells.",
+            times(from_dark),
+            times(from_light)
+        );
+        ja += &format!(
+            "同数なので、輪がこの格子線を横切る{number}回は、濃いマスから{from_dark}回、\
+             薄いマスから{from_light}回です。"
+        );
+    } else {
+        let (more_en, _, more_ja) = COLOURS[more];
+        let (fewer_en, _, fewer_ja) = COLOURS[1 - more];
+        let as_en = if surplus == 1 {
+            format!("As there is one more {more_en} cell")
+        } else {
+            format!("As there are {surplus} more {more_en} cells")
+        };
+        let (most, fewest) = (from[more], from[1 - more]);
+        let fewer = if fewest == 0 {
+            format!("never from {fewer_en} cells")
+        } else {
+            format!("{} from {fewer_en} cells", times(fewest))
+        };
+        en += &format!(
+            " {as_en}, the loop crosses this grid line {} from {more_en} cells and {fewer}.",
+            times(most)
+        );
+        ja += &format!("{more_ja}マスが{surplus}個多いので、輪がこの格子線を横切る{number}回は、");
+        ja += &if fewest == 0 {
+            format!("すべて{more_ja}マスからです。")
+        } else {
+            format!("{more_ja}マスから{most}回、{fewer_ja}マスから{fewest}回です。")
+        };
+    }
+    // What decides the marks: the crossings of a colour are all drawn, or
+    // its open places are exactly as many as the crossings it still needs.
+    let Tally { lines, open } = tally;
+    for (colour, verdict) in [at_dark, at_light].into_iter().enumerate() {
+        let (name_en, head_en, name_ja) = COLOURS[colour];
+        let target = from[colour];
+        match verdict {
+            Some(Mark::Line) => {
+                let needs = target.saturating_sub(lines[colour]);
+                let places = open[colour];
+                let crossings = if needs == 1 { "crossing" } else { "crossings" };
+                let (open_en, all_ja) = match places {
+                    1 => (
+                        "exactly 1 place is still open for one: it is a line".to_string(),
+                        "そこは線です".to_string(),
+                    ),
+                    2 => (
+                        "exactly 2 places are still open for them: both are lines".to_string(),
+                        "その2か所は線です".to_string(),
+                    ),
+                    _ => (
+                        format!(
+                            "exactly {places} places are still open for them: all {places} are \
+                             lines"
+                        ),
+                        format!("その{places}か所は線です"),
+                    ),
+                };
+                en += &format!(" {head_en} cells still need {needs} {crossings} and {open_en}.");
+                ja += &format!(
+                    "{name_ja}マスからはあと{needs}回必要で、{name_ja}マスからまだ横切れる場所も\
+                     ちょうど{places}か所なので、{all_ja}。"
+                );
+            }
+            Some(_) => {
+                let (drawn_en, drawn_ja) = match target {
+                    0 => (
+                        format!("No crossing comes from a {name_en} cell"),
+                        format!("{name_ja}マスからは横切らない"),
+                    ),
+                    1 => (
+                        format!("The one crossing from a {name_en} cell is already drawn"),
+                        format!("{name_ja}マスからの1回はもう引かれている"),
+                    ),
+                    2 => (
+                        format!("Both crossings from {name_en} cells are already drawn"),
+                        format!("{name_ja}マスからの2回はもう引かれている"),
+                    ),
+                    _ => (
+                        format!("All {target} crossings from {name_en} cells are already drawn"),
+                        format!("{name_ja}マスからの{target}回はもう引かれている"),
+                    ),
+                };
+                let other = if target == 0 {
+                    "every place where it could still cross"
+                } else {
+                    "every other place where it could cross"
+                };
+                en += &format!(" {drawn_en}, so {other} from a {name_en} cell gets an ×.");
+                ja += &format!("{drawn_ja}ので、{name_ja}マスからまだ横切れる場所は×です。");
+            }
+            None => {}
         }
     }
     text(en, ja)
@@ -1320,9 +1463,16 @@ fn door_note(board: &State, step: &lab_rate::Step) -> Option<Text> {
     }
 }
 
-fn colour_count_note(board: &State, step: &lab_rate::Step, kind: SubKind) -> Option<Text> {
+/// What a sentence of "colour-count" counts on the board: the dark and the
+/// light cells of the region, its boundary, and what the step marks at the
+/// open boundary sides of each colour. `None` if the step marks the open
+/// sides of a colour other than all alike, or other sides, or if a side of
+/// its focus has an ×.
+fn colour_count_facts(
+    board: &State,
+    step: &lab_rate::Step,
+) -> Option<(usize, usize, Boundary, [Verdict; 2])> {
     let grid = board.grid();
-    let puzzle = board.puzzle();
     let mut inside = vec![false; grid.n_cells()];
     let mut cells = [0usize; 2];
     for &cell in &step.focus.cells {
@@ -1365,19 +1515,64 @@ fn colour_count_note(board: &State, step: &lab_rate::Step, kind: SubKind) -> Opt
     if marked[0].len() + marked[1].len() != step.marks.len() {
         return None;
     }
+    Some((dark, light, boundary, verdicts))
+}
+
+/// The counts of the open and the decided boundary sides of a sentence.
+fn tally_of(boundary: &Boundary) -> Tally {
+    let count = |sides: i64| usize::try_from(sides).expect("a count of sides");
+    Tally {
+        lines: boundary.lines.map(count),
+        open: boundary.open.map(count),
+    }
+}
+
+/// A step of "colour-count" on all the cells on one side of one grid line
+/// that carries a line count, which it rests on: the sentence of the tips of
+/// one grid line. `None` for any other step, and where the number does not
+/// split between the colours or the counts do not force the marks.
+fn line_note(board: &State, step: &lab_rate::Step) -> Option<Text> {
+    let &[clue] = step.focus.clues.as_slice() else {
+        return None;
+    };
+    let Clue::LineCount { n: number, .. } = board.puzzle().clues[clue] else {
+        return None;
+    };
+    if step.kind != Some(SubKind::Band) {
+        return None;
+    }
+    let (dark, light, boundary, verdicts) = colour_count_facts(board, step)?;
+    let number = i64::from(number);
+    let splits = number % 2 == 0 && number / 2 >= boundary.surplus.abs();
+    (splits && boundary.forced(2, Some(number)) == Some(verdicts)).then(|| {
+        // Half the number from each colour, and twice the surplus more
+        // from the colour with more cells.
+        let half = number / 2;
+        let from = [half + boundary.surplus, half - boundary.surplus].map(|count| count as usize);
+        let tally = tally_of(&boundary);
+        line_side(
+            number as usize,
+            [dark, light],
+            from,
+            tally,
+            verdicts[0],
+            verdicts[1],
+        )
+    })
+}
+
+fn colour_count_note(board: &State, step: &lab_rate::Step, kind: SubKind) -> Option<Text> {
+    let puzzle = board.puzzle();
+    let (dark, light, boundary, verdicts) = colour_count_facts(board, step)?;
     let number = |&clue: &usize| match puzzle.clues[clue] {
         Clue::LineCount { n, .. } => Some(usize::from(n)),
         _ => None,
     };
     let (leaving, least, exact) = match (kind, step.focus.clues.as_slice()) {
         (SubKind::Lake, [_]) => (Leaving::Lake, 2, Some(2)),
-        (SubKind::Band, [first]) => {
-            let first = number(first)?;
-            (Leaving::Band(first, None), 2, Some(first))
-        }
         (SubKind::Band, [first, second]) => {
             let (first, second) = (number(first)?, number(second)?);
-            (Leaving::Band(first, Some(second)), 2, Some(first + second))
+            (Leaving::Band(first, second), 2, Some(first + second))
         }
         (SubKind::Rectangle | SubKind::Band | SubKind::Cut, []) => {
             if boundary.forced(0, None) == Some(verdicts) {
@@ -1394,11 +1589,7 @@ fn colour_count_note(board: &State, step: &lab_rate::Step, kind: SubKind) -> Opt
     let exact = exact.map(|total| total as i64);
     let comes_out = exact.is_none_or(|total| total % 2 == 0 && total / 2 >= boundary.surplus.abs());
     let even = leaving != Leaving::AtLeastOnce || dark == light;
-    let count = |sides: i64| usize::try_from(sides).expect("a count of sides");
-    let tally = Tally {
-        lines: boundary.lines.map(count),
-        open: boundary.open.map(count),
-    };
+    let tally = tally_of(&boundary);
     // Where the loop only has to leave, the sentence says that no line
     // leaves the region yet.
     let nothing_yet = leaving != Leaving::AtLeastOnce || tally.lines == [0, 0];
@@ -1471,8 +1662,9 @@ pub struct Shown {
 /// The name and the sentence shown with a step that is taken on `board`: the
 /// marks of the puzzle and of the steps before it. The sentence is that of
 /// the case the step is, or the explanation of its technique where it is
-/// none of them. The name is that of the technique, or [`door_name`] for a
-/// step of "cell-patterns" that is the door argument.
+/// none of them. The name is that of the technique, [`door_name`] for a
+/// step of "cell-patterns" that is the door argument, or [`line_name`] for a
+/// step of "colour-count" on one side of a numbered grid line.
 pub fn shown_with(board: &State, step: &lab_rate::Step) -> Shown {
     let named = |note: Text| Shown {
         technique: step.technique.name().into(),
@@ -1490,7 +1682,15 @@ pub fn shown_with(board: &State, step: &lab_rate::Step) -> Shown {
             Some(SubKind::OneWay),
         ) => Some(barred_note(board, step)),
         (Technique::Flow | Technique::InsideOutside, Some(SubKind::Bank)) => bank_note(board, step),
-        (Technique::ColourCount, Some(kind)) => colour_count_note(board, step, kind),
+        (Technique::ColourCount, Some(kind)) => {
+            if let Some(note) = line_note(board, step) {
+                return Shown {
+                    technique: line_name(),
+                    note,
+                };
+            }
+            colour_count_note(board, step, kind)
+        }
         (Technique::CellPatterns, None) => {
             if let Some(note) = door_note(board, step) {
                 return Shown {
@@ -2121,26 +2321,19 @@ mod tests {
         assert!(text.ja.ends_with(
             "色のついた領域から出る線はちょうど2本なので、濃いマスから1本、薄いマスから1本です。薄いマスからの1本はもう出ているので、薄いマス側の輪郭でまだ決まっていない辺は×です。"
         ));
-        // A band: the numbers of its grid lines give the lines that leave
-        // it, and the difference splits them between the colours.
-        let text = colour_count(
-            5,
-            3,
-            Leaving::Band(6, None),
-            tally([3, 1], [2, 1]),
-            line,
-            None,
-        );
+        // A band between two grid lines: their numbers give the lines that
+        // leave it, and the difference splits them between the colours.
+        let text = colour_count(5, 3, Leaving::Band(2, 4), tally([3, 1], [2, 1]), line, None);
         assert!(text.en.ends_with(
-            " so 4 more lines leave the area from dark than from light cells. Lines can only leave it across the grid line with the number 6, so 6 do: 5 from dark and 1 from light cells. Dark cells need 2 more, and the outline has exactly 2 sides still open there: both are lines."
+            " so 4 more lines leave the area from dark than from light cells. Lines can only leave it across the grid lines with the numbers 2 and 4, so 6 do: 5 from dark and 1 from light cells. Dark cells need 2 more, and the outline has exactly 2 sides still open there: both are lines."
         ));
         assert!(text.ja.ends_with(
-            "外へ出る線は濃いマスからのほうが4本多くなります。外へは数字6の格子線でしか出られないので、出る線は全部で6本、濃いマスから5本、薄いマスから1本です。濃いマスからはあと2本必要で、濃いマス側の輪郭でまだ決まっていない辺もちょうど2本なので、その2本は線です。"
+            "外へ出る線は濃いマスからのほうが4本多くなります。外へは数字2と数字4の格子線でしか出られないので、出る線は全部で6本、濃いマスから5本、薄いマスから1本です。濃いマスからはあと2本必要で、濃いマス側の輪郭でまだ決まっていない辺もちょうど2本なので、その2本は線です。"
         ));
         let text = colour_count(
             10,
             10,
-            Leaving::Band(8, Some(6)),
+            Leaving::Band(8, 6),
             tally([7, 6], [2, 1]),
             None,
             line,
@@ -2157,28 +2350,28 @@ mod tests {
     fn a_colour_count_says_how_many_lines_are_drawn_as_one_would() {
         // One line, both lines, all five lines: and they are drawn.
         let cross = Some(Mark::Cross);
-        let said = |number: usize, lines: [usize; 2]| {
+        let said = |leaving: Leaving, lines: [usize; 2]| {
             let tally = Tally {
                 lines,
                 open: [2, 2],
             };
-            colour_count(8, 8, Leaving::Band(number, None), tally, cross, None)
+            colour_count(8, 8, leaving, tally, cross, None)
         };
-        let one = said(2, [1, 0]);
+        let one = said(Leaving::Lake, [1, 0]);
         assert!(one.en.ends_with(
-            " so 2 do: 1 from each colour. The one line from a dark cell is already drawn, so every side of the outline still open there gets an ×."
+            " one from a dark cell and one from a light cell. The one line from a dark cell is already drawn, so every side of the outline still open there gets an ×."
         ));
         assert!(one.ja.ends_with(
             "濃いマスからの1本はもう出ているので、濃いマス側の輪郭でまだ決まっていない辺は×です。"
         ));
-        let two = said(4, [2, 0]);
+        let two = said(Leaving::Band(2, 2), [2, 0]);
         assert!(two.en.ends_with(
             " Both lines from dark cells are already drawn, so every side of the outline still open there gets an ×."
         ));
         assert!(two.ja.ends_with(
             "濃いマスからの2本はもう出そろっているので、濃いマス側の輪郭でまだ決まっていない辺は×です。"
         ));
-        let five = said(10, [5, 3]);
+        let five = said(Leaving::Band(6, 4), [5, 3]);
         assert!(five.en.ends_with(
             " All 5 lines from dark cells are already drawn, so every side of the outline still open there gets an ×."
         ));
@@ -2235,18 +2428,11 @@ mod tests {
             ),
             colour_count(3, 4, Leaving::Lake, tally([0, 1], [2, 2]), cross, None),
             colour_count(4, 4, Leaving::Lake, tally([0, 1], [1, 2]), line, cross),
-            colour_count(
-                5,
-                3,
-                Leaving::Band(6, None),
-                tally([3, 1], [2, 1]),
-                line,
-                None,
-            ),
+            colour_count(5, 3, Leaving::Band(2, 4), tally([3, 1], [2, 1]), line, None),
             colour_count(
                 10,
                 10,
-                Leaving::Band(8, Some(6)),
+                Leaving::Band(8, 6),
                 tally([7, 6], [2, 1]),
                 cross,
                 line,
@@ -2271,6 +2457,114 @@ mod tests {
                 assert!(ja.contains(number), "{number} in {}", text.ja);
             }
         }
+    }
+
+    #[test]
+    fn one_side_of_a_numbered_grid_line_is_counted_in_the_words_of_its_tip() {
+        let line = Some(Mark::Line);
+        let cross = Some(Mark::Cross);
+        let tally = |lines: [usize; 2], open: [usize; 2]| Tally { lines, open };
+        // As many dark as light cells: the number is split in two halves,
+        // and the colour whose half is drawn gets its × marks.
+        let text = line_side(4, [8, 8], [2, 2], tally([2, 1], [3, 1]), cross, None);
+        assert_eq!(
+            text.en,
+            "The checkerboard area is one whole side of the grid line with the number 4: 8 dark and 8 light cells. As the colours are equal, the loop crosses this grid line twice from dark cells and twice from light cells. Both crossings from dark cells are already drawn, so every other place where it could cross from a dark cell gets an ×."
+        );
+        assert_eq!(
+            text.ja,
+            "市松模様の範囲は、数字4の格子線の片側にあるマス全部で、濃いマス8個・薄いマス8個です。同数なので、輪がこの格子線を横切る4回は、濃いマスから2回、薄いマスから2回です。濃いマスからの2回はもう引かれているので、濃いマスからまだ横切れる場所は×です。"
+        );
+        // The colour that needs every place it has left.
+        let needs = line_side(4, [8, 8], [2, 2], tally([2, 1], [0, 1]), None, line);
+        let (head_en, _) = text.en.split_at(text.en.find(" Both").expect("a verdict"));
+        let (head_ja, _) = text
+            .ja
+            .split_at(text.ja.find("濃いマスからの").expect("a verdict"));
+        assert_eq!(
+            needs.en,
+            format!(
+                "{head_en} Light cells still need 1 crossing and exactly 1 place is still open for one: it is a line."
+            )
+        );
+        assert_eq!(
+            needs.ja,
+            format!(
+                "{head_ja}薄いマスからはあと1回必要で、薄いマスからまだ横切れる場所もちょうど1か所なので、そこは線です。"
+            )
+        );
+        let more = line_side(8, [10, 10], [4, 4], tally([4, 0], [2, 4]), cross, line);
+        assert!(more.en.ends_with(
+            " the loop crosses this grid line 4 times from dark cells and 4 times from light cells. All 4 crossings from dark cells are already drawn, so every other place where it could cross from a dark cell gets an ×. Light cells still need 4 crossings and exactly 4 places are still open for them: all 4 are lines."
+        ));
+        assert!(more.ja.ends_with(
+            "濃いマスからの4回はもう引かれているので、濃いマスからまだ横切れる場所は×です。薄いマスからはあと4回必要で、薄いマスからまだ横切れる場所もちょうど4か所なので、その4か所は線です。"
+        ));
+        // One light cell more, on a board with black cells: two more
+        // crossings from light cells.
+        let text = line_side(4, [7, 8], [1, 3], tally([1, 1], [2, 2]), None, line);
+        assert!(text.en.starts_with(
+            "The checkerboard area is one whole side of the grid line with the number 4: 7 dark and 8 light cells. As there is one more light cell, the loop crosses this grid line 3 times from light cells and once from dark cells."
+        ));
+        assert!(text.ja.starts_with(
+            "市松模様の範囲は、数字4の格子線の片側にあるマス全部で、濃いマス7個・薄いマス8個です。薄いマスが1個多いので、輪がこの格子線を横切る4回は、薄いマスから3回、濃いマスから1回です。"
+        ));
+        assert!(text.en.ends_with(
+            " Light cells still need 2 crossings and exactly 2 places are still open for them: both are lines."
+        ));
+        // Every crossing from the colour with more cells, and none from the
+        // other; two cells more.
+        let text = line_side(2, [5, 4], [2, 0], tally([0, 0], [3, 2]), None, cross);
+        assert!(text.en.contains(
+            " As there is one more dark cell, the loop crosses this grid line twice from dark cells and never from light cells. No crossing comes from a light cell, so every place where it could still cross from a light cell gets an ×."
+        ));
+        assert!(text.ja.ends_with(
+            "濃いマスが1個多いので、輪がこの格子線を横切る2回は、すべて濃いマスからです。薄いマスからは横切らないので、薄いマスからまだ横切れる場所は×です。"
+        ));
+        let text = line_side(6, [8, 6], [5, 1], tally([1, 1], [2, 1]), None, None);
+        assert!(text.en.ends_with(
+            " As there are 2 more dark cells, the loop crosses this grid line 5 times from dark cells and once from light cells."
+        ));
+        assert!(text.ja.ends_with(
+            "濃いマスが2個多いので、輪がこの格子線を横切る6回は、濃いマスから5回、薄いマスから1回です。"
+        ));
+        // Crossings are counted in 回 and places in か所, as in the tips of
+        // the grid lines, never in 本 or on an outline (輪郭).
+        let text = line_side(2, [8, 8], [1, 1], tally([1, 0], [2, 3]), cross, None);
+        assert!(
+            text.en
+                .contains("once from dark cells and once from light cells")
+        );
+        assert!(
+            text.en
+                .contains("The one crossing from a dark cell is already drawn")
+        );
+        for text in [&text, &more, &needs] {
+            assert!(
+                !text.ja.contains('本') && !text.ja.contains("輪郭"),
+                "{}",
+                text.ja
+            );
+            assert!(text.ja.contains("場所") && text.en.contains("place"));
+            assert!(!text.en.contains("outline"), "{}", text.en);
+        }
+    }
+
+    #[test]
+    fn a_count_on_one_side_of_a_grid_line_goes_by_the_words_of_its_tip() {
+        let name = line_name();
+        assert_eq!(name, text("Colours along a line", "格子線の色分け"));
+        // The tip of one grid line speaks of the colours of the cells along
+        // a grid line in the same words.
+        let tip = rule_text(VariantId::Fords).tips[3];
+        assert!(tip.en.contains("grid line") && tip.en.contains("colour the cells"));
+        assert!(tip.ja.contains("格子線") && tip.ja.contains("塗り分け"));
+        // It is the name of no technique: the ladder keeps "colour-count"
+        // under its own.
+        for entry in &LADDER {
+            assert_ne!(Text::from(entry.name), name, "{}", entry.id);
+        }
+        assert_ne!(name, door_name());
     }
 
     #[test]
@@ -2392,22 +2686,9 @@ mod tests {
             ),
             colour_count(2, 2, Leaving::Lake, tally([0, 1], [1, 2]), line, cross),
             colour_count(3, 2, Leaving::Lake, tally([0, 0], [2, 1]), line, cross),
-            colour_count(
-                4,
-                4,
-                Leaving::Band(4, None),
-                tally([1, 0], [1, 2]),
-                line,
-                line,
-            ),
-            colour_count(
-                4,
-                4,
-                Leaving::Band(4, Some(2)),
-                tally([2, 0], [1, 3]),
-                line,
-                line,
-            ),
+            line_side(4, [4, 4], [2, 2], tally([1, 0], [1, 2]), line, line),
+            line_side(2, [5, 4], [2, 0], tally([0, 0], [3, 2]), None, cross),
+            colour_count(4, 4, Leaving::Band(4, 2), tally([2, 0], [1, 3]), line, line),
         ];
         // No sentence of a case speaks of a clue, which is a number in the
         // rules, or of a lake, which is a tinted region there, or calls

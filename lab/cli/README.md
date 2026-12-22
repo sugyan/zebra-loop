@@ -35,7 +35,10 @@ describes the file): 44 samples with the default options.
 The steps of a sample are the trace of the whole ladder, with "colour-count"
 on the regions of the sample's tier: on every region but for a fairly hard
 puzzle, where every count of colours is on one side of one numbered grid
-line.
+line. A count of colours on all the cells on one side of a grid line that
+rests on the number of that line goes by the name "Colours along a line"
+(「格子線の色分け」) and is told in the words of the tips of one grid line,
+in the samples of every level.
 
 `lab verify` measures the tier of every sample again, `lines` included, and
 derives its steps, small print and label in the mode of that tier; a file
