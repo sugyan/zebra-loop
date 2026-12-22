@@ -110,6 +110,18 @@ impl Field {
         self.forced[side]
     }
 
+    /// Per cell: true if black.
+    pub(crate) fn black(&self) -> &[bool] {
+        &self.black
+    }
+
+    /// Whether the loop could cross `side` at all: both of its cells are open and
+    /// it is not forbidden.
+    pub(crate) fn side_is_usable(&self, side: SideId) -> bool {
+        let (a, b) = self.grid.side_cells(side);
+        !self.forbidden[side] && !self.black[a] && !self.black[b]
+    }
+
     fn assert_side(&self, side: SideId) {
         assert!(
             side < self.grid.n_sides(),
@@ -155,6 +167,25 @@ mod tests {
         field.forbid(11);
         assert_eq!(sides(&field, Field::is_forbidden), [2, 7, 11]);
         assert_eq!(sides(&field, Field::is_forced), [7, 11]);
+    }
+
+    #[test]
+    fn usable_sides_avoid_black_cells_and_forbidden_sides() {
+        let grid = Grid::new(3);
+        let mut black = vec![false; 9];
+        black[grid.cell(1, 1)] = true;
+        let mut field = Field::with_black(3, black);
+        field.forbid(grid.v_side(0, 0));
+        let expected = [
+            grid.v_side(0, 1),
+            grid.v_side(2, 0),
+            grid.v_side(2, 1),
+            grid.h_side(0, 0),
+            grid.h_side(0, 2),
+            grid.h_side(1, 0),
+            grid.h_side(1, 2),
+        ];
+        assert_eq!(sides(&field, Field::side_is_usable), expected);
     }
 
     #[test]
