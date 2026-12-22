@@ -52,6 +52,8 @@ cargo run --release -p lab-cli --example band_identity -- 60
 ```
 
 `band_tier` measures tiers of colour counts on bands for line counts: on
-every band and on the bands between numbered grid lines. `band_identity`
-measures how much of the rated difficulty of line counts a count of the
-lines inside a band explains.
+every band, on the bands between numbered grid lines, and on one side of a
+numbered grid line (`lines`), and how many of the puzzles thinned for the
+last two each of them solves. `band_identity` measures how much of the
+rated difficulty of line counts a count of the lines inside a band
+explains.

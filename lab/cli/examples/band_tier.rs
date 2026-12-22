@@ -16,7 +16,11 @@
 //! | `local` | the ladder through "block-patterns" |
 //! | `bands` | `local`, "two-ways-in" and "colour-count" on bands |
 //! | `numbered-bands` | the same on bands whose grid lines all carry a count |
+//! | `lines` | the same on all the cells on one side of a numbered grid line |
 //! | `regions` | the ladder through "wide-patterns", colour counts anywhere |
+//!
+//! The last two band tiers solve the same puzzles (see [`Areas`]); part 5
+//! checks it on the puzzles thinned for each.
 //!
 //! The boards are those of `lab study` with its default seed, and the
 //! puzzles of `basic`, `local` and `regions` that `lab study --scale named`
@@ -72,14 +76,19 @@ const NUMBERED: Tier = Tier {
     cap: BAND_CAP,
     areas: Areas::NumberedBands,
 };
+const LINES: Tier = Tier {
+    id: "lines",
+    cap: BAND_CAP,
+    areas: Areas::Lines,
+};
 const REGIONS: Tier = Tier {
     id: "regions",
     cap: RateCap::through(Technique::WidePatterns),
     areas: Areas::All,
 };
 
-/// The two band tiers, in the order of the tables.
-const BAND_TIERS: [Tier; 2] = [BANDS, NUMBERED];
+/// The band tiers, in the order of the tables.
+const BAND_TIERS: [Tier; 3] = [BANDS, NUMBERED, LINES];
 
 fn solves(tier: Tier, puzzle: &Puzzle) -> bool {
     solvable_in(puzzle, tier.cap, tier.areas)
@@ -201,14 +210,18 @@ struct Board {
     /// Part 1: the puzzle of `lab study` for `regions` needs exactly that
     /// tier; and whether the band tiers solve it.
     regions_exact: bool,
-    regions_in: [bool; 2],
+    regions_in: [bool; 3],
     /// Part 2: per band tier, the puzzle thinned for it if it needs exactly
     /// that tier, and the time of the thinning in milliseconds.
-    exact: [Option<Exact>; 2],
-    millis: [f64; 2],
+    exact: [Option<Exact>; 3],
+    millis: [f64; 3],
     /// Part 3: per band tier, a puzzle thinned for `regions` that the band
     /// tier does not solve.
-    above: [bool; 2],
+    above: [bool; 3],
+    /// Part 5: whether `lines` solves the puzzle of part 2 for
+    /// `numbered-bands`, and `numbered-bands` the one for `lines`, where
+    /// there is one.
+    swapped: [Option<bool>; 2],
     /// Part 4: the puzzles of `lab study` for `basic` and `local` need
     /// exactly their tier.
     basic_exact: bool,
@@ -238,6 +251,11 @@ fn study_board(n: usize, holes: usize, index: u64) -> Board {
         board.millis[which] = made.millis;
         if made.exact {
             board.exact[which] = Some(Exact::of(&made.puzzle, tier));
+            match tier.id {
+                "numbered-bands" => board.swapped[0] = Some(solves(LINES, &made.puzzle)),
+                "lines" => board.swapped[1] = Some(solves(NUMBERED, &made.puzzle)),
+                _ => {}
+            }
         }
         let above = thin(&lp, seed, stream + 1, &[BASIC, LOCAL, tier, REGIONS]);
         board.above[which] = above.exact;
@@ -348,36 +366,34 @@ fn part_1(kinds: &[Kind]) {
         "The puzzles of `lab study --scale named` for `regions`, kept where they need exactly \
          that tier (not solvable at `local`).\n"
     );
-    header(&[
-        "boards",
-        "drawn",
-        "need exactly `regions`",
-        "solvable at `bands`",
-        "solvable at `numbered-bands`",
-    ]);
-    let mut shares = [Vec::new(), Vec::new()];
+    let solvable: Vec<String> = BAND_TIERS
+        .iter()
+        .map(|tier| format!("solvable at `{}`", tier.id))
+        .collect();
+    let mut columns = vec!["boards", "drawn", "need exactly `regions`"];
+    columns.extend(solvable.iter().map(String::as_str));
+    header(&columns);
+    let mut shares = BAND_TIERS.map(|_| Vec::new());
     for kind in kinds {
         let exact = kind.count(|b| b.regions_exact);
-        let cells: Vec<String> = (0..2)
-            .map(|which| {
-                let part = kind.count(|b| b.regions_exact && b.regions_in[which]);
-                shares[which].push((part, exact));
-                share(part, exact)
-            })
-            .collect();
-        row(&[
+        let mut cells = vec![
             kind.name.clone(),
             kind.drawn().to_string(),
             exact.to_string(),
-            cells[0].clone(),
-            cells[1].clone(),
-        ]);
+        ];
+        for (which, shares) in shares.iter_mut().enumerate() {
+            let part = kind.count(|b| b.regions_exact && b.regions_in[which]);
+            shares.push((part, exact));
+            cells.push(share(part, exact));
+        }
+        row(&cells);
     }
     println!(
-        "\nOf the puzzles that need exactly `regions`, `bands` solves {} and `numbered-bands` {}, \
-         depending on the kind of board.\n",
+        "\nOf the puzzles that need exactly `regions`, `bands` solves {}, `numbered-bands` {} and \
+         `lines` {}, depending on the kind of board.\n",
         range(&shares[0]),
-        range(&shares[1])
+        range(&shares[1]),
+        range(&shares[2])
     );
 }
 
@@ -527,28 +543,29 @@ fn part_3(kinds: &[Kind]) {
         "Each board thinned for `regions` so that the result is not solvable at the band tier \
          (four attempts).\n"
     );
-    header(&["boards", "drawn", "above `bands`", "above `numbered-bands`"]);
-    let mut shares = [Vec::new(), Vec::new()];
+    let above: Vec<String> = BAND_TIERS
+        .iter()
+        .map(|tier| format!("above `{}`", tier.id))
+        .collect();
+    let mut columns = vec!["boards", "drawn"];
+    columns.extend(above.iter().map(String::as_str));
+    header(&columns);
+    let mut shares = BAND_TIERS.map(|_| Vec::new());
     for kind in kinds {
-        let cells: Vec<String> = (0..2)
-            .map(|which| {
-                let part = kind.count(|b| b.above[which]);
-                shares[which].push((part, kind.drawn()));
-                share(part, kind.drawn())
-            })
-            .collect();
-        row(&[
-            kind.name.clone(),
-            kind.drawn().to_string(),
-            cells[0].clone(),
-            cells[1].clone(),
-        ]);
+        let mut cells = vec![kind.name.clone(), kind.drawn().to_string()];
+        for (which, shares) in shares.iter_mut().enumerate() {
+            let part = kind.count(|b| b.above[which]);
+            shares.push((part, kind.drawn()));
+            cells.push(share(part, kind.drawn()));
+        }
+        row(&cells);
     }
     println!(
         "\nA puzzle of `regions` that `bands` does not solve comes out on {} of the boards, one \
-         that `numbered-bands` does not solve on {}.\n",
+         that `numbered-bands` does not solve on {}, one that `lines` does not solve on {}.\n",
         range(&shares[0]),
-        range(&shares[1])
+        range(&shares[1]),
+        range(&shares[2])
     );
 }
 
@@ -559,17 +576,17 @@ fn part_4(kinds: &[Kind]) {
          `basic` and `local` as `lab study` thins them, the band tier from part 2, and \
          `regions` above the band tier from part 3.\n"
     );
-    header(&[
-        "boards",
-        "drawn",
-        "basic",
-        "local",
-        "basic, local, bands",
-        "and regions",
-        "basic, local, numbered-bands",
-        "and regions",
-    ]);
-    let mut shares = [Vec::new(), Vec::new(), Vec::new(), Vec::new()];
+    let tiers: Vec<String> = BAND_TIERS
+        .iter()
+        .map(|tier| format!("basic, local, {}", tier.id))
+        .collect();
+    let mut columns = vec!["boards", "drawn", "basic", "local"];
+    for tier in &tiers {
+        columns.push(tier);
+        columns.push("and regions");
+    }
+    header(&columns);
+    let mut shares = BAND_TIERS.map(|_| [Vec::new(), Vec::new()]);
     for kind in kinds {
         let drawn = kind.drawn();
         let mut cells = vec![
@@ -578,44 +595,83 @@ fn part_4(kinds: &[Kind]) {
             share(kind.count(|b| b.drawn && b.basic_exact), drawn),
             share(kind.count(|b| b.drawn && b.local_exact), drawn),
         ];
-        for which in 0..2 {
+        for (which, shares) in shares.iter_mut().enumerate() {
             let three = |b: &Board| b.basic_exact && b.local_exact && b.exact[which].is_some();
             let part = kind.count(three);
-            shares[2 * which].push((part, drawn));
+            shares[0].push((part, drawn));
             cells.push(share(part, drawn));
             let part = kind.count(|b| three(b) && b.above[which]);
-            shares[2 * which + 1].push((part, drawn));
+            shares[1].push((part, drawn));
             cells.push(share(part, drawn));
         }
         row(&cells);
     }
     println!(
         "\n`basic`, `local` and `bands` come from {} of the boards, with `regions` as a fourth \
-         from {}; with `numbered-bands` in place of `bands` from {} and {}.\n",
-        range(&shares[0]),
-        range(&shares[1]),
-        range(&shares[2]),
-        range(&shares[3])
+         from {}; with `numbered-bands` in place of `bands` from {} and {}; with `lines` from {} \
+         and {}.\n",
+        range(&shares[0][0]),
+        range(&shares[0][1]),
+        range(&shares[1][0]),
+        range(&shares[1][1]),
+        range(&shares[2][0]),
+        range(&shares[2][1])
     );
 }
 
-fn part_5(kinds: &[Kind], threads: usize) {
-    println!("## 5. Time per puzzle\n");
+fn part_5(kinds: &[Kind]) {
+    println!("## 5. One side of a line, or a band between two\n");
+    println!(
+        "The puzzles of part 2 that need exactly `numbered-bands`, and whether `lines` solves \
+         them; those that need exactly `lines`, and whether `numbered-bands` solves them.\n"
+    );
+    header(&[
+        "boards",
+        "need `numbered-bands`",
+        "solvable at `lines`",
+        "need `lines`",
+        "solvable at `numbered-bands`",
+    ]);
+    let mut totals = [(0, 0), (0, 0)];
+    for kind in kinds {
+        let mut cells = vec![kind.name.clone()];
+        for (which, total) in totals.iter_mut().enumerate() {
+            let thinned = kind.count(|b| b.swapped[which].is_some());
+            let solved = kind.count(|b| b.swapped[which] == Some(true));
+            total.0 += solved;
+            total.1 += thinned;
+            cells.push(thinned.to_string());
+            cells.push(share(solved, thinned));
+        }
+        row(&cells);
+    }
+    println!(
+        "\nOf {} puzzles thinned for `numbered-bands`, `lines` solves {}; of {} thinned for \
+         `lines`, `numbered-bands` solves {}.\n",
+        totals[0].1, totals[0].0, totals[1].1, totals[1].0
+    );
+}
+
+fn part_6(kinds: &[Kind], threads: usize) {
+    println!("## 6. Time per puzzle\n");
     println!(
         "Wall-clock time of one thinning for the band tier, all attempts, on {threads} \
          threads.\n"
     );
-    header(&[
-        "boards",
-        "`bands` median ms",
-        "slowest ms",
-        "`numbered-bands` median ms",
-        "slowest ms",
-    ]);
+    let medians: Vec<String> = BAND_TIERS
+        .iter()
+        .map(|tier| format!("`{}` median ms", tier.id))
+        .collect();
+    let mut columns = vec!["boards"];
+    for median in &medians {
+        columns.push(median);
+        columns.push("slowest ms");
+    }
+    header(&columns);
     let mut slowest: f64 = 0.0;
     for kind in kinds {
         let mut cells = vec![kind.name.clone()];
-        for which in 0..2 {
+        for which in 0..BAND_TIERS.len() {
             let times: Vec<f64> = kind
                 .boards
                 .iter()
@@ -667,5 +723,6 @@ fn main() {
     part_2(&kinds);
     part_3(&kinds);
     part_4(&kinds);
-    part_5(&kinds, threads);
+    part_5(&kinds);
+    part_6(&kinds, threads);
 }
