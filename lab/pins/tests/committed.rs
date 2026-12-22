@@ -18,3 +18,22 @@ fn the_data_of_the_sampler() {
     let committed = include_str!("../../../crates/zebra-loop-sampler/tests/data/pinned.txt");
     assert_same(&lab_pins::sampler::file(), committed);
 }
+
+const SOLVER: &str = include_str!("../../../crates/zebra-loop-solver/tests/data/lab.txt");
+
+/// All but the last twelve puzzles, which take most of the time.
+#[test]
+fn the_data_of_the_solver_up_to_the_long_searches() {
+    let n_puzzles = SOLVER.lines().filter(|line| !line.starts_with('#')).count();
+    let start = lab_pins::solver::start_of_file(n_puzzles);
+    let n_lines = start.lines().count();
+    assert_eq!(SOLVER.lines().count(), n_lines + 12);
+    let committed: String = SOLVER.split_inclusive('\n').take(n_lines).collect();
+    assert_same(&start, &committed);
+}
+
+#[test]
+#[ignore = "half a minute of long searches"]
+fn the_data_of_the_solver() {
+    assert_same(&lab_pins::solver::file(), SOLVER);
+}

@@ -8,3 +8,4 @@
 //! independent of the code that they check.
 
 pub mod sampler;
+pub mod solver;

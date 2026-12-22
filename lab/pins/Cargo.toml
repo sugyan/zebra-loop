@@ -12,4 +12,5 @@ workspace = true
 
 [dependencies]
 lab-core.workspace = true
+lab-engine.workspace = true
 lab-frontier.workspace = true

@@ -155,7 +155,8 @@ cargo test -p zebra-loop-solver --release --test timing -- --ignored --nocapture
   the search probes between its solutions.
 - `tests/lab.rs`: the same solutions, node counts, marks and round counts as the engine of
   the [lab](../../lab/engine/README.md), from which this one was ported, for 396 puzzles
-  of sizes 4 to 10 that are kept in [`tests/data/lab.txt`](tests/data/lab.txt).
+  of sizes 4 to 10 that are kept in [`tests/data/lab.txt`](tests/data/lab.txt). The
+  binary `solver` of [`lab-pins`](../../lab/pins/README.md) writes the file.
 - `tests/frontier_exact.rs`: the solver against the loop tables of
   [`zebra-loop-sampler`](../zebra-loop-sampler/README.md) on boards that no enumeration
   reaches: the numbers and the lists of loops of boards with walls and black cells, line

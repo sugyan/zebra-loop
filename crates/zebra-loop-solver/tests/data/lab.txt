@@ -1,5 +1,6 @@
 # What `lab-engine` finds for 396 puzzles of walls, black cells and line counts.
-# See `tests/lab.rs` for the format.
+# See `tests/lab.rs` for the format. `lab/pins` writes this file:
+# cargo run --release -p lab-pins --bin solver > crates/zebra-loop-solver/tests/data/lab.txt
 z1.4.AAA.AAAA.AAAwCA 1 a17ff9 5:99566aaaaa96 5:99566aaaaa96 3:99566aaaaa96 3:99566aaaaa96
 z1.4.AgE.AAAA.AAAAAA 1 f2e95a 3:aa59a9966699 3:aa59a9966699 1:aa59a9966699 1:aa59a9966699
 z1.4.AAA.AIAA.EIQxiA 1 a17ff9 3:99566aaaaa96 3:99566aaaaa96 3:99566aaaaa96 2:99566aaaaa96

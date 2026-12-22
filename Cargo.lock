@@ -49,6 +49,7 @@ name = "lab-pins"
 version = "0.0.0"
 dependencies = [
  "lab-core",
+ "lab-engine",
  "lab-frontier",
 ]
 
