@@ -103,7 +103,7 @@ Nothing moves while one plays: the board and the status line keep room for the m
 
 The board has a name and a description of its keys. After each key a live region says what the key did and what the cell of the cursor holds: "Line drawn right. Row 3, column 5. Lines up and left. Cross right." It names walls, black cells and the edge of the board in the same way, but not the automatic crosses. The numbers outside the grid stand in a text after the board, each with the rows or columns that it is between.
 
-This makes the puzzle operable without sight, and claims no more: it does not make it comfortable. Nothing gives an overview of the lines, and one has to remember them.
+This makes the puzzle operable without sight, and claims no more: it does not make it comfortable. Nothing gives an overview of the lines, and Check says how many marks are wrong but not where. What the browser hands to a screen reader is checked in Chromium only, and not yet with a screen reader itself.
 
 ### Recording and replaying a play
 
