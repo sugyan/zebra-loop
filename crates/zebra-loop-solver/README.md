@@ -108,10 +108,9 @@ Probing does not see everything either. A choice can leave the board without a l
 for reasons that no single what-if shows, and the search then goes through all that
 the rest of the board allows before it takes the choice back. This happens where
 solutions abound, on boards with few clues or none. The open 10×10 board with the one
-clue that the loop crosses the middle vertical line twice takes 1.3 million nodes and half a
-minute to the first of its solutions, and there are boards of 12×12 with no clue but
-eight black cells on which the first one takes minutes. To get some loop of a board, do
-not search for it.
+clue that the loop crosses the middle vertical line twice takes 1.3 million nodes and
+half a minute to the first of its solutions. One 12×12 board with eight black cells and
+no clue has 240 billion loops, and the search had found none of them after nine minutes.
 
 Two kinds of board are settled before the search, because propagation does not see that
 they have no solution and a search would take exponential time to prove it:
@@ -124,6 +123,23 @@ they have no solution and a search would take exponential time to prove it:
 
 A puzzle with an odd line count would be a third kind. `Puzzle` does not allow one, since
 a loop that crosses a grid line has to come back across it.
+
+## Cost
+
+Release build, one thread of an x86-64 machine: mean / median / maximum in microseconds
+over the 24 puzzles of each size in `tests/data/lab.txt` that have one solution, most of
+them with no clue to spare. Every row includes the making of the state.
+
+| | 4×4 | 6×6 | 8×8 | 10×10 |
+|---|---:|---:|---:|---:|
+| `State::new` | 2 / 2 / 3 | 3 / 3 / 4 | 5 / 5 / 5 | 9 / 9 / 12 |
+| `propagate(BASIC)` | 4 / 4 / 5 | 5 / 5 / 6 | 7 / 7 / 7 | 12 / 13 / 16 |
+| `propagate(ALL)` | 5 / 5 / 6 | 8 / 8 / 9 | 11 / 10 / 22 | 22 / 20 / 41 |
+| `solve(puzzle, 2)` | 6 / 5 / 8 | 10 / 10 / 16 | 51 / 26 / 193 | 2100 / 170 / 21 000 |
+
+```bash
+cargo test -p zebra-loop-solver --release --test timing -- --ignored --nocapture
+```
 
 ## Tests
 
@@ -140,6 +156,7 @@ a loop that crosses a grid line has to come back across it.
 - `tests/lab.rs`: the same solutions, node counts, marks and round counts as the engine of
   the [lab](../../lab/engine/README.md), from which this one was ported, for 396 puzzles
   of sizes 4 to 10 that are kept in [`tests/data/lab.txt`](tests/data/lab.txt).
+- `tests/timing.rs`: the measurements of the Cost section, run on request.
 
 Tests against the loop tables of `zebra-loop-sampler`, on boards that no enumeration
 reaches, are to come once both crates are in.
