@@ -40,12 +40,14 @@ needless_range_loop = "allow"
 zebra-loop-core = { path = "crates/zebra-loop-core" }
 zebra-loop-sampler = { path = "crates/zebra-loop-sampler" }
 zebra-loop-solver = { path = "crates/zebra-loop-solver" }
+zebra-loop-generator = { path = "crates/zebra-loop-generator" }
 lab-core = { path = "lab/core" }
 lab-frontier = { path = "lab/frontier" }
 lab-engine = { path = "lab/engine" }
 lab-variants = { path = "lab/variants" }
 lab-rate = { path = "lab/rate" }
 serde = { version = "1", features = ["derive"] }
+clap = { version = "4", features = ["derive"] }
 serde_json = "1"
 
 [profile.release]
