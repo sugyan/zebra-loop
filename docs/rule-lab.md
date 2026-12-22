@@ -511,7 +511,9 @@ ones searched for. After that the rule texts at hand were read once more in
 full, for rules that say the same in other words: those of Puzzle Square JP and
 of puzz.link by two readers each, the booklets by one; and the pictures of the
 two catch-all genres of Puzzle Square JP were looked at on contact sheets of
-twelve, 506 of the 884 also at full size (6.7).
+twelve, 506 of the 884 also at full size (6.7). Last of all, when Puzzle
+Square JP could be reached from the machine of this study, the links of older
+posts were read there, and one reader went through them (6.7).
 
 The sources:
 
@@ -523,7 +525,9 @@ The sources:
 - a public copy of the data of Puzzle Square JP, a site where solvers post
   their own puzzles (github.com/bay-puz/psjp, state of 11 December 2026): genre
   and date of 77,846 puzzles, a genre list of 1,092 names, and the rule texts
-  that 1,107 puzzles posted since December 2025 carry in their links;
+  that 1,107 puzzles posted since December 2025 carry in their links; from
+  the site itself, in the last round, the links of 5,776 older posts, of
+  which 746 carry a title or a rule text;
   pictures were fetched for about 2,700 puzzles, those of the genres and
   variations nearest to the candidates and of the two catch-all genres: about
   1,500 of them were looked at, and about 1,200 (variations of loop genres and
@@ -535,9 +539,9 @@ The sources:
   or two per language, over competition booklets, puzzle portals, app stores
   and the mathematical literature.
 
-Most puzzle sites could not be opened from the machine the search ran on,
-Puzzle Square JP itself among them. Every item below therefore says what it
-rests on:
+Most puzzle sites could not be opened from the machine the search ran on;
+Puzzle Square JP could at the very end, and then only in part (6.7). Every
+item below therefore says what it rests on:
 
 - *read*: the rule text was read, in the source or in a copy of it;
 - *tested*: a board, copied from its picture, was run through a solver; the
@@ -557,7 +561,7 @@ was not looked at.
 | Walls only | exists | Riverside Trail (WPC 2014); the genre is known as Simple Loop |
 | Corner numbers | the rule exists, drawn along the grid lines | Slitherlink in which the loop uses every dot |
 | One-way | the constraint exists on one board, drawn along the grid lines; not found drawn through the cells | White Hole (Puzzle Square JP, 2026): a loop through every dot that arrows cross only from the inside to the outside |
-| Line counts | not found as a clue of its own on a loop or path through every cell; clues that exist there contain it, it exists there for the marked sides of a line, and it exists for lines of other kinds | Labyrinth (WPC 2014): numbers at the end of every grid line give the lengths of its runs of sides that a path through every cell does not cross |
+| Line counts | not found as a number for a whole grid line on a loop or path through every cell; one board has the same count for the part of a grid line between a point and the frame, clues that exist there contain it, it exists there for the marked sides of a line, and it exists for lines of other kinds | Count Loop (Puzzle Square JP, 2025): a loop through every dot with numbers that count what a ray to the edge of the board crosses; Labyrinth (WPC 2014): numbers at the end of every grid line give the lengths of its runs of sides that a path through every cell does not cross |
 | Lakes | the rule exists, also beside blocked cells and as shaded regions whose surroundings belong to no region; not found with walls beside the regions or with several regions that lie apart | Mountain Trail (WPC 2014): a trail through every cell without a tree climbs a shaded mountain and its summit once each; Entry Exit, where a region of one cell is a free cell |
 
 ### 6.1 Walls only
@@ -586,9 +590,15 @@ was not looked at.
   jump a gap). The page carries no date; two secondary sources give 2009.
 - *Read:* Barns (Nikoli; in puzz.link) is a loop through every cell that cannot
   cross bold borders, with icy cells added.
-- *Read:* in the genre Simple Loop of Puzzle Square JP walls come with a
-  variation, "Simple Loop (Folded)" (nos. 176400 and 176770, posted by
-  PinkHoodie in August 2026): "Black walls cannot be crossed by the loop."
+- *Read:* in the genre Simple Loop of Puzzle Square JP walls come with
+  variations: "Chinese Whispers/Telephone Lines Like Loop" (no. 123039,
+  PinkHoodie, 13 April 2024): "Draw a single closed loop that visits the
+  center of all cells. The loop cannot cross bold edges.", with a rule on
+  the lengths of straight pieces added; and "Simple Loop (Folded)" (nos.
+  176400 and 176770, the same author, August 2026): "Black walls cannot be
+  crossed by the loop." A board of November 2025 (no. 166085) opens the
+  Kudamono editor with a variant named "walls" (*read*; its definition was
+  not).
 - Published as games: Loopy River by Inkwell Games (*summary:* launched as Lazy
   River in June 2026 and renamed in September) and River Loop by TryHard
   Puzzles, which says of itself (*read*) that it "plays by the same rules as the
@@ -614,10 +624,13 @@ uses every dot.
   puzzles with an exact solver, a scorer built on named rules, hints and a
   generator.
 - Drawn through the cells, the clue exists inside another genre: Crossroads on
-  Puzzle Square JP, a loop through all cells (first post by Rook, 26 May 2024).
-  *Read*, in the words of a path variant of 18 January 2026: "A number on a
-  connected group of bold borders indicates how many times the loop crosses
-  that group". *Tested:* boards of the genre itself have exactly one solution
+  Puzzle Square JP, a loop through all cells. *Read*, in the link of its first
+  post (no. 124966, titled "Cross Roads", by Rook, 26 May 2024): "Draw an
+  orthogonal loop that goes through the centers of all cells" and "Number
+  clues indicate the amount of times the loop crosses the attached line
+  network"; a path variant of 18 January 2026 says "A number on a connected
+  group of bold borders indicates how many times the loop crosses that
+  group". *Tested:* boards of the genre itself have exactly one solution
   under that sentence. A plus-shaped group on a grid point is a corner number,
   and the first board of the genre has eight of them among its eleven clues.
 - Different: *read* Breakpoints (WPC 2005 and 2013), where numbers on the grid
@@ -675,29 +688,54 @@ Parts of it, on other kinds of line:
   the remaining empty cells"; "If an arrow separates two unshaded cells, the
   loop must cross that arrow in the indicated direction." An arrow stays
   uncrossed there only beside a shaded cell. *Tested:* each of the four boards
-  has exactly one solution under that text. *Tested:* Puzzle Square JP no.
-  16811, a Simple Loop variation of 21 July 2021, has one solution if every
-  arrow on its sides must be crossed (it runs anticlockwise) and eight if
-  arrows may stay uncrossed; three boards of November 2023 whose loops may
-  cross themselves behave alike. *Summary:* the Kudamono editor has this as the
-  variant "directions" and credits its first puzzle to no. 16811.
+  has exactly one solution under that text.
+- (1) with arrows that say where the loop leaves a cell. *Read:* the link of
+  Puzzle Square JP no. 16811 (a Simple Loop variation by ミレイ, 21 July
+  2021):
+  "【追加ルール】・ループには向きがあります。・矢印は、そのマスに進入した線が次に進む方向を表します。"
+  [Added rules: the loop has a direction. An arrow shows the direction in
+  which the line that has entered that cell goes next.] Its arrows are drawn
+  on the sides the loop leaves through. *Tested:*
+  one solution if every arrow must be crossed (it runs anticlockwise) and
+  eight if arrows may stay uncrossed. Three boards of November 2023 behave
+  alike (nos. 114975 and 114994, Simple Loop, and no. 115108, Vertigo; all by
+  PinkHoodie); their links open the Kudamono editor with the variant
+  "directions" (*read*), the first two together with "crossing", and so do
+  a hexagonal Simple Loop board (no. 114934, 14 November 2023) and seven other
+  boards of the same author up to 2 December 2023. *Summary:* the Kudamono
+  editor credits the first puzzle of "directions" to ミレイ, the author of no.
+  16811.
+- (1) with one arrow that must be crossed. *Read:* "Blind Slide" (Puzzle
+  Square JP no. 166092, PinkHoodie, 8 November 2025): "Draw a
+  non-intersecting loop through the centers of all cells and define its
+  direction of travel." "The loop must travel through all of the arrows in
+  the indicated direction." In its picture the one arrow lies across a side of
+  a cell. The loop may turn only at a black edge or at the edge of the grid,
+  and may cross black edges. "Draw Arrow" (no. 166466, the same author, 21
+  November 2025) asks the same of a path along the grid lines from S to G:
+  "The path must travel across each arrow in the indicated direction."
 - (1) with arrows that must be passed, on several paths. *Read:* "Arrow Ring
-  (Path)" (Puzzle Square JP no. 168550, posted by PinkHoodie on 18 January
-  2026): paths from S to G that together use every cell, and "Each path has
-  exactly two arrows which must be oriented in the direction of the path's G."
-  In its picture the arrows lie on sides of cells. The title marks it as a
+  アローリング (Path)" (Puzzle Square JP no. 168550, posted by PinkHoodie on 18
+  January 2026): paths from S to G that together use every cell, and "Each
+  path has exactly two arrows which must be oriented in the direction of the
+  path's G." In its picture the arrows lie on sides of cells. It is a
   variation of Arrow Ring (アローリング), a puzzle on Naoki Inaba's site
-  (*summary:* its page there is dated 5 December 2004); that site could not be
-  opened, and the rules of the puzzle itself were not read.
+  (*summary:* its page there is dated 5 December 2004), which could not be
+  opened. The form with loops was posted by the same author two months
+  earlier, with its rule in the link (no. 166469, below).
 - (2) on a loop that leaves cells out. *Tested:* Puzzle Square JP no. 154939, an
   Ice Walk variation of 8 December 2024: 26 chevrons on sides, 16 of them not
-  crossed by the solution, and no solution if all must be crossed. *Summary:*
-  Kudamono's variant "directions-optional", added the day before: arrows "which
-  (if crossed) must match the direction along the line(s)".
+  crossed by the solution, and no solution if all must be crossed. Its link
+  opens the Kudamono editor with the variant "directions-optional" (*read*);
+  it dates the puzzle 2 December 2024 and notes "Puzsq Advent 2024 Make a
+  variant 8.1 (Directions Optional)". *Summary:* Kudamono's variant
+  "directions-optional", with arrows "which (if crossed) must match the
+  direction along the line(s)", added on 7 December 2024; the date in the
+  link is five days earlier, and which of the two is right was not settled.
 - (2) inside cells, on a loop that leaves cells out. *Read:* "Fool's Spring"
   (Puzzle Square JP no. 170076, posted on 6 March 2026 by ishanpm, eleven days
-  before the same author's White Hole; no. 170953, posted by another author on
-  1 April, gives the rule in other words): "a directed loop through the centers
+  before the same author's White Hole; no. 170953, posted by 24ayn5 on 1 April
+  2026, gives the rule in other words): "a directed loop through the centers
   of some cells that touches every circle", and "The loop must not leave cells
   with arrows opposite to the direction indicated", a rule that holds "until
   the loop touches another symbol". Like a ledge it forbids one direction and
@@ -734,8 +772,12 @@ Parts of it, on other kinds of line:
   *read*: "Clockwork Loop (No Crossing)" (Puzzle Square JP no. 170254, 11 March
   2026), a directed loop through all cells in which "Black dots indicate that
   the four cells touching it must be visited consecutively, in counterclockwise
-  order"; Vertigo (WPC 2024; in puzz.link, whose text says "All turns along
-  the entire loop must be in the same direction"), whichever it is; and
+  order"; it follows "Clockwork Loop" (no. 165109, a Simple Loop variation by
+  the same author, PinkHoodie, 7 October 2025), whose loop "may cross itself"
+  and "must make a clockwise u-turn around white dots (Two consecutive turns
+  around the dot) and a counterclockwise u-turn around black dots"; Vertigo
+  (WPC 2024; in puzz.link, whose text says "All turns along the entire loop
+  must be in the same direction"), whichever it is; and
   "Square route" (WPC 2010), a street map with a rotary that is driven
   anticlockwise.
 - As mathematics (*summary* of an abstract): finding a loop through every cell
@@ -743,20 +785,28 @@ Parts of it, on other kinds of line:
   removed" (ASP-Completeness of Hamiltonicity in Grid Graphs, with Applications
   to Loop Puzzles, FUN 2024).
 
-Two boards that look like the candidate. Both are pictures without a rule
-text: Puzzle Square JP no. 2026 (21 July 2019), 10×10 cells with 14 chevrons
-on sides and nothing else, and no. 166469 (21 November 2025), 10×10 dots with
-16 chevrons along the edges between them. *Tested:* read as one-way boards,
-clockwise or anticlockwise, each has at least 2,000 solutions (the search
-stopped there); the same holds when the marked sides are read as walls and
-when they are read as sides that must be crossed in either direction; and
-neither has a solution if every chevron must be crossed in its direction.
-Under none of the readings tried is either board a puzzle with one solution,
-so neither is a one-way board; what their rule is stays unknown. A third
-picture, no. 172738 (18 May 2026), comes with a solved example: a loop through
-every cell, drawn with two marks of its direction, on a board of thick pieces
-on sides. The pieces carry no direction and the loop crosses two of the six,
-so they are neither walls nor ledges.
+Two boards that look like the candidate: Puzzle Square JP no. 2026 (21 July
+2019), 10×10 cells with 14 chevrons on sides and nothing else, and no. 166469
+(21 November 2025), 10×10 dots with 16 chevrons along the edges between them.
+*Tested:* read as one-way boards, clockwise or anticlockwise, each has at
+least 2,000 solutions (the search stopped there); the same holds when the
+marked sides are read as walls and when they are read as sides that must be
+crossed in either direction; and neither has a solution if one loop must
+cross every chevron in its direction. Under none of these readings is either
+board a puzzle with one solution, so neither is a one-way board. Their links
+were read later. No. 166469 (PinkHoodie) is titled "Arrow Ring (アローリング)"
+and gives its rule (*read*): "Trace of the dotted lines to create some
+non-intersecting directed loops. Each loop has two arrows All dots are used
+by some loop. Arrows on the same loop must match direction (Clockwise or
+anticlockwise)." *Tested:* with every arrow on a loop it has exactly one
+solution, of eight loops; if arrows may stay off the loops, at least 50. No.
+2026 is posted as a variation of a genre named "Instructionless" and its
+link carries no rule; what its rule is stays unknown. A third picture, no.
+172738 (18 May 2026, by Menderbug), is posted in that genre as well, without
+a rule in its link. It comes with a solved example: a loop through every
+cell, drawn with two marks of its direction, on a board of thick pieces on
+sides. The pieces carry no direction and the loop crosses two of the six, so
+they are neither walls nor ledges.
 
 What this supports: the constraint is not new. White Hole has it, in another
 drawing and in other words, nine months before this study. Not found published
@@ -767,6 +817,22 @@ new" and "a fixed direction is new" both say more than the search can carry.
 
 ### 6.4 Line counts
 
+- *Read:* "Count Loop" (Puzzle Square JP no. 166288, posted by PinkHoodie on
+  16 November 2025 in the genre "Others"): "Connect some pairs of
+  orthogonally adjacent dots to form a single non-intersecting loop that uses
+  every dot. Numbers indicate how many loop segments are in the indicated
+  direction." Its numbers stand in the squares between the dots, each with an
+  arrow. *Tested:* read as the number of loop segments that the ray from the
+  number to the edge of the board crosses, the board (8×8 dots, 19 numbers)
+  has exactly one solution; read as segments that lie along the ray, none.
+  Seen from the dual grid (6.2) the loop passes through every cell and a
+  number stands on a grid point: it counts how often the loop crosses the
+  grid line between that point and the frame. This candidate's number is the
+  same count for the whole line, the sum of the two opposite rays from any
+  point on it. What differs: a part of a line instead of the whole, numbers
+  inside the board with arrows instead of numbers outside it, the drawing
+  along the grid lines, no walls and no blocked cells. It is one board, not a
+  genre.
 - *Read:* "Labyrinth" (WPC 2014, round 12) and "Missing Labyrinth" (WPC 2014,
   round 10): "Create a labyrinth in the grid. The clues outside the grid
   identify how many consecutive segments of grid lines are to be marked as
@@ -805,10 +871,16 @@ new" and "a fixed direction is new" both say more than the search can carry.
   thick edges in the same column as the clue are crossed by the path". That is
   this candidate's count for the marked sides of a line; five of the six
   vertical grid lines of the board are thick on six of their seven sides, the
-  sixth on five. *Tested:* two loop boards of the same author from 2024 with
-  digits at the ends of grid lines (nos. 127301 and 150793) read the same way,
-  the second together with the three circled Crossroads numbers it also
-  carries; counting the whole line gives them no solution.
+  sixth on five. Two loop boards of the same author from 2024 with digits at
+  the ends of grid lines say the same in their links (*read*): "False Walls"
+  (no. 127301, 21 July 2024): "Draw a single closed loop through the center
+  of all cells. Numbers outside count how many bold edges in the
+  corresponding row or column are crossed."; and "FalseRoads (Crossroads +
+  False Walls)" (no. 150793, 14 August 2024): "Classic Crossroads,
+  additionally Numbers outside the grid indicate how many bolded edges are
+  used by the loop." *Tested*, before the links were read: both boards read
+  that way, the second together with the three circled Crossroads numbers it
+  also carries; counting the whole line gives them no solution.
 - *Read:* Crossroads (6.2) counts the crossings of a drawn group of sides. A
   group that covers one whole grid line, with its number in the margin, would
   be this candidate's clue. None of the 23 boards of the genre has one; the
@@ -839,13 +911,18 @@ new" and "a fixed direction is new" both say more than the search can carry.
   therefore say the same as this candidate's numbers. No loop through every dot
   with such numbers was found.
 
-What this supports: a bare count for a whole grid line was not found as a
-clue of a loop or path through every cell. It is not far from what exists: it
-is what the Labyrinth clue of 2014 leaves of its line (the length of the line
-less the total of the clue), on a loop instead of a path; the lists of the
-Labyrinth of 2018 hold it for horizontal lines, in their lengths; it is the
-whole-line case of counts that exist for marked sides; and for lines of other
-kinds the same number has stood beside the grid since 2012 (Dig It?).
+What this supports: a number for a whole grid line was not found as a clue of
+a loop or path through every cell. It is not far from what exists. The count
+itself is the clue of Count Loop (2025), on one board, for the part of a grid
+line between a point and the frame, so that this candidate's number is the
+sum of two of its numbers; it is what the Labyrinth clue of 2014 leaves of
+its line (the length of the line less the total of the clue), on a loop
+instead of a path; the lists of the Labyrinth of 2018 hold it for horizontal
+lines, in their lengths; it is the whole-line case of counts that exist for
+marked sides; and for lines of other kinds the same number has stood beside
+the grid since 2012 (Dig It?). "Counting how often the loop crosses a grid
+line is new" says more than the search can carry; a number outside the
+board for the whole line was not found.
 
 ### 6.5 Lakes
 
@@ -901,15 +978,18 @@ Names that belong to these rules or to their neighbours, and that a name for
 this puzzle has to stay clear of: River Loop, Loopy River, Lazy River, Riverside
 Trail; Simple Loop, Barred Simple Loop, Loopfinder; Full Slitherlink, All Dots
 Slitherlink; Crossroads; White Hole, Convey, Clockwork Loop, Arrow Loop, Arrow
-Ring, Traffic Loop, One-way Traffic, Tracker; Labyrinth, Tally Loop; Entry
+Ring, Blind Slide, Traffic Loop, One-way Traffic, Tracker; Labyrinth, Count
+Loop, False Walls, Tally Loop; Entry
 Exit, Night Watch, Doubleback, Walk Pool; and the genres Nagareru-Loop,
 Icebarn, Round Trip, Detour, Water Walk, Canal View, Creek and Castle Wall.
 Two of these are on the list for their names only: Traffic Loop, a genre of
-Puzzle Square JP with one post (May 2026) whose rule was not read, and Tally
-Loop, a genre there with twelve posts from June 2024 to September 2025; the
-two of its pictures that were looked at show signed numbers in cells and none
-outside the grid. The river as a theme goes with the walls-only rule set already
-(Riverside Trail, River Loop, Loopy River).
+Puzzle Square JP with one post (May 2026) whose link carries no rule and
+whose genre text was not read, and Tally Loop, a genre there with twelve
+posts from June 2024 to September 2025, all of them links to the Kudamono
+editor's "tally-loop"; the two of its pictures that were looked at show
+signed numbers in cells and none outside the grid. The river as a theme goes
+with the walls-only rule set already (Riverside Trail, River Loop, Loopy
+River).
 
 Candidate names were collected in two rounds and checked against the package
 registries (crates.io, npm, PyPI, RubyGems, Hex, NuGet, pub.dev, Homebrew), the
@@ -995,14 +1075,31 @@ against the files added, from the readers' own lists, Dig It?, Barriers,
 Laser, Walk Pool, Fool's Spring, the Castle Walker variation, Simple Loop
 (Folded) and the trees of Mountain Trail and Farm Trail.
 The reading added no second puzzle with the constraint of One-way, and none
-with the clue of Line counts on a loop or path through every cell.
+with the clue of Line counts on a loop or path through every cell. The links
+that were read after it (the first item below) added Count Loop (6.4), the
+rules of Arrow Ring, of no. 16811 and of the two False Walls boards, Blind
+Slide, Draw Arrow, the first Clockwork Loop and the earlier variation with
+walls (6.1, 6.3, 6.4). One reader went through them, searching by keyword;
+nobody read them a second time.
 
-- No page of Puzzle Square JP and none of the Kudamono editor was opened. Rule
-  texts of Puzzle Square JP were at hand only for puzzles posted since December
-  2025 whose link carries one, 1,107 of 77,846; for everything else there are
-  pictures, and for posts with a puzz.link address the rule of their genre. A
-  rule inferred from a picture by a solver stays an inference, and the boards
-  were copied by eye.
+- Pages of Puzzle Square JP open from this machine since the last round, but
+  show only the genre, the difficulty and the author of a post; the rule text
+  of a genre, the comments and the rest of a post come from a service that
+  this machine cannot reach, so none of them was read. The site's own list of
+  the posts of a day carries the link of every post, old ones too: the links
+  of the 5,776 posts on 168 days that the public copy has without a link were
+  decoded, and the 746 that carry a title or a rule text were searched by
+  keyword, not read one by one. The days were chosen for the genres nearest to
+  the candidates and for the posts this section names (for Crosswall, 25 of
+  its 215 days); posts of other days were not fetched. For everything else
+  there are the 1,107 rule texts of posts since December 2025, pictures, and
+  for posts with a puzz.link address the rule of their genre. A rule inferred
+  from a picture by a solver stays an inference, and the boards were copied
+  by eye; that holds for the tests of Count Loop and Arrow Ring too.
+- The site of the Kudamono editor asks robots to stay away (its robots.txt
+  says "Disallow: /") and was not opened. Its variants are known only by the
+  names that links carry ("directions", "directions-optional", "crossing",
+  "walls", "tally-loop") and by search summaries.
 - Pictures were at hand for about 2,700 of the 77,846 puzzles: those of the
   genres and variations nearest to the candidates and of the two catch-all
   genres. About 1,500 of them were looked at, the 884 of the catch-all genres
@@ -1027,8 +1124,10 @@ with the clue of Line counts on a loop or path through every cell.
   a genre of Puzzle Square JP with rooms and a loop through every cell, is
   known from a search summary only.
 - Naoki Inaba's site, which is said to hold some four hundred puzzle types of
-  his own, could not be opened. Only names from its index were seen, in search
-  summaries; Arrow Ring (6.3) is one of them.
+  his own, could not be opened (its server answers with a certificate made out
+  to another name), and no archived copy could be reached from this machine.
+  Only names from its index were seen, in search summaries; Arrow Ring (6.3)
+  is one of them, known here through two posts of another author.
 - Web searches gave summaries; the pages behind them were not opened (janko.at,
   Para's Puzzle Site, Puzzles for Progress, the UK Puzzle League, Kudamono).
   Leads that were named and not followed include two daily puzzles of Thinky
@@ -1456,9 +1555,10 @@ recommendation:
 1. **Line counts.** It is learned in a minute, and in round three it was the
    candidate most often chosen: by five of the seven players who had it, with
    a clarity of 3 to 5 and a depth of 3 to 5, both 4 in most plays (7.4). Its
-   tiers come in the order in which a solver meets them. Nothing like it was
-   found as a clue of a loop or path through every cell; the count itself is
-   known for lines of other kinds (6.4). What it needs before it is a
+   tiers come in the order in which a solver meets them. A number for a whole
+   grid line was not found as a clue of a loop or path through every cell;
+   the count itself is known, on one board for a part of a grid line and
+   otherwise for lines of other kinds (6.4). What it needs before it is a
    product: its hard tier is a cliff (all seven players finished the hard
    puzzle only on paper, six of them by splitting cases), so the count on a
    checkerboard has to be taught with a figure and met first in a puzzle that
