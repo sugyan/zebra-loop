@@ -5,7 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
-description = "Zebra Loop: a side-state engine with switchable propagation rules, and an exact solver."
+description = "Zebra Loop: a side-state engine with switchable propagation rules, an exact solver, and a solver that explains its steps."
 
 [lints]
 workspace = true

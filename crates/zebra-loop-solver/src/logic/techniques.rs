@@ -1,0 +1,121 @@
+//! The techniques, one module each, and what they share.
+//!
+//! A technique goes through its *places* in canonical order. At a place it has a
+//! step, or none, or it finds that no solution agrees with the marks.
+//! [`steps_of`] gives that sequence. It is lazy, so that taking the first step
+//! costs no more than the way to it.
+
+mod full_cell;
+mod line_count;
+mod no_early_loop;
+mod two_open_sides;
+
+use zebra_loop_core::{CellId, Mark, SideId};
+
+use super::ladder::Technique;
+use super::step::{Case, Step};
+use crate::engine::{Contradiction, State};
+
+/// What a technique finds at one place.
+type Found = Result<Option<Step>, Contradiction>;
+
+/// What `technique` finds at its places on the board of `state`, in canonical
+/// order.
+pub(super) fn steps_of(
+    technique: Technique,
+    state: &State,
+) -> Box<dyn Iterator<Item = Found> + '_> {
+    match technique {
+        Technique::FullCell => Box::new(full_cell::steps(state)),
+        Technique::TwoOpenSides => Box::new(two_open_sides::steps(state)),
+        Technique::NoEarlyLoop => Box::new(no_early_loop::steps(state)),
+        Technique::LineCount => Box::new(line_count::steps(state)),
+        // Not implemented yet.
+        Technique::RowCount
+        | Technique::WaysThrough
+        | Technique::TwoWaysIn
+        | Technique::LineColours
+        | Technique::AreaColours
+        | Technique::WhatIf => Box::new(std::iter::empty()),
+    }
+}
+
+// ----- shared by the techniques that count -----
+
+impl Case {
+    /// What it means for some sides, `drawn` of them lines and `open` of them
+    /// open, that exactly `need` of them are lines in a solution. `None` if it
+    /// decides nothing.
+    fn of(need: isize, drawn: usize, open: usize) -> Result<Option<Case>, Contradiction> {
+        let missing = need - drawn as isize;
+        if missing < 0 || missing > open as isize {
+            return Err(Contradiction);
+        }
+        Ok(if open == 0 {
+            None
+        } else if missing == 0 {
+            Some(Case::Reached)
+        } else if missing == open as isize {
+            Some(Case::NeedsAll)
+        } else {
+            None
+        })
+    }
+
+    /// The mark that the open sides get.
+    fn mark(self) -> Mark {
+        match self {
+            Case::Reached => Mark::Cross,
+            Case::NeedsAll => Mark::Line,
+        }
+    }
+}
+
+/// `mark` for each `Unknown` side among `sides`, by ascending side.
+fn open_sides(
+    state: &State,
+    sides: impl Iterator<Item = SideId>,
+    mark: Mark,
+) -> Vec<(SideId, Mark)> {
+    let mut marks: Vec<(SideId, Mark)> = sides
+        .filter(|&side| state.mark(side) == Mark::Unknown)
+        .map(|side| (side, mark))
+        .collect();
+    marks.sort_unstable_by_key(|&(side, _)| side);
+    marks
+}
+
+// ----- shared by the techniques that follow chains -----
+
+/// The cells of the chain between two end cells, from the lower one to the
+/// higher one.
+fn chain_between(state: &State, a: CellId, b: CellId) -> Vec<CellId> {
+    let grid = state.grid();
+    let (first, last) = (a.min(b), a.max(b));
+    let mut chain = vec![first];
+    let (mut previous, mut cell) = (first, first);
+    while cell != last {
+        let next = grid
+            .cell_sides(cell)
+            .into_iter()
+            .flatten()
+            .filter(|&side| state.mark(side) == Mark::Line)
+            .map(|side| {
+                let (u, v) = grid.side_cells(side);
+                if u == cell { v } else { u }
+            })
+            .find(|&nbr| nbr != previous)
+            .expect("the lines of a chain join its end cells");
+        (previous, cell) = (cell, next);
+        chain.push(cell);
+    }
+    chain
+}
+
+/// Whether `a` and `b` are the two end cells of a chain, and how many cells it
+/// has. `None` as well while some cell has more than two lines: chains are not
+/// followed then.
+fn chain_len(state: &State, a: CellId, b: CellId) -> Option<usize> {
+    let (end, len) = state.path_end(a)?;
+    (a != b && end == b).then_some(len)
+}

@@ -1,0 +1,185 @@
+//! Hand-built positions in which one technique is the cheapest with a step.
+
+use zebra_loop_core::Mark;
+use zebra_loop_sampler::{Field, LoopTable};
+use zebra_loop_solver::logic::{Case, LADDER, Reason, Technique, all_steps, next_step};
+
+use Mark::{Cross, Line as Drawn};
+
+use crate::common::vertical;
+use crate::picture::read;
+use crate::support::agrees;
+
+/// A vertical side, between the cells `(r, c)` and `(r, c + 1)`.
+const V: bool = true;
+/// A horizontal side, between the cells `(r, c)` and `(r + 1, c)`.
+const H: bool = false;
+
+/// Checks that no technique before that of `reason` has a step on `picture`, that
+/// the next step is the one described, and that it holds in every solution that
+/// agrees with the marks, of which there is one at least.
+fn expect(
+    picture: &str,
+    technique: Technique,
+    reason: Reason,
+    marks: &[(bool, usize, usize, Mark)],
+) {
+    let (puzzle, board) = read(picture);
+    for rung in &LADDER[..technique.position()] {
+        let steps = all_steps(&puzzle, &board, rung.technique);
+        assert_eq!(steps, Ok(Vec::new()), "{}", rung.id);
+    }
+    let step = next_step(&puzzle, &board).unwrap().expect("a step");
+    assert_eq!((step.technique, &step.reason), (technique, &reason));
+    let grid = puzzle.grid();
+    let mut expected: Vec<(usize, Mark)> = marks
+        .iter()
+        .map(|&(vertical, r, c, mark)| {
+            let side = if vertical {
+                grid.v_side(r, c)
+            } else {
+                grid.h_side(r, c)
+            };
+            (side, mark)
+        })
+        .collect();
+    expected.sort_by_key(|&(side, _)| side);
+    assert_eq!(step.marks, expected);
+
+    let table = LoopTable::new(&Field::from_puzzle(&puzzle));
+    let mut solutions = 0;
+    for lp in (0..table.count()).map(|index| table.nth(index)) {
+        if lp.satisfies(&puzzle) && agrees(&board, &lp) {
+            solutions += 1;
+            for &(side, mark) in &expected {
+                assert_eq!(lp.has_line(side), mark == Drawn, "side {side} in\n{lp}");
+            }
+        }
+    }
+    assert!(solutions > 0, "the position has no solution");
+}
+
+// ----- one position per technique -----
+
+/// The loop passes straight through the second cell of the second row.
+const FULL_CELL: &str = "
+  +---+---+---+---+
+  | .   .   .   . |
+  +   +   +   +   +
+  | .---.---.   . |
+  +   +   +   +   +
+  | .   .   .   . |
+  +   +   +   +   +
+  | .   .   .   . |
+  +---+---+---+---+";
+
+#[test]
+fn full_cell() {
+    let reason = Reason::FullCell { cell: 5 };
+    let marks = [(H, 0, 1, Cross), (H, 1, 1, Cross)];
+    expect(FULL_CELL, Technique::FullCell, reason, &marks);
+}
+
+/// A corner has two sides only.
+const TWO_OPEN_SIDES: &str = "
+  +---+---+---+---+
+  | .   .   .   . |
+  +   +   +   +   +
+  | .   .   .   . |
+  +   +   +   +   +
+  | .   .   .   . |
+  +   +   +   +   +
+  | .   .   .   . |
+  +---+---+---+---+";
+
+#[test]
+fn two_open_sides() {
+    let reason = Reason::TwoOpenSides { cell: 0 };
+    let marks = [(V, 0, 0, Drawn), (H, 0, 0, Drawn)];
+    expect(TWO_OPEN_SIDES, Technique::TwoOpenSides, reason, &marks);
+}
+
+#[test]
+fn two_open_sides_of_which_one_is_a_line() {
+    // The second cell has a line on its left and a wall on its right.
+    let picture = "
+  +---+---+---+---+
+  | .---. | .---. |
+  + | +   +   + | +
+  | .   .   .   . |
+  +   +   +   +   +
+  | .   .   .   . |
+  + | +   +   + | +
+  | .---.   .---. |
+  +---+---+---+---+";
+    let reason = Reason::TwoOpenSides { cell: 1 };
+    let marks = [(H, 0, 1, Drawn)];
+    expect(picture, Technique::TwoOpenSides, reason, &marks);
+}
+
+/// The four cells in the upper left must not close a loop by themselves.
+const NO_EARLY_LOOP: &str = "
+  +---+---+---+---+
+  | .---. x .---. |
+  + | + | + | + | +
+  | .   .   .   . |
+  +   +   +   +   +
+  | .   .   .   . |
+  + | +   +   + | +
+  | .---.   .---. |
+  +---+---+---+---+";
+
+#[test]
+fn no_early_loop() {
+    let reason = Reason::NoEarlyLoop {
+        side: 3,
+        ends: [4, 5],
+        chain: vec![4, 0, 1, 5],
+    };
+    expect(
+        NO_EARLY_LOOP,
+        Technique::NoEarlyLoop,
+        reason,
+        &[(V, 1, 0, Cross)],
+    );
+}
+
+/// The two corners have the two crossings of the first vertical line.
+const LINE_COUNT: &str = "
+      2
+  +---+---+---+---+
+  | .---.   .---. |
+  + | +   +   + | +
+  | .   .   .   . |
+  +   +   +   +   +
+  | .   .   .   . |
+  + | +   +   + | +
+  | .---.   .---. |
+  +---+---+---+---+";
+
+#[test]
+fn line_count_that_is_reached() {
+    let reason = Reason::LineCount {
+        line: vertical(1),
+        count: 2,
+        drawn: 2,
+        open: 2,
+        case: Case::Reached,
+    };
+    let marks = [(V, 1, 0, Cross), (V, 2, 0, Cross)];
+    expect(LINE_COUNT, Technique::LineCount, reason, &marks);
+}
+
+#[test]
+fn line_count_that_needs_all() {
+    let picture = LINE_COUNT.replace("      2", "      4");
+    let reason = Reason::LineCount {
+        line: vertical(1),
+        count: 4,
+        drawn: 2,
+        open: 2,
+        case: Case::NeedsAll,
+    };
+    let marks = [(V, 1, 0, Drawn), (V, 2, 0, Drawn)];
+    expect(&picture, Technique::LineCount, reason, &marks);
+}

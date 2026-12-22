@@ -594,6 +594,13 @@ impl State {
         })
     }
 
+    /// True if the `Line` sides close a loop that misses an open cell. False
+    /// while some cell has more than two `Line` sides: the paths are not followed
+    /// then.
+    pub(crate) fn has_early_loop(&self) -> bool {
+        self.overfull == 0 && self.early_loops > 0
+    }
+
     // ----- counters -----
 
     /// Number of counters, one per line count.

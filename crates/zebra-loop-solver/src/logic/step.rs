@@ -1,0 +1,137 @@
+//! What the logic solver reports: steps with their reasons, and traces.
+
+use zebra_loop_core::{CellId, Difficulty, Line, Mark, Marks, SideId};
+
+use super::ladder::{LADDER, Technique};
+
+/// One application of one technique at one place.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Step {
+    /// The technique.
+    pub technique: Technique,
+    /// The marks that the step proves, by ascending side: at least one, all of
+    /// them `Line` or `Cross`, on sides that were `Unknown`.
+    pub marks: Vec<(SideId, Mark)>,
+    /// What the step rests on.
+    pub reason: Reason,
+}
+
+/// What a step rests on: the places and the numbers of the deduction, as they
+/// are on the board on which the step is taken. There is one variant per
+/// technique that has steps.
+///
+/// `drawn` and `open` are the numbers of `Line` and of `Unknown` sides among
+/// those that a step counts. The cells of a *chain* are in the order in which
+/// its lines join them, from the lower of its two end cells to the higher one.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum Reason {
+    /// `cell` has its two lines.
+    FullCell {
+        /// The cell.
+        cell: CellId,
+    },
+    /// All sides of `cell` but two are crosses.
+    TwoOpenSides {
+        /// The cell.
+        cell: CellId,
+    },
+    /// `side` would close `chain`, which does not hold every open cell.
+    NoEarlyLoop {
+        /// The side between the two end cells.
+        side: SideId,
+        /// The end cells of the chain, ascending.
+        ends: [CellId; 2],
+        /// The cells of the chain.
+        chain: Vec<CellId>,
+    },
+    /// The loop crosses `line` exactly `count` times.
+    LineCount {
+        /// The grid line.
+        line: Line,
+        /// Its count.
+        count: usize,
+        /// Lines across it.
+        drawn: usize,
+        /// Open sides on it, before the step.
+        open: usize,
+        /// Which end of the count is met.
+        case: Case,
+    },
+}
+
+/// The two ways in which a number of lines among some sides decides the open
+/// ones.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Case {
+    /// All the lines are drawn: the open sides are crosses.
+    Reached,
+    /// It takes every open side to get there: the open sides are lines.
+    NeedsAll,
+}
+
+/// How a trace ended.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Outcome {
+    /// The lines are the solution, and the only one that agrees with the marks
+    /// the trace started from.
+    Solved,
+    /// No technique has a step.
+    Stuck,
+    /// No solution agrees with the marks the trace started from.
+    Contradiction,
+}
+
+/// How often a technique was used in a trace.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct TechniqueCount {
+    /// The technique.
+    pub technique: Technique,
+    /// The number of its steps.
+    pub steps: usize,
+}
+
+/// The way of the logic solver through a puzzle, see [`trace`](super::trace).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Trace {
+    /// The steps in the order in which they were taken.
+    pub steps: Vec<Step>,
+    /// How the trace ended.
+    pub outcome: Outcome,
+    /// Whether `outcome` is [`Outcome::Solved`].
+    pub solved: bool,
+    /// The difficulty of the highest technique among the steps, or `None` if the
+    /// puzzle was not solved. A board that was solved from the start is `Easy`.
+    pub difficulty: Option<Difficulty>,
+    /// One entry per technique, in the order of [`LADDER`].
+    pub counts: Vec<TechniqueCount>,
+    /// The marks at the end, without the givens.
+    pub marks: Marks,
+}
+
+impl Trace {
+    pub(super) fn new(steps: Vec<Step>, outcome: Outcome, marks: Marks) -> Trace {
+        let mut counts = LADDER.map(|rung| TechniqueCount {
+            technique: rung.technique,
+            steps: 0,
+        });
+        let mut highest = Difficulty::Easy;
+        for step in &steps {
+            counts[step.technique.position()].steps += 1;
+            highest = highest.max(step.technique.difficulty());
+        }
+        let solved = outcome == Outcome::Solved;
+        Trace {
+            steps,
+            outcome,
+            solved,
+            difficulty: solved.then_some(highest),
+            counts: counts.to_vec(),
+            marks,
+        }
+    }
+
+    /// The number of steps of one technique.
+    pub fn steps_of(&self, technique: Technique) -> usize {
+        self.counts[technique.position()].steps
+    }
+}
