@@ -22,6 +22,11 @@
 //! The last two band tiers solve the same puzzles (see [`Areas`]); part 5
 //! checks it on the puzzles thinned for each.
 //!
+//! Part 6 asks what is left of the tier `lines` for a solver who also counts
+//! along rows, a deduction that the ladder does not have (see
+//! [`with_row_counts`]; it is the identity of the example `band_identity`
+//! for a band of one row or column).
+//!
 //! The boards are those of `lab study` with its default seed, and the
 //! puzzles of `basic`, `local` and `regions` that `lab study --scale named`
 //! makes for Line counts are made here the same way. Every puzzle is thinned
@@ -38,17 +43,19 @@
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use lab_core::{Clue, Puzzle, Rng64, sub_seed};
+use lab_core::{Clue, Grid, Puzzle, Rng64, sub_seed};
 use lab_frontier::sample_board;
 use lab_rate::{Areas, Cap as RateCap, EASY, Step, Technique, solvable_in, trace_in};
 use lab_variants::{Cap, Options, Thinned, VariantId, thin_to};
 
-/// A tier of this study: a cap and the regions of "colour-count".
+/// A tier of this study: a cap, the regions of "colour-count", and whether
+/// its solver also counts along rows (see [`with_row_counts`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Tier {
     id: &'static str,
     cap: RateCap,
     areas: Areas,
+    rows: bool,
 }
 
 const LOCAL_CAP: RateCap = RateCap::through(Technique::BlockPatterns);
@@ -60,38 +67,133 @@ const BASIC: Tier = Tier {
     id: "basic",
     cap: EASY.cap,
     areas: Areas::All,
+    rows: false,
 };
 const LOCAL: Tier = Tier {
     id: "local",
     cap: LOCAL_CAP,
     areas: Areas::All,
+    rows: false,
 };
 const BANDS: Tier = Tier {
     id: "bands",
     cap: BAND_CAP,
     areas: Areas::Bands,
+    rows: false,
 };
 const NUMBERED: Tier = Tier {
     id: "numbered-bands",
     cap: BAND_CAP,
     areas: Areas::NumberedBands,
+    rows: false,
 };
 const LINES: Tier = Tier {
     id: "lines",
     cap: BAND_CAP,
     areas: Areas::Lines,
+    rows: false,
 };
 const REGIONS: Tier = Tier {
     id: "regions",
     cap: RateCap::through(Technique::WidePatterns),
     areas: Areas::All,
+    rows: false,
 };
 
 /// The band tiers, in the order of the tables.
 const BAND_TIERS: [Tier; 3] = [BANDS, NUMBERED, LINES];
 
+/// The tiers of part 6: those of the same names for a solver who also
+/// counts along rows.
+const BASIC_ROWS: Tier = Tier {
+    rows: true,
+    ..BASIC
+};
+const LOCAL_ROWS: Tier = Tier {
+    rows: true,
+    ..LOCAL
+};
+const LINES_ROWS: Tier = Tier {
+    rows: true,
+    ..LINES
+};
+const REGIONS_ROWS: Tier = Tier {
+    rows: true,
+    ..REGIONS
+};
+
+/// The puzzle as a solver sees it who counts along rows.
+///
+/// Every cell has two lines, and a line that leaves a row of cells crosses
+/// one of the two grid lines beside it. So a row or column with `c` open
+/// cells whose grid lines are crossed `a` and `b` times holds `c - (a + b) /
+/// 2` lines between its cells; the frame counts as 0. First-time players
+/// used this from their first puzzle on ("a 2 beside the row along the frame
+/// makes that row one straight run"). The ladder of `lab_rate` has no such
+/// step, so the count is handed to it as one more counting clue for every
+/// row and column both of whose grid lines carry a count or are the frame;
+/// the basic technique "count" then uses it.
+fn with_row_counts(puzzle: &Puzzle) -> Puzzle {
+    let n = puzzle.n;
+    let grid = Grid::new(n);
+    // The count of grid line `index`, by `vertical`; lines 0 and n are the frame.
+    let mut counts = [vec![None; n + 1], vec![None; n + 1]];
+    for line in &mut counts {
+        line[0] = Some(0);
+        line[n] = Some(0);
+    }
+    for clue in &puzzle.clues {
+        if let Clue::LineCount {
+            vertical,
+            index,
+            n: count,
+        } = *clue
+        {
+            counts[usize::from(vertical)][index] = Some(usize::from(count));
+        }
+    }
+    let open = |r: usize, c: usize| !puzzle.blocked[grid.cell(r, c)];
+    let mut seen = puzzle.clone();
+    for k in 0..n {
+        // Row k lies between the horizontal lines k and k + 1, column k
+        // between the vertical ones.
+        for column in [false, true] {
+            let (Some(a), Some(b)) = (
+                counts[usize::from(column)][k],
+                counts[usize::from(column)][k + 1],
+            ) else {
+                continue;
+            };
+            let cell = |i: usize| if column { open(i, k) } else { open(k, i) };
+            let cells = (0..n).filter(|&i| cell(i)).count();
+            let sides = (0..n - 1)
+                .filter(|&i| cell(i) && cell(i + 1))
+                .map(|i| {
+                    if column {
+                        grid.h_side(i, k)
+                    } else {
+                        grid.v_side(k, i)
+                    }
+                })
+                .collect();
+            let lines = cells
+                .checked_sub((a + b) / 2)
+                .expect("the counts beside a row are those of a loop");
+            seen.clues.push(Clue::Count {
+                sides,
+                n: u8::try_from(lines).expect("a row has few cells"),
+            });
+        }
+    }
+    seen
+}
+
 fn solves(tier: Tier, puzzle: &Puzzle) -> bool {
-    solvable_in(puzzle, tier.cap, tier.areas)
+    if tier.rows {
+        solvable_in(&with_row_counts(puzzle), tier.cap, tier.areas)
+    } else {
+        solvable_in(puzzle, tier.cap, tier.areas)
+    }
 }
 
 /// The caps of `tiers` for [`thin_to`].
@@ -226,6 +328,16 @@ struct Board {
     /// exactly their tier.
     basic_exact: bool,
     local_exact: bool,
+    /// Part 6: whether a solver who counts along rows solves the puzzle of
+    /// part 2 for `lines` at `basic` and at `local`, where there is one.
+    rows_below: Option<[bool; 2]>,
+    /// Part 6, with the count along rows in every tier: whether the board
+    /// gives a puzzle of exactly `local`; the number of colour-count steps
+    /// of its puzzle of exactly `lines`, if it gives one; and whether it
+    /// gives a puzzle of `regions` that `lines` does not solve.
+    rows_local: bool,
+    rows_lines: Option<usize>,
+    rows_above: bool,
 }
 
 fn study_board(n: usize, holes: usize, index: u64) -> Board {
@@ -253,13 +365,30 @@ fn study_board(n: usize, holes: usize, index: u64) -> Board {
             board.exact[which] = Some(Exact::of(&made.puzzle, tier));
             match tier.id {
                 "numbered-bands" => board.swapped[0] = Some(solves(LINES, &made.puzzle)),
-                "lines" => board.swapped[1] = Some(solves(NUMBERED, &made.puzzle)),
+                "lines" => {
+                    board.swapped[1] = Some(solves(NUMBERED, &made.puzzle));
+                    board.rows_below =
+                        Some([BASIC_ROWS, LOCAL_ROWS].map(|t| solves(t, &made.puzzle)));
+                }
                 _ => {}
             }
         }
         let above = thin(&lp, seed, stream + 1, &[BASIC, LOCAL, tier, REGIONS]);
         board.above[which] = above.exact;
     }
+    let with_rows = [BASIC_ROWS, LOCAL_ROWS, LINES_ROWS, REGIONS_ROWS];
+    board.rows_local = thin(&lp, seed, 7100, &with_rows[..2]).exact;
+    let lines = thin(&lp, seed, 7101, &with_rows[..3]);
+    if lines.exact {
+        let trace = trace_in(
+            &with_row_counts(&lines.puzzle),
+            LINES_ROWS.cap,
+            LINES_ROWS.areas,
+        );
+        assert!(trace.solved, "a puzzle of the tier is solved by its trace");
+        board.rows_lines = Some(trace.steps_of(Technique::ColourCount));
+    }
+    board.rows_above = thin(&lp, seed, 7102, &with_rows).exact;
     board
 }
 
@@ -652,8 +781,81 @@ fn part_5(kinds: &[Kind]) {
     );
 }
 
-fn part_6(kinds: &[Kind], threads: usize) {
-    println!("## 6. Time per puzzle\n");
+fn part_6(kinds: &[Kind]) {
+    println!("## 6. A solver who counts along rows\n");
+    println!(
+        "A row or column of cells whose two grid lines carry counts (the frame counts as 0) \
+         holds as many lines between its cells as it has cells, less half the sum of the two \
+         counts. The ladder has no such step; here every such count is one more counting clue \
+         for the rater.\n"
+    );
+    println!(
+        "The puzzles of part 2 that need exactly `lines`, given to a solver who counts along \
+         rows:\n"
+    );
+    header(&[
+        "boards",
+        "need `lines`",
+        "solvable at `basic` with row counts",
+        "solvable at `local` with row counts",
+    ]);
+    let mut below = [0, 0, 0];
+    for kind in kinds {
+        let thinned = kind.count(|b| b.rows_below.is_some());
+        let solved = [0, 1].map(|at| kind.count(|b| b.rows_below.is_some_and(|s| s[at])));
+        below[0] += thinned;
+        below[1] += solved[0];
+        below[2] += solved[1];
+        row(&[
+            kind.name.clone(),
+            thinned.to_string(),
+            share(solved[0], thinned),
+            share(solved[1], thinned),
+        ]);
+    }
+    println!(
+        "\nOf {} puzzles that need `lines`, row counts solve {} with the basic techniques and \
+         {} with the local ones.\n",
+        below[0], below[1], below[2]
+    );
+    println!(
+        "Each board thinned again with row counts in every tier: for `local`, for `lines`, and \
+         for `regions` above `lines` (four attempts each); a puzzle counts if it needs exactly \
+         its tier.\n"
+    );
+    header(&[
+        "boards",
+        "drawn",
+        "exact `local`",
+        "exact `lines`",
+        "median colour counts",
+        "one colour count",
+        "`regions` above `lines`",
+    ]);
+    let mut exact = Vec::new();
+    for kind in kinds {
+        let drawn = kind.drawn();
+        let steps: Vec<usize> = kind.boards.iter().filter_map(|b| b.rows_lines).collect();
+        exact.push((steps.len(), drawn));
+        row(&[
+            kind.name.clone(),
+            drawn.to_string(),
+            share(kind.count(|b| b.rows_local), drawn),
+            share(steps.len(), drawn),
+            format!("{}", median(steps.iter().copied())),
+            share(steps.iter().filter(|&&k| k == 1).count(), steps.len()),
+            share(kind.count(|b| b.rows_above), drawn),
+        ]);
+    }
+    println!(
+        "\nWith row counts in every tier, a puzzle of exactly `lines` comes from {} of the \
+         boards.\n",
+        range(&exact)
+    );
+}
+
+fn part_7(kinds: &[Kind], threads: usize) {
+    println!("## 7. Time per puzzle\n");
     println!(
         "Wall-clock time of one thinning for the band tier, all attempts, on {threads} \
          threads.\n"
@@ -724,5 +926,6 @@ fn main() {
     part_3(&kinds);
     part_4(&kinds);
     part_5(&kinds);
-    part_6(&kinds, threads);
+    part_6(&kinds);
+    part_7(&kinds, threads);
 }
