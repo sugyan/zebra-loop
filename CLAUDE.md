@@ -45,8 +45,13 @@ component.
 ```bash
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
+cargo clippy --workspace --all-targets --all-features -- -D warnings
 cargo test --workspace
+cargo test --workspace --all-features
 ```
+
+The second run of clippy and of the tests covers the code behind the `serde`
+features.
 
 In each package under `packages/`: `npm run lint`, `npm run format:check`,
 `npm run typecheck`, `npm test`.
