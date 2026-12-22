@@ -48,6 +48,7 @@
 //! and what a step tells about it at those of [`Reason`].
 
 mod bulk;
+mod cuts;
 mod ladder;
 mod solver;
 mod step;

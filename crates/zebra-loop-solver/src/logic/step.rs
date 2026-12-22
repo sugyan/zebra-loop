@@ -91,6 +91,15 @@ pub enum Reason {
         /// The cells of the chain.
         chain: Vec<CellId>,
     },
+    /// The loop gets into `part` and out of it by `sides` only.
+    TwoWaysIn {
+        /// The two sides, ascending. One of them may be a line already.
+        sides: [SideId; 2],
+        /// The cells of the smaller one of the two parts that the sides join,
+        /// ascending. Of two parts of one size it is the one that holds the
+        /// first cell of the lower side, the cell above it or to its left.
+        part: Vec<CellId>,
+    },
 }
 
 /// The two ways in which a number of lines among some sides decides the open

@@ -280,3 +280,49 @@ fn ways_through() {
         &[(H, 1, 1, Drawn)],
     );
 }
+
+/// The six cells in the lower right are joined to the rest by two sides.
+const TWO_WAYS_IN: &str = "
+  +---+---+---+---+---+---+
+  | .---.   .   .   .---. |
+  + | +   +   +   +   + | +
+  | .   .   .   .   .   . |
+  +   +   +   +   +   +   +
+  | .   .   .   .   .   . |
+  +   +   +   +   + x +   +
+  | .   .   .   . x .---. |
+  +   +   +   +   + | +   +
+  | .   .   .   . x .   . |
+  + | +   +   +   +   + | +
+  | .---.   .   .   .---. |
+  +---+---+---+---+---+---+";
+
+#[test]
+fn two_ways_in() {
+    let reason = Reason::TwoWaysIn {
+        sides: [28, 47],
+        part: vec![22, 23, 28, 29, 34, 35],
+    };
+    let marks = [(V, 5, 3, Drawn), (H, 2, 5, Drawn)];
+    expect(TWO_WAYS_IN, Technique::TwoWaysIn, reason, &marks);
+}
+
+#[test]
+fn two_ways_in_between_halves_shows_the_first_one() {
+    let picture = "
+  +---+---+---+---+
+  | .---.   .---. |
+  + | +   +   + | +
+  | .   . | .   . |
+  +   + | + | +   +
+  | .   . | .   . |
+  + | +   +   + | +
+  | .---.   .---. |
+  +---+---+---+---+";
+    let reason = Reason::TwoWaysIn {
+        sides: [1, 10],
+        part: vec![0, 1, 4, 5, 8, 9, 12, 13],
+    };
+    let marks = [(V, 0, 1, Drawn), (V, 3, 1, Drawn)];
+    expect(picture, Technique::TwoWaysIn, reason, &marks);
+}
