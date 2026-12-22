@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use crate::grid::{CellId, Grid, Line, MAX_N, SideId};
+use crate::grid::{CellId, Grid, Line, SideId, SizeError};
 use crate::ids::{self, IdError};
 
 /// A puzzle: a board with its black cells, walls and line counts.
@@ -195,11 +195,7 @@ impl Puzzle {
 
 /// The grid of a size that may be out of range.
 fn checked_grid(n: usize) -> Result<Grid, PuzzleError> {
-    if (2..=MAX_N).contains(&n) {
-        Ok(Grid::new(n))
-    } else {
-        Err(PuzzleError::Size(n))
-    }
+    Grid::try_new(n).map_err(|SizeError(n)| PuzzleError::Size(n))
 }
 
 /// Checks that `count` can stand on `line` of a board of size `n`.
@@ -245,7 +241,7 @@ pub enum PuzzleError {
 impl fmt::Display for PuzzleError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Size(n) => write!(f, "board size {n} is not in 2..={MAX_N}"),
+            Self::Size(n) => SizeError(*n).fmt(f),
             Self::BlackLength { expected, found } => {
                 write!(f, "{found} black flags for {expected} cells")
             }

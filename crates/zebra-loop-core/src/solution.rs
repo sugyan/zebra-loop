@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use crate::grid::{CellId, Dir, Grid, Line, MAX_N, SideId};
+use crate::grid::{CellId, Dir, Grid, Line, SideId, SizeError};
 use crate::ids::{self, IdError};
 use crate::puzzle::Puzzle;
 
@@ -226,11 +226,7 @@ impl Solution {
 }
 
 fn checked_grid(n: usize) -> Result<Grid, SolutionError> {
-    if (2..=MAX_N).contains(&n) {
-        Ok(Grid::new(n))
-    } else {
-        Err(SolutionError::Size(n))
-    }
+    Grid::try_new(n).map_err(|SizeError(n)| SolutionError::Size(n))
 }
 
 /// Why something is not one closed loop through every open cell.
@@ -267,7 +263,7 @@ pub enum SolutionError {
 impl fmt::Display for SolutionError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Size(n) => write!(f, "board size {n} is not in 2..={MAX_N}"),
+            Self::Size(n) => SizeError(*n).fmt(f),
             Self::BlackLength { expected, found } => {
                 write!(f, "{found} black flags for {expected} cells")
             }

@@ -96,16 +96,22 @@ pub struct Grid {
 }
 
 impl Grid {
-    /// The ids of a board of size `n`.
+    /// The ids of a board of size `n`. For a size that comes from outside the
+    /// program there is [`Grid::try_new`].
     ///
     /// # Panics
     /// If `n` is not in `2..=MAX_N`.
     pub fn new(n: usize) -> Grid {
-        assert!(
-            (2..=MAX_N).contains(&n),
-            "board size {n} is not in 2..={MAX_N}"
-        );
-        Grid { n }
+        Grid::try_new(n).unwrap_or_else(|error| panic!("{error}"))
+    }
+
+    /// The ids of a board of size `n`, or an error if `n` is not in `2..=MAX_N`.
+    pub fn try_new(n: usize) -> Result<Grid, SizeError> {
+        if (2..=MAX_N).contains(&n) {
+            Ok(Grid { n })
+        } else {
+            Err(SizeError(n))
+        }
     }
 
     /// The board size: number of rows, and of columns.
@@ -378,6 +384,18 @@ impl Grid {
     }
 }
 
+/// The number is not a board size: it is not in `2..=MAX_N`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SizeError(pub usize);
+
+impl fmt::Display for SizeError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "board size {} is not in 2..={MAX_N}", self.0)
+    }
+}
+
+impl std::error::Error for SizeError {}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -614,6 +632,18 @@ mod tests {
         let g = Grid::new(3);
         let dark: Vec<CellId> = (0..9).filter(|&c| g.is_dark(c)).collect();
         assert_eq!(dark, [0, 2, 4, 6, 8]);
+    }
+
+    #[test]
+    fn a_size_can_be_tried() {
+        for n in 2..=16 {
+            assert_eq!(Grid::try_new(n), Ok(Grid::new(n)));
+            assert_eq!(Grid::new(n).n(), n);
+        }
+        for n in [0, 1, 17, usize::MAX] {
+            assert_eq!(Grid::try_new(n), Err(SizeError(n)));
+        }
+        assert_eq!(SizeError(17).to_string(), "board size 17 is not in 2..=16");
     }
 
     #[test]

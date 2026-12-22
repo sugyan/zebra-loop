@@ -15,7 +15,7 @@ other crate of the workspace builds on them.
 | `Marks` | The marks of a `Board` without its puzzle, as they are stored and sent. |
 | `Difficulty` | `Easy`, `Medium`, `Hard`, `Expert`, in this order. |
 | `Rng64`, `sub_seed` | A random number generator with the same output on every platform, and seeds for sub-tasks. |
-| `PuzzleError`, `SolutionError`, `MarkError`, `ArtError`, `CompactError`, `DifficultyError` | What the constructors and parsers return for wrong input. |
+| `SizeError`, `PuzzleError`, `SolutionError`, `MarkError`, `ArtError`, `CompactError`, `DifficultyError` | What the constructors and parsers return for wrong input. |
 
 `Puzzle` and `Solution` keep their fields private and are checked however they are
 made, so a value of these types is always well formed. For a `Solution` that means
@@ -47,7 +47,8 @@ assert_eq!(
 
 ## Conventions
 
-Board sizes `n` are in `2..=16` (`MAX_N`). An `n×n` board has
+Board sizes `n` are in `2..=16` (`MAX_N`); `Grid::try_new` checks one without a
+panic. An `n×n` board has
 
 - **cells** `r * n + c` for row `r` and column `c`, both from 0. A cell is *dark*
   when `r + c` is even and *light* otherwise; it is *black* when the loop may not
