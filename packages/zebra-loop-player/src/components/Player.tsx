@@ -294,7 +294,7 @@ function PuzzleSession({
     callHost(hostRef.current.onHintRequest);
     setNotice("noHint");
     try {
-      await engine.requestHint(puzzle, boardOf(marks));
+      await engine.requestHint(puzzle, solution, boardOf(marks));
     } catch {
       // The line above says all there is to say.
     }

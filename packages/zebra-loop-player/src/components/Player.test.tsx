@@ -1035,7 +1035,7 @@ describe("the controls", () => {
     await act(async () => button("Hint").click());
     expect(onHintRequest).toHaveBeenCalledTimes(1);
     expect(requestHint.mock.calls).toEqual([
-      [comb4.puzzle, { lines: [v(0, 0)], crosses: [v(2, 1)] }],
+      [comb4.puzzle, comb4.solution, { lines: [v(0, 0)], crosses: [v(2, 1)] }],
     ]);
     expect(status()[0]).toBe("No hint available yet.");
     tap(v(2, 1));

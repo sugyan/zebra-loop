@@ -24,7 +24,15 @@ export interface ZebraLoopEngine {
     seed: bigint,
     difficulty?: Difficulty,
   ): Promise<GenerateResult>;
-  /** The type of a hint comes with the logic solver, which defines it. */
-  requestHint(puzzle: Puzzle, board: Board): Promise<unknown>;
+  /**
+   * A hint for `board`. The engine gets the solution with it, so that it can
+   * tell a wrong mark without solving the puzzle again. The type of a hint comes
+   * with the logic solver, which defines it.
+   */
+  requestHint(
+    puzzle: Puzzle,
+    solution: Solution,
+    board: Board,
+  ): Promise<unknown>;
   randomSeed(): bigint;
 }

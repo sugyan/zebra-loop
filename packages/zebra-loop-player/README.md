@@ -208,12 +208,16 @@ interface ZebraLoopEngine {
     seed: bigint,
     difficulty?: Difficulty,
   ): Promise<GenerateResult>; // { puzzle, solution, difficulty }
-  requestHint(puzzle: Puzzle, board: Board): Promise<unknown>;
+  requestHint(
+    puzzle: Puzzle,
+    solution: Solution,
+    board: Board,
+  ): Promise<unknown>;
   randomSeed(): bigint;
 }
 ```
 
-`difficulty` in the result is the one that the puzzle has. A seed is any 64-bit number, which a `number` cannot hold and `JSON.stringify` does not take: an engine that sends JSON should send it as a decimal string. The answer to `requestHint` is not read yet.
+`difficulty` in the result is the one that the puzzle has. A seed is any 64-bit number, which a `number` cannot hold and `JSON.stringify` does not take: an engine that sends JSON should send it as a decimal string. `requestHint` gets the solution with the board, so that an engine can tell a wrong mark without solving the puzzle again. Its answer is not read yet.
 
 ## Styling
 
