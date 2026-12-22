@@ -1,3 +1,6 @@
+import type { Difficulty } from "./types";
+import { MAX_SEED } from "./utils/seed";
+
 /** The languages of the player. */
 export type Lang = "en" | "ja";
 
@@ -16,6 +19,20 @@ export interface Texts {
   board: (n: number) => string;
   /** How to read the tally of a count. */
   tallyNote: string;
+
+  size: string;
+  difficulty: string;
+  difficulties: Record<Difficulty, string>;
+  seed: string;
+  /** What stands in the field for the seed while it is empty. */
+  seedRandom: string;
+  generate: string;
+  generating: string;
+  /** The seed of the puzzle on the board, and that of the one before. */
+  seedOf: (seed: string) => string;
+  lastSeed: (seed: string) => string;
+  seedInvalid: string;
+  generateFailed: string;
 
   autoCrosses: string;
   autoCrossesNote: string;
@@ -101,6 +118,24 @@ export const TEXTS: Record<Lang, Texts> = {
     newPuzzle: "New puzzle",
     board: (n) => `Board, ${n}×${n}`,
     tallyNote: "2/4 = two of four crossings drawn",
+
+    size: "Size",
+    difficulty: "Difficulty",
+    difficulties: {
+      easy: "Easy",
+      medium: "Medium",
+      hard: "Hard",
+      expert: "Expert",
+    },
+    seed: "Seed",
+    seedRandom: "random",
+    generate: "Generate",
+    generating: "Generating…",
+    seedOf: (seed) => `Seed: ${seed}`,
+    lastSeed: (seed) => `Last seed: ${seed}`,
+    seedInvalid: `A seed is a whole number from 0 to ${MAX_SEED}. Leave the field empty for a random one.`,
+    generateFailed:
+      "The puzzle could not be generated. Try again, or change the size, the difficulty or the seed.",
 
     autoCrosses: "Auto ×",
     autoCrossesNote:
@@ -190,6 +225,24 @@ export const TEXTS: Record<Lang, Texts> = {
     newPuzzle: "新しい問題",
     board: (n) => `盤面（${n}×${n}）`,
     tallyNote: "2/4 ＝ 4回のうち、いま2回",
+
+    size: "サイズ",
+    difficulty: "難易度",
+    difficulties: {
+      easy: "やさしい",
+      medium: "ふつう",
+      hard: "むずかしい",
+      expert: "エキスパート",
+    },
+    seed: "シード",
+    seedRandom: "ランダム",
+    generate: "問題を作る",
+    generating: "作成中…",
+    seedOf: (seed) => `シード：${seed}`,
+    lastSeed: (seed) => `前回のシード：${seed}`,
+    seedInvalid: `シードは 0 から ${MAX_SEED} までの整数です。空欄にするとランダムに決まります。`,
+    generateFailed:
+      "問題を作れませんでした。もう一度試すか、サイズ・難易度・シードを変えてください。",
 
     autoCrosses: "×を自動でつける",
     autoCrossesNote:

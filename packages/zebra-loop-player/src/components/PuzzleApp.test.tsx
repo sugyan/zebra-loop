@@ -1,0 +1,484 @@
+// @vitest-environment happy-dom
+import { StrictMode, act, type ReactNode } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import type { GenerateResult, ZebraLoopEngine } from "../engine/types";
+import { easy8, tutorial6 } from "../fixtures";
+import type { Lang } from "../i18n";
+import type { Difficulty } from "../types";
+import { PuzzleApp, type PuzzleAppProps } from "./PuzzleApp";
+
+// Lets React know that the updates below are wrapped in act().
+(
+  globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+).IS_REACT_ACT_ENVIRONMENT = true;
+
+/** An engine that answers when the test says so. */
+function engineOf() {
+  const answers: {
+    resolve: (result: GenerateResult) => void;
+    reject: (error: unknown) => void;
+  }[] = [];
+  const generatePuzzle = vi.fn<ZebraLoopEngine["generatePuzzle"]>(
+    () =>
+      new Promise((resolve, reject) => {
+        answers.push({ resolve, reject });
+      }),
+  );
+  const engine: ZebraLoopEngine = {
+    generatePuzzle,
+    requestHint: () => Promise.resolve(null),
+    randomSeed: () => 99n,
+  };
+  return {
+    engine,
+    /** What it was asked for, a list per puzzle. */
+    asked: generatePuzzle.mock.calls,
+    /** Answers the latest request that is open. */
+    answer: (result: Partial<GenerateResult> = {}) =>
+      act(async () =>
+        answers.pop()!.resolve({ ...tutorial6, difficulty: "easy", ...result }),
+      ),
+    fail: (error: unknown) => act(async () => answers.pop()!.reject(error)),
+  };
+}
+
+let container: HTMLDivElement;
+let root: Root | null = null;
+
+function render(node: ReactNode) {
+  if (!root) {
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+  }
+  act(() => root!.render(node));
+}
+
+function unmount() {
+  act(() => root?.unmount());
+  root = null;
+}
+
+afterEach(() => {
+  unmount();
+  container.remove();
+});
+
+const open = (engine: ZebraLoopEngine, props: Partial<PuzzleAppProps> = {}) =>
+  render(<PuzzleApp engine={engine} lang="en" {...props} />);
+
+const text = () => container.textContent;
+const button = (name: string) =>
+  [...container.querySelectorAll("button")].find(
+    (b) => (b.getAttribute("aria-label") ?? b.textContent) === name,
+  )!;
+const press = (name: string) => act(() => button(name).click());
+/** The field that a label names. */
+function field(label: string) {
+  const { htmlFor } = [...container.querySelectorAll("label")].find(
+    (l) => l.textContent === label,
+  )!;
+  return document.getElementById(htmlFor) as
+    HTMLInputElement | HTMLSelectElement;
+}
+/** Fills in a field of the form as a player would. */
+function fill(label: string, value: string) {
+  const element = field(label);
+  const select = element instanceof HTMLSelectElement;
+  const prototype = (select ? HTMLSelectElement : HTMLInputElement).prototype;
+  // React hears only of values that its own setter did not see.
+  Object.getOwnPropertyDescriptor(prototype, "value")!.set!.call(
+    element,
+    value,
+  );
+  act(() => {
+    element.dispatchEvent(
+      new Event(select ? "change" : "input", { bubbles: true }),
+    );
+  });
+}
+const form = () => ({
+  size: field("Size").value,
+  difficulty: field("Difficulty").value,
+  seed: field("Seed").value,
+});
+const boardSize = () =>
+  Math.sqrt(container.querySelectorAll(".zebra-player [data-cell]").length);
+const alert = () =>
+  container.querySelector("[role=alert]")?.textContent ?? null;
+/** Taps the side between the first two cells, which sets a cross. */
+function markBoard() {
+  const svg = container.querySelector(".zebra-player .zebra-board")!;
+  const [left, top, width, height] = svg
+    .getAttribute("viewBox")!
+    .split(" ")
+    .map(Number);
+  svg.getBoundingClientRect = () => new DOMRect(0, 0, width, height);
+  for (const type of ["pointerdown", "pointerup"]) {
+    act(() => {
+      svg.dispatchEvent(
+        new PointerEvent(type, {
+          bubbles: true,
+          pointerId: 1,
+          clientX: 100 - left,
+          clientY: 50 - top,
+        }),
+      );
+    });
+  }
+}
+
+describe("the form", () => {
+  it("offers three sizes and the four difficulties, from the easiest puzzle", () => {
+    open(engineOf().engine);
+    expect(form()).toEqual({ size: "6", difficulty: "easy", seed: "" });
+    const options = (label: string) =>
+      [...field(label).querySelectorAll("option")].map((o) => o.textContent);
+    expect(options("Size")).toEqual(["6×6", "8×8", "10×10"]);
+    expect(options("Difficulty")).toEqual(["Easy", "Medium", "Hard", "Expert"]);
+    expect(field("Seed").getAttribute("placeholder")).toBe("random");
+    expect(text()).not.toContain("Last seed");
+  });
+
+  it("asks the engine with a random seed when none is typed", () => {
+    const { engine, asked } = engineOf();
+    open(engine);
+    press("Generate");
+    expect(asked).toEqual([[6, 99n, "easy"]]);
+  });
+
+  it.each([6, 8, 10])("brings the size to the engine: %i", (n) => {
+    const { engine, asked } = engineOf();
+    open(engine);
+    fill("Size", String(n));
+    press("Generate");
+    expect(asked).toEqual([[n, 99n, "easy"]]);
+  });
+
+  it.each<Difficulty>(["easy", "medium", "hard", "expert"])(
+    "brings the difficulty to the engine: %s",
+    (difficulty) => {
+      const { engine, asked } = engineOf();
+      open(engine);
+      fill("Difficulty", difficulty);
+      press("Generate");
+      expect(asked).toEqual([[6, 99n, difficulty]]);
+    },
+  );
+
+  it("takes a typed seed, beyond what a number holds, and tells the host", async () => {
+    const { engine, asked, answer } = engineOf();
+    const onGenerated = vi.fn();
+    open(engine, { onGenerated });
+    fill("Seed", " 18446744073709551615 ");
+    fill("Difficulty", "hard");
+    press("Generate");
+    expect(asked).toEqual([[6, 18446744073709551615n, "hard"]]);
+    expect(onGenerated).not.toHaveBeenCalled();
+    await answer({ difficulty: "medium" });
+    // What was asked for, so that the same request gives the same puzzle.
+    expect(onGenerated.mock.calls).toEqual([
+      [6, "18446744073709551615", "hard"],
+    ]);
+  });
+
+  it.each(["12a", "-1", "1.5", "18446744073709551616"])(
+    "refuses the seed %s in plain words, until it is changed",
+    (seed) => {
+      const { engine, asked } = engineOf();
+      open(engine);
+      fill("Seed", seed);
+      press("Generate");
+      expect(asked).toEqual([]);
+      expect(alert()).toBe(
+        "A seed is a whole number from 0 to 18446744073709551615. Leave the field empty for a random one.",
+      );
+      expect(field("Seed").getAttribute("aria-invalid")).toBe("true");
+      const described = field("Seed").getAttribute("aria-describedby")!;
+      expect(document.getElementById(described)!.textContent).toBe(alert());
+      fill("Seed", "12");
+      expect(alert()).toBeNull();
+      expect(field("Seed").getAttribute("aria-invalid")).toBe("false");
+      press("Generate");
+      expect(asked).toEqual([[6, 12n, "easy"]]);
+    },
+  );
+});
+
+describe("while the engine works", () => {
+  it("the button says so and takes no second request", async () => {
+    const { engine, asked, answer } = engineOf();
+    open(engine);
+    press("Generate");
+    expect(button("Generating…").disabled).toBe(true);
+    act(() => {
+      container
+        .querySelector("form")!
+        .dispatchEvent(
+          new Event("submit", { bubbles: true, cancelable: true }),
+        );
+    });
+    expect(asked).toHaveLength(1);
+    await answer();
+    expect(boardSize()).toBe(6);
+  });
+
+  it("an answer after the app is gone reaches nobody", async () => {
+    const { engine, answer } = engineOf();
+    const onGenerated = vi.fn();
+    open(engine, { onGenerated });
+    press("Generate");
+    unmount();
+    await answer();
+    expect(onGenerated).not.toHaveBeenCalled();
+  });
+});
+
+describe("an engine that fails", () => {
+  it("is reported in plain words, with its own under them, and can be asked again", async () => {
+    const { engine, asked, answer, fail } = engineOf();
+    const onGenerated = vi.fn();
+    open(engine, { onGenerated });
+    press("Generate");
+    await fail(new Error("no puzzle in 500 attempts"));
+    expect(alert()).toBe(
+      "The puzzle could not be generated. Try again, or change the size, the difficulty or the seed.",
+    );
+    expect(text()).toContain("no puzzle in 500 attempts");
+    // The seed that was drawn can be reported or tried again.
+    expect(text()).toContain("Last seed: 99");
+    expect(button("Generate").disabled).toBe(false);
+    expect(onGenerated).not.toHaveBeenCalled();
+    press("Generate");
+    expect(alert()).toBeNull();
+    await answer();
+    expect(asked).toHaveLength(2);
+    expect(boardSize()).toBe(6);
+  });
+
+  it("may throw what is no error, or throw instead of rejecting", async () => {
+    const { engine, fail } = engineOf();
+    open(engine);
+    press("Generate");
+    await fail("offline");
+    expect(text()).toContain("offline");
+    const generatePuzzle = () => {
+      throw new Error("not ready");
+    };
+    open({ ...engine, generatePuzzle });
+    await act(async () => button("Generate").click());
+    expect(text()).toContain("not ready");
+  });
+});
+
+describe("a generated puzzle", () => {
+  it("comes with the difficulty that it has, not the one asked for, and its seed", async () => {
+    const { engine, answer } = engineOf();
+    open(engine);
+    fill("Difficulty", "expert");
+    press("Generate");
+    await answer({ ...easy8, difficulty: "medium" });
+    expect(boardSize()).toBe(8);
+    const header = container.querySelector("[data-slot=header]")!;
+    expect(header.textContent).toBe("Zebra LoopMedium?New puzzle");
+    expect(text()).toContain("Seed: 99");
+  });
+
+  it("is left for a form that asks for a new one, and the host is told", async () => {
+    const { engine, asked, answer } = engineOf();
+    const onCleared = vi.fn();
+    open(engine, { onCleared });
+    fill("Size", "10");
+    fill("Seed", "5");
+    press("Generate");
+    await answer();
+    expect(onCleared).not.toHaveBeenCalled();
+    press("New puzzle");
+    expect(onCleared).toHaveBeenCalledTimes(1);
+    expect(form()).toEqual({ size: "10", difficulty: "easy", seed: "" });
+    expect(text()).toContain("Last seed: 5");
+    press("Generate");
+    expect(asked[1]).toEqual([10, 99n, "easy"]);
+  });
+
+  it("is not left before the player agrees to lose the marks", async () => {
+    const { engine, answer } = engineOf();
+    const onCleared = vi.fn();
+    open(engine, { onCleared });
+    press("Generate");
+    await answer();
+    markBoard();
+    expect(container.querySelectorAll(".zebra-cross")).toHaveLength(1);
+    press("New puzzle");
+    const inDialog = (name: string) =>
+      [...container.querySelectorAll<HTMLElement>("dialog button")].find(
+        (b) => b.textContent === name,
+      )!;
+    act(() => inDialog("Cancel").click());
+    expect([boardSize(), onCleared.mock.calls.length]).toEqual([6, 0]);
+    press("New puzzle");
+    act(() => inDialog("New puzzle").click());
+    expect([boardSize(), onCleared.mock.calls.length]).toEqual([0, 1]);
+  });
+
+  it("stays as it is when the language changes", async () => {
+    const { engine, asked, answer } = engineOf();
+    open(engine);
+    press("Generate");
+    await answer();
+    markBoard();
+    open(engine, { lang: "ja" });
+    expect(container.querySelectorAll(".zebra-cross")).toHaveLength(1);
+    expect(text()).toContain("シード：99");
+    expect(container.querySelector("[data-slot=header]")!.textContent).toBe(
+      "Zebra Loopやさしい?新しい問題",
+    );
+    expect(asked).toHaveLength(1);
+  });
+
+  it("stands even if the host fails to record it", async () => {
+    const reported = vi.fn();
+    vi.stubGlobal("reportError", reported);
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+    const { engine, answer } = engineOf();
+    const onGenerated = () => {
+      throw new Error("host");
+    };
+    open(engine, { onGenerated });
+    press("Generate");
+    await answer();
+    expect(boardSize()).toBe(6);
+    expect(reported).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("initialRequest", () => {
+  const request = { n: 8, seed: 7n, difficulty: "hard" } as const;
+
+  it("is generated right away, without a word to the host", async () => {
+    const { engine, asked, answer } = engineOf();
+    const onGenerated = vi.fn();
+    open(engine, { onGenerated, initialRequest: request });
+    expect(asked).toEqual([[8, 7n, "hard"]]);
+    expect(button("Generating…").disabled).toBe(true);
+    expect(form()).toEqual({ size: "8", difficulty: "hard", seed: "7" });
+    await answer({ ...easy8 });
+    expect(boardSize()).toBe(8);
+    expect(text()).toContain("Seed: 7");
+    expect(onGenerated).not.toHaveBeenCalled();
+    // The next one comes from the form.
+    press("New puzzle");
+    press("Generate");
+    await answer();
+    expect(onGenerated.mock.calls).toEqual([[8, "99", "hard"]]);
+  });
+
+  it("is read once", async () => {
+    const { engine, asked, answer } = engineOf();
+    open(engine, { initialRequest: request });
+    open(engine, { initialRequest: { ...request } });
+    await answer();
+    open(engine, { initialRequest: { n: 10, seed: 8n } });
+    expect(asked).toHaveLength(1);
+    press("New puzzle");
+    expect(boardSize()).toBe(0);
+    expect(asked).toHaveLength(1);
+  });
+
+  it("may leave the difficulty open, and be of a size the form has not", () => {
+    const { engine, asked } = engineOf();
+    open(engine, { initialRequest: { n: 12, seed: 7n } });
+    expect(asked).toEqual([[12, 7n, undefined]]);
+    expect(form()).toEqual({ size: "6", difficulty: "easy", seed: "7" });
+  });
+
+  it("gives the form with its values when the engine fails", async () => {
+    const { engine, fail } = engineOf();
+    open(engine, { initialRequest: request });
+    await fail(new Error("no"));
+    expect(alert()).toMatch(/^The puzzle could not be generated/);
+    expect(form()).toEqual({ size: "8", difficulty: "hard", seed: "7" });
+  });
+
+  it("gives one puzzle under StrictMode", async () => {
+    const { engine, answer } = engineOf();
+    render(
+      <StrictMode>
+        <PuzzleApp engine={engine} lang="en" initialRequest={request} />
+      </StrictMode>,
+    );
+    await answer({ ...easy8 });
+    expect(boardSize()).toBe(8);
+    markBoard();
+    // The answer to the request of the first mount changes nothing.
+    await answer();
+    expect(boardSize()).toBe(8);
+    expect(container.querySelectorAll(".zebra-cross")).toHaveLength(1);
+  });
+});
+
+describe("How to play", () => {
+  const window = () => container.querySelector("dialog[open] h2")?.textContent;
+
+  it("opens from the form and from the player, and closes", async () => {
+    const { engine, answer } = engineOf();
+    open(engine);
+    press("How to play");
+    expect(window()).toBe("How to play");
+    press("Close");
+    expect(window()).toBeUndefined();
+    press("Generate");
+    await answer();
+    markBoard();
+    press("How to play");
+    expect(window()).toBe("How to play");
+    press("Got it");
+    expect(window()).toBeUndefined();
+    expect(container.querySelectorAll(".zebra-cross")).toHaveLength(1);
+  });
+});
+
+describe("the language", () => {
+  it.each<[Lang, string[]]>([
+    [
+      "en",
+      ["Size", "Difficulty", "Seed", "How to play", "Generate", "Generating…"],
+    ],
+    ["ja", ["サイズ", "難易度", "シード", "遊び方", "問題を作る", "作成中…"]],
+  ])("holds for the form: %s", async (lang, names) => {
+    const { engine, fail } = engineOf();
+    open(engine, { lang });
+    expect(container.querySelector(".zebra-app")!.getAttribute("lang")).toBe(
+      lang,
+    );
+    const generate = names[4];
+    for (const name of names.slice(0, 5)) expect(text()).toContain(name);
+    press(generate);
+    expect(text()).toContain(names[5]);
+    await fail(new Error("x"));
+    press(names[3]);
+    expect(container.querySelector("dialog")!.lang).toBe(lang);
+  });
+
+  it("changes what is on the screen already, an error too", async () => {
+    const { engine, fail } = engineOf();
+    open(engine);
+    press("Generate");
+    await fail(new Error("x"));
+    open(engine, { lang: "ja" });
+    expect(alert()).toBe(
+      "問題を作れませんでした。もう一度試すか、サイズ・難易度・シードを変えてください。",
+    );
+  });
+
+  it("is that of the browser unless the host sets one", () => {
+    const language = vi.spyOn(navigator, "language", "get");
+    onTestFinished(() => language.mockRestore());
+    language.mockReturnValue("ja");
+    open(engineOf().engine, { lang: undefined });
+    expect(text()).toContain("問題を作る");
+  });
+});

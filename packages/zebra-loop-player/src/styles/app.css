@@ -48,7 +48,7 @@
 @layer components {
   /* Japanese breaks its lines between phrases where the browser can tell
      them, so that no line begins inside a word. */
-  :is(.zebra-player, .zebra-dialog):lang(ja) {
+  :is(.zebra-app, .zebra-player, .zebra-dialog):lang(ja) {
     word-break: auto-phrase;
   }
 

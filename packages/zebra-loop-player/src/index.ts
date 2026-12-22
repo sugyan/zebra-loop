@@ -1,3 +1,8 @@
+// The whole app for one puzzle at a time: the form that asks for a puzzle, the
+// player, and How to play. A host that brings its own puzzles takes `<Player>`.
+export { PuzzleApp } from "./components/PuzzleApp";
+export type { PuzzleAppProps, PuzzleRequest } from "./components/PuzzleApp";
+
 // The surface a puzzle is played on, and the drawing of a board alone.
 export { Player } from "./components/Player";
 export type { PlayerProps } from "./components/Player";
@@ -9,6 +14,7 @@ export type {
 } from "./components/BoardView";
 export { HowToPlayModal } from "./components/HowToPlayModal";
 export type { HowToPlayModalProps } from "./components/HowToPlayModal";
+export { browserLang } from "./i18n";
 export type { Lang } from "./i18n";
 
 // The game's state and reducer, for replaying a play that `<Player>` reported
@@ -35,11 +41,13 @@ export type { GenerateResult, ZebraLoopEngine } from "./engine/types";
 export type { Board, Difficulty, Puzzle, Solution } from "./types";
 export {
   DIFFICULTIES,
+  PUZZLE_SIZES,
   countOf,
   hasWall,
   isBlack,
   normalizeDifficultyParam,
 } from "./types";
+export { parseSeed } from "./utils/seed";
 
 // The compact form of a puzzle, one line that is safe in a URL. The Rust crates
 // read and write the same.

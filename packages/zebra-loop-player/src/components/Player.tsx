@@ -13,8 +13,9 @@ import { useBoardInput } from "../hooks/useBoardInput";
 import { TEXTS, browserLang, type Lang } from "../i18n";
 import { createInitialState, gameReducer } from "../state/reducer";
 import type { GameAction } from "../state/types";
-import type { Puzzle, Solution } from "../types";
+import type { Difficulty, Puzzle, Solution } from "../types";
 import { derive, isComplete } from "../utils/derive";
+import { callHost } from "../utils/host";
 import { boardOf } from "../utils/marks";
 import { strokeMarks } from "../utils/stroke";
 import { BoardView } from "./BoardView";
@@ -32,6 +33,8 @@ export interface PlayerProps {
   puzzle: Puzzle;
   solution: Solution;
   engine: ZebraLoopEngine;
+  /** The difficulty of the puzzle, which the header then shows. */
+  difficulty?: Difficulty;
   /**
    * The help the player may ask for, which uses the solution: `"hint"`, the
    * default, shows Check and Hint, `"check"` only Check, and `"none"` neither.
@@ -106,23 +109,6 @@ function puzzleKey(puzzle: Puzzle, solution: Solution): string {
   ]);
 }
 
-/**
- * Calls one of the host's callbacks. An error it throws is reported, as an
- * uncaught one would be, instead of being thrown into the player, where it
- * would leave the input that called it half done.
- */
-function callHost<A extends unknown[]>(
-  callback: ((...args: A) => void) | undefined,
-  ...args: A
-): void {
-  try {
-    callback?.(...args);
-  } catch (error) {
-    if (typeof reportError === "function") reportError(error);
-    else console.error(error);
-  }
-}
-
 interface PuzzleSessionProps extends PlayerProps {
   autoCrosses: boolean;
   onAutoCrossesChange: (on: boolean) => void;
@@ -132,6 +118,7 @@ function PuzzleSession({
   puzzle,
   solution,
   engine,
+  difficulty,
   assist = "hint",
   lang = browserLang(),
   onNewPuzzle,
@@ -298,6 +285,11 @@ function PuzzleSession({
           className="flex w-full max-w-md items-center gap-3"
         >
           <h1 className="text-xl font-bold">{texts.title}</h1>
+          {difficulty && (
+            <span className="rounded-sm bg-gray-200 px-2 py-0.5 text-xs whitespace-nowrap">
+              {texts.difficulties[difficulty]}
+            </span>
+          )}
           {onShowHowToPlay && (
             <button
               type="button"

@@ -1,0 +1,254 @@
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import type { GenerateResult, ZebraLoopEngine } from "../engine/types";
+import { TEXTS, browserLang, type Lang } from "../i18n";
+import { DIFFICULTIES, PUZZLE_SIZES, type Difficulty } from "../types";
+import { callHost } from "../utils/host";
+import { parseSeed } from "../utils/seed";
+import { HowToPlayModal } from "./HowToPlayModal";
+import { Player } from "./Player";
+
+/** A puzzle to generate. */
+export interface PuzzleRequest {
+  n: number;
+  seed: bigint;
+  difficulty?: Difficulty;
+}
+
+export interface PuzzleAppProps {
+  /**
+   * The engine that generates the puzzles and gives the hints. Keep the same
+   * one across renders: a puzzle that is being generated starts over with
+   * another engine.
+   */
+  engine: ZebraLoopEngine;
+  /**
+   * A puzzle to generate right away, for a host that restores one from
+   * somewhere, such as a URL. Only that of the first render counts.
+   */
+  initialRequest?: PuzzleRequest | null;
+  /** The language of the texts. By default that of the browser. */
+  lang?: Lang;
+  /**
+   * Called with what the player asked for once the puzzle is generated, so
+   * that the host can record it. It is not called for `initialRequest`, which
+   * the host knows.
+   */
+  onGenerated?: (n: number, seed: string, difficulty: Difficulty) => void;
+  /** Called when the player leaves a puzzle. */
+  onCleared?: () => void;
+}
+
+/** What went wrong with the last request. */
+type Failure =
+  | { kind: "seed" }
+  /** What the engine said about it, in its own words. */
+  | { kind: "engine"; message: string };
+
+/** A request that the engine is working on. */
+interface Pending extends PuzzleRequest {
+  /** What to tell the host when it is done; not for the initial request. */
+  asked?: Difficulty;
+}
+
+/**
+ * The whole app for one puzzle at a time: the form that asks for a puzzle, the
+ * player, and How to play.
+ *
+ * It knows nothing of where it runs. What a host does with the parameters of a
+ * puzzle, such as keeping them in the URL, goes through the callbacks.
+ */
+export function PuzzleApp({
+  engine,
+  initialRequest,
+  lang = browserLang(),
+  onGenerated,
+  onCleared,
+}: PuzzleAppProps) {
+  const texts = TEXTS[lang];
+  const [pending, setPending] = useState<Pending | null>(
+    initialRequest ?? null,
+  );
+  const [game, setGame] = useState<GenerateResult | null>(null);
+  const [failure, setFailure] = useState<Failure | null>(null);
+  const [lastSeed, setLastSeed] = useState(initialRequest?.seed.toString());
+  const [showHowToPlay, setShowHowToPlay] = useState(false);
+
+  const [size, setSize] = useState<number>(
+    PUZZLE_SIZES.find((n) => n === initialRequest?.n) ?? PUZZLE_SIZES[0],
+  );
+  const [difficulty, setDifficulty] = useState<Difficulty>(
+    initialRequest?.difficulty ?? DIFFICULTIES[0],
+  );
+  const [seedText, setSeedText] = useState(lastSeed ?? "");
+  const id = useId();
+
+  const onGeneratedRef = useRef(onGenerated);
+  useEffect(() => {
+    onGeneratedRef.current = onGenerated;
+  }, [onGenerated]);
+
+  // The one place that generates, for the initial request and for the form. An
+  // answer that comes after the app is gone is dropped, and the host does not
+  // hear of it.
+  useEffect(() => {
+    if (!pending) return;
+    let dropped = false;
+    const { n, seed, difficulty, asked } = pending;
+    const generate = async () => {
+      try {
+        const result = await engine.generatePuzzle(n, seed, difficulty);
+        if (dropped) return;
+        setGame(result);
+        if (asked) {
+          callHost(onGeneratedRef.current, n, seed.toString(), asked);
+        }
+      } catch (error) {
+        if (dropped) return;
+        const message = error instanceof Error ? error.message : String(error);
+        setFailure({ kind: "engine", message });
+      }
+      setPending(null);
+    };
+    void generate();
+    return () => {
+      dropped = true;
+    };
+  }, [engine, pending]);
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (pending) return;
+    const seed =
+      seedText.trim() === "" ? engine.randomSeed() : parseSeed(seedText);
+    if (seed === null) {
+      setFailure({ kind: "seed" });
+      return;
+    }
+    setFailure(null);
+    setLastSeed(seed.toString());
+    setPending({ n: size, seed, difficulty, asked: difficulty });
+  };
+
+  const leave = () => {
+    setGame(null);
+    // The next puzzle is a new one unless the player types this seed again.
+    setSeedText("");
+    callHost(onCleared);
+  };
+
+  const field = "min-h-10 rounded-md border border-gray-400 bg-white px-3";
+  const seedErrorId = `${id}-seed-error`;
+  return (
+    <div lang={lang} className="zebra-app flex w-full flex-col items-center">
+      {game ? (
+        <>
+          <Player
+            puzzle={game.puzzle}
+            solution={game.solution}
+            difficulty={game.difficulty}
+            engine={engine}
+            lang={lang}
+            onNewPuzzle={leave}
+            onShowHowToPlay={() => setShowHowToPlay(true)}
+          />
+          {lastSeed !== undefined && (
+            <p className="mt-3 text-xs text-gray-600">
+              {texts.seedOf(lastSeed)}
+            </p>
+          )}
+        </>
+      ) : (
+        <>
+          <h1 className="text-2xl font-bold">{texts.title}</h1>
+          <button
+            type="button"
+            onClick={() => setShowHowToPlay(true)}
+            className="mt-1 min-h-10 cursor-pointer px-2 text-sm text-blue-700 underline hover:text-blue-900"
+          >
+            {texts.howToPlay}
+          </button>
+          <form
+            onSubmit={submit}
+            className="mt-4 grid w-full max-w-xs grid-cols-[auto_1fr] items-center gap-3"
+          >
+            <label htmlFor={`${id}-size`}>{texts.size}</label>
+            <select
+              id={`${id}-size`}
+              className={field}
+              value={size}
+              onChange={(event) => setSize(Number(event.target.value))}
+            >
+              {PUZZLE_SIZES.map((n) => (
+                <option key={n} value={n}>
+                  {`${n}×${n}`}
+                </option>
+              ))}
+            </select>
+            <label htmlFor={`${id}-difficulty`}>{texts.difficulty}</label>
+            <select
+              id={`${id}-difficulty`}
+              className={field}
+              value={difficulty}
+              onChange={(event) =>
+                setDifficulty(event.target.value as Difficulty)
+              }
+            >
+              {DIFFICULTIES.map((name) => (
+                <option key={name} value={name}>
+                  {texts.difficulties[name]}
+                </option>
+              ))}
+            </select>
+            <label htmlFor={`${id}-seed`}>{texts.seed}</label>
+            <input
+              id={`${id}-seed`}
+              className={`${field} min-w-0`}
+              type="text"
+              inputMode="numeric"
+              autoComplete="off"
+              placeholder={texts.seedRandom}
+              value={seedText}
+              onChange={(event) => {
+                setSeedText(event.target.value);
+                if (failure?.kind === "seed") setFailure(null);
+              }}
+              aria-invalid={failure?.kind === "seed"}
+              aria-describedby={
+                failure?.kind === "seed" ? seedErrorId : undefined
+              }
+            />
+            <button
+              type="submit"
+              disabled={pending !== null}
+              className="col-span-2 mt-1 min-h-11 cursor-pointer touch-manipulation rounded-md border border-blue-700 bg-blue-700 px-4 font-semibold text-white enabled:hover:bg-blue-800 disabled:cursor-progress disabled:opacity-60"
+            >
+              {pending ? texts.generating : texts.generate}
+            </button>
+          </form>
+          <div className="mt-3 flex w-full max-w-xs flex-col gap-1 text-sm">
+            {failure && (
+              <p role="alert" id={seedErrorId} className="text-red-700">
+                {failure.kind === "seed"
+                  ? texts.seedInvalid
+                  : texts.generateFailed}
+              </p>
+            )}
+            {failure?.kind === "engine" && failure.message !== "" && (
+              <p className="text-xs wrap-anywhere text-gray-600">
+                {failure.message}
+              </p>
+            )}
+            {lastSeed !== undefined && !pending && (
+              <p className="text-xs text-gray-600">
+                {texts.lastSeed(lastSeed)}
+              </p>
+            )}
+          </div>
+        </>
+      )}
+      {showHowToPlay && (
+        <HowToPlayModal lang={lang} onClose={() => setShowHowToPlay(false)} />
+      )}
+    </div>
+  );
+}

@@ -44,6 +44,9 @@ export const DIFFICULTIES = ["easy", "medium", "hard", "expert"] as const;
 
 export type Difficulty = (typeof DIFFICULTIES)[number];
 
+/** The board sizes that `<PuzzleApp>` offers. */
+export const PUZZLE_SIZES = [6, 8, 10] as const;
+
 /**
  * The difficulty that a URL or a stored setting names, in any case;
  * `undefined` if it is missing or names none.
