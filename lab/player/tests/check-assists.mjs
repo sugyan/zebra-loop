@@ -774,9 +774,9 @@ const LEGENDS = {
     // Which lines get a direction mark: for a puzzle with ledges, with
     // arrows, with both; and with the points inside and outside on show too.
     flow: {
-      ledges: "向き（矢羽）がつくのは、外枠に沿った線、段差を越えた線と、それらにつながっている線です。向きが合わないところは赤になります。",
-      arrows: "向き（矢羽）がつくのは、外枠に沿った線と、それや矢印につながっている線です。向きが合わないところは赤になります。",
-      both: "向き（矢羽）がつくのは、外枠に沿った線、段差を越えた線と、それらや矢印につながっている線です。向きが合わないところは赤になります。",
+      ledges: "向き（矢羽）がつくのは、外枠に沿った線、段差を越えた線と、それらにつながっている線です。向きが合わないところは赤になります。「内側・外側を表示」もオンにすると、さらに多くの食い違いが赤になります。",
+      arrows: "向き（矢羽）がつくのは、外枠に沿った線と、それや矢印につながっている線です。向きが合わないところは赤になります。「内側・外側を表示」もオンにすると、さらに多くの食い違いが赤になります。",
+      both: "向き（矢羽）がつくのは、外枠に沿った線、段差を越えた線と、それらや矢印につながっている線です。向きが合わないところは赤になります。「内側・外側を表示」もオンにすると、さらに多くの食い違いが赤になります。",
     },
     flowFull: {
       ledges: "向き（矢羽）は、外枠・段差と、内側・外側の印から分かる線すべてにつきます。向きが合わないところは赤になります。",
@@ -791,9 +791,9 @@ const LEGENDS = {
     numbers: "Once as many lines cross as a number says, its other sides get a light ×.",
     lakes: "Once two lines cross the outline of a tinted region, the rest of its outline gets a light ×; once all its cells are joined, so do the other sides inside it.",
     flow: {
-      ledges: "Direction marks go on lines along the frame, on lines across a ledge and on every line joined to one of them. Where directions clash, the lines turn red.",
-      arrows: "Direction marks go on lines along the frame and on every line joined to one of them or to an arrow. Where directions clash, the lines turn red.",
-      both: "Direction marks go on lines along the frame, on lines across a ledge and on every line joined to one of them or to an arrow. Where directions clash, the lines turn red.",
+      ledges: "Direction marks go on lines along the frame, on lines across a ledge and on every line joined to one of them. Where directions clash, the lines turn red; with Show inside/outside on as well, more clashes turn red.",
+      arrows: "Direction marks go on lines along the frame and on every line joined to one of them or to an arrow. Where directions clash, the lines turn red; with Show inside/outside on as well, more clashes turn red.",
+      both: "Direction marks go on lines along the frame, on lines across a ledge and on every line joined to one of them or to an arrow. Where directions clash, the lines turn red; with Show inside/outside on as well, more clashes turn red.",
     },
     flowFull: {
       ledges: "Direction marks go wherever the frame, the ledges and the inside/outside marks settle the direction. Where directions clash, the lines turn red.",

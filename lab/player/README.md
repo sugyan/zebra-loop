@@ -406,10 +406,13 @@ legend under the switches says how to read what it shows.
   has no direction, and only its lines that say something show a chevron,
   each its own. So the warning rests on marks that are on the screen. The
   legend says which lines get a mark, for a puzzle with ledges
-  「向き（矢羽）がつくのは、外枠に沿った線、段差を越えた線と、それらにつながっている線です。向きが合わないところは赤になります。」 /
+  「向き（矢羽）がつくのは、外枠に沿った線、段差を越えた線と、それらにつながっている線です。向きが合わないところは赤になります。「内側・外側を表示」もオンにすると、さらに多くの食い違いが赤になります。」 /
   "Direction marks go on lines along the frame, on lines across a ledge and
   on every line joined to one of them. Where directions clash, the lines turn
-  red."; it names the arrows where the puzzle has some.
+  red; with Show inside/outside on as well, more clashes turn red."; it names
+  the arrows where the puzzle has some. The last words are there because the
+  same line that is blue with 「内側・外側を表示」 off can be red with it on: no
+  red does not mean that nothing clashes.
   With 「内側・外側を表示」 switched on as well, the chevrons and the red show
   all that the labels of the grid points tell, and the legend says so. Grid
   points are labelled inside or outside, starting from the frame, which is

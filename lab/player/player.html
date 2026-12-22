@@ -715,7 +715,10 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
         (full
           ? `向き（矢羽）は、外枠${p.oneWays.length ? "・段差" : ""}${p.arrows.length ? "・矢印" : ""}と、内側・外側の印から分かる線すべてにつきます。`
           : `向き（矢羽）がつくのは、外枠に沿った線${p.oneWays.length ? "、段差を越えた線" : ""}と、${p.oneWays.length ? "それら" : "それ"}${p.arrows.length ? "や矢印" : ""}につながっている線です。`) +
-        "向きが合わないところは赤になります。",
+        "向きが合わないところは赤になります。" +
+        // Without the labels of the grid points the page finds fewer clashes:
+        // no red does not mean that there is none.
+        (full ? "" : "「内側・外側を表示」もオンにすると、さらに多くの食い違いが赤になります。"),
       pointsLegend: "交点：● 輪の内側　○ 輪の外側　となり合う交点で印が違えば、そのあいだに線が通ります。",
       chainsLegend: "つながっている線は同じ色です。同じ色の端どうしをつなぐと輪が閉じます。",
       idle: "ドラッグで線を引きます。辺をタップ（クリック）すると×。もう一度なぞるかタップすると消えます。",
@@ -830,7 +833,8 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
         (full
           ? `Direction marks go wherever the frame${p.oneWays.length ? ", the ledges" : ""}${p.arrows.length ? ", the arrows" : ""} and the inside/outside marks settle the direction.`
           : `Direction marks go on lines along the frame${p.oneWays.length ? ", on lines across a ledge" : ""} and on every line joined to one of them${p.arrows.length ? " or to an arrow" : ""}.`) +
-        " Where directions clash, the lines turn red.",
+        " Where directions clash, the lines turn red" +
+        (full ? "." : "; with Show inside/outside on as well, more clashes turn red."),
       pointsLegend: "Grid points: ● inside the loop  ○ outside the loop  A line passes between two neighbouring grid points of different kinds.",
       chainsLegend: "Lines that are joined have one colour. Joining two ends of the same colour closes a loop.",
       idle: "Drag to draw a line; tap (click) a side for ×. Drag or tap again to erase.",
