@@ -1,4 +1,4 @@
-# loop-puzzle (working title)
+# zebra-loop
 
 A generator, solver and web player for a single-loop logic puzzle: draw one closed
 loop that passes through every open cell of a square grid exactly once.
