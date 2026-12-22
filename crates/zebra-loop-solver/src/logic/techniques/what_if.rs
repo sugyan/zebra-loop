@@ -24,13 +24,40 @@
 //! place of the other technique is in conflict after the round. So these are the
 //! rounds of [`propagate_rounds`] with the rules [`Rules::BASIC`], which counts a
 //! round that asks for both marks on one side as one that ends in a contradiction.
+//!
+//! # What a reason keeps of them
+//!
+//! Most of what the rounds mark has nothing to do with the conflict. A reason keeps
+//! the marks that the conflict rests on, directly or through other marks. A mark
+//! rests on those that its technique read at its place:
+//!
+//! - `full-cell`: the two lines of the cell;
+//! - `two-open-sides`: the crosses on the other sides of the cell;
+//! - `no-early-loop`: the lines of the chain;
+//! - `line-count`: the lines across the grid line if the count is reached, the
+//!   crosses on it if the count needs all open sides.
+//!
+//! If a technique has two places for one mark, the first one counts. A conflict
+//! rests on the lines of the cell with too many, on the crosses of the cell with too
+//! few sides, on the lines across the grid line whose count is exceeded, on the
+//! crosses on the one whose count is out of reach, and on the lines of the closed
+//! loop. What was on the board before the assumption is not listed.
+//!
+//! What a mark rests on is all that its technique needs. So the kept marks of a round
+//! are steps of their techniques on a board that has only the assumed mark and the
+//! kept marks of the rounds before it, and the conflict is there after the last one.
+//! No round is left without a mark. A mark of round `r > 1` rests on one of round
+//! `r - 1` at least, or it would have been made a round earlier. And the conflict
+//! rests on one of the last round, or it would have shown before that.
 
 use std::ops::RangeInclusive;
 
-use zebra_loop_core::{CellId, Dir, Mark, SideId};
+use zebra_loop_core::{CellId, Dir, Line, Mark, SideId};
 
-use super::{Found, full_cell, line_count, no_early_loop, two_open_sides};
-use crate::engine::{Contradiction, Outcome, Rules, State, propagate, propagate_rounds};
+use super::{Found, chain_between, full_cell, line_count, no_early_loop, two_open_sides};
+use crate::engine::{
+    Checkpoint, Contradiction, Outcome, Rules, State, propagate, propagate_rounds,
+};
 use crate::logic::ladder::Technique;
 use crate::logic::step::{Conflict, Consequence, Reason, Step};
 
@@ -133,7 +160,7 @@ fn other(mark: Mark) -> Mark {
 
 /// How the rounds after a mark ended.
 enum Trial {
-    /// In a conflict, after these rounds.
+    /// In a conflict, after these rounds, of which only what it rests on is kept.
     Refuted(Vec<Vec<Consequence>>, Conflict),
     /// With a round that has nothing to mark.
     Nothing,
@@ -146,10 +173,11 @@ enum Trial {
 fn attempt(state: &mut State, side: SideId, assumed: Mark, limit: usize) -> Trial {
     let start = state.checkpoint();
     state.set(side, assumed);
+    // The marks of every round, with the moment before it.
     let mut rounds = Vec::new();
     let end = loop {
         if let Some(conflict) = conflict(state) {
-            break Trial::Refuted(rounds, conflict);
+            break Trial::Refuted(keep_needed(state, rounds, &conflict), conflict);
         }
         if rounds.len() == limit {
             break Trial::Unfinished;
@@ -158,10 +186,11 @@ fn attempt(state: &mut State, side: SideId, assumed: Mark, limit: usize) -> Tria
         if round.is_empty() {
             break Trial::Nothing;
         }
+        let before = state.checkpoint();
         for consequence in &round {
             state.set(consequence.side, consequence.mark);
         }
-        rounds.push(round);
+        rounds.push((before, round));
     };
     state.rollback(start);
     end
@@ -186,6 +215,96 @@ fn round(state: &State) -> Vec<Consequence> {
     round.sort_by_key(|consequence| consequence.side);
     round.dedup_by_key(|consequence| consequence.side);
     round
+}
+
+/// What is left of some rounds without the marks that the conflict after them does not
+/// rest on. Takes the rounds back, the last one first, so that each mark is looked at
+/// on the board from which its technique derived it.
+fn keep_needed(
+    state: &mut State,
+    rounds: Vec<(Checkpoint, Vec<Consequence>)>,
+    conflict: &Conflict,
+) -> Vec<Vec<Consequence>> {
+    let mut needed = vec![false; state.grid().n_sides()];
+    for side in premises_of_conflict(state, conflict) {
+        needed[side] = true;
+    }
+    let mut kept = Vec::with_capacity(rounds.len());
+    for (before, mut round) in rounds.into_iter().rev() {
+        state.rollback(before);
+        round.retain(|consequence| needed[consequence.side]);
+        for consequence in &round {
+            for side in premises(state, consequence) {
+                needed[side] = true;
+            }
+        }
+        kept.push(round);
+    }
+    kept.reverse();
+    kept
+}
+
+/// The sides whose marks `consequence` rests on, on the board at the start of its
+/// round.
+fn premises(state: &State, consequence: &Consequence) -> Vec<SideId> {
+    let grid = state.grid();
+    let side = consequence.side;
+    // The lower cell comes first, as among the places of the techniques.
+    let (a, b) = grid.side_cells(side);
+    match consequence.technique {
+        Technique::FullCell => {
+            let cell = if state.cell_lines(a) == 2 { a } else { b };
+            around(state, cell, Mark::Line)
+        }
+        Technique::TwoOpenSides => {
+            let left = state.cell_lines(a) + state.cell_unknown(a);
+            around(state, if left == 2 { a } else { b }, Mark::Cross)
+        }
+        Technique::NoEarlyLoop => along(state, &chain_between(state, a, b)),
+        Technique::LineCount => {
+            let (vertical, r, c) = grid.side_rc(side);
+            let index = if vertical { c } else { r } + 1;
+            // Crosses because the lines are there, lines because the crosses are.
+            across(state, Line { vertical, index }, other(consequence.mark))
+        }
+        _ => unreachable!("a round takes easy techniques only"),
+    }
+}
+
+/// The sides whose marks `conflict` rests on, on the board that is in conflict.
+fn premises_of_conflict(state: &State, conflict: &Conflict) -> Vec<SideId> {
+    match conflict {
+        Conflict::TooManyLines { cell, .. } => around(state, *cell, Mark::Line),
+        Conflict::TooFewSides { cell, .. } => around(state, *cell, Mark::Cross),
+        Conflict::CountExceeded { line, .. } => across(state, *line, Mark::Line),
+        Conflict::CountOutOfReach { line, .. } => across(state, *line, Mark::Cross),
+        Conflict::EarlyLoop { cells } => {
+            let mut sides = along(state, cells);
+            sides.extend(state.grid().side_between(cells[0], cells[cells.len() - 1]));
+            sides
+        }
+    }
+}
+
+/// The sides of `cell` with the given mark.
+fn around(state: &State, cell: CellId, mark: Mark) -> Vec<SideId> {
+    let sides = state.grid().cell_sides(cell).into_iter().flatten();
+    sides.filter(|&side| state.mark(side) == mark).collect()
+}
+
+/// The sides on `line` with the given mark.
+fn across(state: &State, line: Line, mark: Mark) -> Vec<SideId> {
+    let sides = state.grid().line_sides(line);
+    sides.filter(|&side| state.mark(side) == mark).collect()
+}
+
+/// The sides between each of `cells` and the next one, which is a neighbour.
+fn along(state: &State, cells: &[CellId]) -> Vec<SideId> {
+    let grid = state.grid();
+    cells
+        .windows(2)
+        .filter_map(|pair| grid.side_between(pair[0], pair[1]))
+        .collect()
 }
 
 /// What is wrong with the board, if one of the easy techniques objects to it. Of

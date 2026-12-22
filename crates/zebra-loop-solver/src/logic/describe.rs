@@ -159,11 +159,15 @@ pub fn describe(step: &Step, puzzle: &Puzzle) -> String {
             let after = match &marks[..] {
                 [] => "at once".to_string(),
                 [only] => format!(
-                    "after 1 round of easy steps, with {only} more {}",
-                    if only == "1" { "mark" } else { "marks" }
+                    "after 1 round of easy steps, of which {only} {}",
+                    if only == "1" {
+                        "mark matters"
+                    } else {
+                        "marks matter"
+                    }
                 ),
                 [first @ .., last] => format!(
-                    "after {} rounds of easy steps, with {} and {last} more marks",
+                    "after {} rounds of easy steps, of which {} and {last} marks matter",
                     marks.len(),
                     first.join(", ")
                 ),

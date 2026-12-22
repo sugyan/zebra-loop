@@ -152,7 +152,6 @@ fn one_step_of_each_technique() {
                         { "side": 19, "mark": "cross", "technique": "full-cell" },
                     ],
                     [
-                        { "side": 47, "mark": "line", "technique": "two-open-sides" },
                         { "side": 51, "mark": "line", "technique": "two-open-sides" },
                         { "side": 53, "mark": "line", "technique": "two-open-sides" },
                     ],
@@ -176,17 +175,13 @@ fn one_step_of_each_technique() {
                     [
                         { "side": 5, "mark": "line", "technique": "two-open-sides" },
                         { "side": 6, "mark": "line", "technique": "two-open-sides" },
-                        { "side": 10, "mark": "line", "technique": "two-open-sides" },
-                        { "side": 43, "mark": "line", "technique": "two-open-sides" },
                     ],
                     [
                         { "side": 32, "mark": "cross", "technique": "no-early-loop" },
-                        { "side": 36, "mark": "cross", "technique": "full-cell" },
                     ],
                     [
                         { "side": 2, "mark": "line", "technique": "two-open-sides" },
                         { "side": 7, "mark": "line", "technique": "two-open-sides" },
-                        { "side": 42, "mark": "line", "technique": "two-open-sides" },
                     ],
                 ],
                 "conflict": { "kind": "early-loop", "cells": [0, 1, 2, 3, 9, 8, 7, 6] },

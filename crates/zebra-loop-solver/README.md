@@ -277,6 +277,19 @@ that are not crosses, if a count is exceeded or out of reach, or if the lines cl
 loop that misses an open cell. So the number of rounds, and what each of them marks, does
 not depend on the order in which cells, sides and grid lines are visited.
 
+Most of what the rounds mark has nothing to do with the broken rule. The reason of the
+step keeps, round by round, only the marks that the conflict rests on: the lines or the
+crosses that make it, those that the techniques read to derive these, and so on back to
+the assumption. A mark rests on the two lines of the cell for `full-cell`, on the crosses
+of the cell for `two-open-sides`, on the lines of the chain for `no-early-loop`, and for
+`line-count` on the lines across the grid line if they reach the count, or on the crosses
+on it if the count needs all open sides. The kept marks are enough to follow the step:
+each of them is a step of its technique on a board without the marks that are left out.
+No round is left empty, since a mark that rests on nothing of the round before it would
+have been made earlier; so the length of the list is the number of rounds. The numbers in
+the conflict itself count all marks: of a grid line whose count is out of reach, some of
+the lines may be missing from the list.
+
 ### Model
 
 Every technique is *sound*: what it derives holds in every solution that agrees with the
@@ -424,6 +437,8 @@ cargo test -p zebra-loop-solver --release --test 'frontier_*' --test logic -- --
   step by step; steps in random order reach the same marks; more clues and more marks
   never solve less; `ways-through` is what `JUNCTION` adds to the easy techniques, and
   the rounds of `what-if` and `deep-what-if` are those of the engine.
+- `what_if.rs`: the marks that the reason of a what-if keeps are steps of their
+  techniques round by round, with nothing else on the board, and lead to the conflict.
 - `row_count.rs`: the number of lines in a row in every loop of small boards, and
   `row-count` on each of them.
 - `examples.rs`: hand-built positions, drawn as pictures, in which a technique is the
@@ -541,7 +556,6 @@ everywhere in the crates. One step of each technique:
           { "side": 19, "mark": "cross", "technique": "full-cell" }
         ],
         [
-          { "side": 47, "mark": "line", "technique": "two-open-sides" },
           { "side": 51, "mark": "line", "technique": "two-open-sides" },
           { "side": 53, "mark": "line", "technique": "two-open-sides" }
         ]
@@ -561,18 +575,14 @@ everywhere in the crates. One step of each technique:
       "rounds": [
         [
           { "side": 5, "mark": "line", "technique": "two-open-sides" },
-          { "side": 6, "mark": "line", "technique": "two-open-sides" },
-          { "side": 10, "mark": "line", "technique": "two-open-sides" },
-          { "side": 43, "mark": "line", "technique": "two-open-sides" }
+          { "side": 6, "mark": "line", "technique": "two-open-sides" }
         ],
         [
-          { "side": 32, "mark": "cross", "technique": "no-early-loop" },
-          { "side": 36, "mark": "cross", "technique": "full-cell" }
+          { "side": 32, "mark": "cross", "technique": "no-early-loop" }
         ],
         [
           { "side": 2, "mark": "line", "technique": "two-open-sides" },
-          { "side": 7, "mark": "line", "technique": "two-open-sides" },
-          { "side": 42, "mark": "line", "technique": "two-open-sides" }
+          { "side": 7, "mark": "line", "technique": "two-open-sides" }
         ]
       ],
       "conflict": { "kind": "early-loop", "cells": [0, 1, 2, 3, 9, 8, 7, 6] }

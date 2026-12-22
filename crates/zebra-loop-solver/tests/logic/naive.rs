@@ -5,8 +5,7 @@
 
 use zebra_loop_core::{Board, CellId, Line, Mark, Puzzle, SideId};
 use zebra_loop_solver::logic::{
-    Area, Boundary, Case, Colour, Conflict, Consequence, Crossings, Half, MAX_DEEP_ROUNDS,
-    MAX_ROUNDS, Reason, Step, Technique,
+    Area, Boundary, Case, Colour, Conflict, Consequence, Crossings, Half, Reason, Step, Technique,
 };
 
 /// No solution agrees with the marks.
@@ -26,8 +25,8 @@ pub fn steps(puzzle: &Puzzle, board: &Board, technique: Technique) -> Result<Vec
         Technique::TwoWaysIn => view.two_ways_in(),
         Technique::LineColours => view.line_colours(),
         Technique::AreaColours => view.area_colours(),
-        Technique::WhatIf => view.what_if(0, MAX_ROUNDS),
-        Technique::DeepWhatIf => view.what_if(MAX_ROUNDS + 1, MAX_DEEP_ROUNDS),
+        Technique::WhatIf => view.what_if(0, 2),
+        Technique::DeepWhatIf => view.what_if(3, 4),
     }?;
     Ok(found
         .into_iter()
@@ -83,6 +82,25 @@ pub fn counted_bands(
         }
     }
     Ok((marks, open_bands))
+}
+
+/// What a mark leads to that the easy techniques refute.
+pub struct Refuted {
+    /// Everything that each round marks.
+    pub rounds: Vec<Vec<Consequence>>,
+    /// What the conflict rests on of that.
+    pub kept: Vec<Vec<Consequence>>,
+    pub conflict: Conflict,
+}
+
+/// What `assumed` on `side` leads to within four rounds, `None` if it is not refuted.
+pub fn refute(puzzle: &Puzzle, board: &Board, side: SideId, assumed: Mark) -> Option<Refuted> {
+    View::of(puzzle, board).refute(side, assumed, 4)
+}
+
+/// What is wrong with the marks of `board`, the first of several.
+pub fn conflict(puzzle: &Puzzle, board: &Board) -> Option<Conflict> {
+    View::of(puzzle, board).conflicts().into_iter().next()
 }
 
 type Marks = Vec<(SideId, Mark)>;
@@ -826,18 +844,20 @@ impl View<'_> {
 
     /// What one mark leads to in rounds of the four easy techniques, `most` of them
     /// at most.
-    fn refute(
-        &self,
-        side: SideId,
-        assumed: Mark,
-        most: usize,
-    ) -> Option<(Vec<Vec<Consequence>>, Conflict)> {
+    fn refute(&self, side: SideId, assumed: Mark, most: usize) -> Option<Refuted> {
         let mut view = self.clone();
         view.marks[side] = assumed;
         let mut rounds = Vec::new();
+        // For each side marked in a round, the sides that its technique read.
+        let mut read: Vec<Option<Vec<SideId>>> = vec![None; self.marks.len()];
         loop {
             if let Some(conflict) = view.conflicts().into_iter().next() {
-                return Some((rounds, conflict));
+                let kept = view.kept(&rounds, &read, &conflict);
+                return Some(Refuted {
+                    rounds,
+                    kept,
+                    conflict,
+                });
             }
             if rounds.len() == most {
                 return None;
@@ -850,14 +870,16 @@ impl View<'_> {
             ];
             let mut round: Vec<Consequence> = Vec::new();
             for (technique, found) in easy {
-                let found = found.expect("the marks are not in conflict");
-                for (side, mark) in found.into_iter().flat_map(|(marks, _)| marks) {
-                    if round.iter().all(|earlier| earlier.side != side) {
-                        round.push(Consequence {
-                            side,
-                            mark,
-                            technique,
-                        });
+                for (marks, reason) in found.expect("the marks are not in conflict") {
+                    for (side, mark) in marks {
+                        if round.iter().all(|earlier| earlier.side != side) {
+                            read[side] = Some(view.read_for(&reason));
+                            round.push(Consequence {
+                                side,
+                                mark,
+                                technique,
+                            });
+                        }
                     }
                 }
             }
@@ -870,6 +892,73 @@ impl View<'_> {
             }
             rounds.push(round);
         }
+    }
+
+    /// Those of some sides that have the given mark.
+    fn marked(&self, mut sides: Vec<SideId>, mark: Mark) -> Vec<SideId> {
+        sides.retain(|&side| self.marks[side] == mark);
+        sides
+    }
+
+    fn sides_of(&self, cell: CellId) -> Vec<SideId> {
+        let sides = self.neighbours(cell).map(|other| self.side(cell, other));
+        sides.collect()
+    }
+
+    /// The sides whose marks an easy step with this reason rests on.
+    fn read_for(&self, reason: &Reason) -> Vec<SideId> {
+        match reason {
+            Reason::FullCell { cell } => self.marked(self.sides_of(*cell), Mark::Line),
+            Reason::TwoOpenSides { cell } => self.marked(self.sides_of(*cell), Mark::Cross),
+            Reason::NoEarlyLoop { chain, .. } => {
+                let pairs = chain.windows(2);
+                pairs.map(|pair| self.side(pair[0], pair[1])).collect()
+            }
+            Reason::LineCount { line, case, .. } => {
+                let mark = match case {
+                    Case::Reached => Mark::Line,
+                    Case::NeedsAll => Mark::Cross,
+                };
+                self.marked(self.sides_on(*line), mark)
+            }
+            _ => panic!("{reason:?} is not easy"),
+        }
+    }
+
+    /// What is left of the rounds if one goes from the conflict to the marks that it
+    /// rests on, from these to those that they rest on, and so on.
+    fn kept(
+        &self,
+        rounds: &[Vec<Consequence>],
+        read: &[Option<Vec<SideId>>],
+        conflict: &Conflict,
+    ) -> Vec<Vec<Consequence>> {
+        let mut queue = match conflict {
+            Conflict::TooManyLines { cell, .. } => self.marked(self.sides_of(*cell), Mark::Line),
+            Conflict::TooFewSides { cell, .. } => self.marked(self.sides_of(*cell), Mark::Cross),
+            Conflict::CountExceeded { line, .. } => self.marked(self.sides_on(*line), Mark::Line),
+            Conflict::CountOutOfReach { line, .. } => {
+                self.marked(self.sides_on(*line), Mark::Cross)
+            }
+            Conflict::EarlyLoop { cells } => (0..cells.len())
+                .map(|at| self.side(cells[at], cells[(at + 1) % cells.len()]))
+                .collect(),
+        };
+        let mut reached = Vec::new();
+        while let Some(side) = queue.pop() {
+            if let Some(more) = &read[side] {
+                if !reached.contains(&side) {
+                    reached.push(side);
+                    queue.extend(more);
+                }
+            }
+        }
+        let keep = |round: &Vec<Consequence>| {
+            let mut round = round.clone();
+            round.retain(|consequence| reached.contains(&consequence.side));
+            round
+        };
+        rounds.iter().map(keep).collect()
     }
 
     /// The marks that are refuted in `least` to `most` rounds.
@@ -885,12 +974,12 @@ impl View<'_> {
                 (Mark::Line, Mark::Cross, line),
                 (Mark::Cross, Mark::Line, cross),
             ] {
-                if let Some((rounds, conflict)) = refuted.filter(|(r, _)| r.len() >= least) {
+                if let Some(refuted) = refuted.filter(|r| r.rounds.len() >= least) {
                     let reason = Reason::WhatIf {
                         side,
                         assumed,
-                        rounds,
-                        conflict,
+                        rounds: refuted.kept,
+                        conflict: refuted.conflict,
                     };
                     found.push((vec![(side, proved)], reason));
                 }

@@ -157,14 +157,22 @@ pub enum Reason {
         side: SideId,
         /// The mark that is refuted.
         assumed: Mark,
-        /// What follows from it, round by round: in each round everything that the
-        /// easy techniques derive from the marks of the rounds before it, by
-        /// ascending side. The conflict shows after the last one and not before.
-        /// There are no rounds if the assumed mark is in conflict by itself. A
-        /// `what-if` has [`MAX_ROUNDS`](super::MAX_ROUNDS) at most, a `deep-what-if`
-        /// has more than that and [`MAX_DEEP_ROUNDS`](super::MAX_DEEP_ROUNDS) at most.
+        /// What follows from it, round by round, by ascending side. In each round the
+        /// easy techniques derive all that they can from the marks of the rounds
+        /// before it, but only the marks that the conflict rests on, directly or
+        /// through marks of later rounds, are listed. They are enough: each of them
+        /// is a step of its technique on a board without the marks that are left
+        /// out.
+        ///
+        /// The conflict shows after the last round and not before. There are no
+        /// rounds if the assumed mark is in conflict by itself. A `what-if` has
+        /// [`MAX_ROUNDS`](super::MAX_ROUNDS) at most, a `deep-what-if` has more than
+        /// that and [`MAX_DEEP_ROUNDS`](super::MAX_DEEP_ROUNDS) at most. No round is
+        /// empty: its marks rest on the round before it, or they would have been made
+        /// earlier.
         rounds: Vec<Vec<Consequence>>,
-        /// What is wrong after the last round.
+        /// What is wrong after the last round. Its numbers count all marks, those
+        /// that are not listed too.
         conflict: Conflict,
     },
 }

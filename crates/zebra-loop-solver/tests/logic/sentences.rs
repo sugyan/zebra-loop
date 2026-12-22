@@ -280,14 +280,14 @@ fn one_sentence_of_each_technique() {
         ),
         (
             WHAT_IF,
-            "Suppose there is a line between r3c5 and r4c5. Then, after 2 rounds of easy steps, \
-             with 2 and 3 more marks, there are 5 lines on the horizontal grid line between rows \
+            "Suppose there is a line between r3c5 and r4c5. Then, after 2 rounds of easy steps, of \
+             which 2 and 2 marks matter, there are 5 lines on the horizontal grid line between rows \
              4 and 5, which has the count 4. So there is a cross.",
         ),
         (
             DEEP_WHAT_IF,
             "Suppose there is a cross between r2c2 and r3c2. Then, after 3 rounds of easy steps, \
-             with 4, 2 and 3 more marks, a loop of 8 cells through r1c1 is closed and misses the \
+             of which 2, 1 and 2 marks matter, a loop of 8 cells through r1c1 is closed and misses the \
              other 26. So there is a line.",
         ),
     ];

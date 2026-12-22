@@ -578,10 +578,8 @@ fn what_if_a_count_is_exceeded() {
         assumed: Drawn,
         rounds: vec![
             round(Technique::FullCell, &[(18, Cross), (19, Cross)]),
-            round(
-                Technique::TwoOpenSides,
-                &[(47, Drawn), (51, Drawn), (53, Drawn)],
-            ),
+            // The line on the side 47 follows as well, but nothing rests on it.
+            round(Technique::TwoOpenSides, &[(51, Drawn), (53, Drawn)]),
         ],
         conflict: Conflict::CountExceeded {
             line: horizontal(4),
@@ -616,19 +614,9 @@ fn deep_what_if_a_loop_is_closed() {
         side: 37,
         assumed: Cross,
         rounds: vec![
-            round(
-                Technique::TwoOpenSides,
-                &[(5, Drawn), (6, Drawn), (10, Drawn), (43, Drawn)],
-            ),
-            [
-                round(Technique::NoEarlyLoop, &[(32, Cross)]),
-                round(Technique::FullCell, &[(36, Cross)]),
-            ]
-            .concat(),
-            round(
-                Technique::TwoOpenSides,
-                &[(2, Drawn), (7, Drawn), (42, Drawn)],
-            ),
+            round(Technique::TwoOpenSides, &[(5, Drawn), (6, Drawn)]),
+            round(Technique::NoEarlyLoop, &[(32, Cross)]),
+            round(Technique::TwoOpenSides, &[(2, Drawn), (7, Drawn)]),
         ],
         conflict: Conflict::EarlyLoop {
             cells: vec![0, 1, 2, 3, 9, 8, 7, 6],
@@ -636,6 +624,81 @@ fn deep_what_if_a_loop_is_closed() {
     };
     let marks = [(H, 1, 1, Drawn)];
     expect(DEEP_WHAT_IF, Technique::DeepWhatIf, reason, &marks);
+}
+
+#[test]
+fn deep_what_if_takes_four_rounds() {
+    // A line between the last two cells of the fifth row makes a chain with the corner
+    // below. Its other end has to go left, and in the end eight cells close a loop.
+    let picture = "
+  +---+---+---+---+---+---+
+  | .---.   .   .---.---. |
+  + | +   +   +   +   + | +
+  | .   .   .   .   #   . |
+  +   +   +   +   +   + | +
+  | .   .   .   .   .   . |
+  +   +   +   +   +   +   +
+  | .   .   .   #   .   . |
+  +   +   +   +   +   +   +
+  | .   .   .   .   .   . |
+4 + | +   +   +   +   + | +
+  | .---.   .---.   .---. |
+  +---+---+---+---+---+---+";
+    let reason = Reason::WhatIf {
+        side: 24,
+        assumed: Drawn,
+        rounds: vec![
+            round(Technique::NoEarlyLoop, &[(58, Cross)]),
+            round(Technique::TwoOpenSides, &[(28, Drawn)]),
+            round(Technique::FullCell, &[(57, Cross)]),
+            [
+                round(Technique::TwoOpenSides, &[(22, Drawn), (23, Drawn)]),
+                round(Technique::LineCount, &[(56, Drawn)]),
+            ]
+            .concat(),
+        ],
+        conflict: Conflict::EarlyLoop {
+            cells: vec![26, 27, 28, 29, 35, 34, 33, 32],
+        },
+    };
+    let marks = [(V, 4, 4, Cross)];
+    expect(picture, Technique::DeepWhatIf, reason, &marks);
+}
+
+#[test]
+fn what_if_a_loop_is_closed() {
+    // With a line between the second and the third cell of the first row the eight
+    // cells in the upper left close a loop.
+    let picture = "
+  +---+---+---+---+---+---+
+  | .---.   .---.   .---. |
+4 + | +   +   +   +   + | +
+  | .   .---.   .   .   . |
+  +   +---+---+   +   +   +
+  | .   .   .   .   .   . |
+  +   +   +   +   +   +   +
+  | .   .   .   .   .   . |
+  +   +   +   +   +   +   +
+  | .   .   .   .   .   . |
+  + | +   +   +   +   + | +
+  | .---.   .   .   .---. |
+  +---+---+---+---+---+---+";
+    let reason = Reason::WhatIf {
+        side: 1,
+        assumed: Drawn,
+        rounds: vec![
+            round(Technique::FullCell, &[(31, Cross), (32, Cross)]),
+            [
+                round(Technique::TwoOpenSides, &[(5, Drawn), (7, Drawn)]),
+                round(Technique::LineCount, &[(33, Drawn)]),
+            ]
+            .concat(),
+        ],
+        conflict: Conflict::EarlyLoop {
+            cells: vec![0, 1, 2, 3, 9, 8, 7, 6],
+        },
+    };
+    expect(picture, Technique::WhatIf, reason, &[(V, 0, 1, Cross)]);
 }
 
 #[test]
@@ -658,16 +721,10 @@ fn what_if_a_cell_gets_three_lines() {
         side: 22,
         assumed: Drawn,
         rounds: vec![
-            round(
-                Technique::FullCell,
-                &[(50, Cross), (51, Cross), (56, Cross), (57, Cross)],
-            ),
+            round(Technique::FullCell, &[(56, Cross), (57, Cross)]),
             [
-                round(
-                    Technique::TwoOpenSides,
-                    &[(26, Drawn), (27, Drawn), (28, Drawn)],
-                ),
-                round(Technique::LineCount, &[(55, Drawn), (58, Drawn)]),
+                round(Technique::TwoOpenSides, &[(26, Drawn)]),
+                round(Technique::LineCount, &[(55, Drawn)]),
             ]
             .concat(),
         ],
@@ -697,9 +754,8 @@ fn what_if_a_cell_or_a_count_runs_out_of_sides() {
         assumed: Drawn,
         rounds: vec![
             [
-                round(Technique::FullCell, &[(11, Cross), (12, Cross)]),
+                round(Technique::FullCell, &[(12, Cross)]),
                 round(Technique::NoEarlyLoop, &[(13, Cross)]),
-                round(Technique::FullCell, &[(16, Cross), (50, Cross)]),
             ]
             .concat(),
         ],
