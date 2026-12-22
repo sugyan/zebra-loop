@@ -39,6 +39,11 @@ export {
   normalizeDifficultyParam,
 } from "./types";
 
+// The compact form of a puzzle, one line that is safe in a URL. The Rust crates
+// read and write the same.
+export { PuzzleTextError, decodePuzzle, encodePuzzle } from "./utils/encoding";
+export type { PuzzleTextErrorKind } from "./utils/encoding";
+
 // The ids of the cells, sides, points and grid lines of a board.
 export { DIRS, Grid, MAX_N, MIN_N } from "./grid";
 export type { Dir, Line } from "./grid";
