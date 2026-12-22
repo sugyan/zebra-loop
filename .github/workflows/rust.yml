@@ -23,9 +23,20 @@ jobs:
         run: cargo fmt --all --check
       - name: Clippy
         run: cargo clippy --workspace --all-targets -- -D warnings
-      - name: Clippy (core with serde)
-        run: cargo clippy -p zebra-loop-core --all-targets --features serde -- -D warnings
+      - name: Clippy (all features)
+        run: cargo clippy --workspace --all-targets --all-features -- -D warnings
       - name: Run tests
         run: cargo test --workspace
-      - name: Run tests (core with serde)
-        run: cargo test -p zebra-loop-core --features serde
+      - name: Run tests (all features)
+        run: cargo test --workspace --all-features
+
+  # The oldest Rust that the manifests promise to build with.
+  msrv:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - name: Set up Rust 1.85
+        run: rustup toolchain install 1.85.0 --profile minimal
+      - name: Check
+        run: cargo +1.85.0 check --workspace --all-targets --all-features

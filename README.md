@@ -24,13 +24,14 @@ was chosen. The engine and the player are being built on it.
 ```bash
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
-cargo clippy -p zebra-loop-core --all-targets --features serde -- -D warnings
+cargo clippy --workspace --all-targets --all-features -- -D warnings
 cargo test --workspace
-cargo test -p zebra-loop-core --features serde
+cargo test --workspace --all-features
 ```
 
-Without `--workspace`, cargo works on the crates of the product only and leaves the
-lab out.
+The second run of clippy and of the tests covers the code behind the `serde`
+features. Without `--workspace`, cargo works on the crates of the product only and
+leaves the lab out.
 
 ## License
 
