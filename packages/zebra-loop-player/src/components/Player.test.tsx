@@ -940,7 +940,12 @@ describe("the question before something is thrown away", () => {
     press("Reset");
     act(() => question().querySelector("p")!.click());
     expect(question()).not.toBeNull();
-    act(() => question().click());
+    act(() => {
+      question().dispatchEvent(
+        new PointerEvent("pointerdown", { bubbles: true }),
+      );
+      question().click();
+    });
     expect([question(), crosses()]).toEqual([null, [v(0, 0)]]);
   });
 

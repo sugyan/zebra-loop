@@ -32,6 +32,17 @@ const button = (name: string) =>
     (b) => (b.getAttribute("aria-label") ?? b.textContent) === name,
   )!;
 
+/**
+ * Presses the pointer on one element and lets go on another. The browser sends
+ * the click to what holds them both.
+ */
+function press(down: Element, up: Element) {
+  down.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+  up.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
+  const target = down === up ? down : dialog();
+  target.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+}
+
 describe.each<Lang>(["en", "ja"])("the window in %s", (lang) => {
   const texts = TEXTS[lang];
 
@@ -116,15 +127,26 @@ describe("the window", () => {
     ["the button at its end", () => button("Got it").click()],
     // The browser closes a dialog on Escape like this.
     ["Escape", () => dialog().close()],
-    ["a click beside it", () => dialog().click()],
+    ["a click beside it", () => press(dialog(), dialog())],
   ])("is closed by %s", (_, close) => {
     const onClose = vi.fn();
     render(<HowToPlayModal lang="en" onClose={onClose} />);
-    act(() => container.querySelector<HTMLElement>("figure")!.click());
+    const panel = container.querySelector("figure")!;
+    act(() => press(panel, panel));
     expect(onClose).not.toHaveBeenCalled();
     act(close);
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(dialog().open).toBe(false);
+  });
+
+  it("stays open when text in it is selected beyond its edge", () => {
+    const onClose = vi.fn();
+    render(<HowToPlayModal lang="en" onClose={onClose} />);
+    act(() => press(container.querySelector("li")!, dialog()));
+    expect(onClose).not.toHaveBeenCalled();
+    expect(dialog().open).toBe(true);
+    act(() => press(dialog(), dialog()));
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it("stays open under StrictMode, which mounts it twice", () => {

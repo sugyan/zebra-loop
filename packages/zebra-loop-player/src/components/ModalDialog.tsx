@@ -47,6 +47,8 @@ export function ModalDialog({
   // The cleanup below closes the dialog too, and that is no answer of the
   // player: under StrictMode the dialog would shut as soon as it opens.
   const closedByCleanupRef = useRef(false);
+  // Whether the pointer went down beside the panel.
+  const downBesideRef = useRef(false);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -69,10 +71,17 @@ export function ModalDialog({
         if (closedByCleanupRef.current) closedByCleanupRef.current = false;
         else onClose(event.currentTarget.returnValue);
       }}
+      // The panel fills the dialog up to its padding, so that what happens on
+      // the dialog itself happens beside the panel. A click does also when the
+      // pointer went down in the panel, to select text, and up beside it. That
+      // one closes nothing.
+      onPointerDown={(event) => {
+        downBesideRef.current = event.target === event.currentTarget;
+      }}
       onClick={(event) => {
-        // The panel fills the dialog up to its padding, so that a click on the
-        // dialog itself is one beside the panel.
-        if (event.target === event.currentTarget) closeDialog(event);
+        if (downBesideRef.current && event.target === event.currentTarget) {
+          closeDialog(event);
+        }
       }}
       className={`zebra-dialog m-auto w-full bg-transparent p-4 backdrop:bg-black/50 ${className}`}
     >
