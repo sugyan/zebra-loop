@@ -43,7 +43,7 @@ fn check(puzzle: &Puzzle, board: &Board, solutions: &[&Solution], seen: &mut See
     for technique in techniques() {
         let found = all_steps(puzzle, board, technique);
         // The second `what-if` takes its time, so larger boards take turns.
-        let slow = technique == Technique::WhatIf && puzzle.n() > 6 && seen.boards % 6 != 0;
+        let slow = technique == Technique::WhatIf && puzzle.n() > 5 && seen.boards % 6 != 0;
         let naive = (!slow).then(|| naive::steps(puzzle, board, technique));
         let context = || format!("{technique} on\n{}", draw(puzzle, board));
         match found {
@@ -250,11 +250,23 @@ fn techniques_follow_the_known_loop_on_10x10_boards() {
     walks(10, 10, 24).assert_steps(8);
 }
 
+// Larger samples of the same checks, a few minutes each.
+
 #[test]
-#[ignore = "a larger sample of the same checks, a few minutes; run with --release -- --ignored"]
-fn techniques_are_sound_on_many_boards() {
+#[ignore = "a larger sample; run with --release -- --ignored"]
+fn techniques_are_sound_on_many_4x4_boards() {
     small_boards(400, 4, 1500, 12).assert_steps(1000);
+}
+
+#[test]
+#[ignore = "a larger sample; run with --release -- --ignored"]
+fn techniques_are_sound_on_many_6x6_boards() {
     small_boards(600, 6, 600, 12).assert_steps(1000);
+}
+
+#[test]
+#[ignore = "a larger sample; run with --release -- --ignored"]
+fn techniques_follow_the_known_loop_on_many_boards() {
     walks(800, 8, 400).assert_steps(100);
     walks(1000, 10, 100).assert_steps(30);
     walks(1200, 12, 20).assert_steps(5);

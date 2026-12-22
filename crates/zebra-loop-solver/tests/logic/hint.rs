@@ -165,6 +165,13 @@ fn what_does_not_belong_together_is_an_error() {
         ] {
             assert_eq!(hint(puzzle, lp, board), Err(HintError::NotTheBoard));
         }
+        // A smaller board whose sides are open as far as they go, and a larger one.
+        let none = bare(lp);
+        let (blank, tiny) = (Board::new(&none), Board::new(&bare(&small)));
+        assert!(hint(&none, lp, &blank).is_ok());
+        assert_eq!(hint(&none, lp, &tiny), Err(HintError::NotTheBoard));
+        let wrong = hint(&bare(&small), &small, &blank);
+        assert_eq!(wrong, Err(HintError::NotTheBoard));
         // Counts leave no trace on a board.
         assert!(hint(&fewer, lp, &Board::new(&fewer)).is_ok());
     }

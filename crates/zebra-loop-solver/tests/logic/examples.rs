@@ -1074,6 +1074,39 @@ fn quick_refutations_come_first() {
     assert_eq!(places, expected);
 }
 
+#[test]
+fn a_line_is_supposed_before_a_cross() {
+    // No solution agrees with these marks. Either mark on side 32 is refuted in
+    // three rounds, and on no side before it is a mark refuted as soon.
+    let picture = "
+      4   2   4   4
+  +---+---+---+---+---+---+
+  | .---.---.   .---.---. |
+  + | + x +   +   + x + | +
+  | .---. x .   .   .---. |
+  + x + | + | +   +   +---+
+  | .---. x .---.   .---. |
+2 + | + x + x + x + x + | +
+  | . | .---.   .   .---. |
+4 + | + | +   + | +   + x +
+  | . x . x .   .   .---. |
+  + | + | + | + x + x + | +
+  | .---. x .---.---.---. |
+  +---+---+---+---+---+---+";
+    let (puzzle, board) = read(picture);
+    let step = next_step(&puzzle, &board).unwrap().expect("a step");
+    match step.reason {
+        Reason::WhatIf {
+            side: 32,
+            assumed,
+            rounds,
+            ..
+        } => assert_eq!((assumed, rounds.len()), (Drawn, 3)),
+        reason => panic!("{reason:?}"),
+    }
+    refuses(Technique::WhatIf, picture);
+}
+
 // ----- what the techniques object to -----
 
 fn refuses(technique: Technique, picture: &str) {
