@@ -156,8 +156,9 @@ fn write_art(
 impl FromStr for Puzzle {
     type Err = ArtError;
 
-    /// Reads what `Display` writes. Spaces at the end of a line and blank lines
-    /// before and after the art do not matter; everything else does.
+    /// Reads what `Display` writes. White space of any kind at the end of a line
+    /// and blank lines before and after the art do not matter; everything else
+    /// does.
     fn from_str(art: &str) -> Result<Puzzle, ArtError> {
         let art = read_art(art, Contents::Puzzle)?;
         let black = art.glyphs.iter().map(|&glyph| glyph == BLACK).collect();
@@ -170,8 +171,8 @@ impl FromStr for Solution {
     type Err = ArtError;
 
     /// Reads what `Display` writes: a loop without the walls and counts of a
-    /// puzzle. Spaces at the end of a line and blank lines before and after the
-    /// art do not matter; everything else does.
+    /// puzzle. White space of any kind at the end of a line and blank lines
+    /// before and after the art do not matter; everything else does.
     fn from_str(art: &str) -> Result<Solution, ArtError> {
         let art = read_art(art, Contents::Solution)?;
         let grid = art.grid;
@@ -198,8 +199,9 @@ impl FromStr for Solution {
     }
 }
 
-/// Why a text is not the art of a puzzle or of a solution. Lines and columns are
-/// counted from 1 in the text as it was given.
+/// Why a text is not the art of a puzzle or of a solution. Every error but
+/// [`ArtError::Empty`] names a line, and [`ArtError::Unexpected`] a column too;
+/// both are counted from 1 in the text as it was given, columns in characters.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ArtError {
     /// The text is blank.

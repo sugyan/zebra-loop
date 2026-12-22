@@ -5,7 +5,7 @@ mod common;
 use common::{EXAMPLE, example};
 use zebra_loop_core::{ArtError, Expected, Grid, Line, Puzzle, PuzzleError, Rng64, Solution};
 
-/// A text without what the parser ignores: spaces at the end of a line, blank
+/// A text without what the parser ignores: white space at the end of a line, blank
 /// lines before and after the art.
 fn trimmed(text: &str) -> String {
     let lines: Vec<&str> = text.lines().map(str::trim_end).collect();
@@ -82,6 +82,27 @@ fn spaces_after_lines_and_blank_lines_around_do_not_matter() {
         .collect();
     let text = format!("\n   \n{padded}\n  \n");
     assert_eq!(text.parse(), Ok(example()));
+}
+
+#[test]
+fn any_white_space_after_lines_does_not_matter() {
+    for space in ["\t", "\u{a0}", "\r", "\u{3000}", " \t\u{a0}\r "] {
+        let padded = |art: &str| -> String {
+            let lines = art.lines().map(|line| format!("{line}{space}\n"));
+            // A line of nothing else is blank.
+            std::iter::once(format!("{space}\n")).chain(lines).collect()
+        };
+        assert_eq!(padded(EXAMPLE).parse(), Ok(example()), "{space:?}");
+        assert_eq!(padded(SOLVED).parse(), Ok(solved()), "{space:?}");
+        assert_eq!(space.parse::<Puzzle>(), Err(ArtError::Empty), "{space:?}");
+    }
+    // Before the end of a line only spaces are spaces.
+    for (line, column) in [(1, 1), (3, 1), (3, 4), (5, 7), (6, 1), (6, 4)] {
+        for space in ["\t", "\r", "\u{b}"] {
+            let art = edited(line, column, space);
+            assert!(art.parse::<Puzzle>().is_err(), "\n{art:?}");
+        }
+    }
 }
 
 #[test]

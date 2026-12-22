@@ -112,9 +112,11 @@ line 3:
   puzzle.
 
 `FromStr` reads the art of a puzzle, and that of a solution by itself, and gives back
-exactly what was drawn. Spaces at the end of a line and blank lines before and after
-the art are ignored; anything else out of place is an error that names the line, the
-column and what was expected there.
+exactly what was drawn. White space of any kind at the end of a line and blank lines
+before and after the art are ignored. Anything else out of place is an error that names
+the line, the column and what was expected there. A frame of an unsupported size, a count
+that no loop can have and cells that do not make one loop are errors too; these name the
+line but no column.
 
 ## Compact form
 
