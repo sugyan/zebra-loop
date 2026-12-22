@@ -503,8 +503,9 @@ Is any of this new? The desk study named neighbours from memory (section 3).
 After the measurements the question was searched in two rounds, and readers
 whose task was to refute went over the claims: two over the first round, a
 third over both, a fourth over this section and its evidence, and at the end a
-fifth and a sixth over the section as it stands, line by line. The third and the
-fourth each found a puzzle that the searches had downloaded and not recognised
+fifth and a sixth, who shared the section between them line by line, and a
+seventh over what they had changed. The third and the fourth each found a
+puzzle that the searches had downloaded and not recognised
 (Convey and White Hole, 6.3), because it words its rule in other terms than the
 ones searched for. After that the rule texts at hand were read once more in
 full, for rules that say the same in other words: those of Puzzle Square JP and
@@ -527,7 +528,8 @@ The sources:
   variations nearest to the candidates and of the two catch-all genres: about
   1,500 of them were looked at, and about 1,200 (variations of loop genres and
   plain Simple Loop boards posted since December 2024) were scanned by a
-  script for arrow marks and looked at only where it found one;
+  script, the variations for small blue marks only, the plain boards for any
+  mark, and looked at only where it found one;
 - public repositories of puzzle games and puzzle collections;
 - web searches in English, Japanese and a dozen other languages, mostly a query
   or two per language, over competition booklets, puzzle portals, app stores
@@ -556,7 +558,7 @@ was not looked at.
 | Corner numbers | the rule exists, drawn along the grid lines | Slitherlink in which the loop uses every dot |
 | One-way | the constraint exists on one board, drawn along the grid lines; not found drawn through the cells | White Hole (Puzzle Square JP, 2026): a loop through every dot that arrows cross only from the inside to the outside |
 | Line counts | not found as a clue of its own on a loop or path through every cell; clues that exist there contain it, it exists there for the marked sides of a line, and it exists for lines of other kinds | Labyrinth (WPC 2014): numbers at the end of every grid line give the lengths of its runs of sides that a path through every cell does not cross |
-| Lakes | the rule exists, also with blocked cells and as shaded regions on a board that is otherwise free; not found with walls beside the regions or with several regions that lie apart | Mountain Trail (WPC 2014): a trail through every cell without a tree climbs a shaded mountain and its summit once each; Entry Exit, where a region of one cell is a free cell |
+| Lakes | the rule exists, also beside blocked cells and as shaded regions whose surroundings belong to no region; not found with walls beside the regions or with several regions that lie apart | Mountain Trail (WPC 2014): a trail through every cell without a tree climbs a shaded mountain and its summit once each; Entry Exit, where a region of one cell is a free cell |
 
 ### 6.1 Walls only
 
@@ -567,8 +569,9 @@ was not looked at.
   to cross every bridge." Trees are blocked cells and the river is a wall with
   gaps at the bridges: this is the rule set of the control, and its wall is
   already drawn as a river. The booklet names no author for a single puzzle:
-  it thanks thirteen contributors together and says that the authors "will
-  remain individually anonymous until the solutions are distributed".
+  it thanks thirteen contributors and the World Puzzle Federation together
+  and says that the authors "will remain individually anonymous until the
+  solutions are distributed".
 - *Read:* the loop through every cell is older than that. The booklets of 1998
   and 1999 have closed paths through all squares with clues of other kinds
   ("Moon, Star & Sun Loop", "Every Second Breakpoints"); with black cells as
@@ -693,11 +696,12 @@ Parts of it, on other kinds of line:
   (if crossed) must match the direction along the line(s)".
 - (2) inside cells, on a loop that leaves cells out. *Read:* "Fool's Spring"
   (Puzzle Square JP no. 170076, posted on 6 March 2026 by ishanpm, eleven days
-  before the same author's White Hole; no. 170953 gives the rule in other
-  words): "a directed loop through the centers of some cells that touches every
-  circle", and "The loop must not leave cells with arrows opposite to the
-  direction indicated", a rule that holds "until the loop touches another
-  symbol". Like a ledge it forbids one direction and allows the others.
+  before the same author's White Hole; no. 170953, posted by another author on
+  1 April, gives the rule in other words): "a directed loop through the centers
+  of some cells that touches every circle", and "The loop must not leave cells
+  with arrows opposite to the direction indicated", a rule that holds "until
+  the loop touches another symbol". Like a ledge it forbids one direction and
+  allows the others.
 - (2) on an open path through every cell. *Read:* the browser game zigzag
   (github.com/ShineShuai/zipgame, 2026) has "One way arrows": "an arrow can be
   crossed only in the direction it points". Its loop type refuses them: "a loop
@@ -713,9 +717,10 @@ Parts of it, on other kinds of line:
   Always go straight ahead or follow the direction of the arrow in the square."
   *Read:* a variation in the genre Castle Walker (Puzzle Square JP no. 167687,
   21 December 2025), "a directional loop that goes through every cell" and
-  crosses itself in given cells, with several kinds of clue; one of them is
-  the arrow of this candidate's first puzzles: "Arrows indicate the direction
-  in which the loop exits that cell."
+  crosses itself in the given cells and nowhere else, with several kinds of
+  clue; one of them says what the arrow of this candidate's first puzzles
+  says, drawn inside the cell: "Arrows indicate the direction in which the
+  loop exits that cell."
   *Summary:* Arrow Loop (Para's Puzzle Site, 2017), whose arrows "indicate the
   direction the loop travels in from that cell"; its hint, "parallel bordering
   loop segments must always travel in opposite direction", is one of the two
@@ -748,11 +753,10 @@ when they are read as sides that must be crossed in either direction; and
 neither has a solution if every chevron must be crossed in its direction.
 Under none of the readings tried is either board a puzzle with one solution,
 so neither is a one-way board; what their rule is stays unknown. A third
-picture, no. 172738 (18 May
-2026), comes with a solved example: a loop through every cell, drawn with two
-marks of its direction, on a board of thick pieces on sides. The pieces carry
-no direction and the loop crosses two of the six, so they are neither walls
-nor ledges.
+picture, no. 172738 (18 May 2026), comes with a solved example: a loop through
+every cell, drawn with two marks of its direction, on a board of thick pieces
+on sides. The pieces carry no direction and the loop crosses two of the six,
+so they are neither walls nor ledges.
 
 What this supports: the constraint is not new. White Hole has it, in another
 drawing and in other words, nine months before this study. Not found published
@@ -773,10 +777,10 @@ new" and "a fixed direction is new" both say more than the search can carry.
   cell exactly once. The route is one-cell wide at all points". In the missing
   form of 2014 some clues are question marks. "Missing Labyrinth" of WPC 2015
   has the same text with "a route between the shaded cells" and without
-  question marks. The clues stand at the ends of
-  the grid lines, nine a side in the 10×10 example, and there they add up to
-  81, which is the 180 inner sides less the 99 steps of the route: every side
-  the route does not cross is a border. The clue of a grid line therefore
+  question marks. The clues stand at the ends of the grid lines, nine a side
+  in the 10×10 example, and there they add up to 81, which is the 180 inner
+  sides less the 99 steps of the route: every side the route does not cross
+  is a border. The clue of a grid line therefore
   contains this candidate's number (the length of the line less the sum of its
   clue) and says more: how the uncrossed sides fall into runs, and in which
   order. What differs besides: an open path, no given walls and no blocked
@@ -857,16 +861,15 @@ kinds the same number has stood beside the grid since 2012 (Dig It?).
   the regions partition the board. A region of one cell asks for nothing, so a
   board of lakes without walls and blocked cells is an Entry Exit board in
   which every cell outside the lakes is a region of its own; 162 of the 170
-  puzzles contain
-  such regions (2.4% of the cells).
+  puzzles contain such regions (2.4% of the cells).
 - *Read:* WPC 2014 has the region rule twice: in "Farm Trail" ("it enters the
   remaining fields exactly once each") and in "Mountain Trail", where shading
   divides the grid into lowland, lower slopes and summit and the trail "makes a
   single ascent of the mountain and a single descent". The mountain and the
-  summit inside it are two nested lakes on a board that is otherwise free.
-  Both trails visit "every cell except for those occupied by a tree" (Farm
-  Trail: "by a tree or an animal"), so the rule stands beside blocked cells
-  there.
+  summit inside it are two nested lakes; the lowland around them belongs to no
+  region. Both trails visit "every cell except for those occupied by a tree"
+  (Farm Trail: "by a tree or an animal"), so the rule stands beside blocked
+  cells there.
 - *Read:* the same kind of rule with two visits. "Double back loop" (WPC 2013):
   "Every square must be visited exactly once. Each thickly outlined region must
   be visited exactly twice." It returns as Doubleback (WPC 2016; in puzz.link).
@@ -879,12 +882,12 @@ kinds the same number has stood beside the grid since 2012 (Dig It?).
   the loop visits a region with one or more numbers it must visit a number of
   cells equal to one of the region's numbers." A region whose one number
   equals its size is a lake.
-- Not found: a puzzle of its own with several regions that lie apart on a
-  board that is otherwise free. Mountain Trail has two, one inside the other.
+- Not found: a puzzle of its own with several regions that lie apart and all
+  other cells in no region. Mountain Trail has two, one inside the other.
 
 What the candidate adds to the known rule is walls beside the regions, and
 regions that lie apart, each with at least two ways through. Blocked cells
-beside the regions, and shaded regions on a board that is otherwise free, are
+beside the regions, and shaded regions with the other cells in no region, are
 in Mountain Trail.
 
 ### 6.6 Names
@@ -903,18 +906,20 @@ Exit, Night Watch, Doubleback, Walk Pool; and the genres Nagareru-Loop,
 Icebarn, Round Trip, Detour, Water Walk, Canal View, Creek and Castle Wall.
 Two of these are on the list for their names only: Traffic Loop, a genre of
 Puzzle Square JP with one post (May 2026) whose rule was not read, and Tally
-Loop, a genre there with twelve posts since June 2024; the two of its
-pictures that were looked at show signed numbers in cells and none outside
-the grid. The river as a theme goes with the walls-only rule set already
+Loop, a genre there with twelve posts from June 2024 to September 2025; the
+two of its pictures that were looked at show signed numbers in cells and none
+outside the grid. The river as a theme goes with the walls-only rule set already
 (Riverside Trail, River Loop, Loopy River).
 
 Candidate names were collected in two rounds and checked against the package
 registries (crates.io, npm, PyPI, RubyGems, Hex, NuGet, pub.dev, Homebrew), the
 names of repositories and accounts on GitHub and the genre lists of puzz.link
 and Puzzle Square JP (all *read*), and by web searches over app stores, game
-sites and puzzle sites (*summary*). Twelve of the names that came through; the
-first six were ordered with the least against them first, and the five from
-kaiyuu to ikemeguri were added later:
+sites and puzzle sites (*summary*). Twelve of the names that came through:
+the first six were put in order, those with the least against them first,
+before the GitHub accounts of sotobori, takinowa and kumanaku were found; the
+five from kaiyuu to ikemeguri were added later, and the last row is a
+description rather than a coinage:
 
 | Name | Meaning | Fits | Found |
 |---|---|---|---|
@@ -971,10 +976,14 @@ both readers reported every one, twelve of them with the same verdict. That
 shows less than it seems to, because the readers' instructions gave the
 wordings of several of the thirteen as examples of what to look for (an arrow
 that may cross the loop only from the inside to the outside, conveyors, pools,
-numbers on groups of borders). Text by text the two lists differ in 85 single
-verdicts on 347 texts, nearly all of them on distant relatives (the border
-between the colours of a Yin-Yang solution read as a line; Vertigo; regions
-entered once on loops that leave cells out); one reader alone took the walls
+numbers on groups of borders). Between them the two lists name 347 of the
+1,455 texts; they differ on 78 of these, in 85 single verdicts (a text that
+one reader did not list counts as none from that reader), nearly all of them
+on distant relatives (the border between the colours of a Yin-Yang solution
+read as a line; Vertigo; regions entered once on loops that leave cells out).
+Four of the differences concern a verdict of the same clue: on three
+Slitherlink variations one reader took the number for the corner number
+itself and the other for a near relative, and one reader alone took the walls
 of Galaxy Loop (no. 180540, a loop through all circles, not through all
 cells) for the wall clue. The readers of the booklets reported all of the
 known puzzles there as well. What the reading added is in 6.3 to 6.5: the two
@@ -982,8 +991,9 @@ Labyrinths, Night Watch, Yin Yang Thermo, the picture no. 172738 and the board
 no. 174605. It also brought back items that the earlier rounds had seen and
 this section had left out: Double back loop, Arrow Ring (Path) and the
 pictures nos. 2026 and 166469. The two readers who then checked the section
-against the files added, from the readers' own lists, Dig It?, Walk Pool,
-Fool's Spring, the Castle Walker variation and the trees of Mountain Trail.
+against the files added, from the readers' own lists, Dig It?, Barriers,
+Laser, Walk Pool, Fool's Spring, the Castle Walker variation, Simple Loop
+(Folded) and the trees of Mountain Trail and Farm Trail.
 The reading added no second puzzle with the constraint of One-way, and none
 with the clue of Line counts on a loop or path through every cell.
 
@@ -997,17 +1007,22 @@ with the clue of Line counts on a loop or path through every cell.
   genres and variations nearest to the candidates and of the two catch-all
   genres. About 1,500 of them were looked at, the 884 of the catch-all genres
   twice. The other 1,200, loop variations and plain Simple Loop boards posted
-  since December 2024, were only scanned by a script for arrow marks, and the
-  boards it flagged were looked at; a number in the margin or a tinted region
-  on one of them was not looked for. A board in any other genre that carries
-  one of these clues as a variation was not seen.
+  since December 2024, were only scanned by a script, and the boards it
+  flagged were looked at. On the 779 variations it looked only for small blue
+  marks like the chevrons of the known boards of 2024 and 2025, so an arrow in
+  another colour, a number in the margin or a tinted region was not looked
+  for; on the 522 plain boards it looked for any mark besides grid lines and
+  filled cells. A board in any other genre that carries one of these clues as
+  a variation was not seen.
 - The booklets of 1992 to 1997, 2000, 2001 and 2025 were not at hand (no
   championship was held in 2020 and 2021); print magazines and books were not
   searched at all.
-- Rounds of the booklets that print no rules could not be judged: WPC 2014
-  round 5 and WPC 2015 round 8 (six puzzle types each), WPC 2023 round 8, and
-  WPC 2017 round 15, "Loop Pool", whose four puzzle types all "Draw a loop
-  that passes through all cells" and whose examples are not in the booklet.
+- Rounds of the booklets that print no rules could not be judged: WPC 2011
+  "Screentest", WPC 2012 part 13, "Messed up Link" (21 puzzles; "all the
+  instructions for this part were lost"), WPC 2014 round 5 and WPC 2015 round
+  8 (six puzzle types each), WPC 2023 round 8, and WPC 2017 round 15, "Loop
+  Pool", whose four puzzle types all "Draw a loop that passes through all
+  cells" and whose examples are not in the booklet.
 - Where Entry Exit comes from was not established, and the rule of Deiri Loop,
   a genre of Puzzle Square JP with rooms and a loop through every cell, is
   known from a search summary only.
@@ -1185,8 +1200,9 @@ checker of its own, written from the sample file alone.
   inside-and-outside step gave reasons that could never put a point inside (in
   all 287 such steps it looked at; fixed), a technique was named "count
   reached" where more than half of its steps say that the count is not reached
-  yet (renamed), and three sentences were not literally true on the frame or
-  beside black cells (fixed).
+  yet (renamed), and three sentences of the rules and tips were not literally
+  true on the frame or beside black cells, or said less in Japanese than in
+  English (fixed).
 - *Rules.* Tips give the idea that the harder tier of a candidate needs:
   counting on a checkerboard; inside and outside for Corner numbers; the way
   into a cell and the way out of it for One-way; the outline of a region and
@@ -1247,23 +1263,31 @@ a block, and it rates the puzzle by that. The tiers of Lakes in section 5 are
 therefore tiers of the ladder and not of a person, and whether Lakes has a hard
 tier for someone who reasons with the ends of a visit is not known.
 
+The one player who chose Lakes saw it differently: each region gave it a
+different small deduction, its medium puzzle was the best of the session, and
+there was no point where it had nothing to hold on to.
+
 **Line counts** has a slope, and a cliff at its top. One player found each
 level "clearly harder than the one before"; four singled out one step of the
 medium puzzle as its best moment (a line with a small number that cuts the
 board into two halves). The hard puzzle runs out of local steps after a third
 to a half of the board. All seven who played it finished it without a hint, on
-paper: six by splitting cases with a look-ahead of up to fifteen lines, one by
-an argument about bands of rows of its own; it took 25 to 40 minutes where they
-gave a time, and five said that this is where it stopped being fun. None found
-the count over a small area that the page's own route takes there. The tip that
-describes it is one abstract sentence with a k and a 2k in it and no figure, as
-one player put it; the hints taught the count afterwards, and two players then
-wanted to use it themselves. Two smaller things were said by nearly all seven:
-the label `0/2` beside the board reads as a fraction or as "0 or 2" at first
-sight, and the two tips of the candidate are true and drove almost no
-deduction, while the steps that its easier puzzles run on (a line that has its
-number, a line that needs every place it has left, a number as large as the
-board is wide) are in no tip.
+paper: six by splitting cases with a look-ahead of fifteen lines or more, one
+by an argument about bands of rows; it took 25 to 40 minutes or more where they
+gave a time, and five said that this is where it stopped being fun. Four used a
+colour count of their own on a band or a small block inside that work, one of
+them on the three left columns, a count that the page's route also takes. None
+found the count over a 3×3 block with which the page's route goes on at the
+point where they were stuck. The tip that describes the count is one abstract
+sentence with a k and a 2k in it and no figure, as three players put it; the
+hints taught the count afterwards, and two players then wanted to use it
+themselves. Two smaller things came up again and again: the label `0/2` beside
+the board reads as a fraction or as "0 or 2" at first sight (six of the seven),
+and the first two of its three tips (numbers are even; a wall takes a place
+away) are true but drove almost no deduction (five; one found the wall tip
+useful in the hard puzzle). Two asked for tips for the steps its easier puzzles
+run on (a line that has its number, a line that needs every place it has left,
+a number as large as the board is wide, a small number that cuts the board).
 
 **One-way**, after its new texts, was judged in two ways. The two who played it
 first gave it clarity 4 (it had 3 in each of its three earlier plays) and depth
@@ -1275,67 +1299,77 @@ from other loop puzzles; the other worked it out from the tip about parallel
 lines in ten minutes; the rules panel does not teach it. Against Line counts
 one of them set that "even the Hard always had a place to look next". The two
 who came to it second, after Line counts, gave it clarity 3 and depth 3 and 4.
-They liked its first two puzzles as much ("the best flow", "charming") and then
-met "a much steeper jump" at the medium one: rings of ten to thirty cells to
-trace by eye before a line can be drawn, and loose pieces whose direction has
-to be worked out. The hard puzzle ended for both in a knot of ledges that one
-undid by trial and refutation, three hypotheses of five to ten moves each, and
-the other did not undo within its time. All four named the same two costs:
-teeth that are small on a phone (one player read them through a magnified
-second window even on the desktop), and long chains of lines to trace, which
-the colouring of chains takes over. All four also missed one sentence in the
-rules: that a line along the frame runs the way the arrows round the frame
-show, which is where every puzzle of this candidate starts.
+They liked its first two puzzles as much ("the best flow", "charming"); at the
+medium one, one of them met "a much steeper jump" and the other a puzzle
+"longer and more try-and-see": rings of ten to thirty cells to trace by eye
+before a line can be drawn, and loose pieces whose direction has to be worked
+out. The hard puzzle ended for both in a knot of ledges that one undid by trial
+and refutation, three hypotheses of five to ten moves each, and the other did
+not undo within its time. All four named the same two costs: teeth that are
+hard to read where the board is small (on the phone, and on the desktop when
+the rules panel with its five figures shrinks the board to cells of 41 to 51
+px; one player read them through a magnified second window), and long chains of
+lines to trace, which the colouring of chains takes over. All four also missed
+one sentence in the rules: that a line along the frame runs the way the arrows
+round the frame show, which is where every puzzle of this candidate starts.
 
 **Which they would open again.** Of the four who compared Line counts and
 Lakes, three chose Line counts and one Lakes; all four called Lakes the easier
 one to learn, and three would tell a friend to start with Lakes and move on.
-Of the four who had One-way, the two who played it first chose it, one over
-Lakes and one over Line counts, and the two who played it after Line counts
-chose Line counts. In the three direct comparisons of One-way and Line counts
-each player thus chose the candidate it had met first. A second candidate gets
-the tired half of two hours, and the hard puzzle of either took 25 to 40
-minutes, so these three say less than they seem to. Over the whole round Line
-counts was chosen by five of the seven players who had it, One-way by two of
-four, and Lakes by one of five.
+Two of the three who chose Line counts chose it "at Medium", and the one who
+chose Lakes would also go back to Line counts once the hints had taught it the
+count. Of the four who had One-way, the two who played it first chose it, one
+over Lakes and one over Line counts, and the two who played it after Line
+counts chose Line counts. In the three direct comparisons of One-way and Line
+counts each player thus chose the candidate it had met first. A second
+candidate gets what is left of two hours, and the hard puzzle of either took
+half an hour or more, so these three say less than they seem to. In the four
+comparisons of Line counts with Lakes, on the other hand, the candidate played
+second was chosen three times. Over the whole round Line counts was chosen by
+five of the seven players who had it, One-way by two of four, and Lakes by one
+of five.
 
 **The page.** The short hints were praised in every report: the sentence names
 what closes the other ways or quotes the numbers of the position, and the
 picture marks the cell, the grid line or the region the sentence speaks of.
 Every report also named the same two faults. The steps found by trying every
-way through a block still say only that, and they stand exactly where a player
-is stuck. And no hint uses the words of the tips: no hint speaks of the end of
-a visit in Lakes, although every player solved with it, and the hints of
-One-way speak of grid points where its tips speak of doors and parallel lines.
-Several added that the name of a technique does not tell which tip a hint
-belongs to, and on a phone a long hint pushed the top of the board out of the
-window.
+way through a block still say only that, and in the hard puzzle of One-way they
+stand exactly where a player is stuck. And no hint uses the words of the tips:
+no hint speaks of the end of a visit in Lakes, although all five who played it
+solved with it, and the hints of One-way speak of grid points where its tips
+speak of doors and parallel lines. Several added that the name of a technique
+does not tell which tip a hint belongs to, and on a phone a long hint pushed
+the top of the board out of the window.
 
 A reviewer whose task was to break the page went over it at the same time: all
 40 samples played to the end by hints alone in five settings, and a check of
 every hint of those runs (2,385 with the switches of a first visit) found no
-sentence that disagrees with its picture or with the board. It fixed
-three things (a ring round a number that is no clue of the step; a proposed ×
-that hid the teeth of the ledge it stands on; the page staying scrolled away
-from the board after a long hint, which had cut the board in 181 of the 2,385
-hints on a phone and now does in 22). It left two for a decision: the notes of
-colour counts on Line counts boards are too long for a phone, and a hint asked
-for when the player is ahead of the hint's own route quotes numbers of that
-route, which can be false of the board.
+sentence that disagrees with its picture or with the board. It fixed three
+things (a ring round a number that is no clue of the step; a proposed × that
+hid the teeth of the ledge it stands on; the page staying scrolled away from
+the board after a long hint, which had cut the board in 181 of the 2,385 hints
+on a phone and now does in 22). It left two major findings open: the notes of
+colour counts on Line counts boards are too long for a phone (those 22 hints),
+and a hint asked for when the player is ahead of the hint's own route quotes
+numbers of that route, which can be false of the board. Ten smaller ones stay
+open too, among them a rules panel that shrinks the board of One-way to cells
+of 41 px on the desktop.
 
 Two players of this round ran into each other: both had chosen the same local
 port for the program that drives their browser, and the first command of one
 moved the page of the other to a puzzle of One-way. Both noticed, and the one
 whose page had moved went back to its puzzle; it had seen the first puzzle of a
-candidate that was not one of its two.
+candidate that was not one of its two. A second stray command, between two
+other players, failed before it did anything.
 
 ### 7.5 What this is worth
 
 - The players are language models, and all of them instances of one model.
   They read a screenshot with unlimited patience, know the vocabulary of loop
   puzzles from their training (the players who got through the hard puzzle of
-  One-way did it with the inside and outside of grid points, which the page
-  did not teach), do not get bored, and may be kinder or harsher than people.
+  One-way did it with the inside and outside of grid points, which the rules
+  panel did not teach; the page draws them only with a switch that is off at
+  first), do not get bored, and may be kinder or harsher than people.
   Their marks are not measurements, and where eight of them agree, that is
   less than eight people agreeing.
 - They are strong solvers: in round three seven of eight finished every puzzle
@@ -1345,11 +1379,12 @@ candidate that was not one of its two.
   five candidates per player, and the three rounds used three versions of the
   page. Round three has seven plays of Line counts, five of Lakes and four of
   One-way; Corner numbers and the control were not played again.
-- In round three a player's second candidate came after an hour or more of the
-  first. In the four comparisons that include One-way the candidate played
-  first was chosen every time; in the four of Line counts with Lakes the one
-  played second was chosen three times. Order matters, and eight comparisons
-  cannot separate it from the candidates.
+- In round three a player's second candidate came only after the first had
+  been played through, hint walks included. In the four comparisons that
+  include One-way the candidate played first was chosen every time; in the
+  four of Line counts with Lakes the one played second was chosen three
+  times. Order may matter, and eight comparisons cannot separate it from the
+  candidates.
 - Headless Chromium only, the phone emulated by window size and touch events.
   No real phone, no Safari, no Firefox.
 - What the rounds are good for is narrower: misreadings of the rule sentences,
@@ -1381,7 +1416,8 @@ For the product they mean:
   out of a cell, parallel lines, the direction of a line along the frame, and
   grid points inside and outside.
 - On a phone a hint may not move the board, and the marks of One-way need a
-  drawing that can be read at a cell of 35 px.
+  drawing that can be read at the smallest cells the page draws (about 35 px
+  on a 10×10 board on a phone; players had trouble at 41).
 
 ## 8. Reproducing
 
@@ -1423,9 +1459,10 @@ recommendation:
    tiers come in the order in which a solver meets them. Nothing like it was
    found as a clue of a loop or path through every cell; the count itself is
    known for lines of other kinds (6.4). What it needs before it is a
-   product: its hard tier is a cliff that every player climbed by cases, so
-   the count on a checkerboard has to be taught with a figure and met first
-   in a puzzle that needs it once; the steps its easier puzzles run on have
+   product: its hard tier is a cliff (all seven players finished the hard
+   puzzle only on paper, six of them by splitting cases), so the count on a
+   checkerboard has to be taught with a figure and met first in a puzzle that
+   needs it once; the steps its easier puzzles run on have
    to be named, in the ladder, the tips and the hints (7.5); and it needs
    walls, more of them on larger boards (5.4).
 2. **One-way.** It has the most in it: the most even profile of techniques
