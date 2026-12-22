@@ -220,7 +220,9 @@ Under the note a line names the marks that are on the board, each behind the
 mark it stands for: 「交点：● 輪の内側　○ 輪の外側　◦ まだ分からない」 /
 "Grid points: ● inside the loop  ○ outside the loop  ◦ not known yet" for grid
 points, as far as each kind shows, and 「■ 濃いマス　□ 薄いマス」 /
-"■ dark cells  □ light cells" for a checkerboard.
+"■ dark cells  □ light cells" for a checkerboard. The swatches of the two
+shades are painted as the cells are, the colour of a hint over the white of
+the board, so that they look like the cells and not like the page around them.
 
 The note of a step describes the board as the steps before it leave it. A
 note that counts (a step with the id `colour-count`, or `count` where its note

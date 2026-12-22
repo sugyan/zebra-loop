@@ -215,7 +215,7 @@ const keys = (board) =>
       text: line.textContent,
       symbols: [...line.querySelectorAll('[class^="dot-"], [class^="shade-"]')].map((node) => {
         const style = getComputedStyle(node);
-        return { name: node.className, background: style.backgroundColor, border: style.borderTopColor, width: node.getBoundingClientRect().width };
+        return { name: node.className, background: style.backgroundColor, image: style.backgroundImage, border: style.borderTopColor, width: node.getBoundingClientRect().width };
       }),
     })),
   );
@@ -538,8 +538,16 @@ check("hints: a region is outlined, one that is counted by colour is a checkerbo
   let lines = await keys(board);
   assert.deepEqual(lines.map((line) => line.text), [SHADES.ja]);
   assert.deepEqual(lines[0].symbols.map((symbol) => symbol.name), ["shade-dark", "shade-light"]);
-  assert.deepEqual(lines[0].symbols.map((symbol) => alpha(symbol.background)), [dark.fillOpacity, light.fillOpacity]);
-  assert.ok(lines[0].symbols.every((symbol) => symbol.background.replace(/\s/g, "").startsWith("rgba(242,160,7,")), lines[0].symbols[0].background);
+  // Each swatch is the colour of a hint, as strong as on its cells, over
+  // the white of the board, not over the page.
+  const white = await board.page.$eval("#l-bg rect.bg", (node) => getComputedStyle(node).fill);
+  assert.deepEqual(lines[0].symbols.map((symbol) => symbol.background), [white, white]);
+  assert.deepEqual(lines[0].symbols.map((symbol) => alpha(symbol.image)), [dark.fillOpacity, light.fillOpacity]);
+  assert.ok(lines[0].symbols.every((symbol) => symbol.image.replace(/\s/g, "").includes("rgba(242,160,7,")), lines[0].symbols[0].image);
+  // Laid over the white, the two are clearly apart.
+  const over = (opacity) => [242, 160, 7].map((channel) => channel * opacity + 255 * (1 - opacity));
+  const apart = (a, b) => Math.max(...a.map((channel, k) => Math.abs(channel - b[k])));
+  assert.ok(apart(over(dark.fillOpacity), over(light.fillOpacity)) >= 50, "the two shades are too close");
   await board.shot("hints-desktop-checkerboard");
   await board.press('#lang button[data-lang="en"]');
   assert.deepEqual((await keys(board)).map((line) => line.text), [SHADES.en]);
@@ -627,7 +635,7 @@ check("hints: a region is outlined, one that is counted by colour is a checkerbo
   assert.deepEqual(Object.fromEntries(of(all, "cell").map((one) => [one.cell, one.fill])), { 10: HINT, 11: WHITE, 14: HINT, 15: BLACK });
   assert.equal(of(all, "region").length, 1);
   lines = await keys(board);
-  assert.ok(lines[0].symbols.every((symbol) => symbol.background.replace(/\s/g, "").startsWith("rgba(242,160,7,")), lines[0].symbols[0].background);
+  assert.ok(lines[0].symbols.every((symbol) => symbol.image.replace(/\s/g, "").includes("rgba(242,160,7,")), lines[0].symbols[0].image);
   await board.shot("hints-desktop-checkerboard-half-tinted");
 });
 

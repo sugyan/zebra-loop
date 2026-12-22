@@ -391,9 +391,11 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .dot-in { background: var(--inside); }
 .dot-out { background: #fff; border: 1.6px solid var(--outside); }
 .dot-open { width: 8px; height: 8px; vertical-align: 0; background: #fff; border: 1.6px solid var(--hint); }
+/* The two shades of a checkerboard as the cells on the board have them: the
+   colour of a hint over the white of the board. */
 .shade-dark, .shade-light { width: 11px; height: 11px; border: 1px solid var(--hint-edge); }
-.shade-dark { background: rgb(242 160 7 / 0.36); }
-.shade-light { background: rgb(242 160 7 / 0.09); }
+.shade-dark { background: linear-gradient(rgb(242 160 7 / 0.36), rgb(242 160 7 / 0.36)), #fff; }
+.shade-light { background: linear-gradient(rgb(242 160 7 / 0.09), rgb(242 160 7 / 0.09)), #fff; }
 
 /* Status: what the page has to say, and the clock beside it. The message
    shares its place with the room that is always kept for it, which is not
