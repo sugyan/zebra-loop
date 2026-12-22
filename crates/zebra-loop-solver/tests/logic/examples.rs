@@ -2,11 +2,13 @@
 
 use zebra_loop_core::Mark;
 use zebra_loop_sampler::{Field, LoopTable};
-use zebra_loop_solver::logic::{Boundary, Case, LADDER, Reason, Technique, all_steps, next_step};
+use zebra_loop_solver::logic::{
+    Boundary, Case, Colour, Half, LADDER, Reason, Technique, all_steps, next_step,
+};
 
 use Mark::{Cross, Line as Drawn};
 
-use crate::common::vertical;
+use crate::common::{horizontal, vertical};
 use crate::picture::read;
 use crate::support::agrees;
 
@@ -325,4 +327,102 @@ fn two_ways_in_between_halves_shows_the_first_one() {
     };
     let marks = [(V, 0, 1, Drawn), (V, 3, 1, Drawn)];
     expect(picture, Technique::TwoWaysIn, reason, &marks);
+}
+
+/// The left half has as many dark as light cells, so of the two crossings of the
+/// middle line one is at a light cell. The wall leaves one place for it.
+const LINE_COLOURS: &str = "
+          2
+  +---+---+---+---+
+  | .---.   .---. |
+  + | +   +   + | +
+  | .   .   .   . |
+  +   + | + | +   +
+  | .   . | .   . |
+  + | +   +   + | +
+  | .---.   .---. |
+  +---+---+---+---+";
+
+#[test]
+fn line_colours_that_need_all() {
+    let reason = Reason::LineColours {
+        line: vertical(2),
+        count: 2,
+        half: Half::Before,
+        dark: 4,
+        light: 4,
+        colour: Colour::Light,
+        need: 1,
+        drawn: 0,
+        open: 1,
+        case: Case::NeedsAll,
+    };
+    expect(
+        LINE_COLOURS,
+        Technique::LineColours,
+        reason,
+        &[(V, 0, 1, Drawn)],
+    );
+}
+
+#[test]
+fn line_colours_that_are_reached() {
+    let picture = "
+  +---+---+---+---+
+  | .---.   .---. |
+  + | +   +   + | +
+  | . x .   .   . |
+2 + | +   +   +   +
+  | . | .   .   . |
+  + | +   +   + | +
+  | .---.   .---. |
+  +---+---+---+---+";
+    let reason = Reason::LineColours {
+        line: horizontal(2),
+        count: 2,
+        half: Half::Before,
+        dark: 4,
+        light: 4,
+        colour: Colour::Light,
+        need: 1,
+        drawn: 1,
+        open: 1,
+        case: Case::Reached,
+    };
+    expect(picture, Technique::LineColours, reason, &[(H, 1, 2, Cross)]);
+}
+
+#[test]
+fn line_colours_with_a_black_cell_on_the_smaller_side() {
+    // The last column has one dark cell more than light ones, so three of the
+    // four crossings are at its dark cells. The lines and crosses keep the easier
+    // techniques from having a step.
+    let picture = "
+                      4
+  +---+---+---+---+---+---+
+  | .---.---.   .---.   # |
+  + | +   +   +   + | +   +
+  | .   #   .   . x .---. |
+  + | +   + | + | + x + | +
+  | . x .---. x .---.   . |
+  + | + | +---+---+   +   +
+  | . x .   .   .   .   . |
+  + | +   +   +   +   +   +
+  | . x .   .   .   .   . |
+  + | +   +   +   +   + | +
+  | .---.   .   .   .---. |
+  +---+---+---+---+---+---+";
+    let reason = Reason::LineColours {
+        line: vertical(5),
+        count: 4,
+        half: Half::After,
+        dark: 3,
+        light: 2,
+        colour: Colour::Dark,
+        need: 3,
+        drawn: 2,
+        open: 1,
+        case: Case::NeedsAll,
+    };
+    expect(picture, Technique::LineColours, reason, &[(V, 3, 4, Drawn)]);
 }

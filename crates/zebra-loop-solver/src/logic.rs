@@ -58,4 +58,4 @@ pub use crate::engine::Contradiction;
 pub use bulk::{rating, solvable};
 pub use ladder::{LADDER, Rung, Technique};
 pub use solver::{all_steps, next_step, trace, trace_from};
-pub use step::{Boundary, Case, Outcome, Reason, Step, TechniqueCount, Trace};
+pub use step::{Boundary, Case, Colour, Half, Outcome, Reason, Step, TechniqueCount, Trace};

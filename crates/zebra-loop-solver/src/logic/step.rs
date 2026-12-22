@@ -100,6 +100,33 @@ pub enum Reason {
         /// first cell of the lower side, the cell above it or to its left.
         part: Vec<CellId>,
     },
+    /// The loop crosses `line` exactly `need` times at a cell of one colour in
+    /// one half of the board: `count / 2` times, and once more for every cell
+    /// that the half has more of this colour than of the other.
+    LineColours {
+        /// The grid line.
+        line: Line,
+        /// Its count.
+        count: usize,
+        /// The half whose cells are counted: the one with fewer open cells, and
+        /// `Before` if both have as many.
+        half: Half,
+        /// The dark open cells of the half.
+        dark: usize,
+        /// The light open cells of the half.
+        light: usize,
+        /// The colour that the numbers below are about.
+        colour: Colour,
+        /// The crossings of the line at cells of the half of this colour.
+        need: usize,
+        /// How many of them are drawn.
+        drawn: usize,
+        /// Open sides on the line at cells of the half of this colour, before
+        /// the step.
+        open: usize,
+        /// Which end of the number is met.
+        case: Case,
+    },
 }
 
 /// The two ways in which a number of lines among some sides decides the open
@@ -130,6 +157,26 @@ impl Boundary {
             Boundary::Crossed(times) => times,
         }
     }
+}
+
+/// One of the two halves into which a grid line cuts the board. They need not be
+/// of one size.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Half {
+    /// Above a horizontal grid line, or left of a vertical one.
+    Before,
+    /// Below a horizontal grid line, or right of a vertical one.
+    After,
+}
+
+/// The colour of a cell on the checkerboard, see
+/// [`Grid::is_dark`](zebra_loop_core::Grid::is_dark).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Colour {
+    /// Row plus column is even.
+    Dark,
+    /// Row plus column is odd.
+    Light,
 }
 
 /// How a trace ended.

@@ -10,6 +10,7 @@
 //! step.
 
 mod full_cell;
+mod line_colours;
 mod line_count;
 mod no_early_loop;
 mod row_count;
@@ -40,10 +41,9 @@ pub(super) fn steps_of(
         Technique::RowCount => Box::new(row_count::steps(state)),
         Technique::WaysThrough => Box::new(ways_through::steps(state)),
         Technique::TwoWaysIn => Box::new(two_ways_in::steps(state)),
+        Technique::LineColours => Box::new(line_colours::steps(state)),
         // Not implemented yet; `apply` below has the other half.
-        Technique::LineColours | Technique::AreaColours | Technique::WhatIf => {
-            Box::new(std::iter::empty())
-        }
+        Technique::AreaColours | Technique::WhatIf => Box::new(std::iter::empty()),
     }
 }
 
@@ -59,8 +59,9 @@ pub(super) fn apply(technique: Technique, state: &mut State) -> Result<bool, Con
         | Technique::WaysThrough => Ok(false),
         Technique::RowCount => row_count::apply(state),
         Technique::TwoWaysIn => two_ways_in::apply(state),
+        Technique::LineColours => line_colours::apply(state),
         // Not implemented yet; `steps_of` above has the other half.
-        Technique::LineColours | Technique::AreaColours | Technique::WhatIf => Ok(false),
+        Technique::AreaColours | Technique::WhatIf => Ok(false),
     }
 }
 
