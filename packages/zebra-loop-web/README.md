@@ -2,7 +2,18 @@
 
 The demo app of Zebra Loop, built with React, TypeScript, Vite and Tailwind CSS v4 on top of [`zebra-loop-player`](../zebra-loop-player/README.md).
 
-For now it has four fixed puzzles to play, without hints. Generating puzzles in the browser, with the Rust crates as WebAssembly in a Web Worker and the parameters of the puzzle in the URL, is still to come.
+**It does not generate puzzles yet.** Until the Rust crates run in the browser as WebAssembly, a stand-in engine ([`src/engine/fixture-engine.ts`](src/engine/fixture-engine.ts)) gives one fixed puzzle per size, whatever the seed and the difficulty, and no hints.
+
+## Parameters in the URL
+
+| Parameter    | Values                                                        |
+| ------------ | ------------------------------------------------------------- |
+| `n`          | The size: `6`, `8` or `10`.                                   |
+| `seed`       | A whole number below 2^64.                                    |
+| `difficulty` | `easy`, `medium`, `hard` or `expert`. It may be missing.      |
+| `lang`       | `en` or `ja`. Without it the language of the browser decides. |
+
+A URL with `n` and `seed` opens that puzzle. The app writes the three parameters of the puzzle when it generates one and takes them away when the player leaves it. The switch in the header writes `lang`.
 
 ## Development
 
@@ -19,7 +30,7 @@ npm run preview        # serve the production build
 npm run lint           # ESLint
 npm run format:check   # Prettier
 npm run typecheck      # tsc
-npm test               # Vitest (there are no tests here yet)
+npm test               # Vitest
 ```
 
 `BASE_PATH` sets the path that the site is served under:

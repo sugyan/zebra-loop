@@ -1,8 +1,8 @@
 # zebra-loop-player
 
-React component for playing Zebra Loop puzzles, with a pluggable engine for generating puzzles and giving hints.
+React components for playing Zebra Loop puzzles, with a pluggable engine for generating puzzles and giving hints.
 
-So far a puzzle can be played: draw the loop, set crosses, undo, and check the marks against the solution, in English or Japanese. Hints, the rules and the ready-made app around the player are still to come.
+`<Player>` lets one play a puzzle: draw the loop, set crosses, undo, and check the marks against the solution. `<PuzzleApp>` is the whole app around it, with a form that asks for a puzzle and a window that explains how to play. Both speak English and Japanese. Hints are still to come.
 
 The package does not depend on how its engine works: it has the `ZebraLoopEngine` interface but no implementation, which each host provides.
 
@@ -24,6 +24,30 @@ function App({ puzzle, solution }: { puzzle: Puzzle; solution: Solution }) {
 }
 ```
 
+### The whole app
+
+`<PuzzleApp>` needs only an engine. It has the form (size, difficulty and seed), the player, the seed under it, and How to play:
+
+```tsx
+import { PuzzleApp } from "zebra-loop-player";
+
+<PuzzleApp engine={engine} />;
+```
+
+| Prop                               | Purpose                                                                                                                                                                                                    |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `engine`                           | The engine that generates the puzzles. Pass the same one on every render.                                                                                                                                  |
+| `initialRequest`                   | A `{ n, seed, difficulty? }` to generate right away. Only that of the first render counts.                                                                                                                 |
+| `lang`                             | `"en"` or `"ja"`. By default Japanese in a Japanese browser and English in any other. It can change during a game.                                                                                         |
+| `onGenerated(n, seed, difficulty)` | Called with what the player asked for in the form once the puzzle is there, the seed as a decimal string. The puzzle itself may have another difficulty, which the player shows. Not for `initialRequest`. |
+| `onCleared()`                      | Called when the player leaves the puzzle.                                                                                                                                                                  |
+
+The form offers the sizes in `PUZZLE_SIZES` and the difficulties in `DIFFICULTIES`. Without a typed seed it takes one from `engine.randomSeed()`; `parseSeed` reads a seed as the form does. If the engine fails, the form says so in the language of the player and shows the message of the error under that.
+
+`<HowToPlayModal lang? onClose>` is the window with the rules and the controls, for a host that shows it on its own. It is open for as long as it is rendered.
+
+### The player
+
 `<Player>` is purely the surface that a puzzle is played on: the board, a line that says what is going on, and the controls. Where the puzzle comes from is up to the host.
 
 | Prop                | Purpose                                                                                                                                                     |
@@ -31,10 +55,11 @@ function App({ puzzle, solution }: { puzzle: Puzzle; solution: Solution }) {
 | `puzzle`            | The puzzle to play. A different puzzle or solution starts from scratch; an equal one that is passed again as a new object keeps the progress.               |
 | `solution`          | Its solution, which tells when the puzzle is completed and what Check marks.                                                                                |
 | `engine`            | The engine that gives the hints. There are none yet: Hint asks the engine, and says that no hint is available.                                              |
+| `difficulty`        | The difficulty of the puzzle, to show in the header.                                                                                                        |
 | `assist`            | The help the player may ask for: `"hint"`, the default, for Check and Hint, `"check"` for Check only, `"none"` for neither. What is left out has no button. |
 | `lang`              | `"en"` or `"ja"`. By default Japanese in a Japanese browser and English in any other.                                                                       |
 | `onShowHowToPlay()` | Shows a "?" button in the header that calls it.                                                                                                             |
-| `onNewPuzzle()`     | Shows a "New puzzle" link in the header that calls it.                                                                                                      |
+| `onNewPuzzle()`     | Shows a "New puzzle" link in the header that calls it. The player is asked first while the board has marks and is not completed.                            |
 | `onComplete()`      | Called when the lines are the loop of the solution. Called again if the player undoes a step and completes the loop again.                                  |
 | `onAction(action)`  | Called with every `GameAction` just before the reducer applies it, also with those that change nothing.                                                     |
 | `onHintRequest()`   | Called each time the player asks for a hint, before the engine answers.                                                                                     |
@@ -50,7 +75,7 @@ An error that `onComplete`, `onAction` or `onHintRequest` throws goes to `report
 | Right-click a side                     | Sets a cross or takes it away, also in place of a line.                                                                                                                                                                                                                            |
 | Ctrl/Cmd+Z, Shift+Ctrl/Cmd+Z or Ctrl+Y | Undo and redo, while the focus is in the player.                                                                                                                                                                                                                                   |
 
-Undo, Redo and Reset change the board only. Every action is one step of the history, a whole stroke and Reset included. Check draws the marks that the solution does not have dashed and says how many there are. Check and Hint show how many times they were used in the current play, which Undo and Reset do not take back. A completed board takes no input until Undo or Reset opens it.
+Undo, Redo and Reset change the board only. Reset asks first, although Undo can take it back. Every action is one step of the history, a whole stroke and Reset included. Check draws the marks that the solution does not have dashed and says how many there are. Check and Hint show how many times they were used in the current play, which Undo and Reset do not take back. A completed board takes no input until Undo or Reset opens it.
 
 The board itself shows, without looking at the solution: how many of the lines that a count asks for are drawn (`2/4`), what breaks a rule in red (a cell with more than two lines, a loop that closes too early, a count that can no longer be met), and lighter crosses on the remaining sides of a cell that has its two lines. These automatic crosses are no marks of the player and can be switched off.
 
@@ -119,6 +144,40 @@ interface Board {
 ```
 
 The class `Grid` has the arithmetic of the ids. The cell in row `r` and column `c`, both counted from 0, is `r * n + c`. A side is the border between two neighbouring cells: `r * (n - 1) + c` between `(r, c)` and `(r, c + 1)`, and `n * (n - 1) + r * n + c` between `(r, c)` and `(r + 1, c)`.
+
+### The compact form
+
+A puzzle also has a form of one line that is safe in a URL, the same that the Rust crates read and write ([its description](../../crates/zebra-loop-core/README.md#compact-form)):
+
+```ts
+import { PuzzleTextError, decodePuzzle, encodePuzzle } from "zebra-loop-player";
+
+encodePuzzle(puzzle); // "z1.4.EAA.CAAI.EAYBAA"
+try {
+  decodePuzzle(text);
+} catch (error) {
+  // error.message says in English what is wrong with the text, and error.kind
+  // names it: "version", "parts", "size", "base64", "length", "unused-bits" or
+  // "count-code".
+  if (!(error instanceof PuzzleTextError)) throw error;
+}
+```
+
+## Engine
+
+```ts
+interface ZebraLoopEngine {
+  generatePuzzle(
+    n: number,
+    seed: bigint,
+    difficulty?: Difficulty,
+  ): Promise<GenerateResult>; // { puzzle, solution, difficulty }
+  requestHint(puzzle: Puzzle, board: Board): Promise<unknown>;
+  randomSeed(): bigint;
+}
+```
+
+`difficulty` in the result is the one that the puzzle has. A seed is any 64-bit number, which a `number` cannot hold and `JSON.stringify` does not take: an engine that sends JSON should send it as a decimal string. The answer to `requestHint` is not read yet.
 
 ## Styling
 
