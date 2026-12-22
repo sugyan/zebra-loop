@@ -15,7 +15,7 @@ mod support;
 
 use std::error::Error;
 
-use support::{Bottleneck, reached_difficulties, way_through};
+use support::{Bottleneck, way_through};
 use zebra_loop_core::{Difficulty, Puzzle, Solution};
 use zebra_loop_generator::{Params, Terrain, generate};
 use zebra_loop_solver::logic::LADDER;
@@ -51,9 +51,6 @@ fn main() -> Result<(), Box<dyn Error>> {
         terrain: terrain(name).ok_or("expected auto, open, scattered-K or rocks-K")?,
         ..Params::default()
     };
-    if !reached_difficulties().contains(&difficulty) {
-        println!("The ladder of the solver does not reach {difficulty} yet.\n");
-    }
     for seed in first..first.saturating_add(count) {
         let found = generate(n, seed, Some(difficulty), &params)?;
         let missed = if found.exact { "" } else { " (missed)" };

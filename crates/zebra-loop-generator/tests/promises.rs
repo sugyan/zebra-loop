@@ -4,7 +4,7 @@ mod common;
 
 use std::collections::HashSet;
 
-use common::{generated, params, reached_difficulties, terrains};
+use common::{generated, params, terrains};
 use zebra_loop_core::{Difficulty, Line, Puzzle, SideId};
 use zebra_loop_generator::{Generated, Params, Terrain, bottlenecks};
 use zebra_loop_solver::exact::unique_solution;
@@ -89,9 +89,11 @@ fn black_cells(n: usize, terrain: Terrain) -> usize {
 /// Generates and checks puzzles of every size, terrain and difficulty. Returns how
 /// many there were and how many of them missed their difficulty.
 fn check_many(sizes: impl Iterator<Item = usize>, seeds: u64, max_attempts: u32) -> (usize, usize) {
-    let mut targets: Vec<Option<Difficulty>> =
-        reached_difficulties().into_iter().map(Some).collect();
-    targets.push(None);
+    let targets: Vec<Option<Difficulty>> = Difficulty::ALL
+        .into_iter()
+        .map(Some)
+        .chain([None])
+        .collect();
     let (mut puzzles, mut missed) = (0, 0);
     for n in sizes {
         for terrain in terrains(n) {
@@ -140,7 +142,7 @@ fn the_same_arguments_give_the_same_result() {
 
 #[test]
 fn different_seeds_give_different_puzzles() {
-    for difficulty in reached_difficulties() {
+    for difficulty in Difficulty::ALL {
         let puzzles: HashSet<Puzzle> = (0..200)
             .map(|seed| generated(8, seed, Some(difficulty), &Params::default()).puzzle)
             .collect();
@@ -204,7 +206,7 @@ fn a_missed_difficulty_gives_the_hardest_puzzle_found() {
 
 #[test]
 fn bottlenecks_are_the_steps_of_the_own_difficulty() {
-    for difficulty in reached_difficulties() {
+    for difficulty in Difficulty::ALL {
         for seed in 0..10 {
             let puzzle = generated(8, seed, Some(difficulty), &Params::default()).puzzle;
             let trace = trace(&puzzle);

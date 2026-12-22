@@ -1,24 +1,8 @@
 //! What the examples share.
 #![allow(dead_code)] // Each example uses its own part.
 
-use zebra_loop_core::{Board, Difficulty, Puzzle};
-use zebra_loop_generator::{Params, generate};
+use zebra_loop_core::{Board, Puzzle};
 use zebra_loop_solver::logic::{Technique, all_steps, trace};
-
-/// The difficulties that the ladder of the solver reaches: those up to the highest
-/// one among some puzzles that were thinned with the whole ladder.
-pub fn reached_difficulties() -> Vec<Difficulty> {
-    let highest = (0..20)
-        .map(|seed| {
-            let generated = generate(8, seed, None, &Params::default());
-            generated.expect("the parameters are valid").difficulty
-        })
-        .max();
-    Difficulty::ALL
-        .into_iter()
-        .filter(|&difficulty| Some(difficulty) <= highest)
-        .collect()
-}
 
 /// A step of a trace that takes a technique of the puzzle's own difficulty.
 pub struct Bottleneck {

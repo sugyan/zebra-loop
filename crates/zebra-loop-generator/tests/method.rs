@@ -4,7 +4,7 @@
 
 mod common;
 
-use common::{generated, params, reached_difficulties, terrains};
+use common::{generated, params, terrains};
 use zebra_loop_core::{Difficulty, Line, Puzzle, Rng64, SideId, Solution, sub_seed};
 use zebra_loop_generator::{Generated, Params, Terrain, bottlenecks};
 use zebra_loop_sampler::{Field, LoopTable, count_loops, sample_black, sample_solution};
@@ -150,9 +150,11 @@ fn expected(n: usize, seed: u64, target: Option<Difficulty>, params: &Params) ->
 
 #[test]
 fn every_call_does_what_the_method_says() {
-    let mut targets: Vec<Option<Difficulty>> =
-        reached_difficulties().into_iter().map(Some).collect();
-    targets.push(None);
+    let targets: Vec<Option<Difficulty>> = Difficulty::ALL
+        .into_iter()
+        .map(Some)
+        .chain([None])
+        .collect();
     let (mut later, mut missed, mut missed_late) = (0, 0, 0);
     for n in 4..=8 {
         for terrain in terrains(n) {
@@ -179,13 +181,15 @@ fn every_call_does_what_the_method_says() {
 fn every_call_does_what_the_method_says_on_larger_boards() {
     for n in [10, 12] {
         for terrain in terrains(n) {
-            let target = Some(Difficulty::Medium);
-            let params = params(terrain, 3);
-            assert_eq!(
-                generated(n, 5, target, &params),
-                expected(n, 5, target, &params),
-                "{n} {terrain}"
-            );
+            for difficulty in [Difficulty::Medium, Difficulty::Expert, Difficulty::Master] {
+                let target = Some(difficulty);
+                let params = params(terrain, 3);
+                assert_eq!(
+                    generated(n, 5, target, &params),
+                    expected(n, 5, target, &params),
+                    "{n} {difficulty} {terrain}"
+                );
+            }
         }
     }
 }

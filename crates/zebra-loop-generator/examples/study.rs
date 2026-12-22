@@ -16,15 +16,15 @@
 //! - `bands SEEDS SIZE...`: the same calls without a band and with the proposed one.
 //!
 //! The seeds are 0, 1, 2 and so on, so only the times change from run to run. All
-//! rows cover the difficulties that the ladder of the solver reaches. Quartiles and
-//! percentiles are the values at that place of the sorted list.
+//! rows but those of `terrains` cover every difficulty. Quartiles and percentiles are
+//! the values at that place of the sorted list.
 
 mod support;
 
 use std::error::Error;
 use std::time::{Duration, Instant};
 
-use support::{Way, reached_difficulties, way_through};
+use support::{Way, way_through};
 use zebra_loop_core::{Difficulty, Grid, Line, Puzzle, Rng64, SideId, sub_seed};
 use zebra_loop_generator::{
     Generated, Params, Terrain, bottlenecks, full_clues, generate, proposed_band, thin,
@@ -250,7 +250,7 @@ fn auto(sizes: &[usize], seeds: u64) -> Result<()> {
         for _ in 0..20 {
             largest = largest.max(Terrain::Open.draw(n, &mut rng)?.n_states() * 24);
         }
-        for difficulty in reached_difficulties() {
+        for difficulty in Difficulty::ALL {
             let calls = timed(n, difficulty, &Params::default(), seeds)?;
             let within = |most| share(&calls, |(g, _)| g.exact && g.attempts <= most);
             let attempts: Vec<usize> = calls.iter().map(|(g, _)| g.attempts as usize).collect();
@@ -313,7 +313,7 @@ fn spread(sizes: &[usize], seeds: u64) -> Result<()> {
     println!("|---:|---|---|---|---:|---|---:|---:|");
     let mut rows = Vec::new();
     for &n in sizes {
-        for difficulty in reached_difficulties() {
+        for difficulty in Difficulty::ALL {
             let calls = timed(n, difficulty, &Params::default(), seeds)?;
             let puzzles: Vec<Puzzle> = calls
                 .into_iter()
@@ -378,7 +378,7 @@ fn bands(sizes: &[usize], seeds: u64) -> Result<()> {
     );
     println!("|---:|---|---|---:|---:|---:|---:|---:|---:|---:|");
     for &n in sizes {
-        for difficulty in reached_difficulties() {
+        for difficulty in Difficulty::ALL {
             let Some(band) = proposed_band(n, difficulty) else {
                 continue;
             };

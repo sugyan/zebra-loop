@@ -7,7 +7,7 @@ use std::fmt::Write as _;
 use std::path::Path;
 
 use common::{generated, params};
-use zebra_loop_core::Difficulty::{self, Easy, Hard, Medium};
+use zebra_loop_core::Difficulty::{self, Easy, Expert, Hard, Master, Medium};
 use zebra_loop_generator::{GENERATOR_VERSION, Terrain};
 
 use Terrain::{Auto, Open, Rocks, Scattered};
@@ -27,6 +27,10 @@ const CASES: &[(usize, u64, Difficulty, Terrain)] = &[
     (6, 1, Medium, Scattered(2)),
     (6, 2, Medium, Rocks(4)),
     (6, 3, Hard, Auto),
+    (6, 4, Expert, Auto),
+    (6, 5, Expert, Scattered(2)),
+    (6, 6, Master, Open),
+    (6, 12, Master, Rocks(4)),
     (7, 0, Easy, Scattered(5)),
     (7, 1, Medium, Auto),
     (7, 2, Hard, Rocks(5)),
@@ -36,6 +40,10 @@ const CASES: &[(usize, u64, Difficulty, Terrain)] = &[
     (8, 3, Medium, Scattered(6)),
     (8, 4, Hard, Auto),
     (8, u64::MAX, Hard, Rocks(4)),
+    (8, 5, Expert, Rocks(6)),
+    (8, 6, Expert, Open),
+    (8, 7, Master, Scattered(4)),
+    (8, 8, Master, Auto),
     (9, 0, Easy, Open),
     (9, 1, Medium, Rocks(7)),
     (9, 2, Hard, Scattered(7)),
@@ -44,6 +52,10 @@ const CASES: &[(usize, u64, Difficulty, Terrain)] = &[
     (10, 2, Medium, Auto),
     (10, 3, Hard, Open),
     (10, 4, Hard, Rocks(12)),
+    (10, 5, Expert, Scattered(8)),
+    (10, 6, Expert, Auto),
+    (10, 7, Master, Rocks(6)),
+    (10, 8, Master, Open),
     (12, 0, Hard, Auto),
 ];
 
@@ -92,7 +104,11 @@ fn seeds_give_the_pinned_puzzles() {
 fn the_cases_cover_sizes_difficulties_and_terrains() {
     let sizes: BTreeSet<usize> = CASES.iter().map(|case| case.0).collect();
     assert!((4..=10).all(|n| sizes.contains(&n)));
-    for difficulty in [Easy, Medium, Hard] {
+    for difficulty in [Expert, Master] {
+        let covers = |n| CASES.iter().any(|case| (case.0, case.2) == (n, difficulty));
+        assert!([6, 8, 10].into_iter().all(covers), "{difficulty}");
+    }
+    for difficulty in Difficulty::ALL {
         for kind in ["auto", "open", "scattered", "rocks"] {
             let covered = |case: &&(usize, u64, Difficulty, Terrain)| {
                 case.2 == difficulty && case.3.to_string().starts_with(kind)

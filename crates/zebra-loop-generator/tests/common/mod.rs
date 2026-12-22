@@ -4,17 +4,6 @@
 use zebra_loop_core::Difficulty;
 use zebra_loop_generator::{Generated, Params, Terrain, generate};
 
-/// The difficulties that the ladder of the solver reaches: those up to the highest
-/// one among some puzzles that were thinned with the whole ladder.
-pub fn reached_difficulties() -> Vec<Difficulty> {
-    let highest = (0..20)
-        .map(|seed| generated(8, seed, None, &Params::default()).difficulty)
-        .max();
-    let all = Difficulty::ALL.into_iter();
-    all.filter(|&difficulty| Some(difficulty) <= highest)
-        .collect()
-}
-
 /// `generate` with arguments that are valid.
 pub fn generated(
     n: usize,
