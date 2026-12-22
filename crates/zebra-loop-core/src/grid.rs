@@ -16,9 +16,13 @@ pub const MAX_N: usize = 16;
 /// A compass direction on the board; rows grow to the south, columns to the east.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Dir {
+    /// To the row above.
     N,
+    /// To the next column.
     E,
+    /// To the row below.
     S,
+    /// To the column before.
     W,
 }
 

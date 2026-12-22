@@ -12,9 +12,13 @@ use std::str::FromStr;
     serde(rename_all = "lowercase")
 )]
 pub enum Difficulty {
+    /// The basic techniques are enough.
     Easy,
+    /// Takes a technique above those of `Easy`.
     Medium,
+    /// Takes a technique above those of `Medium`.
     Hard,
+    /// Takes a technique above those of `Hard`.
     Expert,
 }
 

@@ -125,7 +125,9 @@ impl Board {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Marks {
+    /// The sides marked with [`Mark::Line`], ascending when a board gives them.
     pub lines: Vec<SideId>,
+    /// The sides marked with [`Mark::Cross`], in the same order.
     pub crosses: Vec<SideId>,
 }
 
