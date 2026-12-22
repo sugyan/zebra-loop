@@ -1,0 +1,18 @@
+[package]
+name = "zebra-loop-solver"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Zebra Loop: a side-state engine with switchable propagation rules, and an exact solver."
+
+[lints]
+workspace = true
+
+[features]
+default = []
+serde = ["zebra-loop-core/serde"]
+
+[dependencies]
+zebra-loop-core.workspace = true
