@@ -1,0 +1,215 @@
+//! What holds for every puzzle that the generator returns.
+
+mod common;
+
+use std::collections::HashSet;
+
+use common::{generated, params, reached_difficulties, terrains};
+use zebra_loop_core::{Difficulty, Line, Puzzle, SideId};
+use zebra_loop_generator::{Generated, Params, Terrain, bottlenecks};
+use zebra_loop_solver::exact::unique_solution;
+use zebra_loop_solver::logic::{rating, solvable, trace};
+
+/// The puzzle without one wall or one count, for each of them.
+fn with_one_clue_less(puzzle: &Puzzle) -> Vec<Puzzle> {
+    let black: Vec<usize> = puzzle.black_cells().collect();
+    let walls: Vec<SideId> = puzzle.walls().collect();
+    let build = |without_wall: Option<SideId>, without_count: Option<Line>| {
+        let walls: Vec<SideId> = walls
+            .iter()
+            .copied()
+            .filter(|&side| Some(side) != without_wall)
+            .collect();
+        let counts = |vertical| -> Vec<Option<u8>> {
+            (1..puzzle.n())
+                .map(|index| Line { vertical, index })
+                .map(|line| puzzle.count(line).filter(|_| Some(line) != without_count))
+                .collect()
+        };
+        Puzzle::from_ids(puzzle.n(), &black, &walls, &counts(true), &counts(false)).unwrap()
+    };
+    let without_a_wall = walls.iter().map(|&side| build(Some(side), None));
+    let without_a_count = puzzle.counts().map(|(line, _)| build(None, Some(line)));
+    without_a_wall.chain(without_a_count).collect()
+}
+
+/// Checks everything that is promised of a result. `target` is what was asked for.
+fn check(n: usize, target: Option<Difficulty>, terrain: Terrain, found: &Generated) {
+    let Generated {
+        puzzle,
+        solution,
+        difficulty,
+        exact,
+        ..
+    } = found;
+    let context = format!("{target:?} {terrain}\n{puzzle}");
+    assert_eq!(puzzle.n(), n);
+    assert_eq!(unique_solution(puzzle).as_ref(), Ok(solution), "{context}");
+    assert!(solution.satisfies(puzzle), "{context}");
+
+    assert_eq!(rating(puzzle), Some(*difficulty), "{context}");
+    let cap = target.unwrap_or(Difficulty::Expert);
+    assert!(*difficulty <= cap, "{context}");
+    let below = Difficulty::ALL.into_iter().filter(|&d| d < cap).max();
+    match target {
+        None => assert!(exact, "{context}"),
+        Some(_) => {
+            let easier = below.is_some_and(|below| solvable(puzzle, below));
+            assert_eq!(*exact, !easier, "{context}");
+        }
+    }
+    for fewer in with_one_clue_less(puzzle) {
+        assert!(!solvable(&fewer, cap), "{context}\nwithout a clue\n{fewer}");
+    }
+
+    let allowed: Vec<usize> = match terrain {
+        Terrain::Auto => Terrain::auto(n)
+            .iter()
+            .map(|&(terrain, _)| black_cells(n, terrain))
+            .collect(),
+        terrain => vec![black_cells(n, terrain)],
+    };
+    let black = puzzle.black_cells().count();
+    assert!(allowed.contains(&black), "{context}");
+    assert_eq!(black % 2, n % 2, "{context}");
+    for side in puzzle.walls() {
+        let (a, b) = puzzle.grid().side_cells(side);
+        assert!(puzzle.is_open(a) && puzzle.is_open(b), "{context}");
+    }
+}
+
+fn black_cells(n: usize, terrain: Terrain) -> usize {
+    match terrain {
+        Terrain::Auto => panic!("it has no number"),
+        Terrain::Open => n % 2,
+        Terrain::Scattered(k) | Terrain::Rocks(k) => k,
+    }
+}
+
+/// Generates and checks puzzles of every size, terrain and difficulty. Returns how
+/// many there were and how many of them missed their difficulty.
+fn check_many(sizes: impl Iterator<Item = usize>, seeds: u64, max_attempts: u32) -> (usize, usize) {
+    let mut targets: Vec<Option<Difficulty>> =
+        reached_difficulties().into_iter().map(Some).collect();
+    targets.push(None);
+    let (mut puzzles, mut missed) = (0, 0);
+    for n in sizes {
+        for terrain in terrains(n) {
+            for &target in &targets {
+                for seed in 0..seeds {
+                    let found = generated(n, 100 + seed, target, &params(terrain, max_attempts));
+                    check(n, target, terrain, &found);
+                    puzzles += 1;
+                    missed += usize::from(!found.exact);
+                }
+            }
+        }
+    }
+    (puzzles, missed)
+}
+
+#[test]
+fn every_puzzle_keeps_the_promises() {
+    let (puzzles, missed) = check_many(4..=9, 8, 3);
+    assert!(puzzles >= 700 && missed >= 100, "{missed} of {puzzles}");
+}
+
+#[test]
+fn every_puzzle_of_a_large_board_keeps_the_promises() {
+    check_many(10..=12, 1, 3);
+}
+
+#[test]
+#[ignore = "a larger sample, some minutes; run with --release -- --ignored"]
+fn many_puzzles_keep_the_promises() {
+    check_many(4..=10, 100, 5);
+    check_many(11..=12, 20, 5);
+}
+
+#[test]
+fn the_same_arguments_give_the_same_result() {
+    for n in [4, 7, 8] {
+        for terrain in terrains(n) {
+            for seed in [0, 1, u64::MAX] {
+                let run = || generated(n, seed, Some(Difficulty::Medium), &params(terrain, 3));
+                assert_eq!(run(), run());
+            }
+        }
+    }
+}
+
+#[test]
+fn different_seeds_give_different_puzzles() {
+    for difficulty in reached_difficulties() {
+        let puzzles: HashSet<Puzzle> = (0..200)
+            .map(|seed| generated(8, seed, Some(difficulty), &Params::default()).puzzle)
+            .collect();
+        assert_eq!(puzzles.len(), 200, "{difficulty}");
+    }
+}
+
+/// More attempts never change what the earlier ones gave, and `attempts` says which
+/// one the result is from or that all were used up.
+#[test]
+fn attempts_are_counted_and_limited() {
+    let target = Some(Difficulty::Medium);
+    let (mut used, mut missed) = (HashSet::new(), 0);
+    for seed in 0..40 {
+        let long = generated(6, seed, target, &params(Terrain::Open, 200));
+        assert!(long.exact, "{seed}");
+        used.insert(long.attempts);
+        for max_attempts in 1..long.attempts + 3 {
+            let short = generated(6, seed, target, &params(Terrain::Open, max_attempts));
+            if max_attempts < long.attempts {
+                assert!(!short.exact);
+                assert_eq!(short.attempts, max_attempts);
+                check(6, target, Terrain::Open, &short);
+                missed += 1;
+            } else {
+                assert_eq!(short, long);
+            }
+        }
+    }
+    assert!(used.len() > 5 && missed > 100, "{used:?} {missed}");
+}
+
+/// The default number of attempts is enough from 5×5 boards up.
+#[test]
+fn the_default_parameters_reach_every_difficulty() {
+    for n in 5..=10 {
+        for difficulty in reached_difficulties() {
+            for seed in 0..20 {
+                let found = generated(n, seed, Some(difficulty), &Params::default());
+                assert_eq!(found.difficulty, difficulty, "{n} {seed}");
+                assert!(found.exact);
+            }
+        }
+    }
+}
+
+/// A difficulty that a size does not have is no error.
+#[test]
+fn a_missed_difficulty_gives_the_hardest_puzzle_found() {
+    let found = generated(4, 1, Some(Difficulty::Medium), &Params::default());
+    assert_eq!((found.difficulty, found.exact), (Difficulty::Easy, false));
+    assert_eq!(found.attempts, 100);
+    check(4, Some(Difficulty::Medium), Terrain::Auto, &found);
+}
+
+#[test]
+fn bottlenecks_are_the_steps_of_the_own_difficulty() {
+    for difficulty in reached_difficulties() {
+        for seed in 0..10 {
+            let puzzle = generated(8, seed, Some(difficulty), &Params::default()).puzzle;
+            let trace = trace(&puzzle);
+            let own = |d: &&zebra_loop_solver::logic::TechniqueCount| {
+                d.technique.difficulty() == difficulty
+            };
+            let steps: usize = trace.counts.iter().filter(own).map(|c| c.steps).sum();
+            assert_eq!(bottlenecks(&puzzle), Some(steps));
+            assert!(steps > 0);
+        }
+    }
+    let stuck = Puzzle::from_ids(6, &[], &[], &[None; 5], &[None; 5]).unwrap();
+    assert_eq!(bottlenecks(&stuck), None);
+}
