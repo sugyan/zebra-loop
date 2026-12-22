@@ -5,7 +5,7 @@
 mod common;
 
 use common::*;
-use zebra_loop_core::{Mark, Puzzle, Rng64, SideId, Solution};
+use zebra_loop_core::{CellId, Grid, Mark, Puzzle, Rng64, SideId, Solution};
 use zebra_loop_solver::engine::{
     Contradiction, Outcome, Rules, State, propagate, propagate_rounds,
 };
@@ -204,6 +204,114 @@ fn a_contradiction_means_that_no_solution_is_left() {
     assert!(
         refuted > 100 && reached > 100,
         "refuted {refuted}, reached {reached}"
+    );
+}
+
+// ----- JUNCTION and LOOP -----
+
+/// A state with a long path that misses two cells, and that a loop can still
+/// complete. It is made from a loop of a board on which a pair of neighbouring
+/// cells is black: the pair is opened again, and the loop is cut beside it, so
+/// that it could take a detour through the pair. Then up to two more lines are
+/// taken away, and up to two sides are crossed out.
+fn nearly_closed(rng: &mut Rng64) -> State {
+    loop {
+        let n = 4 + rng.index(2);
+        let grid = Grid::new(n);
+        let (p, q) = grid.side_cells(rng.index(grid.n_sides()));
+        // A board of odd size has one dark cell too many.
+        let mut black = Vec::new();
+        if n % 2 == 1 {
+            black.push(2 * rng.index(grid.n_cells() / 2));
+        }
+        if black.contains(&p) || black.contains(&q) {
+            continue;
+        }
+        let open = with_black(n, &black);
+        black.extend([p, q]);
+        let all = brute_force_loops(&with_black(n, &black));
+        if all.is_empty() {
+            continue;
+        }
+        let mut lines: Vec<SideId> = all[rng.index(all.len())].lines().collect();
+        rng.shuffle(&mut lines);
+        let touch = |a, b| grid.side_between(a, b).is_some();
+        let beside = lines.iter().position(|&side| {
+            let (a, b) = grid.side_cells(side);
+            touch(a, p) && touch(b, q) || touch(b, p) && touch(a, q)
+        });
+        let Some(beside) = beside else {
+            continue;
+        };
+        lines.swap_remove(beside);
+        lines.truncate(lines.len() - rng.index(3));
+
+        let mut state = State::new(&open);
+        for side in lines {
+            state.set(side, Mark::Line);
+        }
+        for _ in 0..rng.index(3) {
+            state.set(random_unknown(&state, rng), Mark::Cross);
+        }
+        return state;
+    }
+}
+
+/// A clue-free board with these black cells.
+fn with_black(n: usize, black: &[CellId]) -> Puzzle {
+    let none = vec![None; n - 1];
+    Puzzle::from_ids(n, black, &[], &none, &none).unwrap()
+}
+
+/// A state with any marks in any number, drawn blindly.
+fn scribbled(rng: &mut Rng64) -> State {
+    let mut state = State::new(&random_board(3 + rng.index(4), rng));
+    for _ in 0..rng.index(state.n_unknown() / 2 + 1) {
+        let mark = if rng.chance(2, 3) {
+            Mark::Line
+        } else {
+            Mark::Cross
+        };
+        state.set(random_unknown(&state, rng), mark);
+    }
+    state
+}
+
+#[test]
+fn junction_derives_in_a_round_what_loop_derives() {
+    let mut rng = Rng64::new(311);
+    // How often LOOP derived a mark that JUNCTION derived too, how often the path
+    // it was derived from missed at most two cells, and contradictions.
+    let (mut derived, mut nearly, mut refuted) = (0, 0, 0);
+    for round in 0..20_000 {
+        let start = if round % 2 == 0 {
+            nearly_closed(&mut rng)
+        } else {
+            scribbled(&mut rng)
+        };
+        let (mut by_loop, mut by_junction) = (start.clone(), start.clone());
+        let found = propagate_rounds(&mut by_loop, Rules::LOOP, 1);
+        let sweep = propagate_rounds(&mut by_junction, Rules::JUNCTION, 1);
+        if sweep.outcome == Outcome::Contradiction {
+            refuted += 1;
+            continue;
+        }
+        assert_ne!(found.outcome, Outcome::Contradiction, "round {round}");
+        for side in start.unknown_sides() {
+            let mark = by_loop.mark(side);
+            if mark == Mark::Unknown {
+                continue;
+            }
+            assert_eq!(by_junction.mark(side), mark, "round {round}: side {side}");
+            derived += 1;
+            let (cell, _) = start.grid().side_cells(side);
+            let (_, len) = start.path_end(cell).expect("the end of a path");
+            nearly += usize::from(len + 2 >= start.n_open());
+        }
+    }
+    assert!(
+        derived > 1000 && nearly > 100 && refuted > 1000,
+        "{derived} / {nearly} / {refuted}"
     );
 }
 

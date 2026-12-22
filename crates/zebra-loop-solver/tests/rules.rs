@@ -598,6 +598,58 @@ fn junction_at_the_end_of_a_path() {
     assert!(state.to_solution().is_some());
 }
 
+/// The sides between cells that follow each other, as lines.
+fn chain(g: Grid, cells: &[usize]) -> Vec<(SideId, Mark)> {
+    let step = |pair: &[usize]| (g.side_between(pair[0], pair[1]).unwrap(), Line);
+    cells.windows(2).map(step).collect()
+}
+
+/// A state of a board of size `n` with these black cells and a chain of lines.
+fn chained(n: usize, black: &Cells, cells: &[usize]) -> State {
+    let mut state = State::new(&board(n, black));
+    for (side, mark) in chain(state.grid(), cells) {
+        state.set(side, mark);
+    }
+    state
+}
+
+#[test]
+fn junction_joins_the_ends_of_a_path_only_when_it_has_every_cell() {
+    // From cell 2 round to cell 1, through every cell but 5 and 6.
+    let path = [2, 3, 7, 11, 15, 14, 10, 9, 13, 12, 8, 4, 0, 1];
+    let closing = Grid::new(4).side_between(1, 2).unwrap();
+    for rules in [Rules::LOOP, Rules::JUNCTION] {
+        let mut state = chained(4, &[], &path);
+        propagate_rounds(&mut state, rules, 1);
+        assert_eq!(state.mark(closing), Cross, "{rules}");
+    }
+    // With the two cells black the path has every cell.
+    let mut state = chained(4, &[(1, 1), (1, 2)], &path);
+    assert_eq!(propagate(&mut state, Rules::LOOP), Ok(false));
+    assert_eq!(propagate(&mut state, Rules::JUNCTION), Ok(true));
+    assert_eq!(state.mark(closing), Line);
+}
+
+#[test]
+fn junction_joins_a_cell_to_both_ends_of_a_path_only_when_it_is_the_last_one() {
+    // Round the board of size 3 from cell 1 to cell 3, through every cell but the
+    // corner 0 between them and the centre.
+    let path = [1, 2, 5, 8, 7, 6, 3];
+    let g = Grid::new(3);
+    let corner = [g.side_between(0, 1), g.side_between(0, 3)].map(Option::unwrap);
+    // With a black centre the corner is the last cell.
+    let mut state = chained(3, &[(1, 1)], &path);
+    let sweep = propagate_rounds(&mut state, Rules::JUNCTION, 1);
+    assert_eq!((sweep.rounds, sweep.outcome), (1, Outcome::Fixpoint));
+    assert_eq!(corner.map(|side| state.mark(side)), [Line; 2]);
+    assert!(state.to_solution().is_some());
+    // With an open one it is not, and it has no other way: a contradiction of the
+    // state as it stands.
+    let mut state = chained(3, &[], &path);
+    let sweep = propagate_rounds(&mut state, Rules::JUNCTION, 1);
+    assert_eq!((sweep.rounds, sweep.outcome), (0, Outcome::Contradiction));
+}
+
 #[test]
 fn junction_contradictions() {
     // The corner cell (0,0) can only be completed by closing a loop of four.
