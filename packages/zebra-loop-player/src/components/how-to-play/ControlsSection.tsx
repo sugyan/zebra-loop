@@ -15,6 +15,10 @@ export function ControlsSection({ texts }: { texts: Texts }) {
     [texts.check, controls.checkText],
     [texts.hint, controls.hintText],
     [controls.keys, controls.keysText],
+    [controls.moveKeys, controls.moveKeysText],
+    [controls.lineKeys, controls.lineKeysText],
+    [controls.crossKeys, controls.crossKeysText],
+    [controls.undoKeys, controls.undoKeysText],
   ];
   return (
     <section>

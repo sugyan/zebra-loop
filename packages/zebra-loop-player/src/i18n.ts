@@ -109,6 +109,14 @@ export interface Texts {
     hintText: string;
     keys: string;
     keysText: string;
+    moveKeys: string;
+    moveKeysText: string;
+    lineKeys: string;
+    lineKeysText: string;
+    crossKeys: string;
+    crossKeysText: string;
+    undoKeys: string;
+    undoKeysText: string;
   };
   /**
    * What a screen reader says for somebody at the keys, put together by
@@ -258,7 +266,19 @@ export const TEXTS: Record<Lang, Texts> = {
       hintText: "There are no hints yet.",
       keys: "Keyboard",
       keysText:
-        "Ctrl+Z is Undo, and Ctrl+Y or Shift+Ctrl+Z is Redo (on a Mac Cmd+Z and Shift+Cmd+Z). Click the board first.",
+        "The board can be played by key too. Click it first, or go to it with Tab. While you use the keys, four corners mark the cell you are in.",
+      moveKeys: "Arrow key",
+      moveKeysText:
+        "Goes to the next cell. Walls and black cells do not stop you.",
+      lineKeys: "Shift + arrow key",
+      lineKeysText:
+        "Draws a line into the next cell and goes there, or erases the line that is there already.",
+      crossKeys: "X, then an arrow key",
+      crossKeysText:
+        "Sets an × on the side in that direction. An × or a line that is there goes away. After X, arrows in the cell show that a direction is awaited. Esc ends that.",
+      undoKeys: "Undo and Redo by key",
+      undoKeysText:
+        "Ctrl+Z is Undo, and Ctrl+Y or Shift+Ctrl+Z is Redo (on a Mac Cmd+Z and Shift+Cmd+Z).",
     },
     speech: {
       help: "Arrow keys move from cell to cell. Shift with an arrow key draws a line into the next cell, or erases the one that is there. X and then an arrow key sets a cross on the side in that direction, or takes it away. Ctrl+Z is Undo.",
@@ -399,7 +419,19 @@ export const TEXTS: Record<Lang, Texts> = {
       hintText: "ヒントはまだ使えません。",
       keys: "キーボード",
       keysText:
-        "Ctrl+Z で元に戻し、Ctrl+Y か Shift+Ctrl+Z でやり直します（Mac では Cmd+Z と Shift+Cmd+Z）。先に盤面をクリックしてください。",
+        "キーボードだけでも遊べます。先に盤面をクリックするか、Tab キーで盤面に移ってください。キーで操作しているあいだは、いまいるマスの四隅に印が出ます。",
+      moveKeys: "矢印キー",
+      moveKeysText:
+        "となりのマスに移ります。壁の向こうにも、黒マスにも移れます。",
+      lineKeys: "Shift + 矢印キー",
+      lineKeysText:
+        "となりのマスへ線を引いて、そこに移ります。すでに線があるときは、その線を消して移ります。",
+      crossKeys: "X のあとに矢印キー",
+      crossKeysText:
+        "その方向の辺に×をつけます。すでに×か線があるときは、それを消します。X を押すとマスの中に矢印が出て、方向を待ちます。Esc でやめられます。",
+      undoKeys: "キーで元に戻す・やり直す",
+      undoKeysText:
+        "Ctrl+Z で元に戻し、Ctrl+Y か Shift+Ctrl+Z でやり直します（Mac では Cmd+Z と Shift+Cmd+Z）。",
     },
     speech: {
       help: "矢印キーでマスを移動します。Shift を押しながら矢印キーを押すと、となりのマスへ線を引きます。線があれば消します。X のあとに矢印キーを押すと、その方向の辺に×をつけます。×があれば消します。Ctrl+Z で元に戻します。",
