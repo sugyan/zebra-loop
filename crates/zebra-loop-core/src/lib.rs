@@ -1,4 +1,4 @@
-//! Shared types of Zebra Loop: the ids of a board, puzzles and solutions.
+#![doc = include_str!("../README.md")]
 
 mod art;
 mod board;
