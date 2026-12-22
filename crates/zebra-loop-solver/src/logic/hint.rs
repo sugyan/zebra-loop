@@ -30,7 +30,6 @@ pub enum Hint {
         /// The lowest side on which a line is missing.
         side: SideId,
         /// Its mark: a line.
-        #[cfg_attr(feature = "serde", serde(serialize_with = "super::serde_forms::mark"))]
         mark: Mark,
     },
 }

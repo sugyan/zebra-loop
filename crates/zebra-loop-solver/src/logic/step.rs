@@ -12,7 +12,6 @@ pub struct Step {
     pub technique: Technique,
     /// The marks that the step proves, by ascending side: at least one, all of
     /// them `Line` or `Cross`, on sides that were `Unknown`.
-    #[cfg_attr(feature = "serde", serde(serialize_with = "super::serde_forms::marks"))]
     pub marks: Vec<(SideId, Mark)>,
     /// What the step rests on.
     pub reason: Reason,
@@ -54,7 +53,6 @@ pub enum Reason {
     /// The loop crosses `line` exactly `count` times.
     LineCount {
         /// The grid line.
-        #[cfg_attr(feature = "serde", serde(serialize_with = "super::serde_forms::line"))]
         line: Line,
         /// Its count.
         count: usize,
@@ -113,7 +111,6 @@ pub enum Reason {
     /// that the half has more of this colour than of the other.
     LineColours {
         /// The grid line.
-        #[cfg_attr(feature = "serde", serde(serialize_with = "super::serde_forms::line"))]
         line: Line,
         /// Its count.
         count: usize,
@@ -157,7 +154,6 @@ pub enum Reason {
         /// The side.
         side: SideId,
         /// The mark that is refuted.
-        #[cfg_attr(feature = "serde", serde(serialize_with = "super::serde_forms::mark"))]
         assumed: Mark,
         /// What follows from it, round by round: in each round everything that the
         /// easy techniques derive from the marks of the rounds before it, by
@@ -177,7 +173,6 @@ pub struct Consequence {
     /// The side.
     pub side: SideId,
     /// Its mark.
-    #[cfg_attr(feature = "serde", serde(serialize_with = "super::serde_forms::mark"))]
     pub mark: Mark,
     /// The easy technique that derives it; the first one on the ladder if there
     /// are several.
@@ -213,7 +208,6 @@ pub enum Conflict {
     /// The loop crosses a grid line more often than its count says.
     CountExceeded {
         /// The grid line.
-        #[cfg_attr(feature = "serde", serde(serialize_with = "super::serde_forms::line"))]
         line: Line,
         /// Its count.
         count: usize,
@@ -223,7 +217,6 @@ pub enum Conflict {
     /// A grid line has too few sides left to reach its count.
     CountOutOfReach {
         /// The grid line.
-        #[cfg_attr(feature = "serde", serde(serialize_with = "super::serde_forms::line"))]
         line: Line,
         /// Its count.
         count: usize,
