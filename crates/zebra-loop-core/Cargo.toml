@@ -19,3 +19,7 @@ serde = { workspace = true, optional = true }
 
 [dev-dependencies]
 serde_json.workspace = true
+
+[[example]]
+name = "compact_vectors"
+required-features = ["serde"]

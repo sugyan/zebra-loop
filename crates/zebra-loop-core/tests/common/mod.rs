@@ -1,8 +1,11 @@
-//! Shared by the integration tests: random puzzles, and every loop of a small
-//! board found by brute force.
+//! Shared by the integration tests: random puzzles, every loop of a small board
+//! found by brute force, and the test vectors of the compact form.
 
 // Every test binary uses its own part of this module.
 #![allow(dead_code)]
+
+#[cfg(feature = "serde")]
+pub mod vectors;
 
 use zebra_loop_core::{CellId, Dir, Grid, Puzzle, Rng64, Solution};
 

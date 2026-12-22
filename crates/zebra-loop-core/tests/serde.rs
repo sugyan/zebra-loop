@@ -8,7 +8,7 @@ mod common;
 use std::path::PathBuf;
 
 use serde_json::{Value, json};
-use zebra_loop_core::{Board, Difficulty, Marks, Puzzle, Rng64, Solution};
+use zebra_loop_core::{Board, Difficulty, Marks, Puzzle, Solution};
 
 const PUZZLE: &str = r#"{"n":8,"black":[3,50],"walls":[12,77],"vertical":[4,null,6,null,2,8,null],"horizontal":[2,6,4,null,null,null,4]}"#;
 
@@ -146,45 +146,14 @@ fn vectors_file() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/compact.json")
 }
 
-/// The vectors: the example, the extremes of the smallest and the largest board,
-/// and random puzzles of all kinds of sizes.
-fn vectors() -> String {
-    let all = |n: usize, black: bool, walls: bool, count: Option<u8>| {
-        let sides = 2 * n * (n - 1);
-        Puzzle::new(
-            n,
-            vec![black; n * n],
-            vec![walls; sides],
-            vec![count; 2 * (n - 1)],
-        )
-        .unwrap()
-    };
-    let mut puzzles = vec![common::example()];
-    for n in [2, 16] {
-        puzzles.push(all(n, false, false, None));
-        puzzles.push(all(n, true, true, Some(n as u8)));
-    }
-    let mut rng = Rng64::new(6);
-    puzzles.extend((2..=16).map(|n| common::random_puzzle(n, &mut rng)));
-    let lines: Vec<String> = puzzles
-        .iter()
-        .map(|puzzle| {
-            let compact = serde_json::to_string(&puzzle.to_compact()).unwrap();
-            let puzzle = serde_json::to_string(puzzle).unwrap();
-            format!(r#"  {{ "compact": {compact}, "puzzle": {puzzle} }}"#)
-        })
-        .collect();
-    format!("[\n{}\n]\n", lines.join(",\n"))
-}
-
 /// The file is what the code produces. A difference means that puzzles shared
 /// before could no longer be read: that needs a new version of the form. After a
-/// change of the vectors themselves, write the file again with
-/// `cargo test -p zebra-loop-core --features serde -- --ignored write_compact_vectors`.
+/// change of the vectors themselves, write the file again with the example
+/// `compact_vectors`.
 #[test]
 fn compact_vectors_are_what_the_code_produces() {
     let file = std::fs::read_to_string(vectors_file()).unwrap();
-    assert_eq!(file, vectors());
+    assert_eq!(file, common::vectors::vectors());
 }
 
 #[test]
@@ -197,10 +166,4 @@ fn compact_vectors_are_read_as_their_puzzles() {
         let compact = vector["compact"].as_str().unwrap();
         assert_eq!(Puzzle::from_compact(compact), Ok(puzzle), "{compact}");
     }
-}
-
-#[test]
-#[ignore = "writes tests/data/compact.json"]
-fn write_compact_vectors() {
-    std::fs::write(vectors_file(), vectors()).unwrap();
 }

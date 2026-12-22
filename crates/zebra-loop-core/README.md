@@ -151,7 +151,14 @@ errors.
 
 [`tests/data/compact.json`](tests/data/compact.json) has test vectors for other
 implementations: an array of `{ "compact": …, "puzzle": … }` with the puzzle in its
-serde form. The test that compares it with the code says how to write it again.
+serde form. A test compares it with what the code gives. A difference means that puzzles
+shared before could no longer be read, which takes a new version of the form. After a
+change of the vectors themselves, this writes the file again:
+
+```bash
+cargo run -p zebra-loop-core --features serde --example compact_vectors \
+  > crates/zebra-loop-core/tests/data/compact.json
+```
 
 ## Features
 
