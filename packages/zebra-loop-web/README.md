@@ -6,12 +6,12 @@ The demo app of Zebra Loop, built with React, TypeScript, Vite and Tailwind CSS 
 
 ## Parameters in the URL
 
-| Parameter    | Values                                                        |
-| ------------ | ------------------------------------------------------------- |
-| `n`          | The size: `6`, `8` or `10`.                                   |
-| `seed`       | A whole number below 2^64.                                    |
-| `difficulty` | `easy`, `medium`, `hard` or `expert`. It may be missing.      |
-| `lang`       | `en` or `ja`. Without it the language of the browser decides. |
+| Parameter    | Values                                                             |
+| ------------ | ------------------------------------------------------------------ |
+| `n`          | The size: `6`, `8` or `10`.                                        |
+| `seed`       | A whole number below 2^64.                                         |
+| `difficulty` | `easy`, `medium`, `hard`, `expert` or `master`. It may be missing. |
+| `lang`       | `en` or `ja`. Without it the language of the browser decides.      |
 
 A URL with `n` and `seed` opens that puzzle. One that has only a part of this, or a value that there is not, opens the form with what is valid and says that it leads to no puzzle; what is not valid leaves the URL. The app writes the three parameters of the puzzle when it generates one and takes them away when the player leaves it. The switch in the header writes `lang`.
 
