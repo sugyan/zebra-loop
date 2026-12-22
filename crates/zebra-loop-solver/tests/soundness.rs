@@ -263,7 +263,8 @@ fn with_black(n: usize, black: &[CellId]) -> Puzzle {
     Puzzle::from_ids(n, black, &[], &none, &none).unwrap()
 }
 
-/// A state with any marks in any number, drawn blindly.
+/// A state with random marks on up to half of the sides, more lines than crosses.
+/// Most such states allow no loop.
 fn scribbled(rng: &mut Rng64) -> State {
     let mut state = State::new(&random_board(3 + rng.index(4), rng));
     for _ in 0..rng.index(state.n_unknown() / 2 + 1) {
