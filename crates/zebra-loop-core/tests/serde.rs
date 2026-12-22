@@ -175,6 +175,33 @@ fn invalid_solutions_are_refused_with_the_reason() {
     }
 }
 
+/// Reads `form` with another field added, and then without each of its own.
+fn assert_only_missing_fields_are_noticed<T>(form: Value)
+where
+    T: serde::de::DeserializeOwned + PartialEq + std::fmt::Debug,
+{
+    let plain: T = serde_json::from_value(form.clone()).unwrap();
+    let mut extended = form.clone();
+    extended["wals"] = json!([1, 2]);
+    assert_eq!(serde_json::from_value::<T>(extended).unwrap(), plain);
+    for key in form.as_object().unwrap().keys() {
+        let mut renamed = form.clone();
+        let fields = renamed.as_object_mut().unwrap();
+        let value = fields.remove(key).unwrap();
+        fields.insert(format!("{key}s"), value);
+        let error = serde_json::from_value::<T>(renamed).unwrap_err();
+        assert_eq!(error.to_string(), format!("missing field `{key}`"));
+    }
+}
+
+#[test]
+fn unknown_fields_are_ignored_and_missing_ones_refused() {
+    assert_only_missing_fields_are_noticed::<Puzzle>(serde_json::from_str(PUZZLE).unwrap());
+    assert_only_missing_fields_are_noticed::<Solution>(json!({"n": 2, "lines": [0, 1, 2, 3]}));
+    assert_only_missing_fields_are_noticed::<Marks>(json!({"lines": [0], "crosses": [1]}));
+    assert_only_missing_fields_are_noticed::<Line>(json!({"vertical": true, "index": 3}));
+}
+
 // ----- vectors of the compact form -----
 
 fn vectors_file() -> PathBuf {

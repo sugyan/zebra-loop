@@ -190,8 +190,9 @@ cargo run -p zebra-loop-core --features serde --example compact_vectors \
   ```
 
   Ids are written in ascending order; they are read in any order, but not twice.
-  Deserializing makes the same checks as the constructors. A `Solution` does not say
-  which cells are black: they are those without a line, and `Solution::satisfies`
-  tells whether they are those of a puzzle. A `Board` needs its puzzle to be read, so
-  its marks travel as `Marks` (`Board::marks`, `Board::from_marks`). A `Line` is read
-  with any index, for it does not know its board.
+  Deserializing makes the same checks as the constructors. Every field has to be there,
+  but fields that a form does not have are ignored: a misspelt key beside the right ones
+  goes unnoticed. A `Solution` does not say which cells are black: they are those
+  without a line, and `Solution::satisfies` tells whether they are those of a puzzle. A
+  `Board` needs its puzzle to be read, so its marks travel as `Marks` (`Board::marks`,
+  `Board::from_marks`). A `Line` is read with any index, for it does not know its board.
