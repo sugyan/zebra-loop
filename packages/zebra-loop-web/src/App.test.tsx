@@ -22,6 +22,7 @@ afterEach(() => {
   act(() => root.unmount());
   container.remove();
   vi.restoreAllMocks();
+  sessionStorage.clear();
   vi.useRealTimers();
 });
 
@@ -129,6 +130,52 @@ describe("the puzzle in the URL", () => {
     press("New puzzle");
     expect(search()).toBe("?ref=x&lang=en");
     expect(window.history.length).toBe(entries);
+  });
+});
+
+describe("the game over a reload", () => {
+  const url = "?n=6&seed=1";
+  const lines = () => container.querySelectorAll(".zebra-segment").length;
+  /** Draws a line from the cell of the cursor to the right. */
+  const draw = () =>
+    act(() => {
+      container.querySelector(".zebra-playable")!.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "ArrowRight",
+          shiftKey: true,
+          bubbles: true,
+        }),
+      );
+    });
+  async function reload() {
+    act(() => root.unmount());
+    container.remove();
+    open(url);
+    await wait();
+  }
+
+  it("is as it was, for the storage of the tab", async () => {
+    open(url);
+    await wait();
+    draw();
+    draw();
+    await reload();
+    expect(lines()).toBe(2);
+    sessionStorage.clear();
+    await reload();
+    expect(lines()).toBe(0);
+  });
+
+  it("is not kept where the browser blocks the storage", async () => {
+    vi.spyOn(window, "sessionStorage", "get").mockImplementation(() => {
+      throw new DOMException("denied", "SecurityError");
+    });
+    open(url);
+    await wait();
+    draw();
+    expect(lines()).toBe(1);
+    await reload();
+    expect(lines()).toBe(0);
   });
 });
 

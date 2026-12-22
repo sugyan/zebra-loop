@@ -36,11 +36,25 @@ const TEXTS: Record<
 };
 
 /**
- * The web page around `<PuzzleApp>`. It brings the engine, keeps the parameters
- * of the puzzle and the language in the URL, and lets one change the language.
+ * The storage of this tab, which a reload leaves as it is. To read it throws
+ * where the browser blocks it; the game is then not kept.
+ */
+function tabStorage(): Storage | undefined {
+  try {
+    return window.sessionStorage;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The web page around `<PuzzleApp>`. It brings the engine and the storage for
+ * the game, keeps the parameters of the puzzle and the language in the URL, and
+ * lets one change the language.
  */
 function App() {
   const [engine] = useState(() => new FixtureEngine());
+  const [storage] = useState(tabStorage);
   const [link] = useState(linkFromUrl);
   // Whether to say that the link, though it speaks of a puzzle, names none.
   const [noPuzzle, setNoPuzzle] = useState(
@@ -97,6 +111,7 @@ function App() {
           engine={engine}
           initialRequest={link.request}
           initialForm={link.parts}
+          storage={storage}
           lang={lang}
           onGenerated={(n, seed, difficulty) => {
             putPuzzleInUrl(n, seed, difficulty);

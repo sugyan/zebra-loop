@@ -15,6 +15,10 @@ The demo app of Zebra Loop, built with React, TypeScript, Vite and Tailwind CSS 
 
 A URL with `n` and `seed` opens that puzzle. One that has only a part of this, or a value that there is not, opens the form with what is valid and says that it leads to no puzzle; what is not valid leaves the URL. The app writes the three parameters of the puzzle when it generates one and takes them away when the player leaves it. The switch in the header writes `lang`.
 
+## A game over a reload
+
+The app keeps the marks of the puzzle on the screen in `window.sessionStorage`, and with the parameters in the URL a reload, Back and Forward bring the game back as it was. Undo has nothing to take back then. A puzzle that is left with "New puzzle" starts clean when it comes again. The storage belongs to the tab: a new tab starts the same puzzle fresh, while one that the browser duplicates begins with a copy.
+
 ## Development
 
 The player is linked as `file:../zebra-loop-player` and compiled from its source, so its dependencies have to be installed as well:
