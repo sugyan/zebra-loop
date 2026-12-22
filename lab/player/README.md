@@ -103,6 +103,16 @@ that speaks of grid points inside and outside the loop (「交点」 and then
 numbers and one-way do) brings the loop of the first figure with its grid
 points marked as 「内側・外側を表示」 marks them, a wall between two points
 outside and an × between two inside: 「● 輪の内側 ○ 輪の外側：線の両側の交点は別の側、壁や×の両端は同じ側」.
+A tip that speaks of the lines that join the cells of a row (「行（または列）の中でマスどうしをつなぐ線」,
+or "lines that join the cells of a row", as the tip of the count along a
+row of line counts does) brings the same loop with the grid line above
+its bottom row numbered 2, drawn and traced as in the figure of a line
+count, and the four cells of that row in one tint with an outline round
+them, as under a hint that looks at a part of the board: the loop crosses
+the line twice and joins the cells by three lines, 「例：外枠沿いの行。となりの格子線の数字が2なので、行の中の線は 4 − 1 ＝ 3 本」 /
+"Example: a row along the frame. The grid line next to it has the number
+2, so the row holds 4 − 1 = 3 lines" (the sum is joined by spaces that do
+not break, so that it stays on one line).
 A tip that speaks of the checkerboard along one side of a grid line
 (「市松」 and then 「格子線の片側」, or "checkerboard" and then "one side of a
 grid line", as the tips of fairly hard puzzles of line counts do) brings

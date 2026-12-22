@@ -690,6 +690,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       figLakeYes: "正しい例：領域に1回入り、中をすべて通って出る",
       figLakeNo: "まちがいの例：領域に2回入っている",
       figPoints: "● 輪の内側 ○ 輪の外側：線の両側の交点は別の側、壁や×の両端は同じ側",
+      figRow: "例：外枠沿いの行。となりの格子線の数字が2なので、行の中の線は 4\u00a0−\u00a01\u00a0＝\u00a03\u00a0本",
       figLineChecker: "例：数字2の格子線。片側のマスは濃い・薄いが同数なので、濃いマスから1回、薄いマスから1回",
       figChecker: "例：濃いマス4個・薄いマス5個の範囲では、外へ出る線は薄いマスからのほうが2本多い",
       board: "盤面",
@@ -807,6 +808,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       figLakeYes: "Right: the loop enters the region once and runs through all of it",
       figLakeNo: "Wrong: the loop enters the region twice",
       figPoints: "● inside the loop, ○ outside: the grid points on either side of a line differ, the two ends of a wall or an × agree",
+      figRow: "Example: a row along the frame. The grid line next to it has the number 2, so the row holds 4\u00a0−\u00a01\u00a0=\u00a03 lines",
       figLineChecker: "Example: a grid line with the number 2. The cells on one side are as many dark as light, so the loop crosses once from a dark and once from a light cell",
       figChecker: "Example: an area with 4 dark and 5 light cells: 2 more lines leave it from light cells",
       board: "Board",
@@ -2417,9 +2419,10 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 
   /**
    * Whether a hint shows the cells of its focus as a region, with an outline
-   * round them: the steps that look at a part of the board as a whole.
+   * round them: the steps that look at a part of the board as a whole, and
+   * a figure that asks for it (`outline`).
    */
-  const hintRegion = (hint) => (hint.id === "colour-count" || hint.id === "two-ways-in") && hint.focus.cells.length > 0;
+  const hintRegion = (hint) => (hint.id === "colour-count" || hint.id === "two-ways-in" || hint.outline === true) && hint.focus.cells.length > 0;
 
   /** Whether it shows them as a checkerboard: the step that counts the cells of each colour. */
   const hintShades = (hint) => hint.id === "colour-count" && hint.focus.cells.length > 0;
@@ -3410,7 +3413,8 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
    * as the focus of a hint), `tally` (the text under it explains how a
    * line count reads), `crosses` (sides that carry an x) and `points` (draw
    * the grid points inside and outside the loop), `shades` (the cells of
-   * `focus` are a checkerboard, as under the hint of a count of colours).
+   * `focus` are a checkerboard, as under the hint of a count of colours),
+   * `outline` (the cells of `focus` have an outline round them, in one tint).
    * The figures of the tips among `tips` come last.
    */
   function figuresOf(p, tips) {
@@ -3500,6 +3504,22 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     if (tips.some((tip) => TIP_POINTS.test(tip.text))) {
       list.push({ key: "figPoints", loop: LOOPS.comb, clues: [{ kind: "wall", side: g4.vSide(1, 1) }], crosses: [g4.vSide(2, 0)], gutter: 6, points: true });
     }
+    // A tip that speaks of the lines inside a row brings a row along the
+    // frame beside a grid line with the number 2, its cells tinted in one
+    // colour and outlined as a part of the board: on the
+    // loop of the base rule, the bottom row, whose four cells are joined by
+    // three lines, under the grid line that the loop crosses twice.
+    if (tips.some((tip) => TIP_ROW.test(tip.text))) {
+      const cells = [0, 1, 2, 3].map((c) => g4.cell(3, c));
+      list.push({
+        key: "figRow",
+        loop: LOOPS.comb,
+        clues: [{ kind: "line-count", vertical: false, index: 3, n: 2 }],
+        gutter: 6,
+        focus: { ...NO_FOCUS, cells, clues: [0] },
+        outline: true,
+      });
+    }
     // A tip that speaks of the checkerboard along one side of a grid line
     // brings a grid line with the number 2 and all the cells on one side of
     // it as a hint that counts colours paints them: on the loop of the base
@@ -3532,6 +3552,8 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   // The words by which a tip is known to speak of grid points inside and
   // outside the loop, in either language.
   const TIP_POINTS = /交点.*内側|grid point.*inside/;
+  // By which it is known to speak of the lines that join the cells of a row.
+  const TIP_ROW = /行（または列）の中でマスどうしをつなぐ線|lines that join the cells of a row/;
   // By which it is known to speak of the checkerboard along one side of a
   // grid line.
   const TIP_LINE = /市松.*格子線の片側|checkerboard.*one side of a grid line/;
@@ -3573,7 +3595,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
         marks,
         derived,
         flagged: new Set(),
-        hint: spec.focus ? { id: spec.shades ? "colour-count" : "", marks: [], focus: spec.focus } : null,
+        hint: spec.focus ? { id: spec.shades ? "colour-count" : "", outline: spec.outline === true, marks: [], focus: spec.focus } : null,
         // The number in the margin stands as it does beside the board.
         plainLabels: true,
         bare: !spec.crosses,

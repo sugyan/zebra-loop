@@ -53,6 +53,8 @@ const CAPTIONS = {
     figLakeNo: "まちがいの例：領域に2回入っている",
     figPoints: "● 輪の内側 ○ 輪の外側：線の両側の交点は別の側、壁や×の両端は同じ側",
     figChecker: "例：濃いマス4個・薄いマス5個の範囲では、外へ出る線は薄いマスからのほうが2本多い",
+    // The sum stays on one line: its parts are joined by spaces that do not break.
+    figRow: "例：外枠沿いの行。となりの格子線の数字が2なので、行の中の線は 4\u00a0−\u00a01\u00a0＝\u00a03\u00a0本",
     figLineChecker: "例：数字2の格子線。片側のマスは濃い・薄いが同数なので、濃いマスから1回、薄いマスから1回",
   },
   en: {
@@ -73,6 +75,7 @@ const CAPTIONS = {
     figLakeNo: "Wrong: the loop enters the region twice",
     figPoints: "● inside the loop, ○ outside: the grid points on either side of a line differ, the two ends of a wall or an × agree",
     figChecker: "Example: an area with 4 dark and 5 light cells: 2 more lines leave it from light cells",
+    figRow: "Example: a row along the frame. The grid line next to it has the number 2, so the row holds 4\u00a0−\u00a01\u00a0=\u00a03 lines",
     figLineChecker: "Example: a grid line with the number 2. The cells on one side are as many dark as light, so the loop crosses once from a dark and once from a light cell",
   },
 };
@@ -311,7 +314,7 @@ check("figures: a board brings the figure of the base rule and those of its kind
     if (sample.id.endsWith("-6")) await board.shot(`figures-${sample.id}`, "#rules");
   }
   // Every figure but that of a 0 and those of tips, which no demo board has.
-  const elsewhere = ["figPost0", "figPoints", "figChecker", "figLineChecker"];
+  const elsewhere = ["figPost0", "figPoints", "figChecker", "figRow", "figLineChecker"];
   assert.deepEqual([...kinds].sort(), Object.keys(CAPTIONS.ja).filter((key) => !elsewhere.includes(key)).sort(), "the demo boards do not bring every figure");
 
   // A variant without a sentence has no panel, and no figures.
@@ -956,8 +959,12 @@ check("figures: a tip of the checkerboard brings an area of four dark and five l
 
 
 // The tips of line counts that bring figures, as a samples file has them:
-// that of one grid line on boards without and with black cells, and that
-// of any part of the board.
+// that of the lines inside a row, that of one grid line on boards without
+// and with black cells, and that of any part of the board.
+const ROW_TIP = {
+  en: "The lines that join the cells of a row (or column) are as many as its cells, less half the sum of the numbers of the two grid lines beside it (the frame counts as 0). For example, if the grid line next to a row along the frame has the number 2, the row has just one line fewer than cells, so all its cells are joined in one straight run.",
+  ja: "行（または列）の中でマスどうしをつなぐ線の本数は、その行のマスの数から、両側の格子線の数字の合計の半分を引いた数です（外枠は0と数えます）。たとえば、外枠沿いの行のとなりの格子線の数字が2なら、線はマスの数より1本少ないだけなので、その行のマスはすべてまっすぐ1本につながります。",
+};
 const LINE_TIP_OPEN = {
   en: "For fairly hard puzzles: colour the cells like a checkerboard. The loop alternates between dark and light cells. So look at the cells along one side of a grid line: the loop crosses that grid line as often from dark cells as from light cells. A grid line with the number 4, for example, is crossed twice from dark cells and twice from light cells.",
   ja: "ややむずかしい問題のコツ：マスを市松模様（濃い・薄い）に塗り分けると、輪は濃いマスと薄いマスを交互に通ります。そのため、格子線の片側に並ぶマスを見ると、輪がその格子線を横切る回数は、濃いマスからと薄いマスからで同じになります。たとえば数字4の格子線は、濃いマスから2回、薄いマスから2回横切ります。",
@@ -1031,7 +1038,7 @@ const OTHER_TIPS = [
 /**
  * A page with three variants of line counts, each with a board of six by
  * six without black cells and one of four by four with two, and the
- * number of one grid line: one with the three tips of line counts, one
+ * number of one grid line: one with the four tips of line counts, one
  * with the tip of one grid line only and one with that of any part of the
  * board only. A fourth variant has the tips of all the other variants, on
  * the same two boards without a number. Returns the samples.
@@ -1048,7 +1055,7 @@ function linesPage(env) {
     solution: art.lines,
   });
   const variants = [
-    ["lines", [{ ...LINE_TIP_OPEN, when: "open" }, { ...LINE_TIP_BLOCKED, when: "blocked" }, AREA_TIP]],
+    ["lines", [ROW_TIP, { ...LINE_TIP_OPEN, when: "open" }, { ...LINE_TIP_BLOCKED, when: "blocked" }, AREA_TIP]],
     ["one-line", [{ ...LINE_TIP_OPEN, when: "open" }, { ...LINE_TIP_BLOCKED, when: "blocked" }]],
     ["any-part", [AREA_TIP]],
     ["others", OTHER_TIPS],
@@ -1064,13 +1071,14 @@ function linesPage(env) {
   return samples;
 }
 
-check("figures: the tip of one grid line brings a figure of its own on boards with line counts, with or without black cells, and the tip of any part of the board the area", async (session) => {
+check("figures: the tips of a row and of one grid line bring figures of their own on boards with line counts, with or without black cells, and the tip of any part of the board the area", async (session) => {
   const samples = linesPage(session.env);
   const want = {
-    lines: ["figBase", "figLine", "figLineTally", "figLineChecker", "figChecker"],
+    lines: ["figBase", "figLine", "figLineTally", "figRow", "figLineChecker", "figChecker"],
     "one-line": ["figBase", "figLine", "figLineTally", "figLineChecker"],
     "any-part": ["figBase", "figLine", "figLineTally", "figChecker"],
-    // The tips of the other variants bring what they brought before.
+    // The tips of the other variants bring what they brought before, and
+    // no row.
     others: ["figBase", "figPoints", "figChecker"],
   };
   for (const lang of ["ja", "en"]) {
@@ -1142,8 +1150,60 @@ check("figures: what is printed under the figure of one grid line is true of wha
   }
 });
 
+check("figures: what is printed under the figure of a row is true of what it draws", async (session) => {
+  linesPage(session.env);
+  for (const lang of ["ja", "en"]) {
+    const board = await session.open("lines.html", { device: "phone", sample: "lines-open", lang });
+    const figure = (await readFigures(board)).find((entry) => entry.key === "figRow");
+    assert.equal(figure.caption, CAPTIONS[lang].figRow, lang);
+    assert.equal(figure.label, figure.caption, lang);
+    assert.ok(oneLoop(figure.segments, 16), `${lang}: the figure is not one loop through every cell`);
+    // ONE grid line with a number, traced from end to end as a hint traces
+    // the line it rests on.
+    assert.deepEqual([figure.numbered.length, figure.counts.length, figure.focus.length], [1, 1, 1], lang);
+    const number = figure.counts[0].n;
+    const [numbered] = figure.numbered;
+    const vertical = near(numbered[0], numbered[2]);
+    const across = vertical ? 0 : 1;
+    const at = numbered[across];
+    assert.ok(near(figure.focus[0][across], at) && near(figure.focus[0][across + 2], at), `${lang}: the traced line is not the numbered one`);
+    // The loop crosses it as often as its number says.
+    const crossing = figure.segments.filter((segment) => (segment.ends[across] - at) * (segment.ends[across + 2] - at) < 0);
+    assert.equal(crossing.length, number, `${lang}: the loop crosses the line ${crossing.length} times`);
+    // The tinted cells are one whole row (or column) along the frame, in
+    // one tint with an outline round it, and the numbered line is the grid
+    // line next to it.
+    const { left, top, width } = figure.frame;
+    const n = Math.round(width / length(figure.segments[0].ends));
+    const size = width / n;
+    const place = (box) => [Math.floor(((box.top + box.bottom) / 2 - top) / size), Math.floor(((box.left + box.right) / 2 - left) / size)];
+    const tinted = figure.shades.map((shade) => ({ ...shade, rc: place(shade.box) }));
+    assert.ok(tinted.every((one) => !one.dark && !one.light), `${lang}: the row is a checkerboard`);
+    assert.equal(figure.region, 1, lang);
+    const along = vertical ? 1 : 0;
+    const rows = new Set(tinted.map(({ rc }) => rc[along]));
+    assert.equal(rows.size, 1, `${lang}: the tinted cells are not one row`);
+    const [row] = rows;
+    assert.ok(row === 0 || row === n - 1, `${lang}: the row ${row} is not along the frame`);
+    assert.deepEqual(tinted.map(({ rc }) => rc[1 - along]).sort(), [...Array(n).keys()], `${lang}: the tinted cells are not the whole row`);
+    const next = (vertical ? left : top) + (row === 0 ? 1 : n - 1) * size;
+    assert.ok(near(at, next), `${lang}: the numbered line is not the one next to the row`);
+    // The lines between two cells of the row: both ends in tinted cells.
+    const inRow = ([x, y]) => tinted.some(({ box }) => x > box.left && x < box.right && y > box.top && y < box.bottom);
+    const lines = figure.segments.filter(({ ends }) => inRow(ends.slice(0, 2)) && inRow(ends.slice(2))).length;
+    // What the words say: the number of the line, and the sum of the row.
+    const said = Number(figure.caption.match(lang === "ja" ? /格子線の数字が(\d+)/ : /has the number (\d+)/)[1]);
+    const [cells, less, sum] = figure.caption.match(/(\d+)\s*−\s*(\d+)\s*[=＝]\s*(\d+)/).slice(1).map(Number);
+    assert.deepEqual([said, cells, less, sum], [number, tinted.length, number / 2, lines], `${lang}: the words do not fit the drawing`);
+    assert.equal(cells - less, sum, lang);
+    // The example of the tip: a 2 makes one run of the whole row.
+    assert.deepEqual([number, lines], [2, n - 1], lang);
+    await session.close();
+  }
+});
+
 for (const device of ["phone", "desktop"]) {
-  check(`figures (${device}): the five figures of line counts stand as the panel lays them out, none over another and none cut`, async (session) => {
+  check(`figures (${device}): the six figures of line counts stand as the panel lays them out, none over another and none cut`, async (session) => {
     linesPage(session.env);
     for (const lang of ["ja", "en"]) {
       const options = device === "phone" ? { device } : { viewport: { width: 1280, height: 900 } };
@@ -1153,7 +1213,7 @@ for (const device of ["phone", "desktop"]) {
         await board.choose(id);
         const where = `${id} (${device}, ${lang})`;
         const figures = await readFigures(board);
-        assert.equal(figures.length, 5, where);
+        assert.equal(figures.length, 6, where);
         for (const figure of figures) {
           assert.ok(figure.box.left >= 0 && figure.box.right <= width, `${where}: ${figure.key} leaves the window`);
           assert.ok(figure.drawing.width >= (device === "phone" ? 88 : 104), `${where}: ${figure.key} is ${figure.drawing.width} px wide`);
