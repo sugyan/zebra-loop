@@ -13,7 +13,7 @@ use std::collections::BTreeMap;
 
 use lab_core::{CellId, Clue, Dir, Grid, Loop, PointId, Puzzle, SideId};
 use lab_engine::{Mark, Outcome, Rules, State, propagate_rounds};
-use lab_rate::{Cap, Deduction, SubKind, Technique, all_steps};
+use lab_rate::{Areas, Cap, Deduction, SubKind, Technique, all_steps};
 use lab_variants::{OneWayProfile, Options, VariantId, thin_to};
 
 use super::{
@@ -24,7 +24,7 @@ use super::{
     window,
 };
 use crate::boards::{board, sample_board_seed, thin_seed};
-use crate::samples::{PLAN, Search, sample_file};
+use crate::samples::{LINE_PLAN, LINES, PLAN, Search, Tier, sample_file};
 use crate::steps::{Step, Text, steps};
 use crate::study::Scale;
 
@@ -1372,16 +1372,17 @@ impl Board<'_> {
 }
 
 /// Plays the steps of a puzzle again and proves the sentence of every one;
-/// `shown` are the steps as the sample page gets them. Counts the cases in
-/// `seen`.
+/// `shown` are the steps as the sample page gets them, of the trace with
+/// "colour-count" on the regions of `areas`. Counts the cases in `seen`.
 fn prove_puzzle(
     name: &str,
     puzzle: &Puzzle,
+    areas: Areas,
     solution: &[bool],
     shown: &[Step],
     seen: &mut BTreeMap<String, usize>,
 ) {
-    let trace = lab_rate::trace(puzzle, Cap::FULL);
+    let trace = lab_rate::trace_in(puzzle, Cap::FULL, areas);
     assert!(trace.solved, "{name}");
     assert_eq!(trace.steps.len(), shown.len(), "{name}");
     let mut board = Board::new(puzzle, solution);
@@ -1413,17 +1414,20 @@ fn table(seen: &BTreeMap<String, usize>) -> String {
     lines.join("\n")
 }
 
-/// A generated puzzle with its solution.
+/// A generated puzzle with its solution, and the regions of "colour-count"
+/// in its tier.
 struct Made {
     name: String,
     puzzle: Puzzle,
+    areas: Areas,
     solution: Vec<bool>,
 }
 
 /// Puzzles of every variant on boards of 6, 8 and 10 cells a side, open and
 /// with black cells, `boards` of each kind, thinned for every rung of the
-/// ladder. One-way puzzles of the first rung come in both profiles, with
-/// arrows and without.
+/// ladder, and those of line counts for the tier [`LINES`] as well. One-way
+/// puzzles of the first rung come in both profiles, with arrows and
+/// without.
 fn generated(boards: u64) -> Vec<Made> {
     const KINDS: [(usize, usize); 6] = [(6, 0), (6, 2), (8, 0), (8, 2), (10, 0), (10, 4)];
     // Not the seed of the samples.
@@ -1456,9 +1460,32 @@ fn generated(boards: u64) -> Vec<Made> {
                                 variant.id()
                             ),
                             puzzle: thinned.puzzle,
+                            areas: Areas::All,
                             solution: lp.lines.clone(),
                         });
                     }
+                }
+                if variant == VariantId::Fords {
+                    // The tier of lines, above the rungs basic and local.
+                    let tiers = [Tier::of_rung(0), Tier::of_rung(1), LINES];
+                    let mut caps: Vec<lab_variants::Cap> = tiers
+                        .into_iter()
+                        .map(|tier| -> lab_variants::Cap {
+                            Box::new(move |puzzle: &Puzzle| tier.solves(puzzle))
+                        })
+                        .collect();
+                    let seed = thin_seed(seed, variant, 2);
+                    let thinned = thin_to(variant, &lp, &Options::default(), &mut caps, 2, seed, 2);
+                    made.push(Made {
+                        name: format!(
+                            "{} {n}x{n} with {holes} black cells, board {index}, tier {}",
+                            variant.id(),
+                            LINES.id
+                        ),
+                        puzzle: thinned.puzzle,
+                        areas: LINES.areas,
+                        solution: lp.lines.clone(),
+                    });
                 }
             }
         }
@@ -1471,8 +1498,15 @@ fn seen_in_generated(boards: u64) -> BTreeMap<String, usize> {
     let mut seen = BTreeMap::new();
     let puzzles = generated(boards);
     for made in &puzzles {
-        let (shown, _) = steps(&made.puzzle);
-        prove_puzzle(&made.name, &made.puzzle, &made.solution, &shown, &mut seen);
+        let (shown, _) = steps(&made.puzzle, made.areas);
+        prove_puzzle(
+            &made.name,
+            &made.puzzle,
+            made.areas,
+            &made.solution,
+            &shown,
+            &mut seen,
+        );
     }
     println!("{} generated puzzles:\n{}", puzzles.len(), table(&seen));
     seen
@@ -1570,13 +1604,15 @@ const RARE: [&str; 4] = [
 
 #[test]
 fn the_sentences_of_the_samples_are_true() {
-    let (file, missing) = sample_file(&VariantId::ALL, &PLAN, &Search::default());
+    let (file, missing) = sample_file(&VariantId::ALL, &PLAN, &LINE_PLAN, &Search::default());
     assert_eq!(missing, Vec::<String>::new());
     let mut seen = BTreeMap::new();
     for sample in &file.samples {
+        let tier = Tier::from_id(sample.meta.tier).expect("a tier of the lab");
         prove_puzzle(
             &sample.id,
             &sample.puzzle,
+            tier.areas,
             &sample.solution,
             &sample.steps,
             &mut seen,

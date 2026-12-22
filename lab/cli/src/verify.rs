@@ -27,7 +27,7 @@ use lab_variants::{VariantId, When, clue_stats};
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
-use crate::samples::{Level, VERSION, VariantInfo, describe, label};
+use crate::samples::{Level, Tier, VERSION, VariantInfo, describe, label};
 use crate::steps::{steps, techniques_used};
 use crate::study::RUNGS;
 
@@ -201,34 +201,35 @@ fn check_marks(sample: &SampleIn<'_>, solution: &Loop, problems: &mut Vec<String
     }
 }
 
-/// Measures the tier again: the rung of the ladder of named techniques that
-/// the sample names solves the puzzle, and no rung below it does. Returns
-/// whether the claim holds.
+/// Measures the tier again: the tier that the sample names (a rung of the
+/// ladder of named techniques, or the tier of colour counts on one side of
+/// a numbered grid line) solves the puzzle, and no rung below it does.
+/// Returns the tier if the claim holds.
 fn check_tier(
     tier_name: &str,
     puzzle: &Puzzle,
     problems: &mut Vec<String>,
     notes: &mut Vec<String>,
-) -> bool {
-    let Some(target) = RUNGS.iter().position(|rung| rung.id == tier_name) else {
+) -> Option<Tier> {
+    let Some(tier) = Tier::from_id(tier_name) else {
         problems.push(format!("unknown tier {tier_name:?}"));
-        return false;
+        return None;
     };
-    if !lab_rate::solvable(puzzle, RUNGS[target].cap) {
+    if !tier.solves(puzzle) {
         problems.push(format!("not solvable within its tier {tier_name}"));
-        return false;
+        return None;
     }
-    for easier in &RUNGS[..target] {
+    for easier in &RUNGS[..tier.below] {
         if lab_rate::solvable(puzzle, easier.cap) {
             problems.push(format!(
                 "claims tier {tier_name} but is solvable within {}",
                 easier.id
             ));
-            return false;
+            return None;
         }
     }
     notes.push(format!("tier {tier_name}"));
-    true
+    Some(tier)
 }
 
 /// The two languages of a text, with their names for a complaint.
@@ -257,14 +258,25 @@ fn check_label(sample: &SampleIn<'_>, problems: &mut Vec<String>) {
     }
 }
 
+/// The number of a sample in its label, if it has one: the whole number
+/// after the word for `level` in the English label.
+fn number_in(label: &Value, n: usize, level: Level) -> Option<usize> {
+    let en = label.get("en")?.as_str()?;
+    let rest = en.strip_prefix(&format!("{n}×{n} {} ", level.name().0))?;
+    let digits: String = rest.chars().take_while(char::is_ascii_digit).collect();
+    digits.parse().ok()
+}
+
 /// Compares the stored steps, small print and label with what the lab derives
 /// for the puzzle: the same marks in the same order, each with the same
 /// technique, kind, note and highlights (the clues a step rests on are among
 /// them), and under the name the lab gives the step, which for a step at one
 /// cell is that of its technique or that of the argument its note gives; the
-/// label of a puzzle of this size and tier with this many blocked cells.
-fn check_derived(sample: &SampleIn<'_>, tier: &str, solution: &Loop, problems: &mut Vec<String>) {
-    let (expected, trace) = steps(&sample.puzzle);
+/// label of a puzzle of this size and tier with this many blocked cells,
+/// numbered or not. The steps are those of the trace with "colour-count" on
+/// the regions of the tier.
+fn check_derived(sample: &SampleIn<'_>, tier: Tier, solution: &Loop, problems: &mut Vec<String>) {
+    let (expected, trace) = steps(&sample.puzzle, tier.areas);
     let expected: Vec<Value> = expected
         .iter()
         .map(|step| serde_json::to_value(step).expect("a step is plain data"))
@@ -303,15 +315,20 @@ fn check_derived(sample: &SampleIn<'_>, tier: &str, solution: &Loop, problems: &
     }
     // Two levels share the first tier, so a tier can have two labels.
     let holes = sample.puzzle.blocked.iter().filter(|&&b| b).count();
+    let n = sample.puzzle.n;
     let fits = Level::ALL
         .into_iter()
-        .filter(|level| RUNGS[level.rung()].id == tier)
-        .map(|level| serde_json::to_value(label(sample.puzzle.n, level, holes)).expect("a text"))
+        .filter(|level| level.tier() == tier)
+        .flat_map(|level| {
+            let numbers = [None, number_in(sample.label, n, level)];
+            numbers.map(|number| label(n, level, number, holes))
+        })
+        .map(|expected| serde_json::to_value(expected).expect("a text"))
         .any(|expected| *sample.label == expected);
     if !fits {
         problems.push(format!(
-            "the label {} is not the lab's for a puzzle of tier {tier} with {holes} blocked cells",
-            sample.label
+            "the label {} is not the lab's for a puzzle of tier {} with {holes} blocked cells",
+            sample.label, tier.id
         ));
     }
 }
@@ -398,7 +415,9 @@ fn check_sample(sample: &SampleIn<'_>, declared: &[&str], limit: u128, report: &
     // A sample without a tier was a complaint when it was read. The steps of
     // a wrong puzzle are not worth a second complaint.
     if let Some(tier) = sample.meta.tier {
-        if check_tier(tier, puzzle, problems, notes) && problems.is_empty() {
+        if let Some(tier) = check_tier(tier, puzzle, problems, notes)
+            && problems.is_empty()
+        {
             check_derived(sample, tier, &solution, problems);
         }
     }
@@ -814,7 +833,7 @@ pub fn verify(json: &str, limit: u128) -> Result<Verdict, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::samples::{Entry, Search, sample_file};
+    use crate::samples::{Entry, LINE_PLAN, Search, sample_file};
     use serde_json::json;
 
     fn file_of(variants: &[VariantId], plan: &[Entry]) -> Value {
@@ -824,7 +843,7 @@ mod tests {
             attempts: 3,
             candidates: 3,
         };
-        let (file, missing) = sample_file(variants, plan, &search);
+        let (file, missing) = sample_file(variants, plan, &[], &search);
         assert!(missing.is_empty(), "{missing:?}");
         serde_json::to_value(&file).expect("a document")
     }
@@ -985,6 +1004,98 @@ mod tests {
             .expect("meta")
             .remove("tier");
         assert_eq!(problems_of(&doc), ["no tier in meta"]);
+    }
+
+    /// The fairly hard sample of line counts with black cells, alone in its
+    /// file.
+    fn fairly_hard_file() -> Value {
+        let lines = &LINE_PLAN[2..3];
+        let (file, missing) = sample_file(&[VariantId::Fords], &[], lines, &Search::default());
+        assert!(missing.is_empty(), "{missing:?}");
+        serde_json::to_value(&file).expect("a document")
+    }
+
+    #[test]
+    fn a_fairly_hard_sample_is_checked_in_the_mode_of_its_tier() {
+        let good = fairly_hard_file();
+        let sample = &good["samples"][0];
+        assert_eq!(sample["id"], "fords-8-fairly-hard-3");
+        assert_eq!(sample["meta"]["tier"], "lines");
+        let verdict = verify(&good.to_string(), 0).expect("a sample file");
+        assert!(verdict.ok(), "{verdict:?}");
+        assert!(verdict.samples[0].notes.contains(&"tier lines".to_string()));
+
+        // The steps of the trace with colour counts anywhere, or on every
+        // band between numbered grid lines, are not its steps.
+        let puzzle: Puzzle = serde_json::from_value(sample["puzzle"].clone()).expect("a puzzle");
+        for areas in [lab_rate::Areas::All, lab_rate::Areas::NumberedBands] {
+            let (other, _) = steps(&puzzle, areas);
+            let other = serde_json::to_value(other).expect("steps");
+            assert_ne!(other, sample["steps"], "{areas:?}");
+            let mut doc = good.clone();
+            doc["samples"][0]["steps"] = other;
+            assert_complains(&doc, "is not the step the puzzle takes");
+        }
+
+        // The label of its level, with a number or without, the same in
+        // both languages, and with its black cells.
+        assert_eq!(
+            sample["label"],
+            json!({"en": "8×8 Fairly hard 3, 2 black cells", "ja": "8×8 ややむずかしい 3・黒マス2個"})
+        );
+        let with_label = |label: Value| {
+            let mut doc = good.clone();
+            doc["samples"][0]["label"] = label;
+            doc
+        };
+        for fine in [
+            json!({"en": "8×8 Fairly hard, 2 black cells", "ja": "8×8 ややむずかしい・黒マス2個"}),
+            json!({"en": "8×8 Fairly hard 1, 2 black cells", "ja": "8×8 ややむずかしい 1・黒マス2個"}),
+        ] {
+            assert!(problems_of(&with_label(fine.clone())).is_empty(), "{fine}");
+        }
+        let not_the_labs = "is not the lab's for a puzzle of tier lines with 2 blocked cells";
+        for wrong in [
+            json!({"en": "8×8 Hard 3, 2 black cells", "ja": "8×8 むずかしい 3・黒マス2個"}),
+            json!({"en": "8×8 Medium, 2 black cells", "ja": "8×8 ふつう・黒マス2個"}),
+            json!({"en": "8×8 Fairly hard 3, 2 black cells", "ja": "8×8 ややむずかしい 2・黒マス2個"}),
+            json!({"en": "8×8 Fairly hard 3, 2 black cells", "ja": "8×8 むずかしい 3・黒マス2個"}),
+            json!({"en": "8×8 Fairly hard 3", "ja": "8×8 ややむずかしい 3"}),
+            json!({"en": "8×8 Fairly hard 03, 2 black cells", "ja": "8×8 ややむずかしい 03・黒マス2個"}),
+        ] {
+            assert_complains(&with_label(wrong), not_the_labs);
+        }
+
+        // Its tier: no other name will do, and the tier of lines is no
+        // tier for a puzzle that a lower rung solves or that it does not.
+        let with_tier = |doc: &Value, index: usize, tier: &str| {
+            let mut doc = doc.clone();
+            doc["samples"][index]["meta"]["tier"] = tier.into();
+            doc
+        };
+        assert_complains(
+            &with_tier(&good, 0, "numbered-bands"),
+            "unknown tier \"numbered-bands\"",
+        );
+        assert_complains(
+            &with_tier(&good, 0, "local"),
+            "not solvable within its tier local",
+        );
+        // The rung of the regions solves it too, but its label and its steps
+        // are not of that rung.
+        assert_complains(&with_tier(&good, 0, "regions"), "of tier regions");
+        let small = small_file();
+        assert_eq!(small["samples"][7]["id"], "fords-6-medium");
+        assert_complains(
+            &with_tier(&small, 7, "lines"),
+            "claims tier lines but is solvable within local",
+        );
+        let expert = expert_file();
+        assert_eq!(expert["samples"][1]["id"], "fords-6-expert");
+        assert_complains(
+            &with_tier(&expert, 1, "lines"),
+            "not solvable within its tier lines",
+        );
     }
 
     #[test]

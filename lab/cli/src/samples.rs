@@ -1,13 +1,24 @@
 //! `lab samples`: puzzles for the sample page.
 //!
-//! The tiers of the samples are the rungs of the ladder of named techniques:
-//! an easy puzzle takes the basic techniques only, a medium one the local
-//! ones as well, a hard one those that look at regions, and an expert one a
-//! what-if that fails within one round. A tutorial is an easy puzzle that
-//! ends gently: of the candidates, one with the shortest early-loop argument.
+//! The tiers of most samples are the rungs of the ladder of named
+//! techniques: an easy puzzle takes the basic techniques only, a medium one
+//! the local ones as well, a hard one those that look at regions, and an
+//! expert one a what-if that fails within one round. A tutorial is an easy
+//! puzzle that ends gently: of the candidates, one with the shortest
+//! early-loop argument. These are the eight entries of [`PLAN`] for every
+//! variant, 40 samples.
+//!
+//! Line counts have four samples more, of a level between medium and hard
+//! that is no rung of the study: a fairly hard puzzle takes the local
+//! techniques, "two-ways-in" and "colour-count" on all the cells on one side
+//! of a grid line with a line count ([`LINES`]). Their steps are the trace
+//! in that mode, so every count of colours in their hints is on one side of
+//! one numbered grid line. Each is the first puzzle of its own boards whose
+//! trace fits what [`LINE_PLAN`] asks of it; the file has them after the
+//! medium sample of their size.
 
 use lab_core::{Loop, Puzzle};
-use lab_rate::{Technique, Trace};
+use lab_rate::{Areas, Cap, Technique, Trace, solvable_in};
 use lab_variants::{
     ClueStats, OneWayProfile, Options, Rule, Tip, VariantId, clue_stats, rule_text, thin_to,
 };
@@ -22,6 +33,61 @@ use crate::study::{RUNGS, Scale};
 /// language and the label of a sample in English only.
 pub const VERSION: u32 = 2;
 
+/// The tier of a sample: a cap of the ladder of named techniques, the
+/// regions that "colour-count" looks at under it, and the number of rungs
+/// of the study below it. A puzzle of the tier is solved under the cap in
+/// that mode and by none of the rungs below.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Tier {
+    pub id: &'static str,
+    pub cap: Cap,
+    pub areas: Areas,
+    pub below: usize,
+}
+
+impl Tier {
+    /// The tier of the rung of the study in place `rung` of [`RUNGS`], with
+    /// every region.
+    pub const fn of_rung(rung: usize) -> Tier {
+        Tier {
+            id: RUNGS[rung].id,
+            cap: RUNGS[rung].cap,
+            areas: Areas::All,
+            below: rung,
+        }
+    }
+
+    /// Whether the tier solves `puzzle`.
+    pub fn solves(&self, puzzle: &Puzzle) -> bool {
+        solvable_in(puzzle, self.cap, self.areas)
+    }
+
+    /// Every tier a sample can have: the rungs of the study, then
+    /// [`LINES`].
+    pub fn all() -> Vec<Tier> {
+        let rungs = (0..RUNGS.len()).map(Tier::of_rung);
+        rungs.chain([LINES]).collect()
+    }
+
+    /// The tier with the given id.
+    pub fn from_id(id: &str) -> Option<Tier> {
+        Tier::all().into_iter().find(|tier| tier.id == id)
+    }
+}
+
+/// The tier of the fairly hard puzzles of line counts: the local
+/// techniques, "two-ways-in" and "colour-count" on all the cells on one
+/// side of a grid line with a line count. It is no rung of the study: the
+/// rungs below it are `basic` and `local`.
+pub const LINES: Tier = Tier {
+    id: "lines",
+    cap: Cap::through(Technique::BlockPatterns)
+        .with(Technique::TwoWaysIn)
+        .with(Technique::ColourCount),
+    areas: Areas::Lines,
+    below: 2,
+};
+
 /// How hard a sample is, in the words of the sample page.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Level {
@@ -29,15 +95,18 @@ pub enum Level {
     Tutorial,
     Easy,
     Medium,
+    /// Of the tier [`LINES`], which is no rung of the study.
+    FairlyHard,
     Hard,
     Expert,
 }
 
 impl Level {
-    pub const ALL: [Level; 5] = [
+    pub const ALL: [Level; 6] = [
         Level::Tutorial,
         Level::Easy,
         Level::Medium,
+        Level::FairlyHard,
         Level::Hard,
         Level::Expert,
     ];
@@ -48,35 +117,45 @@ impl Level {
             Level::Tutorial => ("Tutorial", "チュートリアル"),
             Level::Easy => ("Easy", "やさしい"),
             Level::Medium => ("Medium", "ふつう"),
+            Level::FairlyHard => ("Fairly hard", "ややむずかしい"),
             Level::Hard => ("Hard", "むずかしい"),
             Level::Expert => ("Expert", "エキスパート"),
         }
     }
 
-    /// The tier of the level's puzzles, as an index into [`RUNGS`].
-    pub fn rung(self) -> usize {
+    /// The rung of the level's puzzles, as an index into [`RUNGS`]; `None`
+    /// for a level whose tier is no rung.
+    pub fn rung(self) -> Option<usize> {
         match self {
-            Level::Tutorial | Level::Easy => 0,
-            Level::Medium => 1,
-            Level::Hard => 2,
-            Level::Expert => 3,
+            Level::Tutorial | Level::Easy => Some(0),
+            Level::Medium => Some(1),
+            Level::FairlyHard => None,
+            Level::Hard => Some(2),
+            Level::Expert => Some(3),
         }
+    }
+
+    /// The tier of the level's puzzles.
+    pub fn tier(self) -> Tier {
+        self.rung().map_or(LINES, Tier::of_rung)
     }
 }
 
 /// The label of a sample in the puzzle selector of the page: the size, the
-/// level and, for a board with blocked cells, their number, as in
-/// "8×8 Medium, 2 black cells".
-pub fn label(n: usize, level: Level, holes: usize) -> Text {
+/// level, the number of the sample among several of that size and level,
+/// and, for a board with blocked cells, their number, as in "8×8 Medium,
+/// 2 black cells" or "8×8 Fairly hard 3, 2 black cells".
+pub fn label(n: usize, level: Level, number: Option<usize>, holes: usize) -> Text {
     let (level_en, level_ja) = level.name();
+    let number = number.map_or(String::new(), |number| format!(" {number}"));
     let (holes_en, holes_ja) = match holes {
         0 => (String::new(), String::new()),
         1 => (", 1 black cell".to_string(), "・黒マス1個".to_string()),
         k => (format!(", {k} black cells"), format!("・黒マス{k}個")),
     };
     Text {
-        en: format!("{n}×{n} {level_en}{holes_en}"),
-        ja: format!("{n}×{n} {level_ja}{holes_ja}"),
+        en: format!("{n}×{n} {level_en}{number}{holes_en}"),
+        ja: format!("{n}×{n} {level_ja}{number}{holes_ja}"),
     }
 }
 
@@ -263,7 +342,7 @@ pub fn describe(stats: &ClueStats) -> String {
 /// mostly walls.
 fn options_for(variant: VariantId, entry: &Entry) -> Options {
     let mut opts = Options::default();
-    if variant == VariantId::OneWay && entry.level.rung() == 0 {
+    if variant == VariantId::OneWay && entry.level.rung() == Some(0) {
         opts.oneway_profile = OneWayProfile::Tutorial;
     }
     opts
@@ -331,7 +410,10 @@ fn candidates(
     taken: &[Vec<bool>],
 ) -> Vec<Candidate> {
     let opts = options_for(variant, entry);
-    let target = entry.level.rung();
+    let target = entry
+        .level
+        .rung()
+        .expect("the levels of the plan are rungs");
     let basic = RUNGS[0].cap;
     let mut caps = Scale::Named.caps(variant);
     let mut found: Vec<Candidate> = Vec::new();
@@ -400,13 +482,13 @@ pub fn find(
     let mut found = candidates(variant, entry, search, taken);
     let ranks: Vec<Rank> = found.iter().map(|candidate| candidate.rank).collect();
     let chosen = found.swap_remove(choose(&ranks, entry.level)?);
-    let (steps, trace) = steps(&chosen.puzzle);
+    let (steps, trace) = steps(&chosen.puzzle, Areas::All);
     Some(Sample {
         id: format!("{}-{}", variant.id(), entry.tag),
         variant: variant.id(),
-        label: label(entry.n, entry.level, entry.holes),
+        label: label(entry.n, entry.level, None, entry.holes),
         meta: Meta {
-            tier: RUNGS[entry.level.rung()].id,
+            tier: entry.level.tier().id,
             clues: describe(&clue_stats(&chosen.puzzle, &chosen.lp)),
             techniques: techniques_used(&trace),
             board: chosen.rank.board,
@@ -417,32 +499,211 @@ pub fn find(
     })
 }
 
-/// All samples of the plan for the given variants, and one line for every
-/// sample that could not be made.
+/// One fairly hard sample of line counts, of the tier [`LINES`].
+#[derive(Clone, Copy, Debug)]
+pub struct LineEntry {
+    pub n: usize,
+    pub holes: usize,
+    /// The number of the sample in its label, where there are several of
+    /// one size.
+    pub number: Option<usize>,
+    /// The last part of the sample id.
+    pub tag: &'static str,
+    /// Tells the boards of the entries apart in the seeds; the entries of
+    /// [`PLAN`] have streams below 20.
+    pub stream: u64,
+    /// The tag of the entry of [`PLAN`] after whose sample this one stands
+    /// in the file.
+    pub after: &'static str,
+    /// The first board to try. It is 0 but for an entry that keeps the
+    /// puzzle it was given when its tier counted colours on every band
+    /// between numbered grid lines: one side of a grid line takes over the
+    /// step of such a band, and an earlier board fits now.
+    pub first: u64,
+    /// What the steps of "colour-count" of the trace must be like, given as
+    /// the number of rows or columns of each one's side of its grid line.
+    pub fits: fn(&[usize]) -> bool,
+}
+
+/// The fairly hard samples of line counts.
+pub const LINE_PLAN: [LineEntry; 4] = [
+    LineEntry {
+        n: 8,
+        holes: 0,
+        number: Some(1),
+        tag: "8-fairly-hard-1",
+        stream: 20,
+        after: "8-medium",
+        first: 12,
+        fits: |widths| matches!(widths, [width] if *width <= 3),
+    },
+    LineEntry {
+        n: 8,
+        holes: 0,
+        number: Some(2),
+        tag: "8-fairly-hard-2",
+        stream: 21,
+        after: "8-medium",
+        first: 0,
+        fits: |widths| (2..=3).contains(&widths.len()),
+    },
+    LineEntry {
+        n: 8,
+        holes: 2,
+        number: Some(3),
+        tag: "8-fairly-hard-3",
+        stream: 22,
+        after: "8-medium",
+        first: 0,
+        fits: |widths| (2..=3).contains(&widths.len()),
+    },
+    LineEntry {
+        n: 10,
+        holes: 0,
+        number: None,
+        tag: "10-fairly-hard",
+        stream: 23,
+        after: "10-medium",
+        first: 0,
+        fits: |widths| (2..=4).contains(&widths.len()),
+    },
+];
+
+/// The number of rows or columns of the side of its grid line that a step
+/// of "colour-count" in the mode [`Areas::Lines`] is on.
+fn width_of(n: usize, step: &lab_rate::Step) -> usize {
+    let grid = lab_core::Grid::new(n);
+    let vertical = grid.is_v_side(step.focus.sides[0]);
+    let across = |&cell: &usize| {
+        let (r, c) = grid.cell_rc(cell);
+        if vertical { c } else { r }
+    };
+    let first = step.focus.cells.iter().map(across).min();
+    let last = step.focus.cells.iter().map(across).max();
+    last.zip(first).map_or(0, |(last, first)| last - first + 1)
+}
+
+/// The sample of a line entry: the puzzle of the first board of the entry
+/// that the thinning makes into one of exactly the tier [`LINES`] and whose
+/// trace fits the entry. `None` if no board of the search does.
+fn find_on_lines(entry: &LineEntry, search: &Search, taken: &[Vec<bool>]) -> Option<Sample> {
+    let variant = VariantId::Fords;
+    let tiers = [Tier::of_rung(0), Tier::of_rung(1), LINES];
+    let mut caps: Vec<lab_variants::Cap> = tiers
+        .into_iter()
+        .map(|tier| -> lab_variants::Cap { Box::new(move |puzzle: &Puzzle| tier.solves(puzzle)) })
+        .collect();
+    let target = tiers.len() - 1;
+    for index in entry.first..search.boards {
+        let seed = sample_board_seed(
+            search.seed,
+            variant,
+            entry.stream,
+            entry.n,
+            entry.holes,
+            index,
+        );
+        let lp = board(seed, entry.n, entry.holes)?;
+        if taken.contains(&lp.lines) {
+            continue;
+        }
+        let made = thin_to(
+            variant,
+            &lp,
+            &Options::default(),
+            &mut caps,
+            target,
+            thin_seed(seed, variant, target),
+            search.attempts,
+        );
+        if !made.exact {
+            continue;
+        }
+        let (steps, trace) = steps(&made.puzzle, LINES.areas);
+        let widths: Vec<usize> = trace
+            .steps
+            .iter()
+            .filter(|step| step.technique == Technique::ColourCount)
+            .map(|step| width_of(entry.n, step))
+            .collect();
+        if !(entry.fits)(&widths) {
+            continue;
+        }
+        return Some(Sample {
+            id: format!("{}-{}", variant.id(), entry.tag),
+            variant: variant.id(),
+            label: label(entry.n, Level::FairlyHard, entry.number, entry.holes),
+            meta: Meta {
+                tier: LINES.id,
+                clues: describe(&clue_stats(&made.puzzle, &lp)),
+                techniques: techniques_used(&trace),
+                board: index,
+            },
+            solution: lp.lines,
+            puzzle: made.puzzle,
+            steps,
+        });
+    }
+    None
+}
+
+/// All samples of the plan for the given variants, with those of the line
+/// entries for line counts, and one line for every sample that could not
+/// be made. A sample of a line entry stands after the sample of the plan
+/// that the entry names, and after the samples of line entries before it
+/// that stand there; it is made after all samples of the plan, so that the
+/// line entries change none of them.
 pub fn sample_file(
     variants: &[VariantId],
     plan: &[Entry],
+    lines: &[LineEntry],
     search: &Search,
 ) -> (SampleFile, Vec<String>) {
     let mut samples = Vec::new();
     let mut missing = Vec::new();
     for &variant in variants {
+        let mut own: Vec<Sample> = Vec::new();
         let mut taken: Vec<Vec<bool>> = Vec::new();
         for entry in plan {
             match find(variant, entry, search, &taken) {
                 Some(sample) => {
                     taken.push(sample.solution.clone());
-                    samples.push(sample);
+                    own.push(sample);
                 }
                 None => missing.push(format!(
                     "{}-{}: no {} puzzle on {} boards",
                     variant.id(),
                     entry.tag,
-                    RUNGS[entry.level.rung()].id,
+                    entry.level.tier().id,
                     search.boards
                 )),
             }
         }
+        if variant == VariantId::Fords {
+            for entry in lines {
+                let Some(sample) = find_on_lines(entry, search, &taken) else {
+                    missing.push(format!(
+                        "{}-{}: no {} puzzle on {} boards",
+                        variant.id(),
+                        entry.tag,
+                        LINES.id,
+                        search.boards
+                    ));
+                    continue;
+                };
+                taken.push(sample.solution.clone());
+                let after = format!("{}-{}", variant.id(), entry.after);
+                let mut at = own
+                    .iter()
+                    .position(|sample| sample.id == after)
+                    .map_or(own.len(), |place| place + 1);
+                while at < own.len() && own[at].meta.tier == LINES.id {
+                    at += 1;
+                }
+                own.insert(at, sample);
+            }
+        }
+        samples.extend(own);
     }
     let file = SampleFile {
         version: VERSION,
@@ -475,7 +736,7 @@ mod tests {
             candidates: 1,
         };
         let plan: Vec<Entry> = (0..4).map(|stream| Entry { stream, ..EASY }).collect();
-        let (file, missing) = sample_file(&VariantId::ALL, &plan, &search);
+        let (file, missing) = sample_file(&VariantId::ALL, &plan, &[], &search);
         assert!(missing.is_empty(), "{missing:?}");
         assert_eq!(file.samples.len(), 20);
         for (i, a) in file.samples.iter().enumerate() {
@@ -485,7 +746,7 @@ mod tests {
         }
         // Entries with one stream draw the same boards, and a board is not
         // used twice.
-        let (file, missing) = sample_file(&[VariantId::Walls], &[EASY, EASY], &search);
+        let (file, missing) = sample_file(&[VariantId::Walls], &[EASY, EASY], &[], &search);
         assert_eq!((file.samples.len(), missing.len()), (1, 1));
     }
 
@@ -503,8 +764,8 @@ mod tests {
             stream: 1,
             ..EASY
         };
-        let (alone, _) = sample_file(&[VariantId::Posts], &[EASY], &search);
-        let (second, _) = sample_file(&[VariantId::Posts], &[other, EASY], &search);
+        let (alone, _) = sample_file(&[VariantId::Posts], &[EASY], &[], &search);
+        let (second, _) = sample_file(&[VariantId::Posts], &[other, EASY], &[], &search);
         assert_eq!(alone.samples.len(), 1);
         assert_eq!(second.samples.len(), 2);
         assert_eq!(alone.samples[0], second.samples[1]);
@@ -580,31 +841,67 @@ mod tests {
             ja: ja.into(),
         };
         assert_eq!(
-            label(6, Level::Tutorial, 0),
+            label(6, Level::Tutorial, None, 0),
             text("6×6 Tutorial", "6×6 チュートリアル")
         );
-        assert_eq!(label(8, Level::Easy, 0), text("8×8 Easy", "8×8 やさしい"));
         assert_eq!(
-            label(8, Level::Medium, 2),
+            label(8, Level::Easy, None, 0),
+            text("8×8 Easy", "8×8 やさしい")
+        );
+        assert_eq!(
+            label(8, Level::Medium, None, 2),
             text("8×8 Medium, 2 black cells", "8×8 ふつう・黒マス2個")
         );
         assert_eq!(
-            label(10, Level::Hard, 1),
+            label(10, Level::Hard, None, 1),
             text("10×10 Hard, 1 black cell", "10×10 むずかしい・黒マス1個")
         );
         assert_eq!(
-            label(8, Level::Expert, 0),
+            label(8, Level::Expert, None, 0),
             text("8×8 Expert", "8×8 エキスパート")
         );
-        // The levels are told apart by their words, and each has a tier.
+        // One of several samples of a size and level has its number, before
+        // the black cells.
+        assert_eq!(
+            label(8, Level::FairlyHard, Some(1), 0),
+            text("8×8 Fairly hard 1", "8×8 ややむずかしい 1")
+        );
+        assert_eq!(
+            label(8, Level::FairlyHard, Some(3), 2),
+            text(
+                "8×8 Fairly hard 3, 2 black cells",
+                "8×8 ややむずかしい 3・黒マス2個"
+            )
+        );
+        // The levels are told apart by their words, and each has a tier:
+        // a rung of the study, or for a fairly hard puzzle the tier of
+        // colour counts on one side of a numbered grid line, above the
+        // rungs basic and local.
         for (i, level) in Level::ALL.into_iter().enumerate() {
             for earlier in &Level::ALL[..i] {
                 assert_ne!(level.name().0, earlier.name().0);
                 assert_ne!(level.name().1, earlier.name().1);
-                assert!(earlier.rung() <= level.rung());
+                assert!(earlier.tier().below <= level.tier().below);
             }
-            assert!(level.rung() < RUNGS.len());
+            match level.rung() {
+                Some(rung) => assert_eq!(level.tier(), Tier::of_rung(rung)),
+                None => assert_eq!(level.tier(), LINES),
+            }
+            assert_eq!(Tier::from_id(level.tier().id), Some(level.tier()));
         }
+        assert_eq!(Level::FairlyHard.tier().id, "lines");
+        let ids: Vec<&str> = Tier::all().iter().map(|tier| tier.id).collect();
+        assert_eq!(
+            ids,
+            [
+                "basic",
+                "local",
+                "regions",
+                "what-if-1",
+                "what-if-2",
+                "lines"
+            ]
+        );
     }
 
     #[test]
@@ -622,7 +919,7 @@ mod tests {
             ..EASY
         };
         let variants = [VariantId::OneWay, VariantId::Walls];
-        let (file, missing) = sample_file(&variants, &[EASY, blocked], &search);
+        let (file, missing) = sample_file(&variants, &[EASY, blocked], &[], &search);
         assert!(missing.is_empty(), "{missing:?}");
         let doc = serde_json::to_value(&file).expect("a document");
         assert_eq!(doc["version"], 2);
@@ -745,7 +1042,7 @@ mod tests {
             // The closure of a candidate, counted on the steps of its sample.
             let mut shortest = usize::MAX;
             for candidate in &found {
-                let (steps, _) = steps(&candidate.puzzle);
+                let (steps, _) = steps(&candidate.puzzle, Areas::All);
                 let paths: Vec<usize> = steps
                     .iter()
                     .filter(|step| step.id == early_loop)
@@ -835,7 +1132,7 @@ mod tests {
                     },
                     ..Options::default()
                 };
-                let tier = entry.level.rung();
+                let tier = entry.level.rung().expect("a rung");
                 let mut caps = Scale::Named.caps(variant);
                 let thinning = thin_seed(seed, variant, tier);
                 let made = thin_to(variant, &lp, &opts, &mut caps, tier, thinning, 2);
@@ -889,7 +1186,7 @@ mod tests {
                 // sample: the steps above the basic rung, the clues, the board.
                 let mut order = Vec::new();
                 for candidate in &found {
-                    let (steps, _) = steps(&candidate.puzzle);
+                    let (steps, _) = steps(&candidate.puzzle, Areas::All);
                     let above = |step: &&Step| {
                         let technique = Technique::from_id(step.id).expect("on the ladder");
                         !basic.contains(technique)
@@ -951,6 +1248,102 @@ mod tests {
             more += often.len() - once.len();
         }
         assert!(more > 0, "six attempts find no more than one");
+    }
+
+    #[test]
+    fn a_line_entry_stands_after_its_entry_of_the_plan() {
+        let search = Search {
+            seed: 3,
+            boards: 30,
+            attempts: 2,
+            candidates: 1,
+        };
+        let medium = Entry {
+            tag: "6-medium",
+            stream: 1,
+            ..MEDIUM
+        };
+        let line = |tag: &'static str, stream: u64, after: &'static str| LineEntry {
+            n: 6,
+            holes: 0,
+            number: None,
+            tag,
+            stream,
+            after,
+            first: 0,
+            fits: |widths| !widths.is_empty(),
+        };
+        let lines = [
+            line("6-fairly-hard-1", 20, "6-easy"),
+            line("6-fairly-hard-2", 21, "6-medium"),
+            line("6-fairly-hard-3", 22, "6-easy"),
+        ];
+        let (file, missing) = sample_file(
+            &[VariantId::Walls, VariantId::Fords],
+            &[EASY, medium],
+            &lines,
+            &search,
+        );
+        assert!(missing.is_empty(), "{missing:?}");
+        let ids: Vec<&str> = file.samples.iter().map(|s| s.id.as_str()).collect();
+        assert_eq!(
+            ids,
+            [
+                "walls-6-easy",
+                "walls-6-medium",
+                "fords-6-easy",
+                "fords-6-fairly-hard-1",
+                "fords-6-fairly-hard-3",
+                "fords-6-medium",
+                "fords-6-fairly-hard-2",
+            ]
+        );
+        // The samples of the plan are those of a file without line entries.
+        let (plain, _) = sample_file(&[VariantId::Fords], &[EASY, medium], &[], &search);
+        assert_eq!(file.samples[2], plain.samples[0]);
+        assert_eq!(file.samples[5], plain.samples[1]);
+        for sample in file.samples.iter().filter(|s| s.meta.tier == LINES.id) {
+            // Exactly the tier of lines, with the steps of its trace in that
+            // mode, at least one of them a count of colours.
+            assert!(LINES.solves(&sample.puzzle), "{}", sample.id);
+            for rung in &RUNGS[..LINES.below] {
+                assert!(
+                    !lab_rate::solvable(&sample.puzzle, rung.cap),
+                    "{}",
+                    sample.id
+                );
+            }
+            assert_eq!(sample.steps, steps(&sample.puzzle, Areas::Lines).0);
+            assert!(sample.steps.iter().any(|step| step.id == "colour-count"));
+            assert_eq!(sample.label, label(6, Level::FairlyHard, None, 0));
+        }
+        // Without line counts there is no place for them.
+        let (walls, missing) = sample_file(&[VariantId::Walls], &[EASY], &lines, &search);
+        assert!(missing.is_empty() && walls.samples.len() == 1);
+    }
+
+    #[test]
+    fn the_fairly_hard_samples_are_the_first_puzzles_that_fit_from_their_first_board() {
+        let search = Search::default();
+        let mut taken = Vec::new();
+        let mut boards = Vec::new();
+        for entry in &LINE_PLAN {
+            let sample = find_on_lines(entry, &search, &taken).expect("a sample");
+            taken.push(sample.solution.clone());
+            boards.push(sample.meta.board);
+            assert_eq!(sample.id, format!("fords-{}", entry.tag));
+            assert!(sample.meta.board >= entry.first);
+        }
+        // The boards of the puzzles they had when their tier counted on
+        // every numbered band; the first entry begins at its board, where an
+        // earlier one fits as well.
+        assert_eq!(boards, [12, 4, 3, 0]);
+        let earlier = LineEntry {
+            first: 0,
+            ..LINE_PLAN[0]
+        };
+        let sample = find_on_lines(&earlier, &search, &[]).expect("a sample");
+        assert!(sample.meta.board < 12);
     }
 
     #[test]

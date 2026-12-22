@@ -242,7 +242,8 @@ fn cmd_samples(args: &[String]) -> Result<ExitCode, Failure> {
         return Err("--boards, --attempts and --candidates must be at least 1".into());
     }
     let variants = variants_of(args.get("variants"))?;
-    let (file, missing) = samples::sample_file(&variants, &samples::PLAN, &search);
+    let (file, missing) =
+        samples::sample_file(&variants, &samples::PLAN, &samples::LINE_PLAN, &search);
     for line in &missing {
         eprintln!("lab samples: left out {line}");
     }

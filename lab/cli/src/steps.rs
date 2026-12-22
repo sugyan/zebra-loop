@@ -1,14 +1,15 @@
 //! Solver steps for the Hint button of the sample page.
 //!
 //! The steps are the trace of `lab_rate` with its whole ladder: always the
-//! cheapest named technique that has a step. Each step carries the id of its
+//! cheapest named technique that has a step, with "colour-count" on the
+//! regions of the sample's tier. Each step carries the id of its
 //! technique, the name it goes by and a sentence that explains it (see
 //! [`crate::notes`] for both), the kind of place it was applied at, and what
 //! to highlight.
 
 use lab_core::{CellId, PointId, Puzzle, SideId};
 use lab_engine::{Mark, State};
-use lab_rate::{SubKind, Trace};
+use lab_rate::{Areas, SubKind, Trace};
 use serde::Serialize;
 
 use crate::notes::{Shown, shown_with};
@@ -89,11 +90,12 @@ fn step_of(board: &State, step: &lab_rate::Step) -> Step {
 }
 
 /// The steps that solve `puzzle` with named techniques, always the cheapest
-/// one that has a step, and the trace they come from. The steps decide every
-/// side exactly when the trace is solved, which it is for every puzzle that a
-/// rung of the ladder solves.
-pub fn steps(puzzle: &Puzzle) -> (Vec<Step>, Trace) {
-    let trace = lab_rate::trace(puzzle, lab_rate::Cap::FULL);
+/// one that has a step, with "colour-count" on the regions of `areas`, and
+/// the trace they come from. The steps decide every side exactly when the
+/// trace is solved, which it is for every puzzle that a rung of the ladder
+/// solves, and in a mode for every puzzle that a cap solves in that mode.
+pub fn steps(puzzle: &Puzzle, areas: Areas) -> (Vec<Step>, Trace) {
+    let trace = lab_rate::trace_in(puzzle, lab_rate::Cap::FULL, areas);
     (steps_of(puzzle, &trace), trace)
 }
 
@@ -159,7 +161,7 @@ mod tests {
         for (i, variant) in VariantId::ALL.into_iter().enumerate() {
             for target in 0..5usize {
                 let (lp, made) = puzzle_of(i, variant, target);
-                let (steps, trace) = steps(&made.puzzle);
+                let (steps, trace) = steps(&made.puzzle, Areas::All);
                 assert!(trace.solved, "{variant} {target}");
                 assert_eq!(steps.len(), trace.steps.len());
                 let givens = State::new(&made.puzzle);
@@ -222,7 +224,7 @@ mod tests {
         for (i, variant) in VariantId::ALL.into_iter().enumerate() {
             for target in 0..5usize {
                 let (_, made) = puzzle_of(i, variant, target);
-                let (steps, _) = steps(&made.puzzle);
+                let (steps, _) = steps(&made.puzzle, Areas::All);
                 for step in &steps {
                     let door = step.technique == door_name();
                     if step.id != "cell-patterns" {
@@ -250,7 +252,7 @@ mod tests {
             for target in 0..5usize {
                 let (_, made) = puzzle_of(i, variant, target);
                 let puzzle = &made.puzzle;
-                let (steps, trace) = steps(puzzle);
+                let (steps, trace) = steps(puzzle, Areas::All);
                 let givens = State::new(puzzle);
                 let sides = puzzle.grid().n_sides();
                 let mut marks: Vec<Mark> = (0..sides).map(|side| givens.mark(side)).collect();

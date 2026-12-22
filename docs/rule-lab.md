@@ -1646,7 +1646,7 @@ cargo run --release -p lab-variants --example direct -- 8 40
 # The band identity of line counts as a count of its own (5.7)
 cargo run --release -p lab-cli --example band_identity -- 60
 
-# The sample page: eight puzzles per candidate, checked from scratch
+# The sample page: eight puzzles per candidate and four fairly hard ones of line counts, checked from scratch
 lab samples --out samples.json
 lab verify samples.json
 node lab/player/build.mjs samples.json samples.html
