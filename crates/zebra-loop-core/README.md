@@ -162,8 +162,8 @@ cargo run -p zebra-loop-core --features serde --example compact_vectors \
 
 ## Features
 
-- `serde`: `Serialize` and `Deserialize` for `Puzzle`, `Solution`, `Marks` and
-  `Difficulty`. As JSON:
+- `serde`: `Serialize` and `Deserialize` for `Puzzle`, `Solution`, `Marks`, `Mark`,
+  `Line` and `Difficulty`. As JSON:
 
   ```jsonc
   // Puzzle
@@ -179,6 +179,12 @@ cargo run -p zebra-loop-core --features serde --example compact_vectors \
   // Marks
   { "lines": [0, 8], "crosses": [5] }               // sides; the givens are not listed
 
+  // Mark, of a single side
+  "line"                                            // or "unknown", "cross"
+
+  // Line, a grid line
+  { "vertical": true, "index": 3 }
+
   // Difficulty
   "easy"                                            // or "medium", "hard", "expert"
   ```
@@ -187,4 +193,5 @@ cargo run -p zebra-loop-core --features serde --example compact_vectors \
   Deserializing makes the same checks as the constructors. A `Solution` does not say
   which cells are black: they are those without a line, and `Solution::satisfies`
   tells whether they are those of a puzzle. A `Board` needs its puzzle to be read, so
-  its marks travel as `Marks` (`Board::marks`, `Board::from_marks`).
+  its marks travel as `Marks` (`Board::marks`, `Board::from_marks`). A `Line` is read
+  with any index, for it does not know its board.

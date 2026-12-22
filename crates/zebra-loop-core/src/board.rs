@@ -8,6 +8,11 @@ use crate::solution::Solution;
 
 /// What a side of a [`Board`] is marked with.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[cfg_attr(
+    feature = "serde",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(rename_all = "lowercase")
+)]
 pub enum Mark {
     /// Nothing yet.
     Unknown,

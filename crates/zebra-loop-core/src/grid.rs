@@ -63,6 +63,7 @@ impl Dir {
 
 /// A full grid line, from frame to frame, between two columns or two rows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Line {
     /// True for a line between two columns, false for one between two rows.
     pub vertical: bool,

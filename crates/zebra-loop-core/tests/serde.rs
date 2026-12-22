@@ -8,7 +8,7 @@ mod common;
 use std::path::PathBuf;
 
 use serde_json::{Value, json};
-use zebra_loop_core::{Board, Difficulty, Marks, Puzzle, Solution};
+use zebra_loop_core::{Board, Difficulty, Line, Mark, Marks, Puzzle, Solution};
 
 const PUZZLE: &str = r#"{"n":8,"black":[3,50],"walls":[12,77],"vertical":[4,null,6,null,2,8,null],"horizontal":[2,6,4,null,null,null,4]}"#;
 
@@ -37,6 +37,41 @@ fn marks_have_the_documented_json() {
     let marks: Marks = serde_json::from_str(text).unwrap();
     let board = Board::from_marks(&puzzle, &marks).unwrap();
     assert_eq!(serde_json::to_string(&board.marks()).unwrap(), text);
+}
+
+#[test]
+fn a_single_mark_has_the_documented_json() {
+    for (mark, text) in [
+        (Mark::Unknown, r#""unknown""#),
+        (Mark::Line, r#""line""#),
+        (Mark::Cross, r#""cross""#),
+    ] {
+        assert_eq!(serde_json::to_string(&mark).unwrap(), text);
+        assert_eq!(serde_json::from_str::<Mark>(text).unwrap(), mark);
+    }
+    for wrong in [r#""Line""#, r#""wall""#, "1", "null"] {
+        assert!(serde_json::from_str::<Mark>(wrong).is_err(), "{wrong}");
+    }
+}
+
+#[test]
+fn a_grid_line_has_the_documented_json() {
+    for (vertical, index, text) in [
+        (true, 3, r#"{"vertical":true,"index":3}"#),
+        (false, 1, r#"{"vertical":false,"index":1}"#),
+    ] {
+        let line = Line { vertical, index };
+        assert_eq!(serde_json::to_string(&line).unwrap(), text);
+        assert_eq!(serde_json::from_str::<Line>(text).unwrap(), line);
+    }
+    for wrong in [
+        r#"{"vertical":true}"#,
+        r#"{"index":3}"#,
+        r#"{"vertical":1,"index":3}"#,
+        r#"{"vertical":true,"index":-1}"#,
+    ] {
+        assert!(serde_json::from_str::<Line>(wrong).is_err(), "{wrong}");
+    }
 }
 
 #[test]

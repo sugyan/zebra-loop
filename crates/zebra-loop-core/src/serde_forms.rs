@@ -1,5 +1,6 @@
 //! The serde forms of puzzles and solutions, as they travel between programs.
-//! Reading one goes through the constructor that takes ids, with its checks.
+//! Reading one goes through the constructor that takes ids, with its checks. The
+//! other types derive their forms where they are defined.
 
 use serde::{Deserialize, Serialize};
 
