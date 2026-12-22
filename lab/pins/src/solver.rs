@@ -51,7 +51,7 @@ pub fn file() -> String {
 }
 
 /// The start of the file: its header and all puzzles but the last twelve, those on
-/// which the search probes. They take most of the time that [`file`] takes. The header
+/// which the search probes. They take most of the time that [`file()`] takes. The header
 /// has the number of all puzzles, `n_puzzles`.
 pub fn start_of_file(n_puzzles: usize) -> String {
     let mut pins = Pins::new();
