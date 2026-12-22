@@ -113,7 +113,9 @@ export function useBoardInput({
     const at = positionOf(event, event.currentTarget, puzzle);
     if (!at) return;
     const { x, y } = at;
-    if (event.button === 2) {
+    // On a Mac a click with the Ctrl key held is the right-click of a trackpad
+    // with one button, and some browsers report it as one of the main button.
+    if (event.button === 2 || (event.button === 0 && event.ctrlKey)) {
       const side = sideAt(grid, x, y, { strict: false });
       if (side !== null && !closedSides(puzzle)[side]) {
         onToggleCross(side, true);

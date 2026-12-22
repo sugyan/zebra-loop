@@ -369,6 +369,25 @@ describe("the pointer", () => {
     expect(crosses()).toEqual([]);
   });
 
+  it("is a right-click with the Ctrl key held", () => {
+    const onAction = vi.fn();
+    open(comb4, { onAction });
+    drag([0, 1]);
+    const ctrl = { ctrlKey: true, pointerType: "mouse" };
+    tapAt(middle(4, v(0, 0)), ctrl);
+    expect([lines(), crosses()]).toEqual([[], [v(0, 0)]]);
+    expect(onAction).toHaveBeenLastCalledWith({
+      type: "TOGGLE_CROSS",
+      side: v(0, 0),
+      overLine: true,
+    });
+    // It draws no more than the right button does.
+    pointer("down", centre(4, 8), ctrl);
+    pointer("move", centre(4, 10), ctrl);
+    pointer("up", centre(4, 10), ctrl);
+    expect(lines()).toEqual([]);
+  });
+
   it("is one at a time: a second one is ignored", () => {
     open(comb4);
     pointer("down", centre(4, 0));
