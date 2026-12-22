@@ -465,6 +465,50 @@ describe("the drawing of a board", () => {
     expect(numbers(lit[1], "x", "y")).toEqual([100, 100]);
   });
 
+  it("draws the cursor inside its cell, clear of the middle of the sides", () => {
+    const cursor = {
+      cell: 5,
+      waiting: false,
+      onKeyDown: () => {},
+      onLeave: () => {},
+      describedBy: "keys",
+    };
+    const puzzle = puzzleOf(3);
+    let svg = draw({ puzzle, cursor });
+    const drawn = () => svg.querySelector("[data-cursor='5']")!;
+    const [rim, corners] = [...drawn().querySelectorAll("path")].map((path) =>
+      path.getAttribute("d"),
+    );
+    expect(rim).toBe(corners);
+    // Cell 5 is the last of the second row: x from 200, y from 100.
+    const xs = [...corners!.matchAll(/[MH](\d+)/g)].map(([, x]) => Number(x));
+    const ys = [...corners!.matchAll(/(?: |V)(\d+)/g)].map(([, y]) =>
+      Number(y),
+    );
+    // Each stands 10 to 30 units off the border, 20 to 40 off the middle.
+    for (const [values, from] of [
+      [xs, 200],
+      [ys, 100],
+    ] as const) {
+      expect(new Set(values).size).toBe(4);
+      for (const value of values) {
+        const off = Math.abs(value - from - 50);
+        expect(off).toBeGreaterThanOrEqual(20);
+        expect(off).toBeLessThan(40);
+      }
+    }
+    expect(drawn().querySelectorAll(".zebra-arrow")).toHaveLength(0);
+    act(() => root?.unmount());
+
+    svg = draw({ puzzle, cursor: { ...cursor, waiting: true } });
+    const arrows = [...drawn().querySelectorAll(".zebra-arrow")].map((arrow) =>
+      arrow.getAttribute("transform"),
+    );
+    expect(arrows).toEqual(
+      [0, 90, 180, 270].map((angle) => `translate(250 150) rotate(${angle})`),
+    );
+  });
+
   it("takes the pointer and the focus only with handlers", () => {
     const { puzzle } = tutorial6;
     const still = draw({ puzzle, label: "Board" });
@@ -475,6 +519,7 @@ describe("the drawing of a board", () => {
       still.getAttribute("role"),
       still.getAttribute("aria-label"),
     ]).toEqual(["img", "Board"]);
+    expect(still.querySelector("[data-cursor]")).toBeNull();
     act(() => root?.unmount());
 
     const nothing = () => {};

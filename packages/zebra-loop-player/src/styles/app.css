@@ -55,6 +55,8 @@
     --zebra-cross-auto: #858d9b;
     /* What breaks a rule, and nothing else but what refuses a stroke. */
     --zebra-warning: #d7301f;
+    /* The cell that the keys act on. */
+    --zebra-cursor: #a3189b;
     /* The tally of a count, and a count that is met. */
     --zebra-tally: #596270;
     --zebra-count-met: #a9b0bc;
@@ -281,6 +283,19 @@
     pointer-events: all;
   }
 
+  .zebra-cursor {
+    display: none;
+    stroke: var(--zebra-cursor);
+    stroke-linejoin: round;
+    stroke-linecap: round;
+  }
+
+  .zebra-arrow {
+    fill: var(--zebra-cursor);
+    stroke: var(--zebra-casing);
+    paint-order: stroke;
+  }
+
   /* One finger on a board that is played draws, and does not scroll the page.
      Two zoom it: a board that fills the screen could not be left otherwise. */
   .zebra-playable {
@@ -293,10 +308,15 @@
     outline: none;
   }
 
-  /* The ring says where the keys go. While a pointer draws it would only be in
-     the way, though the board may have had the focus before. */
-  .zebra-playable:focus-visible:not([data-quiet]) {
+  /* The ring says where the keys go, and the cursor to which cell. While a
+     pointer draws they would only be in the way, though the board may have had
+     the focus before. */
+  .zebra-playable:focus:is(:focus-visible, [data-keys]):not([data-quiet]) {
     outline: 2px solid var(--zebra-line);
     outline-offset: 2px;
+
+    .zebra-cursor {
+      display: inline;
+    }
   }
 }

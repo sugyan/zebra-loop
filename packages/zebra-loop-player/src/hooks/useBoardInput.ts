@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import type { BoardHandlers, Refusal } from "../components/BoardView";
 import { Grid, type Dir } from "../grid";
-import type { Puzzle } from "../types";
+import { hasWall, isBlack, type Puzzle } from "../types";
 import { CELL, layOut, sideAt } from "../utils/geometry";
 import { closedSides } from "../utils/marks";
 
@@ -45,6 +45,8 @@ export interface BoardInputOptions {
   onStroke: (cells: readonly number[]) => void;
   /** Called for a tap on a side, and with `overLine` for a right-click. */
   onToggleCross: (side: number, overLine: boolean) => void;
+  /** Called with the cell in which a stroke, a tap or a right-click ended. */
+  onEnd: (cell: number) => void;
   /**
    * Whether a stroke through `cells` would complete the loop. It then ends on
    * the spot, so that nothing the pointer does after that can spoil the loop.
@@ -59,6 +61,8 @@ export interface BoardInput {
   cells: readonly number[];
   /** What is lit because it refused the stroke. */
   refused: readonly Refusal[];
+  /** Lights up what refused a step, for a moment. */
+  refuse: (refusal: Refusal) => void;
   /**
    * Reports what the stroke in progress has done so far as a stroke of its
    * own. The stroke goes on from where it is. To be called before anything
@@ -84,6 +88,7 @@ export function useBoardInput({
   disabled,
   onStroke,
   onToggleCross,
+  onEnd,
   completes,
 }: BoardInputOptions): BoardInput {
   const grid = new Grid(puzzle.n);
@@ -102,6 +107,13 @@ export function useBoardInput({
     if (done.length > 1) onStroke(done);
   };
 
+  /** Lets go of a stroke, which ends as it is. */
+  const finish = (stroke: Stroke) => {
+    strokeRef.current = null;
+    report(stroke);
+    if (stroke.dragging) onEnd(stroke.cells[stroke.cells.length - 1]);
+  };
+
   const settle = () => {
     if (strokeRef.current) report(strokeRef.current);
   };
@@ -114,22 +126,21 @@ export function useBoardInput({
       if (event.isPrimary) fingers.clear();
       fingers.add(event.pointerId);
       if (fingers.size > 1) {
-        if (before && fingers.has(before.id)) {
-          strokeRef.current = null;
-          report(before);
-        }
+        if (before && fingers.has(before.id)) finish(before);
         return;
       }
     }
     if (before && before.id !== event.pointerId) return;
     // The same pointer goes down again: its last stroke ended unnoticed.
-    if (before) report(before);
-    strokeRef.current = null;
+    if (before) finish(before);
     if (disabled) return;
 
     const at = positionOf(event, event.currentTarget, puzzle);
     if (!at) return;
     const { x, y } = at;
+    const far = grid.n + OUTSIDE;
+    if (Math.min(x, y) < -OUTSIDE || Math.max(x, y) > far) return;
+    const start = grid.cell(within(grid, y), within(grid, x));
     // On a Mac a click with the Ctrl key held is the right-click of a trackpad
     // with one button, and some browsers report it as one of the main button.
     if (event.button === 2 || (event.button === 0 && event.ctrlKey)) {
@@ -137,18 +148,15 @@ export function useBoardInput({
       if (side !== null && !closedSides(puzzle)[side]) {
         onToggleCross(side, true);
       }
+      onEnd(start);
       return;
     }
     if (event.button !== 0) return;
-    const far = grid.n + OUTSIDE;
-    if (Math.min(x, y) < -OUTSIDE || Math.max(x, y) > far) return;
-
     try {
       event.currentTarget.setPointerCapture(event.pointerId);
     } catch {
       // The pointer is up already. A stroke works without the capture.
     }
-    const start = grid.cell(within(grid, y), within(grid, x));
     strokeRef.current = {
       id: event.pointerId,
       x,
@@ -168,8 +176,7 @@ export function useBoardInput({
     for (const move of moves.length > 0 ? moves : [event]) {
       const at = positionOf(move, event.currentTarget, puzzle);
       if (at && advance(stroke, at)) {
-        strokeRef.current = null;
-        report(stroke);
+        finish(stroke);
         return;
       }
     }
@@ -194,15 +201,10 @@ export function useBoardInput({
         stroke.cells = stroke.cells.slice(0, -1);
         continue;
       }
-      const side = grid.cellSide(cell, d)!;
       // Walls and black cells refuse the step, and show that they do. The
       // stroke carries on behind them.
-      if (puzzle.walls.includes(side)) {
-        refuse({ kind: "wall", side });
-      } else {
-        const black = [next, cell].find((c) => puzzle.black.includes(c));
-        if (black !== undefined) refuse({ kind: "cell", cell: black });
-      }
+      const refusal = refusalOf(puzzle, cell, next);
+      if (refusal) refuse(refusal);
       stroke.cells = [...stroke.cells, next];
       if (completes(stroke.cells)) return true;
     }
@@ -212,15 +214,18 @@ export function useBoardInput({
     fingersRef.current.delete(event.pointerId);
     const stroke = strokeRef.current;
     if (!stroke || stroke.id !== event.pointerId) return;
-    strokeRef.current = null;
-    if (disabled) return;
-    if (stroke.dragging) {
-      report(stroke);
-    } else if (!cancelled) {
+    if (disabled) {
+      strokeRef.current = null;
+    } else if (stroke.dragging) {
+      finish(stroke);
+    } else {
+      strokeRef.current = null;
+      if (cancelled) return;
       const side = sideAt(grid, stroke.x, stroke.y, { strict: true });
       if (side !== null && !closedSides(puzzle)[side]) {
         onToggleCross(side, false);
       }
+      onEnd(stroke.cells[0]);
     }
   };
 
@@ -233,8 +238,24 @@ export function useBoardInput({
     },
     cells,
     refused,
+    refuse,
     settle,
   };
+}
+
+/**
+ * What refuses a step between two neighbouring cells: the wall between them,
+ * or the black one of the two; `null` if the step can have a line.
+ */
+export function refusalOf(
+  puzzle: Puzzle,
+  from: number,
+  to: number,
+): Refusal | null {
+  const side = new Grid(puzzle.n).sideBetween(from, to);
+  if (side !== null && hasWall(puzzle, side)) return { kind: "wall", side };
+  const black = [to, from].find((cell) => isBlack(puzzle, cell));
+  return black === undefined ? null : { kind: "cell", cell: black };
 }
 
 /** What is lit at the moment, and how to light something up. */

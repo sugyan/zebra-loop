@@ -1074,20 +1074,21 @@ describe("the switch for the automatic crosses", () => {
   });
 });
 
+/** Presses a key on an element of the player; says whether it was taken. */
+function key(target: Element, name: string, init: KeyboardEventInit = {}) {
+  const event = new KeyboardEvent("keydown", {
+    key: name,
+    bubbles: true,
+    cancelable: true,
+    ...init,
+  });
+  act(() => {
+    target.dispatchEvent(event);
+  });
+  return event.defaultPrevented;
+}
+
 describe("the keys", () => {
-  /** Presses a key on an element of the player. */
-  function key(target: Element, name: string, init: KeyboardEventInit) {
-    const event = new KeyboardEvent("keydown", {
-      key: name,
-      bubbles: true,
-      cancelable: true,
-      ...init,
-    });
-    act(() => {
-      target.dispatchEvent(event);
-    });
-    return event.defaultPrevented;
-  }
   const board = () => find(".zebra-board");
 
   it("undo and redo while the player has the focus", () => {
@@ -1186,6 +1187,488 @@ describe("the keys", () => {
     button("Undo").focus();
     press("Undo");
     expect(document.activeElement).toBe(board());
+  });
+});
+
+describe("the board by key", () => {
+  const board = () => find<SVGSVGElement>(".zebra-board");
+  /** Presses keys on the board one after the other; `+` stands for Shift. */
+  const keys = (...names: string[]) =>
+    names.map((name) =>
+      name.startsWith("+")
+        ? key(board(), name.slice(1), { shiftKey: true })
+        : key(board(), name),
+    );
+  const [UP, RIGHT, DOWN, LEFT] = [
+    "ArrowUp",
+    "ArrowRight",
+    "ArrowDown",
+    "ArrowLeft",
+  ];
+  const cursor = () =>
+    Number(find("[data-cursor]").getAttribute("data-cursor"));
+  const waits = () => find("[data-cursor]").hasAttribute("data-waiting");
+  const said = () => find("[aria-live]").textContent;
+  const lit = () =>
+    [...container.querySelectorAll(".zebra-refused")].map(
+      (node) =>
+        node.getAttribute("data-side") ??
+        `cell ${node.getAttribute("data-cell")}`,
+    );
+  /** The keys of a way through neighbouring cells, each with Shift. */
+  const wayOf = (path: readonly number[], n: number) =>
+    path.slice(1).map((cell, i) => {
+      const step = cell - path[i];
+      return `+${{ [-n]: UP, [1]: RIGHT, [n]: DOWN, [-1]: LEFT }[step]}`;
+    });
+
+  describe("an arrow key", () => {
+    it("moves the cursor from the top left cell, and it stops at the frame", () => {
+      const onAction = vi.fn();
+      open(comb4, { onAction });
+      expect(cursor()).toBe(0);
+      expect(keys(UP, LEFT)).toEqual([true, true]);
+      expect(cursor()).toBe(0);
+      keys(RIGHT, DOWN, DOWN);
+      expect(cursor()).toBe(at(2, 1));
+      keys(LEFT, UP);
+      expect(cursor()).toBe(at(1, 0));
+      expect(keys(RIGHT, RIGHT, RIGHT, RIGHT)).toEqual(Array(4).fill(true));
+      expect(cursor()).toBe(at(1, 3));
+      keys(DOWN, DOWN, DOWN);
+      expect(cursor()).toBe(at(3, 3));
+      expect(onAction).not.toHaveBeenCalled();
+    });
+
+    it("passes over walls and black cells, and begins in the first open cell", () => {
+      open(walled4);
+      keys(DOWN, RIGHT);
+      expect(cursor()).toBe(at(1, 1));
+      keys(DOWN, LEFT);
+      expect(cursor()).toBe(at(2, 0));
+      open({
+        puzzle: puzzleOf(4, { black: [0, 1] }),
+        solution: comb4.solution,
+      });
+      expect(cursor()).toBe(2);
+    });
+  });
+
+  describe("Shift with an arrow key", () => {
+    it("draws or erases and moves along, each step one action and one of Undo", () => {
+      const onAction = vi.fn();
+      open(comb4, { onAction });
+      expect(keys(`+${RIGHT}`, `+${DOWN}`)).toEqual([true, true]);
+      expect([cursor(), lines()]).toEqual([5, [v(0, 0), h(0, 1)]]);
+      keys(`+${UP}`);
+      expect([cursor(), lines()]).toEqual([1, [v(0, 0)]]);
+      expect(onAction.mock.calls).toEqual([
+        [{ type: "STROKE", cells: [0, 1] }],
+        [{ type: "STROKE", cells: [1, 5] }],
+        [{ type: "STROKE", cells: [5, 1] }],
+      ]);
+      key(board(), "z", { ctrlKey: true });
+      expect(lines()).toEqual([v(0, 0), h(0, 1)]);
+      key(board(), "z", { ctrlKey: true });
+      expect(lines()).toEqual([v(0, 0)]);
+    });
+
+    it("draws over a cross", () => {
+      open(comb4);
+      keys("x", RIGHT);
+      expect(crosses()).toEqual([v(0, 0)]);
+      keys(`+${RIGHT}`);
+      expect([lines(), crosses(), cursor()]).toEqual([[v(0, 0)], [], 1]);
+    });
+
+    it("is refused by a wall and by a black cell, which light up, and stays", () => {
+      vi.useFakeTimers();
+      open(walled4);
+      keys(DOWN, DOWN, `+${RIGHT}`);
+      expect([cursor(), lines(), lit()]).toEqual([
+        at(2, 0),
+        [],
+        [String(v(2, 0))],
+      ]);
+      act(() => vi.advanceTimersByTime(700));
+      keys(UP, `+${RIGHT}`);
+      expect([cursor(), lines(), lit()]).toEqual([at(1, 0), [], ["cell 5"]]);
+      act(() => vi.advanceTimersByTime(700));
+      // Out of a black cell as well.
+      keys(RIGHT, `+${UP}`);
+      expect([cursor(), lines(), lit()]).toEqual([at(1, 1), [], ["cell 5"]]);
+      expect(disabled("Undo")).toEqual([true]);
+    });
+
+    it("does nothing at the frame", () => {
+      const onAction = vi.fn();
+      open(comb4, { onAction });
+      expect(keys(`+${UP}`, `+${LEFT}`)).toEqual([true, true]);
+      expect([cursor(), lit()]).toEqual([0, []]);
+      expect(onAction).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("X", () => {
+    it("waits for an arrow key, which toggles the cross on that side", () => {
+      const onAction = vi.fn();
+      open(comb4, { onAction });
+      keys(RIGHT, DOWN);
+      expect(waits()).toBe(false);
+      expect(keys("x")).toEqual([true]);
+      expect(waits()).toBe(true);
+      expect(onAction).not.toHaveBeenCalled();
+      expect(keys(UP)).toEqual([true]);
+      expect([waits(), cursor(), crosses()]).toEqual([false, 5, [h(0, 1)]]);
+      // With the Shift key or Caps Lock.
+      keys("X", LEFT, "x", UP);
+      expect([cursor(), crosses()]).toEqual([5, [v(1, 0)]]);
+      expect(onAction.mock.calls).toEqual([
+        [{ type: "TOGGLE_CROSS", side: h(0, 1) }],
+        [{ type: "TOGGLE_CROSS", side: v(1, 0) }],
+        [{ type: "TOGGLE_CROSS", side: h(0, 1) }],
+      ]);
+      // The next arrow key moves again.
+      keys(DOWN);
+      expect(cursor()).toBe(9);
+    });
+
+    it("takes a line away, as a tap does", () => {
+      open(comb4);
+      keys(`+${RIGHT}`, "x", LEFT);
+      expect([lines(), crosses(), cursor()]).toEqual([[], [], 1]);
+    });
+
+    it("has no cross for a wall, a black cell or the frame, and ends", () => {
+      const onAction = vi.fn();
+      open(walled4, { onAction });
+      keys("x", UP);
+      expect([waits(), cursor()]).toEqual([false, 0]);
+      keys(DOWN, "x", RIGHT, DOWN, "x", RIGHT);
+      expect([waits(), cursor(), lit()]).toEqual([false, at(2, 0), []]);
+      keys(UP, RIGHT, "x", UP);
+      expect(waits()).toBe(false);
+      expect(onAction).not.toHaveBeenCalled();
+    });
+
+    it.each<[string, KeyboardEventInit, boolean]>([
+      ["Escape", {}, true],
+      ["x", {}, true],
+      ["a", {}, false],
+      ["Tab", {}, false],
+      [" ", {}, false],
+      ["Shift", { shiftKey: true }, false],
+      ["Control", { ctrlKey: true }, false],
+      ["ArrowRight", { altKey: true }, false],
+    ])("stops waiting for any other key: %j %j", (name, init, taken) => {
+      const onAction = vi.fn();
+      open(comb4, { onAction });
+      keys("x");
+      expect(key(board(), name, init)).toBe(taken);
+      expect(waits()).toBe(false);
+      expect(said()).toMatch(/^Cross cancelled\. Row 1, column 1\./);
+      expect(onAction).not.toHaveBeenCalled();
+      keys(RIGHT);
+      expect([cursor(), crosses()]).toEqual([1, []]);
+    });
+
+    it("takes the arrow key also with Shift still held from before", () => {
+      open(comb4);
+      keys("+X", `+${RIGHT}`);
+      expect([lines(), crosses(), cursor()]).toEqual([[], [v(0, 0)], 0]);
+      // Shift that is pressed after it is for a line.
+      keys("x", "+Shift", `+${DOWN}`);
+      expect([lines(), cursor()]).toEqual([[h(0, 0)], 4]);
+    });
+
+    it("is one key for as long as it is down, and so is the arrow key", () => {
+      open(comb4);
+      const repeat = (name: string) => key(board(), name, { repeat: true });
+      keys("x");
+      expect([repeat("x"), waits()]).toEqual([true, true]);
+      expect([repeat("Shift"), waits()]).toEqual([false, true]);
+      keys(RIGHT);
+      expect([repeat(RIGHT), repeat(RIGHT)]).toEqual([true, true]);
+      expect([cursor(), crosses()]).toEqual([0, [v(0, 0)]]);
+      keys(RIGHT);
+      repeat(RIGHT);
+      expect(cursor()).toBe(2);
+    });
+
+    it("stops waiting when a pointer takes over or the focus leaves", () => {
+      open(comb4);
+      act(() => board().focus());
+      keys("x");
+      act(() => button("Check").focus());
+      expect(waits()).toBe(false);
+      act(() => board().focus());
+      keys("x");
+      pointer("down", centre(4, 5));
+      expect(waits()).toBe(false);
+      pointer("cancel", centre(4, 5));
+      keys(RIGHT);
+      expect([cursor(), crosses()]).toEqual([1, []]);
+    });
+  });
+
+  describe("after a pointer", () => {
+    it("goes on from where the pointer ended", () => {
+      open(comb4);
+      drag([4, 5, 6]);
+      expect(cursor()).toBe(6);
+      keys(`+${DOWN}`);
+      expect(lines()).toEqual([v(1, 0), v(1, 1), h(1, 2)]);
+      tap(v(0, 0));
+      expect(cursor()).toBe(1);
+      // In the middle of a cell, where a tap marks nothing.
+      tapAt(centre(4, 14));
+      expect(cursor()).toBe(14);
+      rightClick(v(3, 0));
+      expect(cursor()).toBe(at(3, 1));
+      // Back in its first cell, where it is no stroke either.
+      drag([0, 1, 0]);
+      expect(cursor()).toBe(0);
+    });
+
+    it("stays where it was for what is no stroke and no tap", () => {
+      open(comb4);
+      keys(RIGHT);
+      pointer("down", centre(4, 10));
+      pointer("cancel", centre(4, 10));
+      tapAt([-0.5, 3.5]);
+      tapAt([4.6, 3.5], { button: 2 });
+      expect(cursor()).toBe(1);
+    });
+
+    it("is where the loop was completed", () => {
+      open(comb4);
+      const path = tour(comb4.solution);
+      pointer("down", centre(4, path[0]));
+      for (const cell of path.slice(1)) pointer("move", centre(4, cell));
+      expect([solved(), cursor()]).toEqual([true, path[path.length - 1]]);
+    });
+
+    it("acts in the middle of a stroke where that is, and the stroke goes on", () => {
+      const onAction = vi.fn();
+      open(comb4, { onAction });
+      pointer("down", centre(4, 0));
+      pointer("move", centre(4, 1));
+      keys(`+${DOWN}`);
+      expect([lines(), cursor()]).toEqual([[v(0, 0), h(0, 1)], 5]);
+      pointer("move", centre(4, 2));
+      pointer("up", centre(4, 2));
+      expect(cursor()).toBe(2);
+      expect(onAction.mock.calls).toEqual([
+        [{ type: "STROKE", cells: [0, 1] }],
+        [{ type: "STROKE", cells: [1, 5] }],
+        [{ type: "STROKE", cells: [1, 2] }],
+      ]);
+    });
+  });
+
+  it("shows where the keys go from the first key to the next pointer", () => {
+    open(comb4);
+    const shows = () =>
+      ["data-quiet", "data-keys"].map((name) => board().hasAttribute(name));
+    act(() => board().focus());
+    tap(v(0, 0));
+    expect(shows()).toEqual([true, false]);
+    key(board(), "z", { ctrlKey: true });
+    key(board(), "Tab");
+    expect(shows()).toEqual([true, false]);
+    keys(RIGHT);
+    expect(shows()).toEqual([false, true]);
+    pointer("down", centre(4, 0));
+    expect(shows()).toEqual([true, false]);
+    pointer("up", centre(4, 0));
+    keys("x");
+    expect(shows()).toEqual([false, true]);
+    act(() => board().blur());
+    expect(shows()).toEqual([false, false]);
+  });
+
+  it("leaves to the browser what is not for the board", () => {
+    const onAction = vi.fn();
+    open(comb4, { onAction, onNewPuzzle: vi.fn() });
+    for (const held of [
+      { ctrlKey: true },
+      { altKey: true },
+      { metaKey: true },
+    ]) {
+      for (const name of [RIGHT, "x"]) {
+        expect(key(board(), name, held)).toBe(false);
+        expect(key(board(), name, { ...held, shiftKey: true })).toBe(false);
+      }
+    }
+    for (const name of [
+      "Escape",
+      "Tab",
+      " ",
+      "Enter",
+      "PageDown",
+      "Home",
+      "a",
+    ]) {
+      expect(key(board(), name)).toBe(false);
+    }
+    // The focus is in a control, or in the question before the board.
+    tap(v(0, 0));
+    onAction.mockClear();
+    const place = cursor();
+    const controls = [
+      button("Undo"),
+      button("New puzzle"),
+      find("input[role=switch]"),
+    ];
+    press("Reset");
+    for (const target of [...controls, question().querySelector("button")!]) {
+      expect(key(target, RIGHT)).toBe(false);
+      expect(key(target, RIGHT, { shiftKey: true })).toBe(false);
+      expect(key(target, "x")).toBe(false);
+    }
+    expect([cursor(), waits(), said()]).toEqual([place, false, ""]);
+    expect(onAction).not.toHaveBeenCalled();
+  });
+
+  it("solves a puzzle, and what it reports rebuilds the board", () => {
+    const actions: GameAction[] = [];
+    const onComplete = vi.fn();
+    open(tutorial6, { onAction: (action) => actions.push(action), onComplete });
+    const start = createInitialState(tutorial6.puzzle, tutorial6.solution);
+    const replayed = () => {
+      const game = actions.reduce(gameReducer, start);
+      return [boardOf(game.marks), game.completed];
+    };
+    const shown = () => ({ lines: lines(), crosses: crosses() });
+    keys("x", RIGHT, "x", DOWN, `+${RIGHT}`, `+${LEFT}`, RIGHT, "x", DOWN);
+    key(board(), "z", { ctrlKey: true });
+    keys(LEFT);
+    expect(replayed()).toEqual([shown(), false]);
+    expect(shown()).toEqual({ lines: [], crosses: [30] });
+
+    const path = tour(tutorial6.solution);
+    expect(path[0]).toBe(0);
+    keys(...wayOf(path, 6));
+    expect(solved()).toBe(true);
+    expect(onComplete).toHaveBeenCalledTimes(1);
+    expect(replayed()).toEqual([{ ...shown(), crosses: [] }, true]);
+  });
+
+  it("only looks around on a completed board", () => {
+    const onAction = vi.fn();
+    open(comb4, { onAction });
+    keys(...wayOf(tour(comb4.solution), 4));
+    expect(solved()).toBe(true);
+    onAction.mockClear();
+    keys(RIGHT);
+    expect(cursor()).toBe(1);
+    expect(keys(`+${RIGHT}`, "x")).toEqual([true, true]);
+    expect([cursor(), waits()]).toEqual([1, false]);
+    expect(said()).toBe(
+      "Solved! Row 1, column 2. Lines down and left. Edge of the board up.",
+    );
+    expect(onAction).not.toHaveBeenCalled();
+  });
+
+  describe("for a screen reader", () => {
+    it.each([
+      ["en", "Board, 6×6", /^Arrow keys move/, /columns 5 and 6: 2\./],
+      ["ja", "盤面（6×6）", /^矢印キーで/, /5列と6列の間は2。/],
+    ] as const)(
+      "has a name, the keys and the numbers: %s",
+      (lang, ...texts) => {
+        open(tutorial6, { lang });
+        expect(board().getAttribute("role")).toBe("application");
+        const described = board().getAttribute("aria-describedby")!;
+        expect(board().getAttribute("aria-label")).toBe(texts[0]);
+        expect(document.getElementById(described)!.textContent).toMatch(
+          texts[1],
+        );
+        expect(find(".sr-only").textContent).toMatch(texts[2]);
+        // The bare numbers of the drawing are not read out beside that.
+        expect(
+          [...container.querySelectorAll("text")].every((text) =>
+            text.closest("[aria-hidden=true]"),
+          ),
+        ).toBe(true);
+      },
+    );
+
+    it("says after each key what it did and what the cell holds now", () => {
+      open(walled4);
+      expect(find("[aria-live]").getAttribute("aria-live")).toBe("polite");
+      expect(said()).toBe("");
+      const edge = "Edge of the board up and left.";
+      const down = `Row 2, column 1.`;
+      for (const [name, text] of [
+        [
+          "x",
+          `Cross: choose a side with an arrow key. Row 1, column 1. ${edge}`,
+        ],
+        [RIGHT, `Cross set right. Row 1, column 1. Cross right. ${edge}`],
+        [UP, `No cell up. Row 1, column 1. Cross right. ${edge}`],
+        [
+          `+${DOWN}`,
+          `Line drawn down. ${down} Line up. Black cell right. Edge of the board left.`,
+        ],
+        [
+          `+${RIGHT}`,
+          `Not possible: black cell right. ${down} Line up. Black cell right. Edge of the board left.`,
+        ],
+        [RIGHT, "Row 2, column 2. Black cell."],
+        [
+          `+${DOWN}`,
+          "Not possible: this is a black cell. Row 2, column 2. Black cell.",
+        ],
+        [DOWN, "Row 3, column 2. Wall left. Black cell up."],
+        [
+          `+${LEFT}`,
+          "Not possible: wall left. Row 3, column 2. Wall left. Black cell up.",
+        ],
+      ]) {
+        keys(name);
+        expect(said()).toBe(text);
+      }
+      const here = "Row 3, column 2. Wall left. Black cell up.";
+      key(board(), "z", { ctrlKey: true });
+      expect(said()).toBe(`Undone. ${here}`);
+      key(board(), "y", { ctrlKey: true });
+      expect(said()).toBe(`Redone. ${here}`);
+      key(board(), "y", { ctrlKey: true });
+      expect(said()).toBe(here);
+      keys(LEFT, UP, UP, "x", RIGHT);
+      expect(said()).toMatch(
+        /^Cross erased right\. Row 1, column 1\. Line down\./,
+      );
+      keys(`+${DOWN}`);
+      expect(said()).toMatch(/^Line erased down\. Row 2, column 1\. Black/);
+      keys(`+${UP}`, "x", DOWN);
+      expect(said()).toMatch(/^Line erased down\. Row 1, column 1\. Edge/);
+    });
+
+    it("says it in Japanese, and over again when it is the same", () => {
+      open(walled4, { lang: "ja" });
+      keys(DOWN, `+${RIGHT}`);
+      expect(said()).toBe(
+        "できません。右は黒マスです。2行1列。黒マス：右。盤面の端：左。",
+      );
+      const before = find("[aria-live]").firstElementChild;
+      keys(`+${RIGHT}`);
+      const after = find("[aria-live]").firstElementChild;
+      expect(after!.textContent).toBe(before!.textContent);
+      expect(after).not.toBe(before);
+    });
+
+    it("says nothing of what is done without the keys", () => {
+      open(comb4);
+      keys(`+${RIGHT}`);
+      expect(said()).not.toBe("");
+      press("Undo");
+      expect(said()).toBe("");
+      keys(RIGHT);
+      tapAt(centre(4, 5));
+      expect(said()).toBe("");
+    });
   });
 });
 

@@ -45,7 +45,7 @@ import { PuzzleApp } from "zebra-loop-player";
 | `onGenerated(n, seed, difficulty)` | Called with what the player asked for in the form once the puzzle is there, the seed as a decimal string. The puzzle itself may have another difficulty, which the player shows. Not for `initialRequest`. |
 | `onCleared()`                      | Called when the player leaves the puzzle.                                                                                                                                                                  |
 
-The form offers the sizes in `PUZZLE_SIZES` and the difficulties in `DIFFICULTIES`. Without a typed seed it takes one from `engine.randomSeed()`; `parseSeed` reads a seed as the form does. If the engine fails, also in `randomSeed()`, the form says so in the language of the player and shows the message of the error under that. The focus goes to the board when a puzzle appears, so that Undo and Redo work by key at once, and back to the form when the puzzle is left.
+The form offers the sizes in `PUZZLE_SIZES` and the difficulties in `DIFFICULTIES`. Without a typed seed it takes one from `engine.randomSeed()`; `parseSeed` reads a seed as the form does. If the engine fails, also in `randomSeed()`, the form says so in the language of the player and shows the message of the error under that. The focus goes to the board when a puzzle appears, so that the keys work at once, and back to the form when the puzzle is left.
 
 `<HowToPlayModal lang? onClose>` is the window with the rules and the controls, for a host that shows it on its own. It is open for as long as it is rendered.
 
@@ -73,7 +73,7 @@ An error that `onComplete`, `onAction`, `onHintRequest` or `onAutoCrossesChange`
 
 ### Input
 
-Playing takes a pointer for now: a mouse, a finger or a pen. The keyboard reaches the form, the windows and all controls, but it cannot draw a line or set a cross.
+A puzzle can be played with a pointer, which is a mouse, a finger or a pen, with the keyboard alone, or with both in turn.
 
 | Input                                          | Effect                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -81,13 +81,24 @@ Playing takes a pointer for now: a mouse, a finger or a pen. The keyboard reache
 | Two fingers                                    | Zoom the page. They mark nothing, and a stroke that one of them had begun ends as it is.                                                                                                                                                                                                                                                                                                                                                     |
 | Tap or click the middle of a side              | Sets a cross or takes it away. On a side with a line it takes the line away.                                                                                                                                                                                                                                                                                                                                                                 |
 | Right-click a side, or click it with Ctrl held | Sets a cross or takes it away, also in place of a line.                                                                                                                                                                                                                                                                                                                                                                                      |
+| Arrow key                                      | Moves the cursor to the next cell, also over a wall and into a black cell. It stops at the frame.                                                                                                                                                                                                                                                                                                                                            |
+| Shift+arrow key                                | Draws a line into the next cell, also in place of a cross, or erases the one that is there, and moves the cursor along. It is a stroke of two cells and a step of its own. If a wall or a black cell refuses the line, that lights up and the cursor stays.                                                                                                                                                                                  |
+| X, then an arrow key                           | Does what a tap on the side in that direction does; the cursor stays. While X waits, the cursor shows an arrow to each side. Any other key ends the wait without a change.                                                                                                                                                                                                                                                                   |
 | Ctrl/Cmd+Z, Shift+Ctrl/Cmd+Z or Ctrl+Y         | Undo and redo, while the focus is in the player.                                                                                                                                                                                                                                                                                                                                                                                             |
+
+The arrow keys and X work while the board has the focus. They are left to the browser with Ctrl, Alt or Cmd held, and in every control and window. The cursor begins in the first open cell and follows the pointer: it is where the last stroke or tap ended. Like the ring of the focus, it shows only to somebody who plays with the keys, from the first key until a pointer is used.
 
 Undo, Redo and Reset change the board only. Reset asks first, although Undo can take it back. Every action is one step of the history, a whole stroke and Reset included. Check draws the marks that the solution does not have dashed and says how many there are. Check and Hint show how many times they were used in the current play, which Undo and Reset do not take back. A completed board takes no input until Undo or Reset opens it.
 
 The board itself shows, without looking at the solution: how many of the lines that a count asks for are drawn (`2/4`), what breaks a rule in red (a cell with more than two lines, a loop that closes too early, a count that can no longer be met), and lighter crosses on the remaining sides of a cell that has its two lines. These automatic crosses are no marks of the player and can be switched off.
 
 Nothing moves while one plays: the board and the status line keep room for the most they can show.
+
+### With a screen reader
+
+The board has a name and a description of its keys. After each key a live region says what the key did and what the cell of the cursor holds: "Line drawn right. Row 3, column 5. Lines up and left. Cross right." It names walls, black cells and the edge of the board in the same way, but not the automatic crosses. The numbers outside the grid stand in a text after the board, each with the rows or columns that it is between.
+
+This makes the puzzle operable without sight, and claims no more: it does not make it comfortable. Nothing gives an overview of the lines, and one has to remember them.
 
 ### Recording and replaying a play
 

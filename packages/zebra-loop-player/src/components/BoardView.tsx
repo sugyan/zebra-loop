@@ -2,6 +2,7 @@ import {
   useEffect,
   useRef,
   type CSSProperties,
+  type KeyboardEvent,
   type PointerEvent,
 } from "react";
 import { Grid, type Line } from "../grid";
@@ -34,6 +35,15 @@ const RING_R = 23;
 const RING_W = 5;
 const RING_DASHES = 8;
 const LINE_DASHES = "24 14";
+/**
+ * The cursor: how far its corners stand off the border of the cell, how long
+ * and how wide their arms are, and what the light rim adds to the width. They
+ * leave the middle of each side free, where lines and crosses are.
+ */
+const CORNER_INSET = 13;
+const CORNER_ARM = 17;
+const CORNER_W = 7;
+const CORNER_RIM = 6;
 
 /** A wall or a black cell that has just refused a stroke. */
 export type Refusal =
@@ -44,6 +54,18 @@ export type BoardHandlers = Record<
   "onPointerDown" | "onPointerMove" | "onPointerUp" | "onPointerCancel",
   (event: PointerEvent<SVGSVGElement>) => void
 >;
+
+/** What the board needs of the keys, see `useBoardKeys`. */
+export interface BoardCursor {
+  cell: number;
+  /** Whether the next arrow key sets a cross. */
+  waiting: boolean;
+  onKeyDown: (event: KeyboardEvent<SVGSVGElement>) => void;
+  /** Called when a pointer takes over, or the focus leaves the board. */
+  onLeave: () => void;
+  /** The id of the text that says how to play with the keys. */
+  describedBy: string;
+}
 
 export interface BoardViewProps {
   puzzle: Puzzle;
@@ -70,6 +92,8 @@ interface BoardDrawingProps extends BoardViewProps {
   refused?: readonly Refusal[];
   /** Makes the board take the pointer and the focus. */
   handlers?: BoardHandlers;
+  /** Makes the board take the keys, beside `handlers`. */
+  cursor?: BoardCursor;
 }
 
 /** Draws a puzzle and what is marked on it, for looking at only. */
@@ -85,7 +109,7 @@ export function BoardView(props: BoardViewProps) {
  * The top left corner of the board is the origin of the drawing, and a cell is
  * 100 units wide. The layers are groups with a `data-layer`, from the bottom:
  * `background`, `shading`, `grid`, `black`, `walls`, `marks`, `labels`,
- * `refused`. Cells have a `data-cell`, walls, lines and crosses a `data-side`,
+ * `refused`, `cursor`. Cells have a `data-cell`, walls, lines and crosses a `data-side`,
  * grid lines and their counts a `data-line` (`v1` for the vertical line 1, `h1`
  * for the horizontal one) and, with `derived`, a `data-state`.
  */
@@ -98,6 +122,7 @@ export function BoardDrawing({
   refused = [],
   label,
   handlers,
+  cursor,
 }: BoardDrawingProps) {
   const grid = new Grid(puzzle.n);
   const size = puzzle.n * CELL;
@@ -161,21 +186,35 @@ export function BoardDrawing({
       ref={svgRef}
       className={playable ? "zebra-board zebra-playable" : "zebra-board"}
       data-solved={loop ? "" : undefined}
-      role={label === undefined ? undefined : "img"}
+      // A screen reader keeps the keys for itself on an image, and hands them
+      // on to an application.
+      role={cursor ? "application" : label === undefined ? undefined : "img"}
       aria-label={label}
+      aria-describedby={cursor?.describedBy}
       tabIndex={playable ? 0 : undefined}
       onContextMenu={playable ? (event) => event.preventDefault() : undefined}
       {...handlers}
-      // With `data-quiet` the board has the focus and does not show it. The
-      // attribute is not rendered, so that `<PuzzleApp>` can set it as well.
+      onKeyDown={cursor?.onKeyDown}
+      // With `data-quiet` the board has the focus and does not show it, and
+      // with `data-keys` it does even where the browser would not, since a
+      // pointer gave it the focus. The attributes are not rendered, so that
+      // `<PuzzleApp>` can set the first as well.
       onPointerDownCapture={
         playable
-          ? (event) => event.currentTarget.toggleAttribute("data-quiet", true)
+          ? ({ currentTarget }) => {
+              currentTarget.toggleAttribute("data-quiet", true);
+              currentTarget.removeAttribute("data-keys");
+              cursor?.onLeave();
+            }
           : undefined
       }
       onBlur={
         playable
-          ? (event) => event.currentTarget.removeAttribute("data-quiet")
+          ? ({ currentTarget }) => {
+              currentTarget.removeAttribute("data-quiet");
+              currentTarget.removeAttribute("data-keys");
+              cursor?.onLeave();
+            }
           : undefined
       }
       viewBox={`${-left} ${-top} ${width} ${height}`}
@@ -299,7 +338,9 @@ export function BoardDrawing({
           />
         ))}
       </g>
-      <g data-layer="labels">
+      {/* A number alone says nothing to somebody who does not see where it
+          stands. The player has a text about them. */}
+      <g data-layer="labels" aria-hidden={cursor ? true : undefined}>
         {counted.map(({ line, count }) => {
           const at = line.index * CELL;
           const off = -TICK - TICK_GAP;
@@ -357,6 +398,11 @@ export function BoardDrawing({
           ),
         )}
       </g>
+      <g data-layer="cursor">
+        {cursor && (
+          <Cursor grid={grid} cell={cursor.cell} waiting={cursor.waiting} />
+        )}
+      </g>
       {/* One element lies over the whole board and takes the pointer. It stays
           while everything under it is drawn anew: a touch whose target leaves
           the document can cost the tap after it its click. */}
@@ -370,6 +416,60 @@ export function BoardDrawing({
         />
       )}
     </svg>
+  );
+}
+
+/**
+ * The cell that the keys act on: four corners inside of it, and an arrow
+ * towards each side while a direction is awaited. The style sheet shows it
+ * only while the board has the focus and is played by key.
+ */
+function Cursor({
+  grid,
+  cell,
+  waiting,
+}: {
+  grid: Grid;
+  cell: number;
+  waiting: boolean;
+}) {
+  const [x, y] = cellCentre(grid, cell);
+  const far = CELL / 2 - CORNER_INSET;
+  const near = far - CORNER_ARM;
+  const corners = [
+    [-1, -1],
+    [1, -1],
+    [1, 1],
+    [-1, 1],
+  ]
+    .map(
+      ([h, v]) =>
+        `M${x + h * near} ${y + v * far}H${x + h * far}V${y + v * near}`,
+    )
+    .join("");
+  return (
+    <g
+      className="zebra-cursor"
+      data-cursor={cell}
+      data-waiting={waiting ? "" : undefined}
+    >
+      <path
+        className="zebra-casing"
+        strokeWidth={CORNER_W + CORNER_RIM}
+        d={corners}
+      />
+      <path strokeWidth={CORNER_W} d={corners} />
+      {waiting &&
+        [0, 90, 180, 270].map((angle) => (
+          <path
+            key={angle}
+            className="zebra-arrow"
+            strokeWidth={CORNER_RIM}
+            d="M0 -36L13 -19H-13Z"
+            transform={`translate(${x} ${y}) rotate(${angle})`}
+          />
+        ))}
+    </g>
   );
 }
 

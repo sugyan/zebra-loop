@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useId,
   useLayoutEffect,
   useMemo,
   useReducer,
@@ -10,6 +11,7 @@ import {
 } from "react";
 import type { ZebraLoopEngine } from "../engine/types";
 import { useBoardInput } from "../hooks/useBoardInput";
+import { useBoardKeys } from "../hooks/useBoardKeys";
 import { useRestHeight } from "../hooks/useRestHeight";
 import { TEXTS, browserLang, type Lang } from "../i18n";
 import { createInitialState, gameReducer } from "../state/reducer";
@@ -18,6 +20,7 @@ import type { Difficulty, Puzzle, Solution } from "../types";
 import { derive, isComplete } from "../utils/derive";
 import { callHost } from "../utils/host";
 import { boardOf } from "../utils/marks";
+import { countsText, spokenText, type KeyOutcome } from "../utils/speech";
 import { strokeMarks } from "../utils/stroke";
 import { BoardDrawing } from "./BoardView";
 import { CommonControls } from "./CommonControls";
@@ -168,10 +171,20 @@ function PuzzleSession({
   const [notice, setNotice] = useState<Notice>(null);
   // The question that is open before something is thrown away.
   const [asking, setAsking] = useState<"reset" | "leave" | null>(null);
+  // What the last key did, for the live region; `null` once the player goes on
+  // in another way. The number tells one key from the next.
+  const [heard, setHeard] = useState<{
+    number: number;
+    outcome: KeyOutcome;
+  } | null>(null);
+  const keysHeardRef = useRef(0);
+  const say = (outcome: KeyOutcome) =>
+    setHeard({ number: ++keysHeardRef.current, outcome });
 
   // Every action goes through here, so the host hears of each one.
   const dispatch = useCallback((action: GameAction) => {
     if (action.type === "CHECK") setChecksUsed((count) => count + 1);
+    setHeard(null);
     setNotice(
       action.type === "CHECK"
         ? "check"
@@ -210,6 +223,10 @@ function PuzzleSession({
           ? { type: "TOGGLE_CROSS", side, overLine }
           : { type: "TOGGLE_CROSS", side },
       ),
+    onEnd: (cell) => {
+      keys.moveTo(cell);
+      setHeard(null);
+    },
     completes: (cells) =>
       isComplete(strokeMarks(puzzle, state.marks, cells), solution),
   });
@@ -257,6 +274,18 @@ function PuzzleSession({
     }
   };
 
+  const keysHelpId = useId();
+  const keys = useBoardKeys({
+    puzzle,
+    marks,
+    drawing: input.cells,
+    disabled: state.completed,
+    onStroke: (cells) => control({ type: "STROKE", cells }),
+    onToggleCross: (side) => control({ type: "TOGGLE_CROSS", side }),
+    onRefused: input.refuse,
+    onKey: say,
+  });
+
   const onKeyDown = (event: KeyboardEvent) => {
     if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
     const key = event.key.toLowerCase();
@@ -265,7 +294,12 @@ function PuzzleSession({
       (key === "y" && event.ctrlKey && !event.shiftKey);
     if (!redo && key !== "z") return;
     event.preventDefault();
-    if (redo ? canRedo : canUndo) control({ type: redo ? "REDO" : "UNDO" });
+    if (redo ? canRedo : canUndo) {
+      control({ type: redo ? "REDO" : "UNDO" });
+      say({ kind: redo ? "redone" : "undone" });
+    } else {
+      say({ kind: "none" });
+    }
   };
 
   // A button that is disabled by its own press loses the focus, and the keys
@@ -286,6 +320,7 @@ function PuzzleSession({
   });
 
   const hasCounts = derived.tallies.length > 0;
+  const counts = countsText(puzzle, texts);
   // The dialogs are siblings of the player and not inside it, so that the keys
   // pressed in them do not reach the board behind them.
   return (
@@ -343,11 +378,31 @@ function PuzzleSession({
             refused={input.refused}
             label={texts.board(puzzle.n)}
             handlers={input.handlers}
+            cursor={{ ...keys, describedBy: keysHelpId }}
           />
           <div
             data-slot="controls"
             className="flex w-full flex-col items-center gap-1"
           >
+            <p id={keysHelpId} hidden>
+              {texts.speech.help}
+            </p>
+            {counts !== null && <p className="sr-only">{counts}</p>}
+            {/* A new element for each key, so that a sentence is said again
+                when the next key leads to the same one. */}
+            <div aria-live="polite" aria-atomic="true" className="sr-only">
+              {heard && (
+                <p key={heard.number}>
+                  {spokenText(
+                    puzzle,
+                    state.marks,
+                    keys.cell,
+                    heard.outcome,
+                    texts,
+                  )}
+                </p>
+              )}
+            </div>
             {hasCounts && (
               <p className="text-xs text-gray-600">{texts.tallyNote}</p>
             )}
