@@ -78,8 +78,9 @@ the board brings its own:
 
 - corner numbers: a 3, two ways of a 2 and a 1; a 0 on a board that has a 0;
   a 3 beside a wall on a board that has walls;
-- ledges: one crossed the allowed way (✓) and one the other way (✗, in the
-  warning colour), each with the four teeth of a ledge on the board;
+- ledges: the same ledge twice, with the four teeth of a ledge on the board,
+  crossed the allowed way (✓) and by a line that runs the other way, with
+  its direction marks, against the teeth (✗, in the warning colour);
 - a direction of travel: two neighbouring lines that run in opposite
   directions;
 - arrows: an arrow as a piece of the loop, with the line going on at both ends;

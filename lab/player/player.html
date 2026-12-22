@@ -3298,6 +3298,9 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     twice: "┌┐┌┐/│└┘│/│┌┐│/└┘└┘",
     // With a point the loop turns round, bends, parallel passes and a long straight.
     turns: "┌──┐┌┐/│┌─┘││/│└─┐││/│┌─┘││/│└──┘│/└────┘",
+    // The same, turned half round: the straight in its second row runs west
+    // where that of the fifth row of the other runs east.
+    turned: "┌────┐/│┌──┐│/││┌─┘│/││└─┐│/││┌─┘│/└┘└──┘",
     // Four arms round the point in the middle, which no line passes.
     arms: "┌──┐┌┐/└─┐│││/┌─┘└┘│/│┌┐┌─┘/│││└─┐/└┘└──┘",
   };
@@ -3376,17 +3379,19 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       if (p.walls.length) list.push(post("figPost3Wall", LOOPS.turns, 2, 2, 3, [{ kind: "wall", side: g6.hSide(1, 2) }]));
     }
     if (p.oneWays.length) {
-      // A straight piece of the loop that runs east over a ledge.
-      const ledge = (key, forward) => ({
+      // A straight piece of the loop over a ledge that may be crossed
+      // eastwards: it runs east, and in the turned loop west, against the
+      // teeth. Both show the same part of the board round the ledge.
+      const ledge = (key, loop, row, allowed) => ({
         key,
-        loop: LOOPS.turns,
-        clues: [{ kind: "one-way", side: g6.vSide(4, 2), forward }],
+        loop,
+        clues: [{ kind: "one-way", side: g6.vSide(row, 2), forward: true }],
         gutter: 3,
-        cut: [2.35, 3.85, 1.3, 1.3],
-        mark: forward ? "yes" : "no",
+        cut: [2.35, row - 0.15, 1.3, 1.3],
+        mark: allowed ? "yes" : "no",
         flow: true,
       });
-      list.push(ledge("figLedgeYes", true), ledge("figLedgeNo", false));
+      list.push(ledge("figLedgeYes", LOOPS.turns, 4, true), ledge("figLedgeNo", LOOPS.turned, 1, false));
     }
     if (p.hasFlow) {
       list.push({ key: "figOpposite", loop: LOOPS.turns, clues: [], gutter: 3, cut: [1.65, 1.15, 1.7, 1.7], flow: true });

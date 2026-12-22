@@ -317,8 +317,9 @@ check("figures: each shows its rule at work on a tiny puzzle, drawn like the boa
     assert.equal(figures.figPost3.walls.length, 0);
   }
 
-  // Ledges: the loop runs east over the ledge; that is right towards the
-  // teeth and wrong against them, where the line is red.
+  // Ledges: the same ledge in both, with its teeth on the east face. The
+  // loop runs east over it, towards the teeth, where that is right, and
+  // west, against them, where it is wrong, and there the line is red.
   for (const [key, allowed] of [["figLedgeYes", true], ["figLedgeNo", false]]) {
     const figure = figures[key];
     assert.equal(figure.ledges.length, 1, key);
@@ -329,8 +330,8 @@ check("figures: each shows its rule at work on a tiny puzzle, drawn like the boa
     const over = figure.segments.filter((segment) => near(middle(segment.ends)[0], lx) && near(middle(segment.ends)[1], ly));
     assert.equal(over.length, 1, `${key}: nothing crosses the ledge`);
     const [chevron] = figure.flows.filter((flow) => flow.side === over[0].side);
-    assert.equal(chevron.dir, "E", key);
-    assert.equal(ledge.teeth[0] > lx, allowed, `${key}: the teeth are on the ${ledge.teeth[0] > lx ? "east" : "west"} face`);
+    assert.equal(chevron.dir, allowed ? "E" : "W", key);
+    assert.ok(ledge.teeth[0] > lx, `${key}: the teeth are on the west face`);
     assert.equal(over[0].wrong, !allowed, key);
     assert.equal(figure.mark, allowed ? "yes" : "no", key);
   }
