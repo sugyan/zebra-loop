@@ -61,6 +61,14 @@ they contradict each other or the puzzle in a way that a rule can see, propagati
 reports it. `State::reset` turns a state into that of another puzzle, for callers that
 go through many of them.
 
+`rollback` undoes everything that happened since a `checkpoint`, which can be used any
+number of times until the state is rolled back to an earlier one or reset. From then on
+it is void, also when the trail has grown again. A void checkpoint is noticed, by a
+panic, only while the trail is shorter than it was at the checkpoint. Once the trail is
+as long again, the rollback goes through and leaves some of the later changes in place;
+the state then matches no earlier moment, and `propagate` can take it for a fixpoint
+that it is not.
+
 ## Rules
 
 Every rule is a flag of `engine::Rules` and can be switched on its own.
@@ -74,7 +82,7 @@ Every rule is a flag of `engine::Rules` and can be switched on its own.
 | `LABEL_FULL` | labels: the end points of a `Cross` side of a cell with two `Line` sides agree |
 | `LABEL_CROSS` | labels: the end points of every `Cross` side agree |
 | `LABEL_DIAG` | labels: if two opposite corners of a cell agree, the other two differ |
-| `BANK` | a side whose end points agree is `Cross`, one whose end points differ is `Line` |
+| `BANK` | the two banks of the loop, inside and outside: a side whose end points agree is `Cross`, one whose end points differ is `Line` |
 | `JUNCTION` | extra, in no preset: a cell is completed by its only viable sides |
 
 Presets: `BASIC = CELL | LOOP | EXACT`, `FLOW = BASIC | LABEL_LINE | LABEL_FULL |
