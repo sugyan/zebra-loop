@@ -1,0 +1,58 @@
+name: Web
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "packages/**"
+      - ".github/workflows/web.yml"
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "packages/**"
+      - ".github/workflows/web.yml"
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - name: Set up Node
+        uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+        with:
+          node-version: lts/*
+          cache: "npm"
+          cache-dependency-path: |
+            packages/zebra-loop-player/package-lock.json
+            packages/zebra-loop-web/package-lock.json
+      - name: Install player dependencies
+        working-directory: packages/zebra-loop-player
+        run: npm ci
+      - name: Player lint
+        working-directory: packages/zebra-loop-player
+        run: npm run lint
+      - name: Player format check
+        working-directory: packages/zebra-loop-player
+        run: npm run format:check
+      - name: Player typecheck
+        working-directory: packages/zebra-loop-player
+        run: npm run typecheck
+      - name: Player test
+        working-directory: packages/zebra-loop-player
+        run: npm run test
+      - name: Install web dependencies
+        working-directory: packages/zebra-loop-web
+        run: npm ci
+      - name: Web lint
+        working-directory: packages/zebra-loop-web
+        run: npm run lint
+      - name: Web format check
+        working-directory: packages/zebra-loop-web
+        run: npm run format:check
+      - name: Web test
+        working-directory: packages/zebra-loop-web
+        run: npm run test
+      - name: Web build
+        working-directory: packages/zebra-loop-web
+        run: npm run build
