@@ -740,6 +740,84 @@ check("figures (phone): at least 88 px wide, inside the screen, and folded away 
   }
 });
 
+/**
+ * Asserts that the figures on a desktop page stand as the panel is lowest:
+ * beside the sentences in rows of equal length of up to five, or in rows
+ * under them. Tries each and puts the page back as it was.
+ */
+async function lowest(board, where) {
+  const tried = await board.page.evaluate(() => {
+    const rules = document.getElementById("rules");
+    const figures = document.getElementById("figures");
+    const count = figures.children.length;
+    const height = () => rules.getBoundingClientRect().height;
+    const was = [figures.style.getPropertyValue("--cols"), rules.classList.contains("under")];
+    const seen = height();
+    const others = [];
+    for (let cols = 1; cols <= Math.min(5, count); cols++) {
+      const rows = Math.ceil(count / cols);
+      if (count - (rows - 1) * cols < cols - 1) continue;
+      rules.classList.remove("under");
+      figures.style.setProperty("--cols", String(cols));
+      others.push([`${cols} beside`, height()]);
+    }
+    rules.classList.add("under");
+    others.push(["under", height()]);
+    figures.style.setProperty("--cols", was[0]);
+    rules.classList.toggle("under", was[1]);
+    return { seen, others, back: height() };
+  });
+  assert.equal(tried.back, tried.seen, `${where}: the page was not put back`);
+  for (const [name, height] of tried.others) assert.ok(tried.seen <= height + 0.5, `${where}: the panel is ${tried.seen} px high, ${height} px with the figures ${name}`);
+}
+
+/**
+ * A page with one puzzle of one-way on a board of eight by eight that brings
+ * five figures (a ledge and an arrow), under rules as long as those of a
+ * samples file.
+ */
+function squeezePage(env) {
+  const { n, blocked, lines } = M.fromAscii(snake(8));
+  const g = new M.Grid(n);
+  const clues = [
+    { kind: "one-way", side: g.vSide(0, 1), forward: true },
+    { kind: "arrow", cell: g.cell(0, 0), dir: "E" },
+  ];
+  const sample = { id: "squeeze-8", variant: "squeeze", label: { en: "Squeeze", ja: "Squeeze" }, puzzle: { n, blocked, clues }, solution: lines };
+  verifySample(sample);
+  const long = (k) => ({ en: `Rule ${k}: ${"a sentence of a rule that goes on for a while, ".repeat(3)}and ends.`, ja: `ルール${k}：${"しばらく続くルールの文です。".repeat(5)}` });
+  const doc = { version: 2, variants: [{ id: "squeeze", name: { en: "Squeeze", ja: "Squeeze" }, rules: [1, 2, 3, 4, 5].map(long), tips: [long(6), long(7)] }], samples: [sample] };
+  writeFileSync(join(env.outDir, "squeeze.html"), buildPage(env.template, doc));
+}
+
+check("figures (desktop): five figures beside long rules leave the board larger than in one row", async (session) => {
+  squeezePage(session.env);
+  const board = await session.open("squeeze.html", { viewport: { width: 1280, height: 900 }, lang: "en" });
+  const figures = await readFigures(board);
+  assert.equal(figures.length, 5);
+  const rows = new Set(figures.map((figure) => Math.round(figure.box.top))).size;
+  assert.ok(rows > 1, "the five figures stand in one row");
+  await lowest(board, "squeeze");
+  const cell = (await board.sync()).cell;
+  const panel = await board.page.evaluate(() => document.getElementById("rules").getBoundingClientRect().height);
+  await board.shot("figures-desktop-squeeze");
+  // A window that grows from one column to two: the figures stand anew,
+  // as the panel is lowest there.
+  const grown = await session.open("squeeze.html", { viewport: { width: 900, height: 900 }, lang: "en" });
+  await grown.page.setViewportSize({ width: 1280, height: 900 });
+  await grown.page.waitForTimeout(200);
+  await lowest(grown, "squeeze, grown to 1280 px");
+  // The five in one row beside the sentences, as the page had them before:
+  // the sentences are squeezed, the panel is higher and the board smaller.
+  await board.page.addStyleTag({ content: "#rules #figures { flex: 0 0 auto !important; grid-template-columns: repeat(5, 104px) !important; }" });
+  await board.page.evaluate(() => window.dispatchEvent(new Event("resize")));
+  await board.page.waitForTimeout(200);
+  const one = await board.page.evaluate(() => ({ panel: document.getElementById("rules").getBoundingClientRect().height, cell: window.loopPlayer.view().cell }));
+  assert.equal(new Set((await readFigures(board)).map((figure) => Math.round(figure.box.top))).size, 1);
+  assert.ok(one.panel > panel + 20, `the panel is ${panel} px high, ${one.panel} px with the figures in one row`);
+  assert.ok(cell > one.cell, `the board has cells of ${cell} px, ${one.cell} px with the figures in one row`);
+});
+
 check("figures (desktop): at least 104 px wide, beside the sentences", async (session) => {
   const board = await session.open("demo.html", { sample: "demo-posts-10", viewport: { width: 1280, height: 860 } });
   const measure = () =>
@@ -758,23 +836,23 @@ check("figures (desktop): at least 104 px wide, beside the sentences", async (se
       assert.ok(figure.drawing.width >= 104 && near(figure.drawing.height, figure.drawing.width, 0.5), `${id}: ${figure.key} is ${figure.drawing.width} by ${figure.drawing.height} px`);
       assert.ok(figure.captionFont >= 12, `${id}: the words of ${figure.key} are ${figure.captionFont} px high`);
     }
-    // Up to five figures are one row.
-    assert.ok(figures.length <= 5 && figures.every((figure) => near(figure.box.top, figures[0].box.top)), `${id}: more than one row of figures`);
     // The sentences keep a width to read, and the panel is as high as the higher of the two.
     assert.ok(seen.text.width >= 420, `${id}: the sentences are ${seen.text.width} px wide`);
     assert.ok(near(seen.rules.height, Math.max(seen.text.height, seen.figures.height)), id);
     assert.ok(seen.page <= 860, `${id}: the page is ${seen.page} px high`);
+    await lowest(board, id);
   }
   await board.shot("figures-desktop-lakes");
 
-  // More than five stand in rows of equal length.
+  // Fourteen figures, in rows of equal length or under the sentences.
   await board.choose("demo-mixed-10");
   const many = await readFigures(board);
   assert.equal(many.length, 14);
   const tops = [...new Set(many.map((figure) => Math.round(figure.box.top)))];
-  assert.equal(tops.length, 3, `${tops.length} rows of figures`);
-  assert.deepEqual(tops.map((top) => many.filter((figure) => Math.round(figure.box.top) === top).length), [5, 5, 4]);
+  const rows = tops.map((top) => many.filter((figure) => Math.round(figure.box.top) === top).length);
+  assert.ok(rows.every((length) => length >= rows[0] - 1 && length <= rows[0]), `rows of ${rows}`);
   for (const figure of many) assert.ok(figure.drawing.width >= 104, `${figure.key} is ${figure.drawing.width} px wide`);
+  await lowest(board, "demo-mixed-10");
   await board.shot("figures-desktop-mixed");
 });
 

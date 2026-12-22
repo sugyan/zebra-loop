@@ -112,8 +112,12 @@ on a card of its own, 104 px wide in a window of 700 px and more and at least
 88 px on a phone, and its grid is darker than that of the board, so that one
 sees which border a line crosses. On a phone the figures stand under the
 sentences, four to a row on a screen of 390 px; a figure that is alone stands
-beside the sentences. From 980 px on they stand beside the sentences, up to five
-in a row and more of them in rows of equal length.
+beside the sentences. From 980 px on they stand beside the sentences in rows of
+equal length, up to five in a row, or in rows under them, whichever leaves the
+panel lowest: the board under the panel shrinks with every line the panel
+grows by, and five figures beside long sentences squeeze them into many
+lines. Of two arrangements as low, the one with fewer rows beside the
+sentences is taken. The page arranges them anew when the window changes.
 
 The **Rules** button folds rules, tips and figures away and brings them back.
 Folded away, they stay so for the other puzzles of the variant and across a

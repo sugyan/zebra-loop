@@ -519,9 +519,10 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   .bar { grid-column: 1 / -1; padding-left: 0; padding-right: 0; }
   #rules { grid-column: 1 / -1; margin: 2px 2px 12px; }
   /* The figures stand beside the sentences, in as many columns as the page
-     gives them (--cols). */
+     gives them (--cols), or under them in rows as long as the panel. */
   #rules-text { flex-basis: 30em; }
   #figures { flex: 0 0 auto; grid-template-columns: repeat(var(--cols, 1), 104px); }
+  #rules.under #figures { flex: 1 1 100%; grid-template-columns: repeat(auto-fill, 104px); }
   #main { grid-column: 1; }
   #side { grid-column: 2; }
   #actions { display: grid; grid-template-columns: repeat(3, 1fr); padding: 0; }
@@ -897,6 +898,8 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   // Whether the pointer of the device is a finger rather than a mouse: the
   // page then speaks of taps, and draws some marks larger.
   const COARSE = window.matchMedia("(pointer: coarse)");
+  // Where the rules stand across the top, the board under them on the left.
+  const WIDE = window.matchMedia("(min-width: 980px)");
 
   // What the lab knows about a puzzle is for those who work on the page: it
   // shows only where the address asks for it, as in "page.html?dev#sample".
@@ -2637,7 +2640,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
         // What stands under the board: the rest of the page, or, where the
         // controls are beside the board, the rest of its own column and the
         // padding at the bottom of the page.
-        const beside = window.matchMedia("(min-width: 980px)").matches;
+        const beside = WIDE.matches;
         const below = beside
           ? el.main.getBoundingClientRect().bottom + parseFloat(getComputedStyle(el.app).paddingBottom) - wrap.bottom
           : el.app.getBoundingClientRect().bottom - wrap.bottom;
@@ -3883,6 +3886,37 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   }
 
   /** Texts that depend on the language or on the puzzle. */
+  /**
+   * Where the window is wide, the figures stand beside the sentences in rows
+   * of equal length, up to five in a row, or under them: as the panel is
+   * lowest, because the board under it shrinks with every line the panel
+   * grows by. Of two arrangements as low, the one with fewer rows beside the
+   * sentences is taken. Elsewhere they stand under the sentences.
+   */
+  function arrangeFigures() {
+    const count = el.figures.children.length;
+    // The numbers of columns that give rows of equal length, the last one
+    // short by one at most.
+    const widths = [];
+    for (let rows = Math.ceil(count / 5); rows <= count; rows++) {
+      const cols = Math.ceil(count / rows);
+      if (!widths.includes(cols) && count - (rows - 1) * cols >= cols - 1) widths.push(cols);
+    }
+    const arrange = (cols, under) => {
+      el.rules.classList.toggle("under", under);
+      el.figures.style.setProperty("--cols", String(cols));
+    };
+    arrange(widths[0] || 1, false);
+    if (el.rules.hidden || count < 2 || !WIDE.matches) return;
+    let best = null;
+    for (const [cols, under] of [...widths.map((cols) => [cols, false]), [widths[0], true]]) {
+      arrange(cols, under);
+      const height = el.rules.getBoundingClientRect().height;
+      if (!best || height < best.height - 0.5) best = { height, cols, under };
+    }
+    arrange(best.cols, best.under);
+  }
+
   function renderTexts() {
     const lang = prefs.lang;
     document.documentElement.lang = lang;
@@ -3943,13 +3977,12 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     const empty = rules.length + tips.length === 0;
     const figures = figureNodes(panel.figures);
     el.figures.replaceChildren(...figures);
-    // One figure stands beside the sentences. Where the window is wide, so do
-    // up to five in a row, and more of them in rows of equal length.
+    // One figure stands beside the sentences.
     el.figures.classList.toggle("single", figures.length === 1);
-    el.figures.style.setProperty("--cols", String(Math.ceil(figures.length / Math.ceil(figures.length / 5)) || 1));
     el.rulesToggle.hidden = empty;
     el.rulesToggle.setAttribute("aria-expanded", String(open));
     el.rules.hidden = empty || !open;
+    arrangeFigures();
     // What shows now has been shown, in whichever language it is read.
     if (open) markSeen(Object.keys(TEXT).flatMap((one) => panelTexts(P, one)));
 
@@ -4388,6 +4421,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       cancelAnimationFrame(pending);
       pending = requestAnimationFrame(() => {
         holdLength();
+        arrangeFigures();
         fitBoard();
       });
     };
