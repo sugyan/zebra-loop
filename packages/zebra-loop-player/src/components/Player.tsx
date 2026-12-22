@@ -19,6 +19,7 @@ import { boardOf } from "../utils/marks";
 import { strokeMarks } from "../utils/stroke";
 import { BoardView } from "./BoardView";
 import { CommonControls } from "./CommonControls";
+import { ConfirmDialog } from "./ConfirmDialog";
 import { StatusLine, type Notice } from "./StatusLine";
 import { ZebraLoopTools } from "./ZebraLoopTools";
 
@@ -39,7 +40,10 @@ export interface PlayerProps {
   assist?: "none" | "check" | "hint";
   /** The language of the texts. By default that of the browser. */
   lang?: Lang;
-  /** Shows a "New puzzle" link that calls it. */
+  /**
+   * Shows a "New puzzle" link that calls it. While the board has marks and is
+   * not completed, the player is asked first.
+   */
   onNewPuzzle?: () => void;
   /** Shows a "?" button that calls it. */
   onShowHowToPlay?: () => void;
@@ -159,6 +163,8 @@ function PuzzleSession({
   const [checksUsed, setChecksUsed] = useState(0);
   const [hintsUsed, setHintsUsed] = useState(0);
   const [notice, setNotice] = useState<Notice>(null);
+  // The question that is open before something is thrown away.
+  const [asking, setAsking] = useState<"reset" | "leave" | null>(null);
 
   // Every action goes through here, so the host hears of each one.
   const dispatch = useCallback((action: GameAction) => {
@@ -221,11 +227,17 @@ function PuzzleSession({
   );
   const canUndo = state.history.length > 0 || drawing;
   const canRedo = state.undone.length > 0;
+  const hasMarks = marks.some((mark) => mark !== "unknown");
 
   // What a control does comes after what the stroke in progress has done.
   const control = (action: GameAction) => {
     input.settle();
     dispatch(action);
+  };
+
+  const ask = (question: "reset" | "leave") => {
+    input.settle();
+    setAsking(question);
   };
 
   // There are no hints yet: the engine is asked, and its answer is not read.
@@ -271,84 +283,117 @@ function PuzzleSession({
   });
 
   const hasCounts = derived.tallies.length > 0;
+  // The dialogs are siblings of the player and not inside it, so that the keys
+  // pressed in them do not reach the board behind them.
   return (
-    <div
-      ref={rootRef}
-      lang={lang}
-      className="zebra-player flex w-full flex-col items-center gap-1"
-      onKeyDown={onKeyDown}
-    >
-      <header
-        data-slot="header"
-        className="flex w-full max-w-md items-center gap-3"
-      >
-        <h1 className="text-xl font-bold">{texts.title}</h1>
-        {onShowHowToPlay && (
-          <button
-            type="button"
-            onClick={onShowHowToPlay}
-            className="size-7 cursor-pointer rounded-full border border-gray-400 text-sm font-bold text-gray-600 hover:bg-gray-200"
-            aria-label={texts.howToPlay}
-          >
-            ?
-          </button>
-        )}
-        {onNewPuzzle && (
-          <button
-            type="button"
-            onClick={onNewPuzzle}
-            className="ml-auto cursor-pointer text-sm text-blue-700 underline hover:text-blue-900"
-          >
-            {texts.newPuzzle}
-          </button>
-        )}
-      </header>
-      <BoardView
-        puzzle={puzzle}
-        board={boardOf(marks)}
-        loop={state.completed ? solution : undefined}
-        derived={derived}
-        wrong={wrong}
-        refused={input.refused}
-        label={texts.board(puzzle.n)}
-        handlers={input.handlers}
-      />
+    <>
       <div
-        data-slot="controls"
-        className="flex w-full flex-col items-center gap-1"
+        ref={rootRef}
+        lang={lang}
+        className="zebra-player flex w-full flex-col items-center gap-1"
+        onKeyDown={onKeyDown}
       >
-        {hasCounts && (
-          <p className="text-xs text-gray-600">{texts.tallyNote}</p>
-        )}
-        <StatusLine
-          state={state}
+        <header
+          data-slot="header"
+          className="flex w-full max-w-md items-center gap-3"
+        >
+          <h1 className="text-xl font-bold">{texts.title}</h1>
+          {onShowHowToPlay && (
+            <button
+              type="button"
+              onClick={onShowHowToPlay}
+              className="size-7 cursor-pointer rounded-full border border-gray-400 text-sm font-bold text-gray-600 hover:bg-gray-200"
+              aria-label={texts.howToPlay}
+            >
+              ?
+            </button>
+          )}
+          {onNewPuzzle && (
+            <button
+              type="button"
+              onClick={() => {
+                if (hasMarks && !state.completed) ask("leave");
+                else onNewPuzzle();
+              }}
+              className="ml-auto cursor-pointer text-sm text-blue-700 underline hover:text-blue-900"
+            >
+              {texts.newPuzzle}
+            </button>
+          )}
+        </header>
+        <BoardView
+          puzzle={puzzle}
+          board={boardOf(marks)}
+          loop={state.completed ? solution : undefined}
           derived={derived}
-          notice={notice}
-          texts={texts}
+          wrong={wrong}
+          refused={input.refused}
+          label={texts.board(puzzle.n)}
+          handlers={input.handlers}
         />
-        <ZebraLoopTools
-          autoCrosses={autoCrosses}
-          onAutoCrossesChange={onAutoCrossesChange}
-          texts={texts}
-        />
-        <hr className="mt-1 mb-2 w-full max-w-md border-gray-300" />
-        <CommonControls
-          canUndo={canUndo}
-          onUndo={() => control({ type: "UNDO" })}
-          canRedo={canRedo}
-          onRedo={() => control({ type: "REDO" })}
-          canReset={marks.some((mark) => mark !== "unknown")}
-          onReset={() => control({ type: "RESET" })}
-          onCheck={() => control({ type: "CHECK" })}
-          onHint={requestHint}
-          allowCheck={assist !== "none"}
-          allowHint={assist === "hint"}
-          completed={state.completed}
-          checksUsed={checksUsed}
-          hintsUsed={hintsUsed}
-          texts={texts}
-        />
+        <div
+          data-slot="controls"
+          className="flex w-full flex-col items-center gap-1"
+        >
+          {hasCounts && (
+            <p className="text-xs text-gray-600">{texts.tallyNote}</p>
+          )}
+          <StatusLine
+            state={state}
+            derived={derived}
+            notice={notice}
+            texts={texts}
+          />
+          <ZebraLoopTools
+            autoCrosses={autoCrosses}
+            onAutoCrossesChange={onAutoCrossesChange}
+            texts={texts}
+          />
+          <hr className="mt-1 mb-2 w-full max-w-md border-gray-300" />
+          <CommonControls
+            canUndo={canUndo}
+            onUndo={() => control({ type: "UNDO" })}
+            canRedo={canRedo}
+            onRedo={() => control({ type: "REDO" })}
+            canReset={hasMarks}
+            onReset={() => ask("reset")}
+            onCheck={() => control({ type: "CHECK" })}
+            onHint={requestHint}
+            allowCheck={assist !== "none"}
+            allowHint={assist === "hint"}
+            completed={state.completed}
+            checksUsed={checksUsed}
+            hintsUsed={hintsUsed}
+            texts={texts}
+          />
+        </div>
       </div>
-    </div>
+      {asking === "reset" && (
+        <ConfirmDialog
+          title={texts.resetTitle}
+          message={texts.resetMessage}
+          confirmLabel={texts.reset}
+          lang={lang}
+          onConfirm={() => {
+            setAsking(null);
+            control({ type: "RESET" });
+          }}
+          onCancel={() => setAsking(null)}
+        />
+      )}
+      {asking === "leave" && (
+        <ConfirmDialog
+          title={texts.leaveTitle}
+          message={texts.leaveMessage}
+          confirmLabel={texts.leaveConfirm}
+          lang={lang}
+          onConfirm={() => {
+            setAsking(null);
+            onNewPuzzle?.();
+          }}
+          onCancel={() => setAsking(null)}
+        />
+      )}
+    </>
   );
 }

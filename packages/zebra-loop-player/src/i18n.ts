@@ -33,6 +33,13 @@ export interface Texts {
   helpTouch: string;
   solved: string;
   resetDone: string;
+  /** The questions before Reset and before the puzzle is left. */
+  resetTitle: string;
+  resetMessage: string;
+  leaveTitle: string;
+  leaveMessage: string;
+  leaveConfirm: string;
+  cancel: string;
   checkNone: string;
   checkSome: (marks: number) => string;
   noHint: string;
@@ -72,6 +79,12 @@ export const TEXTS: Record<Lang, Texts> = {
       "Drag a finger to draw a line; tap a side for ×. Drag or tap again to erase.",
     solved: "Solved!",
     resetDone: "Board reset. Undo brings the lines and × marks back.",
+    resetTitle: "Reset the board?",
+    resetMessage: "All lines and × marks go away. Undo brings them back.",
+    leaveTitle: "Start a new puzzle?",
+    leaveMessage: "The lines and × marks on this board will be lost.",
+    leaveConfirm: "New puzzle",
+    cancel: "Cancel",
     checkNone: "No line or × on the board contradicts the solution.",
     checkSome: (marks) =>
       marks === 1
@@ -110,6 +123,12 @@ export const TEXTS: Record<Lang, Texts> = {
     solved: "クリア！",
     resetDone:
       "盤面をリセットしました。「元に戻す」を押すと、線と×が戻ります。",
+    resetTitle: "盤面をリセットしますか？",
+    resetMessage: "線と×がすべて消えます。「元に戻す」を押すと戻ります。",
+    leaveTitle: "新しい問題に移りますか？",
+    leaveMessage: "この盤面の線と×は失われます。",
+    leaveConfirm: "新しい問題へ",
+    cancel: "キャンセル",
     checkNone: "いまある線と×に、解答と食い違うものはありません。",
     checkSome: (marks) =>
       `解答と食い違う線・×が ${marks} か所あります（点線で表示）。`,

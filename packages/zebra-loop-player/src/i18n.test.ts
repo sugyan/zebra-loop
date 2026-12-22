@@ -1,0 +1,45 @@
+import { describe, expect, it } from "vitest";
+import { TEXTS } from "./i18n";
+
+/**
+ * Every text of a language by the path of its key. A text that depends on a
+ * number is there for 1 and for 2.
+ */
+function textsOf(value: unknown, path = ""): Map<string, unknown> {
+  if (typeof value === "function") {
+    return new Map([1, 2].map((n) => [`${path}(${n})`, value(n)]));
+  }
+  if (typeof value !== "object" || value === null) {
+    return new Map([[path, value]]);
+  }
+  return new Map(
+    Object.entries(value).flatMap(([key, inner]) => [
+      ...textsOf(inner, path === "" ? key : `${path}.${key}`),
+    ]),
+  );
+}
+
+const en = textsOf(TEXTS.en);
+const ja = textsOf(TEXTS.ja);
+
+/** What reads the same in both languages. */
+const SAME = ["title"];
+
+describe("the texts", () => {
+  it("are there in both languages", () => {
+    expect([...ja.keys()]).toEqual([...en.keys()]);
+    for (const [key, text] of [...en, ...ja]) {
+      expect(text, key).toBeTypeOf("string");
+      if (key !== "sentenceGap") expect(text, key).not.toBe("");
+    }
+  });
+
+  it("are each in their own language", () => {
+    const japanese = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u;
+    for (const [key, text] of en) expect(text, key).not.toMatch(japanese);
+    for (const [key, text] of ja) {
+      if (SAME.includes(key) || key === "sentenceGap") continue;
+      expect(text, key).toMatch(japanese);
+    }
+  });
+});

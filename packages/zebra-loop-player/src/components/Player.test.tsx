@@ -94,6 +94,20 @@ function button(name: string): HTMLButtonElement {
   return found;
 }
 const press = (name: string) => act(() => button(name).click());
+/** The dialog that asks something; `null` while there is none. */
+const question = () => find<HTMLDialogElement>("dialog[open]");
+/** Presses a button of the dialog. */
+function answer(name: string) {
+  const found = [...question().querySelectorAll("button")].find(
+    (b) => b.textContent === name,
+  );
+  if (!found) throw new Error(`no "${name}" in the dialog`);
+  act(() => found.click());
+}
+function reset() {
+  press("Reset");
+  answer("Reset");
+}
 const disabled = (...names: string[]) =>
   names.map((name) => button(name).disabled);
 
@@ -225,7 +239,7 @@ describe("the pointer", () => {
     pointer("move", [9, 0.5]);
     pointer("up", [9, 0.5]);
     expect(lines()).toEqual([v(0, 0), v(0, 1), v(0, 2)]);
-    press("Reset");
+    reset();
     pointer("down", [-0.5, 0.5]);
     pointer("move", centre(4, 1));
     pointer("up", centre(4, 1));
@@ -437,7 +451,7 @@ describe("onAction", () => {
     drag([4, 5, 6]);
     press("Undo");
     press("Check");
-    press("Reset");
+    reset();
     press("Undo");
     press("Redo");
     press("Undo");
@@ -531,7 +545,7 @@ describe("the controls", () => {
     press("Undo");
     expect(state()).toEqual([true, false, true, false, false]);
     press("Redo");
-    press("Reset");
+    reset();
     expect(crosses()).toEqual([]);
     expect(state()).toEqual([false, true, true, false, false]);
     expect(status()[0]).toBe(
@@ -599,7 +613,7 @@ describe("the controls", () => {
     press("Hint");
     press("Undo");
     press("Redo");
-    press("Reset");
+    reset();
     expect([used("Check"), used("Hint")]).toEqual([
       "Used 2 times",
       "Used 1 time",
@@ -631,6 +645,99 @@ describe("the controls", () => {
     press("How to play");
     expect(onNewPuzzle).toHaveBeenCalledTimes(1);
     expect(onShowHowToPlay).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("the question before something is thrown away", () => {
+  it("comes before Reset, and only its answer resets the board", () => {
+    const onAction = vi.fn();
+    open(comb4, { onAction });
+    tap(v(0, 0));
+    expect(question()).toBeNull();
+    press("Reset");
+    expect(question().getAttribute("aria-labelledby")).toBe(
+      question().querySelector("h2")!.id,
+    );
+    expect(question().textContent).toBe(
+      "Reset the board?All lines and × marks go away. Undo brings them back.CancelReset",
+    );
+    expect(document.activeElement?.textContent).toBe("Cancel");
+    answer("Cancel");
+    expect([question(), crosses()]).toEqual([null, [v(0, 0)]]);
+    expect(onAction).toHaveBeenCalledTimes(1);
+    reset();
+    expect([question(), crosses()]).toEqual([null, []]);
+    expect(onAction).toHaveBeenLastCalledWith({ type: "RESET" });
+  });
+
+  it("is answered with no by Escape and by a click beside it, not in it", () => {
+    open(comb4);
+    tap(v(0, 0));
+    press("Reset");
+    // The browser closes a dialog on Escape like this.
+    act(() => question().close());
+    expect([question(), crosses()]).toEqual([null, [v(0, 0)]]);
+    press("Reset");
+    act(() => question().querySelector("p")!.click());
+    expect(question()).not.toBeNull();
+    act(() => question().click());
+    expect([question(), crosses()]).toEqual([null, [v(0, 0)]]);
+  });
+
+  it("comes before a new puzzle while there are marks to lose", () => {
+    const onNewPuzzle = vi.fn();
+    open(comb4, { onNewPuzzle });
+    drag([0, 1]);
+    press("New puzzle");
+    expect(question().textContent).toBe(
+      "Start a new puzzle?The lines and × marks on this board will be lost.CancelNew puzzle",
+    );
+    answer("Cancel");
+    expect([question(), lines()]).toEqual([null, [v(0, 0)]]);
+    expect(onNewPuzzle).not.toHaveBeenCalled();
+    press("New puzzle");
+    answer("New puzzle");
+    expect(question()).toBeNull();
+    expect(onNewPuzzle).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not come when there is nothing to lose", () => {
+    const onNewPuzzle = vi.fn();
+    open(comb4, { onNewPuzzle });
+    // An untouched board, an empty one, and a completed one.
+    press("New puzzle");
+    expect(onNewPuzzle).toHaveBeenCalledTimes(1);
+    drag([0, 1]);
+    press("Undo");
+    press("New puzzle");
+    expect(onNewPuzzle).toHaveBeenCalledTimes(2);
+    drag(tour(comb4.solution));
+    press("New puzzle");
+    expect(onNewPuzzle).toHaveBeenCalledTimes(3);
+    expect(question()).toBeNull();
+  });
+
+  it("counts the stroke in progress, which becomes a step of its own", () => {
+    const onAction = vi.fn();
+    open(comb4, { onAction, onNewPuzzle: vi.fn() });
+    pointer("down", centre(4, 0));
+    pointer("move", centre(4, 1));
+    press("New puzzle");
+    expect(question()).not.toBeNull();
+    expect(onAction.mock.calls).toEqual([[{ type: "STROKE", cells: [0, 1] }]]);
+  });
+
+  it("stays open under StrictMode", () => {
+    render(
+      <StrictMode>
+        <Player {...comb4} engine={engine} lang="en" />
+      </StrictMode>,
+    );
+    tap(v(0, 0));
+    press("Reset");
+    expect(question()).not.toBeNull();
+    answer("Reset");
+    expect([question(), crosses()]).toEqual([null, []]);
   });
 });
 
@@ -708,6 +815,15 @@ describe("the keys", () => {
     expect(crosses()).toEqual(both);
   });
 
+  it("do not reach the board from the question in front of it", () => {
+    open(comb4);
+    tap(v(0, 0));
+    press("Reset");
+    const cancel = question().querySelector("button")!;
+    expect(key(cancel, "z", { ctrlKey: true })).toBe(false);
+    expect(crosses()).toEqual([v(0, 0)]);
+  });
+
   it("send no action when there is nothing to undo or redo", () => {
     const onAction = vi.fn();
     open(comb4, { onAction });
@@ -753,8 +869,8 @@ describe("the keys", () => {
   it("still reach the player after a button was disabled by its own press", () => {
     open(comb4);
     tap(v(0, 0));
-    button("Reset").focus();
-    press("Reset");
+    button("Undo").focus();
+    press("Undo");
     expect(document.activeElement).toBe(board());
   });
 });
@@ -796,7 +912,7 @@ describe("the status line", () => {
     press("Check");
     expect(hidden[0]).toContain(status()[0]);
     drag([0, 1]);
-    press("Reset");
+    reset();
     expect(hidden[0]).toContain(status()[0]);
     expect(hidden[1]).toHaveLength(1);
   });
