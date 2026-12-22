@@ -1,5 +1,7 @@
 # What techniques of `lab-rate` mark on 320 puzzles of walls, black
-# cells and line counts. See `tests/logic/lab.rs` for the format.
+# cells and line counts. See `tests/logic/lab.rs` for the format. `lab/pins` writes
+# this file:
+# cargo run --release -p lab-pins --bin logic > crates/zebra-loop-solver/tests/data/logic.txt
 z1.4.AGA.AAAA.AAAAAA - 99956aaa9696 99956aaa9696 99956aaa9696 99956aaa9696
 z1.4.ggA.AAAA.AAAAAA - 6a56666696aa 6a56666696aa 6a56666696aa 6a56666696aa
 z1.4.wAA.BIAA.AAAgAA - 5a14625a8282 5a16625a8282 5a14625a8282 5a14625a8282

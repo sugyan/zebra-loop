@@ -14,3 +14,4 @@ workspace = true
 lab-core.workspace = true
 lab-engine.workspace = true
 lab-frontier.workspace = true
+lab-rate.workspace = true

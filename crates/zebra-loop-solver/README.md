@@ -315,7 +315,8 @@ cargo test -p zebra-loop-solver --release --test 'frontier_*' --test logic -- --
 - `examples.rs`: hand-built positions, drawn as pictures, in which a technique is the
   cheapest one with a step; the order of the places; what each technique objects to.
 - `lab.rs`: the marks that techniques reach on 320 puzzles, against those of the lab's
-  rater, kept in [`tests/data/logic.txt`](tests/data/logic.txt).
+  rater, kept in [`tests/data/logic.txt`](tests/data/logic.txt), which the binary `logic`
+  of `lab-pins` writes.
 - `json.rs`: the serde forms, with the feature.
 
 `tests/common/mod.rs` holds what the test files share: the brute-force enumeration, the

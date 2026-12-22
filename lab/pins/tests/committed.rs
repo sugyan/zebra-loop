@@ -19,6 +19,12 @@ fn the_data_of_the_sampler() {
     assert_same(&lab_pins::sampler::file(), committed);
 }
 
+#[test]
+fn the_data_of_the_logic_solver() {
+    let committed = include_str!("../../../crates/zebra-loop-solver/tests/data/logic.txt");
+    assert_same(&lab_pins::logic::file(), committed);
+}
+
 const SOLVER: &str = include_str!("../../../crates/zebra-loop-solver/tests/data/lab.txt");
 
 /// All but the last twelve puzzles, which take most of the time.

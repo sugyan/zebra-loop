@@ -2,8 +2,8 @@
 //! of them were ported.
 //!
 //! `tests/data/logic.txt` holds what `lab-rate` found. The product does not depend
-//! on the lab, so the file was written once, by a program that used the lab
-//! crates. It has 320 puzzles of sizes 4 to 10 with walls, black cells and line
+//! on the lab, so the file is kept here; the binary `logic` of `lab-pins` writes it.
+//! It has 320 puzzles of sizes 4 to 10 with walls, black cells and line
 //! counts, all read off loops that `lab-frontier` drew uniformly, so every puzzle
 //! has a solution. Half of them were thinned for as long as the last set of
 //! techniques below solves them, the others have a random part of the clues.

@@ -51,6 +51,7 @@ dependencies = [
  "lab-core",
  "lab-engine",
  "lab-frontier",
+ "lab-rate",
 ]
 
 [[package]]
