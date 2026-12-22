@@ -130,12 +130,26 @@ macro_rules! checkerboard {
 /// The checkerboard tip as it stands.
 const CHECKERBOARD: [Tip; 2] = checkerboard!("", "");
 
-/// The checkerboard tip of line counts, with the part of the board that a
-/// numbered grid line cuts off as its example.
-const CHECKERBOARD_FORDS: [Tip; 2] = checkerboard!(
-    " For example, take all the cells on one side of a numbered grid line: if they have as many dark cells as light ones, half of the crossings of that line leave from dark cells and half from light cells.",
-    "たとえば、数字のある格子線の片側にあるマス全部を範囲にとります。濃いマスと薄いマスが同数なら、その格子線を横切る線の半分は濃いマスから、半分は薄いマスから出ます。"
-);
+/// The checkerboard tips of line counts: first the count on one side of a
+/// grid line, in a form for each kind of board, then the count on any part
+/// of the board, which needs no second form.
+const CHECKERBOARD_FORDS: [Tip; 3] = [
+    Tip {
+        en: "For fairly hard puzzles: colour the cells like a checkerboard. The loop alternates between dark and light cells. So look at the cells along one side of a grid line: the loop crosses that grid line as often from dark cells as from light cells. A grid line with the number 4, for example, is crossed twice from dark cells and twice from light cells.",
+        ja: "ややむずかしい問題のコツ：マスを市松模様（濃い・薄い）に塗り分けると、輪は濃いマスと薄いマスを交互に通ります。そのため、格子線の片側に並ぶマスを見ると、輪がその格子線を横切る回数は、濃いマスからと薄いマスからで同じになります。たとえば数字4の格子線は、濃いマスから2回、薄いマスから2回横切ります。",
+        when: Some(When::Open),
+    },
+    Tip {
+        en: "For fairly hard puzzles: colour the cells other than the black ones like a checkerboard. The loop alternates between dark and light cells. So count all the cells on one side of a grid line: if they have as many dark cells as light ones, the loop crosses that grid line as often from dark cells of that side as from light cells. If one colour has one cell more, two more crossings come from cells of that colour.",
+        ja: "ややむずかしい問題のコツ：黒マス以外のマスを市松模様（濃い・薄い）に塗り分けると、輪は濃いマスと薄いマスを交互に通ります。そのため、格子線の片側にあるマス全部を数えて、濃いマスと薄いマスが同数なら、輪がその格子線を横切る回数は、その側の濃いマスからと薄いマスからで同じになります。どちらかの色が1個多ければ、その色のマスから横切る回数が2回多くなります。",
+        when: Some(When::Blocked),
+    },
+    Tip {
+        en: "For hard puzzles: the same count works for any part of the board, not only for one side of a grid line. If a part has k more dark cells than light ones, the lines that leave it from dark cells outnumber those that leave it from light cells by 2k.",
+        ja: "むずかしい問題のコツ：同じ数え方は、格子線の片側だけでなく、盤面のどんな範囲にも使えます。範囲の中に濃いマスが薄いマスより k 個多ければ、その範囲から外へ出る線は、濃いマスからのほうが薄いマスからより 2k 本多くなります。",
+        when: None,
+    },
+];
 
 /// The checkerboard tip of lakes, with the cells by which the loop enters
 /// and leaves a tinted region as its example.
@@ -353,7 +367,7 @@ mod tests {
                 VariantId::Walls => (0, 2),
                 VariantId::Posts => (2, 3),
                 VariantId::OneWay => (3, 3),
-                VariantId::Fords => (2, 5),
+                VariantId::Fords => (2, 6),
                 VariantId::Lakes => (1, 4),
             };
             assert_eq!((text.rules.len() - 3, text.tips.len()), sizes, "{variant}");
@@ -398,7 +412,7 @@ mod tests {
                 VariantId::Lakes => &[None, None, open, blocked],
                 VariantId::Posts => &[None, walls, None],
                 VariantId::OneWay => &[None, None, None],
-                VariantId::Fords => &[None, None, walls, open, blocked],
+                VariantId::Fords => &[None, None, walls, open, blocked, None],
             };
             assert_eq!(conditions, expected, "{variant}");
             for (place, tip) in tips.iter().enumerate() {
@@ -472,8 +486,8 @@ mod tests {
             );
         }
         // A crossing is counted in 回, never in 本, which counts the sides
-        // at a number on a grid point.
-        for tip in &tips[..3] {
+        // at a number on a grid point; so do the tips of one grid line.
+        for tip in &tips[..5] {
             assert!(!tip.ja.contains('本'), "{}", tip.ja);
         }
     }
@@ -493,7 +507,6 @@ mod tests {
         assert!(rule_text(VariantId::Walls).tips.ends_with(&CHECKERBOARD));
         let forms = [
             (VariantId::Walls, CHECKERBOARD),
-            (VariantId::Fords, CHECKERBOARD_FORDS),
             (VariantId::Lakes, CHECKERBOARD_LAKES),
         ];
         for (variant, form) in forms {
@@ -520,8 +533,63 @@ mod tests {
                 .iter()
                 .filter(|tip| tip.en.contains("checkerboard") || tip.ja.contains("市松"))
                 .count();
-            let shared = forms.iter().any(|&(other, _)| other == variant);
+            let shared = variant == VariantId::Fords || forms.iter().any(|&(v, _)| v == variant);
             assert_eq!(of_colours, if shared { 2 } else { 0 }, "{variant}");
+        }
+    }
+
+    #[test]
+    fn line_counts_tip_one_grid_line_and_then_any_part_of_the_board() {
+        // Line counts end with the count on one side of a grid line, in a
+        // form for each kind of board, and then the count on any part of
+        // the board, for every board.
+        let tips = rule_text(VariantId::Fords).tips;
+        assert!(tips.ends_with(&CHECKERBOARD_FORDS));
+        let [open, blocked, area] = CHECKERBOARD_FORDS;
+        assert_eq!(
+            (open.when, blocked.when, area.when),
+            (Some(When::Open), Some(When::Blocked), None)
+        );
+        // The two forms of the tip of one line colour the cells alike but
+        // for the black ones, and then count in their own way: along the
+        // line on an open board, all the cells on one side where black
+        // cells can make the colours unequal.
+        let colouring = |text: &'static str, then: &str| text.split_once(then).expect("a count").0;
+        assert_eq!(
+            colouring(blocked.en, " So ").replace(" other than the black ones", ""),
+            colouring(open.en, " So ")
+        );
+        assert_eq!(
+            colouring(blocked.ja, "そのため").replace("黒マス以外の", ""),
+            colouring(open.ja, "そのため")
+        );
+        assert!(
+            open.en
+                .contains("look at the cells along one side of a grid line")
+        );
+        assert!(open.ja.contains("格子線の片側に並ぶマスを見ると"));
+        assert!(
+            blocked
+                .en
+                .contains("count all the cells on one side of a grid line")
+        );
+        assert!(blocked.ja.contains("格子線の片側にあるマス全部を数えて"));
+        for tip in [open, blocked] {
+            assert!(tip.en.starts_with("For fairly hard puzzles: "));
+            assert!(tip.ja.starts_with("ややむずかしい問題のコツ："));
+        }
+        // The tip of any part of the board makes the claim of the tip of
+        // the other variants, after the hard puzzles that need it.
+        assert!(
+            area.en
+                .starts_with("For hard puzzles: the same count works for any part")
+        );
+        assert!(area.ja.starts_with("むずかしい問題のコツ：同じ数え方は"));
+        let [plain, _] = CHECKERBOARD;
+        let en = "k more dark cells than light ones, the lines that leave it from dark cells outnumber those that leave it from light cells by 2k.";
+        let ja = "濃いマスが薄いマスより k 個多ければ、その範囲から外へ出る線は、濃いマスからのほうが薄いマスからより 2k 本多くなります。";
+        for tip in [area, plain] {
+            assert!(tip.en.ends_with(en) && tip.ja.ends_with(ja), "{}", tip.en);
         }
     }
 
