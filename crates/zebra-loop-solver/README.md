@@ -85,6 +85,9 @@ solution.
 
 - `tests/rules.rs`: every rule on hand-built states, contradictions, round counts and
   the boards of players included.
+- `tests/soundness.rs`: no rule set ever contradicts a solution or sets a mark a
+  solution disagrees with; incremental propagation equals a rescan; rollback restores
+  everything a state shows, and a reset state is a new one.
 
 `tests/common/mod.rs` holds what the test files share: the brute-force enumeration, the
 clues that hold in a solved board, and a snapshot of everything a state shows.
