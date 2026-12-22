@@ -1,10 +1,15 @@
 //! The arguments of the command line.
 
+use std::path::PathBuf;
+
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use zebra_loop_core::Difficulty;
 use zebra_loop_generator::{GenerateError, SIZES, Terrain};
 
-/// Zebra Loop puzzle generator
+/// How many nodes the exact search visits if `--limit` does not say otherwise.
+pub const DEFAULT_LIMIT: u64 = 20_000;
+
+/// Zebra Loop puzzle generator and solver
 #[derive(Parser)]
 #[command(name = "zebra-loop")]
 pub struct Cli {
@@ -16,6 +21,8 @@ pub struct Cli {
 pub enum Command {
     /// Generate a puzzle
     Generate(GenerateArgs),
+    /// Solve a puzzle
+    Solve(SolveArgs),
 }
 
 #[derive(Args)]
@@ -43,6 +50,24 @@ pub struct GenerateArgs {
     /// Print the solution too
     #[arg(long)]
     pub solution: bool,
+}
+
+#[derive(Args)]
+pub struct SolveArgs {
+    /// Puzzle file (reads standard input if omitted)
+    pub file: Option<PathBuf>,
+
+    /// Solve step by step with the techniques of a person, and say why each step holds
+    #[arg(long)]
+    pub logic: bool,
+
+    /// How to print the solution; `compact` is the ids of the sides that the loop crosses
+    #[arg(long, value_enum, default_value_t = BoardFormat::Art)]
+    pub format: BoardFormat,
+
+    /// Nodes after which the exact search gives up (0 for no limit)
+    #[arg(long, value_name = "NODES", default_value_t = DEFAULT_LIMIT)]
+    pub limit: u64,
 }
 
 /// How a board is printed.

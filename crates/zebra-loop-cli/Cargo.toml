@@ -5,7 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
-description = "Zebra Loop: the `zebra-loop` command, which generates puzzles."
+description = "Zebra Loop: the `zebra-loop` command, which generates and solves puzzles."
 
 [lints]
 workspace = true
@@ -16,6 +16,7 @@ path = "src/main.rs"
 
 [dependencies]
 zebra-loop-core = { workspace = true, features = ["serde"] }
+zebra-loop-solver = { workspace = true, features = ["serde"] }
 zebra-loop-generator.workspace = true
 clap.workspace = true
 serde.workspace = true

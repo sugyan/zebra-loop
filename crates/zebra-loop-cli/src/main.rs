@@ -1,8 +1,10 @@
-//! The `zebra-loop` command: generates puzzles.
+//! The `zebra-loop` command: generates and solves puzzles.
 
 mod args;
 mod commands;
 mod error;
+mod input;
+mod picture;
 
 use std::io::{self, BufWriter, ErrorKind, Write};
 use std::process::ExitCode;
@@ -17,6 +19,7 @@ fn main() -> ExitCode {
     let mut out = BufWriter::new(io::stdout().lock());
     let result = match &cli.command {
         Command::Generate(args) => commands::generate(args, &mut out),
+        Command::Solve(args) => commands::solve(args, &mut out),
     };
     // What was printed before an error comes before its message.
     let flushed = out.flush().map_err(CliError::Write);

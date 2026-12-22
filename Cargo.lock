@@ -310,6 +310,7 @@ dependencies = [
  "serde_json",
  "zebra-loop-core",
  "zebra-loop-generator",
+ "zebra-loop-solver",
 ]
 
 [[package]]

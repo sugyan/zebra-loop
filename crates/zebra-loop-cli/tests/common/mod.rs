@@ -6,6 +6,34 @@ use std::io::Write;
 use std::path::Path;
 use std::process::{Command, Stdio};
 
+use zebra_loop_core::Puzzle;
+
+/// The puzzle that most tests are about, in `tests/data/puzzle.txt`: hard, with a
+/// black cell, a wall and counts of both kinds of grid lines.
+pub const PUZZLE: &str = include_str!("../data/puzzle.txt");
+
+pub fn puzzle() -> Puzzle {
+    PUZZLE.parse().unwrap()
+}
+
+/// The puzzle in `tests/data/beyond.txt`: it has one solution, which the techniques do
+/// not reach.
+pub fn beyond_techniques() -> Puzzle {
+    Puzzle::from_compact(include_str!("../data/beyond.txt").trim_end()).unwrap()
+}
+
+/// A puzzle without a solution of which the techniques do not notice it.
+pub fn stuck_without_solution() -> Puzzle {
+    Puzzle::from_compact("z1.6.AAAAAAA.AAAAAAAAAAA.GIYAAAQQwA").unwrap()
+}
+
+/// A board of size `n` without a clue. It has no solution if `n` is odd, and more
+/// than one if `n` is even and above 2. The techniques notice the former.
+pub fn open(n: usize) -> Puzzle {
+    let none = vec![None; n - 1];
+    Puzzle::from_ids(n, &[], &[], &none, &none).unwrap()
+}
+
 /// What one run of the binary printed, and its exit code.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Run {
