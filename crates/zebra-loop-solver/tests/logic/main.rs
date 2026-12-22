@@ -9,11 +9,13 @@
 //!   other; more clues, more marks and another order of the steps.
 //! - `examples`: hand-built positions, one or more per technique.
 //! - `row_count`: the number of lines in a row against every loop of small boards.
+//! - `lab`: the marks reached against those of the research code.
 
 #[path = "../common/mod.rs"]
 mod common;
 mod consistency;
 mod examples;
+mod lab;
 mod naive;
 mod picture;
 mod row_count;

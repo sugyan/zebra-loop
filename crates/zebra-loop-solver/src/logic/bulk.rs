@@ -63,3 +63,49 @@ fn close(state: &mut State, cap: Difficulty) -> Result<(), Contradiction> {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use zebra_loop_core::{Board, Mark};
+
+    use super::*;
+    use crate::logic::solver::marks_of;
+    use crate::logic::trace;
+
+    /// The marks of a trace before its first step beyond `cap`.
+    fn reached_step_by_step(puzzle: &Puzzle, cap: Difficulty) -> Board {
+        let mut board = Board::new(puzzle);
+        for step in trace(puzzle).steps {
+            if step.technique.difficulty() > cap {
+                break;
+            }
+            for (side, mark) in step.marks {
+                assert_eq!(board.get(side), Mark::Unknown);
+                board.set(side, mark).unwrap();
+            }
+        }
+        board
+    }
+
+    /// The puzzles of the data file all have a solution.
+    #[test]
+    fn a_closure_has_the_marks_of_a_trace() {
+        let lines = include_str!("../../tests/data/logic.txt").lines();
+        let mut grew = [0; 4];
+        for line in lines.filter(|line| !line.starts_with('#')) {
+            let puzzle = Puzzle::from_compact(line.split(' ').next().unwrap()).unwrap();
+            let mut before = None;
+            for cap in Difficulty::ALL {
+                let mut state = State::new(&puzzle);
+                assert_eq!(close(&mut state, cap), Ok(()), "{cap}\n{puzzle}");
+                let marks = marks_of(&state);
+                let expected = reached_step_by_step(&puzzle, cap).marks();
+                assert_eq!(marks, expected, "{cap}\n{puzzle}");
+                grew[cap as usize] += usize::from(before.is_some_and(|b| b != marks));
+                before = Some(marks);
+            }
+        }
+        // Medium and hard techniques do reach more on some of them.
+        assert!(grew[1] >= 10 && grew[2] >= 10, "{grew:?}");
+    }
+}
