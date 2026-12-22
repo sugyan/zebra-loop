@@ -502,6 +502,10 @@ check("kept: a puzzle that the player has solved has a mark behind its name in t
 
 check("kept: a solve with hints has another mark than one without, the better of the two stays, and the list says what they mean", async (session) => {
   const TITLE = { ja: "★ ヒントなしでクリア　✓ ヒントを使ってクリア", en: "★ solved without hints  ✓ solved with hints" };
+  // The line under a solved message that says the same, where a phone shows no title.
+  const LIST = { ja: "問題一覧の ★ はヒントなしで、✓ はヒントを使ってクリアした問題です。よいほうの印が残ります。", en: "In the list of puzzles, ★ marks a puzzle solved without hints and ✓ one solved with hints. The better mark stays." };
+  /** The last entry of the list of puzzles, where it cannot be chosen: what the marks mean. */
+  const key = () => board.page.$$eval("#puzzle option", (nodes) => nodes.filter((node) => node.disabled).map((node) => [node.textContent, node === nodes[nodes.length - 1]]));
   const board = await session.open("fixtures.html", { device: "phone", sample: "fx-traced" });
   const plain = fixture(session, "fx-plain");
   await board.sync();
@@ -518,37 +522,44 @@ check("kept: a solve with hints has another mark than one without, the better of
   // Nothing solved: no mark, and the list says what the marks will mean.
   assert.deepEqual([await name("fx-traced"), await name("fx-plain")], [label("fx-traced"), label("fx-plain")]);
   assert.equal(await board.page.getAttribute("#puzzle", "title"), TITLE.ja);
+  assert.deepEqual(await key(), []);
 
   // Solved with hints: a tick, and the line that says so shows the same mark.
   let hints = await byHints();
   assert.ok(hints > 0);
   assert.equal(await name("fx-traced"), `${label("fx-traced")} ✓`);
-  assert.equal(await board.text("#message"), `クリア！✓ ヒント ${hints} 回`);
+  assert.equal(await board.text("#message"), `クリア！✓ ヒント ${hints} 回${LIST.ja}`);
   assert.equal((await board.run()).best, 1);
+  // The list now ends in an entry that says what its marks mean, and the
+  // solved message has a line that says so, in the window of the phone.
+  assert.deepEqual(await key(), [[TITLE.ja, true]]);
+  const box = await board.page.evaluate(() => document.getElementById("message").getBoundingClientRect().bottom);
+  assert.ok(box <= 664, `the solved message ends at ${box} px`);
   // Solved without one: a star.
   await board.choose("fx-plain");
   await solve(board, plain);
   assert.equal(await name("fx-plain"), `${label("fx-plain")} ★`);
-  assert.equal(await board.text("#message"), "クリア！★ ヒントなし");
+  assert.equal(await board.text("#message"), `クリア！★ ヒントなし${LIST.ja}`);
   assert.equal((await board.run()).best, 2);
   await board.shot("kept-marks-of-two-kinds");
   await board.press('#lang button[data-lang="en"]');
-  assert.equal(await board.text("#message"), "Solved!★ no hints");
+  assert.equal(await board.text("#message"), `Solved!★ no hints${LIST.en}`);
   assert.equal(await board.page.getAttribute("#puzzle", "title"), TITLE.en);
+  assert.deepEqual(await key(), [[TITLE.en, true]]);
   await board.press('#lang button[data-lang="ja"]');
 
   // The star stays when the puzzle is solved again with hints: the line
   // speaks of this run, the list of the better one.
   await board.press("#reset");
   hints = await byHints();
-  assert.equal(await board.text("#message"), `クリア！✓ ヒント ${hints} 回`);
+  assert.equal(await board.text("#message"), `クリア！✓ ヒント ${hints} 回${LIST.ja}`);
   assert.deepEqual([(await board.run()).best, await name("fx-plain")], [2, `${label("fx-plain")} ★`]);
   // The tick becomes a star when the puzzle is solved again without one.
   await board.choose("fx-traced");
   await board.press("#reset");
   assert.equal(await name("fx-traced"), `${label("fx-traced")} ✓`);
   await solve(board, plain);
-  assert.equal(await board.text("#message"), "クリア！★ ヒントなし");
+  assert.equal(await board.text("#message"), `クリア！★ ヒントなし${LIST.ja}`);
   assert.deepEqual([(await board.run()).best, await name("fx-traced")], [2, `${label("fx-traced")} ★`]);
   // A solution that is shown earns nothing and takes nothing away.
   await board.press("#reset");
@@ -560,6 +571,7 @@ check("kept: a solve with hints has another mark than one without, the better of
   await reload(board);
   assert.deepEqual([await name("fx-traced"), await name("fx-plain"), await name("fx-focus")], [`${label("fx-traced")} ★`, `${label("fx-plain")} ★`, label("fx-focus")]);
   assert.deepEqual([JSON.parse(await stored(board, "fx-traced")).best, JSON.parse(await stored(board, "fx-plain")).best], [2, 2]);
+  assert.deepEqual(await key(), [[TITLE.ja, true]]);
 });
 
 check("kept: Reset clears what is kept of a puzzle that has earned nothing, and Undo brings it back", async (session) => {

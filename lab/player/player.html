@@ -752,6 +752,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       sentenceGap: "",
       solvedAfterReveal: "完成（解答を表示したあと）",
       hintsUsed: (k) => (k === 0 ? "★ ヒントなし" : `✓ ヒント ${k} 回`),
+      listMarks: "問題一覧の ★ はヒントなしで、✓ はヒントを使ってクリアした問題です。よいほうの印が残ります。",
       resetDone: "盤面をリセットしました。「戻す」を押すと、線と×が元に戻ります。",
       timer: "経過時間",
       lineCountNote: " ＝ 4回のうち、いま2回",
@@ -872,6 +873,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       sentenceGap: " ",
       solvedAfterReveal: "Complete (after the solution was shown)",
       hintsUsed: (k) => (k === 0 ? "★ no hints" : k === 1 ? "✓ 1 hint" : `✓ ${k} hints`),
+      listMarks: "In the list of puzzles, ★ marks a puzzle solved without hints and ✓ one solved with hints. The better mark stays.",
       resetDone: "Board reset. Undo brings the lines and × marks back.",
       timer: "Elapsed time",
       lineCountNote: " = two of four crossings drawn",
@@ -3700,6 +3702,8 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
         const extra = [t("hintsUsed", S.run.hints)];
         if (S.complete === "other") extra.push(t("solvedOther"));
         add("span", extra.join(" · "), "sub");
+        // What the marks of the list mean, which a phone shows nowhere else.
+        add("span", t("listMarks"), "sub");
       }
     } else if (S.hint) {
       // A step's technique and note are plain text or { en, ja }.
@@ -3808,6 +3812,17 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     const entry = el.puzzle.selectedOptions[0];
     const name = puzzleName(P.sample);
     if (entry && entry.textContent !== name) entry.textContent = name;
+    // Once a puzzle of the list has a mark, a last entry that cannot be
+    // chosen says what the marks mean.
+    const marked = P.sample.variantRef.samples.some((sample) => bestOf(sample) !== BEST.none);
+    const key = el.puzzle.querySelector("option.marks");
+    if (marked && !key) {
+      const node = document.createElement("option");
+      node.className = "marks";
+      node.disabled = true;
+      node.textContent = t("puzzleMarks");
+      el.puzzle.append(node);
+    } else if (!marked && key) key.remove();
     renderAssists();
   }
 
