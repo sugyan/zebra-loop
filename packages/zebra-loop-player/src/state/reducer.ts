@@ -23,7 +23,7 @@ export function createInitialState(
 
 /**
  * The game after an action. An action that changes nothing gives `state`
- * itself. A completed board takes no marks until the loop is opened again by
+ * itself, also a Check that finds what the last one found. A completed board takes no marks until the loop is opened again by
  * Undo or Reset.
  */
 export function gameReducer(state: GameState, action: GameAction): GameState {
@@ -84,8 +84,12 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       };
     }
 
-    case "CHECK":
-      return { ...state, wrong: new Set(contradictions(marks, solution)) };
+    case "CHECK": {
+      const found = contradictions(marks, solution);
+      // What the last one found and is still there is among it.
+      if (found.length === state.wrong.size) return state;
+      return { ...state, wrong: new Set(found) };
+    }
 
     default:
       return state;

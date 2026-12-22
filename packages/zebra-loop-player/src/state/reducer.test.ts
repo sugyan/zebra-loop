@@ -120,6 +120,24 @@ describe("the history", () => {
     }
   });
 
+  it("has no step and no mark for a stroke or a tap off the board", () => {
+    const start = play(comb4);
+    for (const action of [
+      stroke(100, 101),
+      stroke(-4, -3),
+      stroke(at(3, 3), at(3, 3) + 1),
+      tap(grid.nSides),
+      { type: "APPLY_HINT", marks: [{ side: -1, mark: "line" }] } as const,
+    ]) {
+      expect(play(start, action)).toBe(start);
+    }
+    // What such a stroke does on the board counts.
+    const [a, b] = [at(3, 2), at(3, 3)];
+    const state = play(start, stroke(a, b, b + 4, b + 5));
+    expect(state.marks).toHaveLength(grid.nSides);
+    expect(board(state).lines).toEqual([v(3, 2)]);
+  });
+
   it("holds more than a hundred steps", () => {
     const taps = Array.from({ length: 151 }, () => tap(v(0, 0)));
     const state = play(comb4, ...taps, ...taps.map(() => undo));
@@ -159,6 +177,12 @@ describe("CHECK", () => {
   it("changes no mark and is no step of the history", () => {
     expect(checked.marks).toBe(state.marks);
     expect(checked.history).toBe(state.history);
+  });
+
+  it("gives the game itself when it finds what the last one found", () => {
+    const start = play(comb4);
+    expect(play(start, check)).toBe(start);
+    expect(play(checked, check)).toBe(checked);
   });
 
   it("lets a mark go once it is put right, and finds a new one only when asked", () => {

@@ -11,7 +11,8 @@ import { closedSides } from "./marks";
  * side without a line draws: every side it steps over has a line in the end,
  * also in place of a cross, so that a line can be extended by starting
  * anywhere on it. Walls and the sides of black cells take no line and do not
- * count for either; the stroke carries on behind them.
+ * count for either; the stroke carries on behind them. Cells that the board
+ * does not have are passed over in the same way.
  *
  * Gives `marks` itself if the stroke changes nothing.
  */
@@ -24,7 +25,8 @@ export function strokeMarks(
   const closed = closedSides(puzzle);
   const sides = cells.slice(1).flatMap((cell, i) => {
     const side = grid.sideBetween(cells[i], cell);
-    return side === null || closed[side] ? [] : [side];
+    // A side that the board does not have is neither open nor closed.
+    return side !== null && closed[side] === false ? [side] : [];
   });
   if (sides.length === 0) return marks;
 
