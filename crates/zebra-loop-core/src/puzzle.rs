@@ -121,11 +121,17 @@ impl Puzzle {
     }
 
     /// Whether `cell` is black: the loop never enters it.
+    ///
+    /// # Panics
+    /// If the board has no such cell.
     pub fn is_black(&self, cell: CellId) -> bool {
         self.black[cell]
     }
 
     /// Whether `cell` is open: the loop passes through it.
+    ///
+    /// # Panics
+    /// If the board has no such cell.
     pub fn is_open(&self, cell: CellId) -> bool {
         !self.black[cell]
     }
@@ -136,12 +142,18 @@ impl Puzzle {
     }
 
     /// Whether `side` carries a wall.
+    ///
+    /// # Panics
+    /// If the board has no such side.
     pub fn has_wall(&self, side: SideId) -> bool {
         self.walls[side]
     }
 
     /// Whether the loop could cross `side` at all: both of its cells are open and
     /// it carries no wall.
+    ///
+    /// # Panics
+    /// If the board has no such side.
     pub fn side_is_open(&self, side: SideId) -> bool {
         let (a, b) = self.grid.side_cells(side);
         !self.walls[side] && !self.black[a] && !self.black[b]

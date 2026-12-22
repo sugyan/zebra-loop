@@ -82,6 +82,14 @@ impl fmt::Display for Line {
 }
 
 /// The id arithmetic of an `n`×`n` board. Cheap to copy; holds no tables.
+///
+/// The functions that take the id of a cell, side or point, or a row and a
+/// column, expect one that is on the board. Only builds with debug assertions
+/// check that, and panic; in other builds the result for anything else means
+/// nothing, though it can look like an id of the board. Three functions differ:
+/// [`Grid::side_between`] has no side for a cell off the board, and
+/// [`Grid::line_position`] and [`Grid::line_sides`] check their grid line in
+/// every build.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Grid {
     n: usize,
@@ -168,8 +176,13 @@ impl Grid {
         ]
     }
 
-    /// The side shared by two neighbouring cells.
+    /// The side shared by two neighbouring cells; `None` if the cells are not
+    /// neighbours or one of them is not on the board.
     pub fn side_between(&self, a: CellId, b: CellId) -> Option<SideId> {
+        if a >= self.n_cells() {
+            return None;
+        }
+        // Every neighbour of `a` is on the board, so a `b` off it matches none.
         Dir::ALL
             .into_iter()
             .find(|&d| self.neighbor(a, d) == Some(b))
@@ -424,6 +437,18 @@ mod tests {
                     (None, None) => {}
                     other => panic!("mismatch at cell {cell} {d:?}: {other:?}"),
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn a_cell_off_the_board_shares_no_side() {
+        let g = Grid::new(4);
+        // Cell 16 would be below cell 12.
+        for off in [16, 17, usize::MAX] {
+            for cell in [0, 12, 15, off] {
+                assert_eq!(g.side_between(cell, off), None, "{cell} and {off}");
+                assert_eq!(g.side_between(off, cell), None, "{off} and {cell}");
             }
         }
     }

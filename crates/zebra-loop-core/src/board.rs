@@ -85,11 +85,17 @@ impl Board {
 
     /// Whether the puzzle itself rules `side` out: it carries a wall or belongs to
     /// a black cell.
+    ///
+    /// # Panics
+    /// If the board has no such side.
     pub fn is_given(&self, side: SideId) -> bool {
         self.given[side]
     }
 
     /// The mark of `side`.
+    ///
+    /// # Panics
+    /// If the board has no such side.
     pub fn get(&self, side: SideId) -> Mark {
         self.marks[side]
     }

@@ -128,6 +128,9 @@ impl Solution {
     }
 
     /// Whether `cell` is black: the loop does not enter it.
+    ///
+    /// # Panics
+    /// If the board has no such cell.
     pub fn is_black(&self, cell: CellId) -> bool {
         self.black[cell]
     }
@@ -138,6 +141,9 @@ impl Solution {
     }
 
     /// Whether the loop crosses `side`.
+    ///
+    /// # Panics
+    /// If the board has no such side.
     pub fn has_line(&self, side: SideId) -> bool {
         self.lines[side]
     }
