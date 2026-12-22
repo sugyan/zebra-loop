@@ -7,3 +7,117 @@
  * that are used here.
  */
 @source "../**/*.{ts,tsx}";
+
+/*
+ * The look of the board. A host restyles it by setting any of these variables
+ * outside a layer, on `:root` or on an element around the board.
+ */
+@layer base {
+  :root {
+    /* How wide the board gets: in all, and per cell on a small board. */
+    --zebra-board-max-width: 640px;
+    --zebra-cell-max-width: 80px;
+
+    --zebra-background: #ffffff;
+    /* The checkerboard: two faint greys, the darker one where row and column
+       add up to an even number. */
+    --zebra-dark: rgb(90 99 120 / 0.18);
+    --zebra-light: rgb(90 99 120 / 0.03);
+    --zebra-grid: #d6d9e0;
+    /* A grid line with a count is stronger than the others, so that the count
+       is seen to belong to a line and not to a row of cells. */
+    --zebra-grid-counted: #a4abb8;
+    /* The frame, its ticks, the walls and the black cells. */
+    --zebra-frame: #252a34;
+    --zebra-count: #20242c;
+    --zebra-line: #2160d4;
+    --zebra-line-solved: #16864a;
+    --zebra-cross: #4a5361;
+    /* The rim that keeps a line or a cross clear of what lies under it. */
+    --zebra-casing: rgb(255 255 255 / 0.85);
+  }
+}
+
+@layer components {
+  .zebra-board {
+    display: block;
+    width: 100%;
+    max-width: min(
+      var(--zebra-board-max-width),
+      var(--zebra-board-cells) * var(--zebra-cell-max-width)
+    );
+    height: auto;
+    fill: none;
+    user-select: none;
+  }
+
+  .zebra-background {
+    fill: var(--zebra-background);
+  }
+
+  .zebra-dark {
+    fill: var(--zebra-dark);
+  }
+
+  .zebra-light {
+    fill: var(--zebra-light);
+  }
+
+  /* The thin lines keep their width on the screen at every size. */
+  .zebra-grid,
+  .zebra-tick {
+    vector-effect: non-scaling-stroke;
+  }
+
+  .zebra-grid {
+    stroke: var(--zebra-grid);
+    stroke-width: 1px;
+  }
+
+  .zebra-grid.zebra-counted {
+    stroke: var(--zebra-grid-counted);
+    stroke-width: 1.6px;
+  }
+
+  .zebra-tick {
+    stroke: var(--zebra-frame);
+    stroke-width: 1.5px;
+  }
+
+  .zebra-black {
+    fill: var(--zebra-frame);
+  }
+
+  .zebra-frame,
+  .zebra-wall {
+    stroke: var(--zebra-frame);
+  }
+
+  .zebra-count {
+    fill: var(--zebra-count);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .zebra-casing,
+  .zebra-line,
+  .zebra-cross {
+    stroke-linecap: round;
+  }
+
+  .zebra-line {
+    stroke: var(--zebra-line);
+  }
+
+  .zebra-board[data-solved] .zebra-line {
+    stroke: var(--zebra-line-solved);
+  }
+
+  .zebra-cross {
+    stroke: var(--zebra-cross);
+  }
+
+  .zebra-casing {
+    stroke: var(--zebra-casing);
+  }
+}

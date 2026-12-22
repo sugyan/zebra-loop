@@ -1,0 +1,266 @@
+// @vitest-environment happy-dom
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, describe, expect, it } from "vitest";
+import * as fixtures from "../fixtures";
+import { Grid } from "../grid";
+import type { Puzzle } from "../types";
+import { BoardView, type BoardViewProps } from "./BoardView";
+
+// Lets React know that the updates below are wrapped in act().
+(
+  globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+).IS_REACT_ACT_ENVIRONMENT = true;
+
+const { tutorial6, easy8, black8 } = fixtures;
+
+let root: Root | null = null;
+
+/** Draws a board and gives its SVG. */
+function draw(props: BoardViewProps): SVGSVGElement {
+  const container = document.createElement("div");
+  root = createRoot(container);
+  act(() => root!.render(<BoardView {...props} />));
+  return container.querySelector("svg")!;
+}
+
+afterEach(() => {
+  act(() => root?.unmount());
+  root = null;
+});
+
+const all = (svg: Element, selector: string) => [
+  ...svg.querySelectorAll(selector),
+];
+
+/** The attributes `names` of an element, as numbers. */
+const numbers = (element: Element, ...names: string[]) =>
+  names.map((name) => Number(element.getAttribute(name)));
+
+/** The values of a `data-` attribute that holds ids, ascending. */
+const ids = (elements: Element[], name: string) =>
+  elements
+    .map((element) => Number(element.getAttribute(name)))
+    .sort((a, b) => a - b);
+
+describe("BoardView", () => {
+  it.each([
+    { name: "tutorial6", cells: 36, black: [], walls: [39], counts: 5 },
+    { name: "easy8", cells: 64, black: [], walls: [41, 52, 73], counts: 10 },
+    { name: "black8", cells: 64, black: [3, 50], walls: [], counts: 7 },
+  ] as const)(
+    "draws the cells, black cells, walls and counts of $name",
+    ({ name, cells, black, walls, counts }) => {
+      const { puzzle } = fixtures[name];
+      const svg = draw({ puzzle });
+
+      // Every cell is there once, shaded or black.
+      expect(ids(all(svg, "[data-cell]"), "data-cell")).toEqual(
+        Array.from({ length: cells }, (_, cell) => cell),
+      );
+      const blackCells = all(svg, "[data-layer=black] [data-cell]");
+      expect(ids(blackCells, "data-cell")).toEqual(black);
+      expect(
+        ids(all(svg, "[data-layer=walls] [data-side]"), "data-side"),
+      ).toEqual(walls);
+      expect(all(svg, "[data-layer=labels] text")).toHaveLength(counts);
+      expect(all(svg, ".zebra-tick")).toHaveLength(counts);
+      expect(all(svg, "[data-layer=grid] line")).toHaveLength(
+        2 * (puzzle.n - 1),
+      );
+      // Nothing is marked on it.
+      expect(all(svg, "[data-layer=marks] *")).toEqual([]);
+    },
+  );
+
+  it("draws a cell where its row and column are", () => {
+    const svg = draw({ puzzle: black8.puzzle });
+    const box = (cell: number) =>
+      numbers(svg.querySelector(`[data-cell="${cell}"]`)!, "x", "y");
+    expect(box(3)).toEqual([300, 0]); // row 0, column 3
+    expect(box(50)).toEqual([200, 600]); // row 6, column 2
+    expect(box(63)).toEqual([700, 700]);
+  });
+
+  it("puts each count at the end of its own grid line", () => {
+    const svg = draw({ puzzle: easy8.puzzle });
+    const labels = all(svg, "[data-layer=labels] text").map((text) => [
+      text.getAttribute("data-line"),
+      text.textContent,
+    ]);
+    expect(labels).toEqual([
+      ["v2", "4"],
+      ["v4", "4"],
+      ["v5", "4"],
+      ["v7", "4"],
+      ["h1", "2"],
+      ["h2", "8"],
+      ["h3", "6"],
+      ["h4", "6"],
+      ["h5", "4"],
+      ["h7", "6"],
+    ]);
+
+    for (const text of all(svg, "[data-layer=labels] text")) {
+      const id = text.getAttribute("data-line")!;
+      const at = Number(id.slice(1)) * 100;
+      const line = svg.querySelector(`[data-layer=grid] [data-line=${id}]`)!;
+      const ends = numbers(line, "x1", "y1", "x2", "y2");
+      const [x, y] = numbers(text, "x", "y");
+      if (id.startsWith("v")) {
+        // Above the frame, on the line that runs from top to bottom.
+        expect(ends).toEqual([at, 0, at, 800]);
+        expect(x).toBe(at);
+        expect(y).toBeLessThan(0);
+      } else {
+        // Left of the frame, on the line that runs from left to right.
+        expect(ends).toEqual([0, at, 800, at]);
+        expect(y).toBe(at);
+        expect(x).toBeLessThan(0);
+      }
+    }
+  });
+
+  it("draws the grid lines with a count stronger, and a 0 is a count", () => {
+    const puzzle: Puzzle = {
+      n: 3,
+      black: [],
+      walls: [],
+      vertical: [null, 0],
+      horizontal: [2, null],
+    };
+    const svg = draw({ puzzle });
+    expect(
+      all(svg, ".zebra-counted").map((line) => line.getAttribute("data-line")),
+    ).toEqual(["v2", "h1"]);
+    expect(
+      all(svg, "[data-layer=labels] text").map((text) => text.textContent),
+    ).toEqual(["0", "2"]);
+  });
+
+  it("shades the open cells as a checkerboard, dark in the top left corner", () => {
+    const svg = draw({ puzzle: black8.puzzle });
+    const shaded = (name: string) => ids(all(svg, name), "data-cell");
+    const cells = Array.from({ length: 64 }, (_, cell) => cell).filter(
+      (cell) => cell !== 3 && cell !== 50,
+    );
+    const isDark = (cell: number) =>
+      (Math.floor(cell / 8) + (cell % 8)) % 2 === 0;
+    expect(shaded(".zebra-dark")).toEqual(cells.filter(isDark));
+    expect(shaded(".zebra-light")).toEqual(cells.filter((c) => !isDark(c)));
+    expect(shaded(".zebra-dark")).toContain(0);
+  });
+
+  it("draws a wall along its side, up to the outer edge of the frame", () => {
+    const walled: Puzzle = {
+      n: 3,
+      black: [],
+      walls: [0, 2, 9], // right of (0, 0) and of (1, 0), under (1, 0)
+      vertical: [null, null],
+      horizontal: [null, null],
+    };
+    const svg = draw({ puzzle: walled });
+    const ends = (side: number) =>
+      numbers(
+        svg.querySelector(`.zebra-wall[data-side="${side}"]`)!,
+        "x1",
+        "y1",
+        "x2",
+        "y2",
+      );
+    expect(ends(0)).toEqual([100, -3, 100, 106]);
+    expect(ends(2)).toEqual([100, 94, 100, 206]);
+    expect(ends(9)).toEqual([-3, 200, 106, 200]);
+  });
+
+  it.each([
+    ["tutorial6", tutorial6],
+    ["easy8", easy8],
+    ["black8", black8],
+  ])("draws the loop of %s through every open cell", (_, fixture) => {
+    const { puzzle, solution } = fixture;
+    const svg = draw({ puzzle, loop: solution });
+    const segments = all(svg, ".zebra-line");
+    const open = puzzle.n ** 2 - puzzle.black.length;
+    expect(segments).toHaveLength(open);
+    expect(ids(segments, "data-side")).toEqual(solution.lines);
+
+    // Two segments end at the centre of every open cell, none anywhere else.
+    const ends = new Map<string, number>();
+    for (const segment of segments) {
+      const [x1, y1, x2, y2] = numbers(segment, "x1", "y1", "x2", "y2");
+      expect(Math.abs(x2 - x1) + Math.abs(y2 - y1)).toBe(100);
+      for (const at of [`${x1},${y1}`, `${x2},${y2}`]) {
+        ends.set(at, (ends.get(at) ?? 0) + 1);
+      }
+    }
+    const grid = new Grid(puzzle.n);
+    const centres = Array.from({ length: grid.nCells }, (_, cell) => cell)
+      .filter((cell) => !puzzle.black.includes(cell))
+      .map((cell) => {
+        const [r, c] = grid.cellRC(cell);
+        return `${c * 100 + 50},${r * 100 + 50}`;
+      });
+    expect([...ends.keys()].sort()).toEqual(centres.sort());
+    expect(new Set(ends.values())).toEqual(new Set([2]));
+  });
+
+  it("draws the marks of a board: lines, and crosses on their sides", () => {
+    const { puzzle } = tutorial6;
+    const svg = draw({ puzzle, board: { lines: [0, 30], crosses: [1, 35] } });
+    expect(ids(all(svg, ".zebra-line"), "data-side")).toEqual([0, 30]);
+    expect(numbers(all(svg, ".zebra-line")[1], "x1", "y1", "x2", "y2")).toEqual(
+      [50, 50, 50, 150],
+    );
+    const crosses = all(svg, ".zebra-cross");
+    expect(ids(crosses, "data-side")).toEqual([1, 35]);
+    // Side 1 is right of cell (0, 1), side 35 under cell (0, 5).
+    const starts = crosses.map(
+      (x) => x.querySelector("path")!.getAttribute("d")!.split("L")[0],
+    );
+    expect(starts).toEqual(["M189 39", "M539 89"]);
+    expect(svg.hasAttribute("data-solved")).toBe(false);
+  });
+
+  it("draws a finished loop alone", () => {
+    const { puzzle, solution } = tutorial6;
+    const svg = draw({
+      puzzle,
+      board: { lines: [5], crosses: [11] },
+      loop: solution,
+    });
+    expect(ids(all(svg, ".zebra-line"), "data-side")).toEqual(solution.lines);
+    expect(all(svg, ".zebra-cross")).toEqual([]);
+    expect(svg.hasAttribute("data-solved")).toBe(true);
+  });
+
+  it("keeps everything that it draws inside its box", () => {
+    const wide: Puzzle = {
+      n: 10,
+      black: [],
+      walls: [],
+      vertical: [10, ...Array<null>(8).fill(null)],
+      horizontal: [10, ...Array<null>(8).fill(null)],
+    };
+    for (const puzzle of [tutorial6.puzzle, easy8.puzzle, wide]) {
+      const svg = draw({ puzzle });
+      const [x, y, width, height] = svg
+        .getAttribute("viewBox")!
+        .split(" ")
+        .map(Number);
+      const size = puzzle.n * 100;
+      expect(x + width).toBeGreaterThan(size + 3);
+      expect(y + height).toBeGreaterThan(size + 3);
+      for (const text of all(svg, "text")) {
+        const [tx, ty, font] = numbers(text, "x", "y", "font-size");
+        if (text.getAttribute("text-anchor") === "end") {
+          // A bold digit is about 0.6 of the font size wide.
+          expect(tx - text.textContent!.length * font * 0.6).toBeGreaterThan(x);
+        } else {
+          expect(ty - font * 0.8).toBeGreaterThan(y);
+        }
+      }
+      act(() => root?.unmount());
+    }
+  });
+});
