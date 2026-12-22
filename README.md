@@ -10,13 +10,25 @@ The rules were chosen by a study of five clue systems on top of the base rule. T
 [`docs/rule-lab.md`](docs/rule-lab.md) reports what was measured and why the rule
 was chosen. The engine and the player are being built on it.
 
+## Workspace layout
+
+| Crate / directory | Description |
+|---|---|
+| [zebra-loop-core](crates/zebra-loop-core/README.md) | Shared types: the ids of a board, puzzles, solutions, a player's marks, their text and serde forms, and a seedable random number generator. |
+| [lab/](lab/README.md) | The research code behind the choice of the rules. The product does not depend on it. |
+
 ## Development
 
 ```bash
-cargo test --workspace
-cargo clippy --workspace --all-targets -- -D warnings
 cargo fmt --all --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo clippy -p zebra-loop-core --all-targets --features serde -- -D warnings
+cargo test --workspace
+cargo test -p zebra-loop-core --features serde
 ```
+
+Without `--workspace`, cargo works on the crates of the product only and leaves the
+lab out.
 
 ## License
 
