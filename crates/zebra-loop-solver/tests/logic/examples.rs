@@ -592,11 +592,10 @@ fn what_if_a_count_is_exceeded() {
     expect(WHAT_IF, Technique::WhatIf, reason, &[(H, 2, 4, Cross)]);
 }
 
-#[test]
-fn what_if_a_loop_is_closed() {
-    // Without a line down from the second cell of the second row the eight cells
-    // in the upper left close a loop. It takes three rounds to see that.
-    let picture = "
+/// Without a line down from the second cell of the second row the eight cells in the
+/// upper left close a loop. It takes three rounds to see that, and nothing else is
+/// seen in two.
+pub const DEEP_WHAT_IF: &str = "
   +---+---+---+---+---+---+
   | .---.---.   .   .---. |
   + | + x +   + | +   + | +
@@ -610,6 +609,9 @@ fn what_if_a_loop_is_closed() {
   + | +   +   +   +   + | +
   | .---.   .   .   .---. |
   +---+---+---+---+---+---+";
+
+#[test]
+fn deep_what_if_a_loop_is_closed() {
     let reason = Reason::WhatIf {
         side: 37,
         assumed: Cross,
@@ -632,7 +634,8 @@ fn what_if_a_loop_is_closed() {
             cells: vec![0, 1, 2, 3, 9, 8, 7, 6],
         },
     };
-    expect(picture, Technique::WhatIf, reason, &[(H, 1, 1, Drawn)]);
+    let marks = [(H, 1, 1, Drawn)];
+    expect(DEEP_WHAT_IF, Technique::DeepWhatIf, reason, &marks);
 }
 
 #[test]
@@ -1036,18 +1039,20 @@ fn quick_refutations_come_first() {
   +   + | +   +   +
   | .   .   .   . |
   +---+---+---+---+";
-    let places: Vec<(usize, usize, Mark)> = reasons(picture, Technique::WhatIf)
-        .into_iter()
-        .map(|reason| match reason {
-            Reason::WhatIf {
-                side,
-                assumed,
-                rounds,
-                ..
-            } => (rounds.len(), side, assumed),
-            _ => panic!("{reason:?}"),
-        })
-        .collect();
+    let places = |technique| -> Vec<(usize, usize, Mark)> {
+        reasons(picture, technique)
+            .into_iter()
+            .map(|reason| match reason {
+                Reason::WhatIf {
+                    side,
+                    assumed,
+                    rounds,
+                    ..
+                } => (rounds.len(), side, assumed),
+                _ => panic!("{reason:?}"),
+            })
+            .collect()
+    };
     let rounds = |rounds: usize, marks: &[(usize, Mark)]| {
         let place = |&(side, mark)| (rounds, side, mark);
         marks.iter().map(place).collect::<Vec<_>>()
@@ -1068,10 +1073,11 @@ fn quick_refutations_come_first() {
             ],
         ),
         rounds(2, &[(3, Drawn), (8, Drawn)]),
-        rounds(3, &[(4, Cross), (7, Cross), (17, Drawn), (18, Drawn)]),
     ]
     .concat();
-    assert_eq!(places, expected);
+    assert_eq!(places(Technique::WhatIf), expected);
+    let expected = rounds(3, &[(4, Cross), (7, Cross), (17, Drawn), (18, Drawn)]);
+    assert_eq!(places(Technique::DeepWhatIf), expected);
 }
 
 #[test]
@@ -1095,6 +1101,7 @@ fn a_line_is_supposed_before_a_cross() {
   +---+---+---+---+---+---+";
     let (puzzle, board) = read(picture);
     let step = next_step(&puzzle, &board).unwrap().expect("a step");
+    assert_eq!(step.technique, Technique::DeepWhatIf);
     match step.reason {
         Reason::WhatIf {
             side: 32,
@@ -1104,7 +1111,7 @@ fn a_line_is_supposed_before_a_cross() {
         } => assert_eq!((assumed, rounds.len()), (Drawn, 3)),
         reason => panic!("{reason:?}"),
     }
-    refuses(Technique::WhatIf, picture);
+    refuses(Technique::DeepWhatIf, picture);
 }
 
 // ----- what the techniques object to -----
@@ -1298,7 +1305,8 @@ fn contradictions_of_area_colours() {
 #[test]
 fn contradictions_of_what_if() {
     // The corners need all their sides. That fills the other cells along the frame,
-    // and nothing is left for the cell in the middle.
+    // and nothing is left for the cell in the middle. The longer what-if objects as
+    // well, although it leaves the marks that take two rounds or fewer to the other.
     let picture = "
   +---+---+---+
   | .   .   . |
@@ -1308,4 +1316,5 @@ fn contradictions_of_what_if() {
   | .   .   . |
   +---+---+---+";
     refuses(Technique::WhatIf, picture);
+    refuses(Technique::DeepWhatIf, picture);
 }

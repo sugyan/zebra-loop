@@ -65,20 +65,21 @@ pub struct Case {
     pub solution: Solution,
 }
 
-/// Puzzles on boards of size `n` with up to four black cells: of every six, four
-/// are thinned under one cap each, one is and lost a few clues more, and one has a
-/// few random clues.
+/// Puzzles on boards of size `n` with up to four black cells: of every eight, five
+/// are thinned under one cap each, one more under the highest, which few of the
+/// puzzles that are thinned under it need, one is thinned and lost a few clues more,
+/// and one has a few random clues.
 pub fn cases(seed: u64, n: usize, count: usize) -> Vec<Case> {
     let mut rng = Rng64::new(seed);
     (0..count)
         .map(|index| {
             let k = [0, 0, 2, 4][rng.index(4)];
             let solution = sample_solution(n, k, &mut rng).expect("such boards exist");
-            let cap = Difficulty::ALL[index % 6 % 4];
-            let puzzle = match index % 6 {
-                0..=3 => thinned(&solution, cap, &mut rng),
-                4 => {
-                    let cap = Difficulty::ALL[index / 6 % 4];
+            let puzzle = match index % 8 {
+                cap @ 0..5 => thinned(&solution, Difficulty::ALL[cap], &mut rng),
+                5 => thinned(&solution, Difficulty::Master, &mut rng),
+                6 => {
+                    let cap = Difficulty::ALL[index / 8 % 5];
                     let mut clues = clues_of(&thinned(&solution, cap, &mut rng));
                     rng.shuffle(&mut clues);
                     clues.truncate(clues.len().saturating_sub(1 + rng.index(3)));
@@ -97,8 +98,8 @@ pub fn cases(seed: u64, n: usize, count: usize) -> Vec<Case> {
 /// Cases of three sizes.
 pub fn all_cases() -> Vec<Case> {
     let mut all = cases(61, 6, 200);
-    all.extend(cases(81, 8, 50));
-    all.extend(cases(101, 10, 15));
+    all.extend(cases(81, 8, 64));
+    all.extend(cases(101, 10, 16));
     all
 }
 

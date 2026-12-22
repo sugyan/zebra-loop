@@ -1,4 +1,5 @@
-//! `what-if`: a mark that the easy techniques refute.
+//! `what-if` and `deep-what-if`: a mark that the easy techniques refute, in a few
+//! rounds or in some more.
 //!
 //! # Rounds
 //!
@@ -12,8 +13,9 @@
 //! *conflict* when a cell has more than two lines, or fewer than two sides that are
 //! not crosses, when a count is exceeded or out of reach, or when a loop is closed
 //! that misses an open cell. The mark is *refuted in `r` rounds* if the board is in
-//! conflict after `r` rounds and was not before. The technique looks at
-//! [`MAX_ROUNDS`] rounds. It gives up on a mark earlier if a round has nothing to
+//! conflict after `r` rounds and was not before. `what-if` refutes the marks that
+//! take up to [`MAX_ROUNDS`] rounds, `deep-what-if` those that take more and up to
+//! [`MAX_DEEP_ROUNDS`]. Both give up on a mark earlier if a round has nothing to
 //! mark.
 //!
 //! No step of a round sees another mark of the same round, so none of this depends
@@ -23,6 +25,8 @@
 //! rounds of [`propagate_rounds`] with the rules [`Rules::BASIC`], which counts a
 //! round that asks for both marks on one side as one that ends in a contradiction.
 
+use std::ops::RangeInclusive;
+
 use zebra_loop_core::{CellId, Dir, Mark, SideId};
 
 use super::{Found, full_cell, line_count, no_early_loop, two_open_sides};
@@ -31,14 +35,29 @@ use crate::logic::ladder::Technique;
 use crate::logic::step::{Conflict, Consequence, Reason, Step};
 
 /// The most rounds in which `what-if` refutes a mark.
-pub const MAX_ROUNDS: usize = 4;
+pub const MAX_ROUNDS: usize = 2;
+
+/// The most rounds in which `deep-what-if` refutes a mark. It is for those that take
+/// more than [`MAX_ROUNDS`].
+pub const MAX_DEEP_ROUNDS: usize = 4;
 
 const MARKS: [Mark; 2] = [Mark::Line, Mark::Cross];
 
+/// The numbers of rounds in which a mark is refuted that is a place of `technique`,
+/// one of the two of this module.
+fn rounds_of(technique: Technique) -> RangeInclusive<usize> {
+    match technique {
+        Technique::DeepWhatIf => MAX_ROUNDS + 1..=MAX_DEEP_ROUNDS,
+        _ => 0..=MAX_ROUNDS,
+    }
+}
+
 /// Places: a mark on an open side, by the number of rounds that refute it, then by
 /// side, `Line` before `Cross`. If both marks of a side are refuted, no solution
-/// agrees with the board, and the second one is a contradiction.
-pub(super) fn steps(state: &State) -> impl Iterator<Item = Found> + '_ {
+/// agrees with the board, and the second one is a contradiction. It is one for
+/// `deep-what-if` as well if fewer rounds than its own refute one of them or both.
+pub(super) fn steps(state: &State, technique: Technique) -> impl Iterator<Item = Found> + '_ {
+    let allowed = rounds_of(technique);
     let mut trial = state.clone();
     let mut open: Vec<(SideId, Mark)> = state
         .unknown_sides()
@@ -47,16 +66,26 @@ pub(super) fn steps(state: &State) -> impl Iterator<Item = Found> + '_ {
     let mut refuted = vec![false; state.grid().n_sides()];
     // The marks are tried again for every number of rounds, so that the first step
     // costs no more rounds than it has. Those that lead nowhere are not.
-    (0..=MAX_ROUNDS).flat_map(move |limit| {
+    allowed.clone().flat_map(move |limit| {
         let mut found = Vec::new();
         open.retain(
             |&(side, assumed)| match attempt(&mut trial, side, assumed, limit) {
                 Trial::Refuted(rounds, conflict) => {
-                    found.push(if std::mem::replace(&mut refuted[side], true) {
-                        Err(Contradiction)
-                    } else {
-                        Ok(Some(step(side, assumed, rounds, conflict)))
-                    });
+                    if std::mem::replace(&mut refuted[side], true) {
+                        found.push(Err(Contradiction));
+                    } else if allowed.contains(&rounds.len()) {
+                        let reason = Reason::WhatIf {
+                            side,
+                            assumed,
+                            rounds,
+                            conflict,
+                        };
+                        found.push(Ok(Some(Step {
+                            technique,
+                            marks: vec![(side, other(assumed))],
+                            reason,
+                        })));
+                    }
                     false
                 }
                 Trial::Nothing => false,
@@ -68,11 +97,13 @@ pub(super) fn steps(state: &State) -> impl Iterator<Item = Found> + '_ {
 }
 
 /// Goes over the open sides once, and gives each one of which a mark is refuted
-/// the other mark.
+/// the other mark. For `deep-what-if` this includes the marks that `what-if`
+/// refutes, which is before it on the ladder.
 ///
 /// The state has to be where the rules `BASIC` and `JUNCTION` derive nothing, and
 /// it is again after every mark.
-pub(super) fn apply(state: &mut State) -> Result<bool, Contradiction> {
+pub(super) fn apply(state: &mut State, technique: Technique) -> Result<bool, Contradiction> {
+    let max_rounds = *rounds_of(technique).end() as u32;
     let mut progress = false;
     for side in 0..state.grid().n_sides() {
         for assumed in MARKS {
@@ -81,7 +112,7 @@ pub(super) fn apply(state: &mut State) -> Result<bool, Contradiction> {
             }
             let start = state.checkpoint();
             state.set(side, assumed);
-            let sweep = propagate_rounds(state, Rules::BASIC, MAX_ROUNDS as u32);
+            let sweep = propagate_rounds(state, Rules::BASIC, max_rounds);
             state.rollback(start);
             if sweep.outcome == Outcome::Contradiction {
                 state.set(side, other(assumed));
@@ -97,19 +128,6 @@ fn other(mark: Mark) -> Mark {
     match mark {
         Mark::Line => Mark::Cross,
         _ => Mark::Line,
-    }
-}
-
-fn step(side: SideId, assumed: Mark, rounds: Vec<Vec<Consequence>>, conflict: Conflict) -> Step {
-    Step {
-        technique: Technique::WhatIf,
-        marks: vec![(side, other(assumed))],
-        reason: Reason::WhatIf {
-            side,
-            assumed,
-            rounds,
-            conflict,
-        },
     }
 }
 

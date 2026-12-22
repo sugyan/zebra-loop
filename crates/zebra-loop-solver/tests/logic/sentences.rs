@@ -6,8 +6,8 @@ use zebra_loop_solver::logic::{
 };
 
 use crate::examples::{
-    AREA_COLOURS, FULL_CELL, LINE_COLOURS, LINE_COUNT, NO_EARLY_LOOP, ROW_COUNT, TWO_OPEN_SIDES,
-    TWO_WAYS_IN, WAYS_THROUGH, WHAT_IF,
+    AREA_COLOURS, DEEP_WHAT_IF, FULL_CELL, LINE_COLOURS, LINE_COUNT, NO_EARLY_LOOP, ROW_COUNT,
+    TWO_OPEN_SIDES, TWO_WAYS_IN, WAYS_THROUGH, WHAT_IF,
 };
 use crate::picture::read;
 use crate::support::all_cases;
@@ -283,6 +283,12 @@ fn one_sentence_of_each_technique() {
             "Suppose there is a line between r3c5 and r4c5. Then, after 2 rounds of easy steps, \
              with 2 and 3 more marks, there are 5 lines on the horizontal grid line between rows \
              4 and 5, which has the count 4. So there is a cross.",
+        ),
+        (
+            DEEP_WHAT_IF,
+            "Suppose there is a cross between r2c2 and r3c2. Then, after 3 rounds of easy steps, \
+             with 4, 2 and 3 more marks, a loop of 8 cells through r1c1 is closed and misses the \
+             other 26. So there is a line.",
         ),
     ];
     for (picture, sentence) in sentences {

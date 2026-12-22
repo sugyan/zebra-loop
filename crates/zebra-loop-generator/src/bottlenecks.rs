@@ -28,12 +28,13 @@ pub fn bottlenecks(puzzle: &Puzzle) -> Option<usize> {
 /// twice its lower one. The README has the numbers behind it.
 ///
 /// `None` where no band is proposed: for easy puzzles, whose bottlenecks are all
-/// their steps and differ little; for expert ones, which have not been measured; and
+/// their steps and differ little; for expert and master ones, which have not been
+/// measured; and
 /// for boards smaller than 6×6, which rarely have more than one or two.
 pub fn proposed_band(n: usize, difficulty: Difficulty) -> Option<RangeInclusive<usize>> {
     match (difficulty, n) {
         (_, ..=5) => None,
-        (Difficulty::Easy | Difficulty::Expert, _) => None,
+        (Difficulty::Easy | Difficulty::Expert | Difficulty::Master, _) => None,
         (Difficulty::Medium, _) => Some(2..=4),
         (Difficulty::Hard, ..=8) => Some(2..=4),
         (Difficulty::Hard, 9..=10) => Some(3..=6),

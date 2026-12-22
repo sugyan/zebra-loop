@@ -20,15 +20,18 @@ pub enum Difficulty {
     Hard,
     /// Takes a technique above those of `Hard`.
     Expert,
+    /// Takes a technique above those of `Expert`.
+    Master,
 }
 
 impl Difficulty {
     /// All levels, from the easiest to the hardest.
-    pub const ALL: [Difficulty; 4] = [
+    pub const ALL: [Difficulty; 5] = [
         Difficulty::Easy,
         Difficulty::Medium,
         Difficulty::Hard,
         Difficulty::Expert,
+        Difficulty::Master,
     ];
 
     /// The name of the level, which `FromStr` and the serde form read back.
@@ -38,6 +41,7 @@ impl Difficulty {
             Difficulty::Medium => "medium",
             Difficulty::Hard => "hard",
             Difficulty::Expert => "expert",
+            Difficulty::Master => "master",
         }
     }
 }
@@ -67,7 +71,7 @@ impl fmt::Display for DifficultyError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            "expected a difficulty: `easy`, `medium`, `hard` or `expert`"
+            "expected a difficulty: `easy`, `medium`, `hard`, `expert` or `master`"
         )
     }
 }
@@ -81,7 +85,7 @@ mod tests {
     #[test]
     fn names_round_trip() {
         let names = Difficulty::ALL.map(Difficulty::as_str);
-        assert_eq!(names, ["easy", "medium", "hard", "expert"]);
+        assert_eq!(names, ["easy", "medium", "hard", "expert", "master"]);
         for level in Difficulty::ALL {
             assert_eq!(level.to_string().parse(), Ok(level));
         }
@@ -90,7 +94,7 @@ mod tests {
         }
         assert_eq!(
             DifficultyError.to_string(),
-            "expected a difficulty: `easy`, `medium`, `hard` or `expert`"
+            "expected a difficulty: `easy`, `medium`, `hard`, `expert` or `master`"
         );
     }
 

@@ -52,6 +52,9 @@ pub enum Technique {
     /// fewer than two sides that are not crosses, a count that is exceeded or out
     /// of reach, or a loop that misses an open cell.
     WhatIf,
+    /// The same for a mark that takes more rounds than that, and
+    /// [`MAX_DEEP_ROUNDS`](super::MAX_DEEP_ROUNDS) at most.
+    DeepWhatIf,
 }
 
 /// One entry of [`LADDER`].
@@ -67,7 +70,7 @@ pub struct Rung {
 
 /// Every technique, from the first one to try to the last one. The difficulty
 /// never falls along the ladder.
-pub const LADDER: [Rung; 10] = [
+pub const LADDER: [Rung; 11] = [
     rung(Technique::FullCell, "full-cell", Difficulty::Easy),
     rung(Technique::TwoOpenSides, "two-open-sides", Difficulty::Easy),
     rung(Technique::NoEarlyLoop, "no-early-loop", Difficulty::Easy),
@@ -78,6 +81,7 @@ pub const LADDER: [Rung; 10] = [
     rung(Technique::LineColours, "line-colours", Difficulty::Hard),
     rung(Technique::AreaColours, "area-colours", Difficulty::Expert),
     rung(Technique::WhatIf, "what-if", Difficulty::Expert),
+    rung(Technique::DeepWhatIf, "deep-what-if", Difficulty::Master),
 ];
 
 const fn rung(technique: Technique, id: &'static str, difficulty: Difficulty) -> Rung {

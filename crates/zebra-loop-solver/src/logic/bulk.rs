@@ -126,6 +126,6 @@ mod tests {
     #[test]
     fn every_difficulty_has_a_part_of_the_ladder() {
         let counts = Difficulty::ALL.map(|cap| up_to(cap).len());
-        assert_eq!(counts, [4, 7, 8, 10]);
+        assert_eq!(counts, [4, 7, 8, 10, 11]);
     }
 }

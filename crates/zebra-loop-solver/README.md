@@ -228,6 +228,7 @@ places. A puzzle is as difficult as the hardest technique in its trace.
 | 8 | hard | `line-colours` |
 | 9 | expert | `area-colours` |
 | 10 | expert | `what-if` |
+| 11 | master | `deep-what-if` |
 
 A *chain* is a path of two or more cells joined by lines. A side is *open* while it has
 no mark.
@@ -263,8 +264,10 @@ no mark.
   with a count on every grid line around them are left out: `line-colours` has said
   everything about them.
 - **`what-if`**: suppose that an open side is a line, or that it is a cross, and apply
-  the first four techniques in *rounds*. If a rule is broken after at most four rounds,
-  the side has the other mark.
+  the first four techniques in *rounds*. If a rule is broken after at most two rounds
+  (`MAX_ROUNDS`), the side has the other mark.
+- **`deep-what-if`**: the same where it takes three or four rounds (`MAX_DEEP_ROUNDS`).
+  A puzzle is of the difficulty master exactly if such a long what-if cannot be avoided.
 
 A *round* takes every step that the four techniques have on the board as it is at the
 start of the round, and then sets all their marks together. If two techniques mark one
@@ -279,14 +282,16 @@ not depend on the order in which cells, sides and grid lines are visited.
 Every technique is *sound*: what it derives holds in every solution that agrees with the
 marks. And every technique is *monotone*: with more marks or more clues it derives what
 it derived before, or finds it marked already. For `no-early-loop` and `ways-through`
-this holds together with the techniques above them, and for `area-colours`, which leaves
-a band to `line-colours` once it has its counts, together with that one. So the marks
-that a set of techniques from the top of the ladder down to some difficulty reaches do
-not depend on the order of the steps, and `solvable` is free to take another way: the
-engine propagates `BASIC`, which is the easy techniques, and `JUNCTION`, which adds
-`ways-through` to them, and the other techniques are applied to the whole board at once
-whenever the engine has come to rest. The rounds of a `what-if` are those that
-`propagate_rounds` counts with the rules `BASIC`.
+this holds together with the techniques above them, for `area-colours`, which leaves a
+band to `line-colours` once it has its counts, together with that one, and for
+`deep-what-if`, which leaves the marks that take fewer rounds to `what-if`, together with
+`what-if`. So the marks that a set of techniques from the top of the ladder down to some
+difficulty reaches do not depend on the order of the steps, and `solvable` is free to
+take another way: the engine propagates `BASIC`, which is the easy techniques, and
+`JUNCTION`, which adds `ways-through` to them, and the other techniques are applied to
+the whole board at once whenever the engine has come to rest. The rounds of the what-ifs
+are those that `propagate_rounds` counts with the rules `BASIC`, two at the cap expert
+and four at the cap master.
 
 A puzzle that a trace solves has one solution. A trace that finds a contradiction shows
 that there is none; one that gets stuck shows nothing.
@@ -339,7 +344,7 @@ The first of these that applies is the hint:
 
 1. `Solved`: the lines on the board are the solution, whatever crosses there are;
 2. `Mistakes`: the marks that the solution does not have;
-3. `Step`: what `next_step` gives, with all ten techniques;
+3. `Step`: what `next_step` gives, with all eleven techniques;
 4. `Reveal`: one line of the solution, where no technique has a step.
 
 Who follows the hints comes to the solution from any board. A solution of another puzzle
@@ -418,7 +423,7 @@ cargo test -p zebra-loop-solver --release --test 'frontier_*' --test logic -- --
 - `consistency.rs`: `trace`, `next_step`, `solvable` and `rating` agree; a trace replays
   step by step; steps in random order reach the same marks; more clues and more marks
   never solve less; `ways-through` is what `JUNCTION` adds to the easy techniques, and
-  the rounds of `what-if` are those of the engine.
+  the rounds of `what-if` and `deep-what-if` are those of the engine.
 - `row_count.rs`: the number of lines in a row in every loop of small boards, and
   `row-count` on each of them.
 - `examples.rs`: hand-built positions, drawn as pictures, in which a technique is the
@@ -443,9 +448,10 @@ clues that hold in a solved board, and a snapshot of everything a state shows.
 
 Techniques, cases, outcomes and the like are their ids in kebab case, a mark is `"line"`
 or `"cross"`, a grid line is `{ "vertical": true, "index": 3 }`, and the frame as a
-boundary is `"frame"`. A reason has the id of its technique as `kind`. Rows, columns,
-cells and sides are counted from 0, as everywhere in the crates. One step of each
-technique:
+boundary is `"frame"`. In a step, `technique` names the technique and the `kind` of the
+reason its shape: that is the id of the technique again, except that a `deep-what-if` has
+a reason of the kind `what-if`. Rows, columns, cells and sides are counted from 0, as
+everywhere in the crates. One step of each technique:
 
 ```json
 [
@@ -546,12 +552,37 @@ technique:
         "count": 4, "drawn": 5
       }
     }
+  },
+  {
+    "technique": "deep-what-if",
+    "marks": [[37, "line"]],
+    "reason": {
+      "kind": "what-if", "side": 37, "assumed": "cross",
+      "rounds": [
+        [
+          { "side": 5, "mark": "line", "technique": "two-open-sides" },
+          { "side": 6, "mark": "line", "technique": "two-open-sides" },
+          { "side": 10, "mark": "line", "technique": "two-open-sides" },
+          { "side": 43, "mark": "line", "technique": "two-open-sides" }
+        ],
+        [
+          { "side": 32, "mark": "cross", "technique": "no-early-loop" },
+          { "side": 36, "mark": "cross", "technique": "full-cell" }
+        ],
+        [
+          { "side": 2, "mark": "line", "technique": "two-open-sides" },
+          { "side": 7, "mark": "line", "technique": "two-open-sides" },
+          { "side": 42, "mark": "line", "technique": "two-open-sides" }
+        ]
+      ],
+      "conflict": { "kind": "early-loop", "cells": [0, 1, 2, 3, 9, 8, 7, 6] }
+    }
   }
 ]
 ```
 
 An area can also be a list of cells, `{ "cells": [0, 1, 4] }`. The conflict at the end of
-a `what-if` is one of
+a what-if is one of
 
 ```json
 [

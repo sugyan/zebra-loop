@@ -5,8 +5,8 @@ use zebra_loop_core::{Board, Difficulty, Mark, Puzzle, Rng64};
 use zebra_loop_solver::engine::{self, Rules, State, propagate_rounds};
 use zebra_loop_solver::exact::unique_solution;
 use zebra_loop_solver::logic::{
-    Contradiction, LADDER, MAX_ROUNDS, Outcome, Reason, Technique, Trace, all_steps, next_step,
-    rating, solvable, trace, trace_from,
+    Contradiction, LADDER, MAX_DEEP_ROUNDS, MAX_ROUNDS, Outcome, Reason, Technique, Trace,
+    all_steps, next_step, rating, solvable, trace, trace_from,
 };
 
 use crate::common::{arbitrary_puzzles, clues_of, count_clues, wall_clues, with_clues};
@@ -44,7 +44,7 @@ fn check_answers(puzzle: &Puzzle, trace: &Trace) {
 
 #[test]
 fn traces_ratings_and_solvable_agree() {
-    let mut seen = [0; 5];
+    let mut seen = [0; Difficulty::ALL.len() + 1];
     for case in all_cases() {
         let puzzle = &case.puzzle;
         let trace = trace(puzzle);
@@ -59,7 +59,8 @@ fn traces_ratings_and_solvable_agree() {
         } else {
             assert!(!unknown_sides(&end).is_empty());
         }
-        seen[trace.difficulty.map_or(4, |difficulty| difficulty as usize)] += 1;
+        let solved = trace.difficulty.map(|difficulty| difficulty as usize);
+        seen[solved.unwrap_or(Difficulty::ALL.len())] += 1;
     }
     // Every difficulty, and puzzles that are too hard.
     assert!(seen.iter().all(|&count| count >= 10), "{seen:?}");
@@ -281,12 +282,13 @@ fn ways_through_is_what_the_junction_rule_adds_to_the_easy_techniques() {
     assert!(fired > 50, "{fired}");
 }
 
-/// The bulk path of `solvable` leaves the rounds of `what-if` to the engine. From
-/// every mark on every open side they end alike, after as many rounds.
+/// The bulk path of `solvable` leaves the rounds of `what-if` and `deep-what-if` to
+/// the engine. From every mark on every open side they end alike, after as many
+/// rounds.
 #[test]
 fn the_rounds_of_what_if_are_those_of_the_engine() {
     let mut rng = Rng64::new(16);
-    let mut refuted = [0; MAX_ROUNDS + 1];
+    let mut refuted = [0; MAX_DEEP_ROUNDS + 1];
     for case in all_cases() {
         let puzzle = &case.puzzle;
         for share in [0, 1, 2] {
@@ -297,15 +299,22 @@ fn the_rounds_of_what_if_are_those_of_the_engine() {
                 board = reach_in_order(puzzle, &board, Difficulty::Easy);
             }
             let mut found = Vec::new();
-            for step in all_steps(puzzle, &board, Technique::WhatIf).unwrap() {
-                match step.reason {
-                    Reason::WhatIf {
+            for (technique, allowed) in [
+                (Technique::WhatIf, 0..=MAX_ROUNDS),
+                (Technique::DeepWhatIf, MAX_ROUNDS + 1..=MAX_DEEP_ROUNDS),
+            ] {
+                for step in all_steps(puzzle, &board, technique).unwrap() {
+                    let Reason::WhatIf {
                         side,
                         assumed,
                         rounds,
                         ..
-                    } => found.push((rounds.len(), side, assumed == Mark::Cross)),
-                    reason => panic!("{reason:?}"),
+                    } = step.reason
+                    else {
+                        panic!("{step:?}");
+                    };
+                    assert!(allowed.contains(&rounds.len()), "{technique}: {rounds:?}");
+                    found.push((rounds.len(), side, assumed == Mark::Cross));
                 }
             }
             let mut expected = Vec::new();
@@ -313,7 +322,7 @@ fn the_rounds_of_what_if_are_those_of_the_engine() {
                 for mark in [Mark::Line, Mark::Cross] {
                     let mut state = State::with_board(puzzle, &board);
                     state.set(side, mark);
-                    let sweep = propagate_rounds(&mut state, Rules::BASIC, MAX_ROUNDS as u32);
+                    let sweep = propagate_rounds(&mut state, Rules::BASIC, MAX_DEEP_ROUNDS as u32);
                     if sweep.outcome == engine::Outcome::Contradiction {
                         refuted[sweep.rounds as usize] += 1;
                         expected.push((sweep.rounds as usize, side, mark == Mark::Cross));

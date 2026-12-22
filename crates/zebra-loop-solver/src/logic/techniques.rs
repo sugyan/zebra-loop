@@ -1,4 +1,5 @@
-//! The techniques, one module each, and what they share.
+//! The techniques, one module each (the two kinds of what-if have one in common),
+//! and what they share.
 //!
 //! A technique goes through its *places* in canonical order. At a place it has a
 //! step, or none, or it finds that no solution agrees with the marks.
@@ -21,7 +22,7 @@ mod two_ways_in;
 mod ways_through;
 mod what_if;
 
-pub use what_if::MAX_ROUNDS;
+pub use what_if::{MAX_DEEP_ROUNDS, MAX_ROUNDS};
 
 use zebra_loop_core::{CellId, Mark, SideId};
 
@@ -48,7 +49,7 @@ pub(super) fn steps_of(
         Technique::TwoWaysIn => Box::new(two_ways_in::steps(state)),
         Technique::LineColours => Box::new(line_colours::steps(state)),
         Technique::AreaColours => Box::new(area_colours::steps(state)),
-        Technique::WhatIf => Box::new(what_if::steps(state)),
+        Technique::WhatIf | Technique::DeepWhatIf => Box::new(what_if::steps(state, technique)),
     }
 }
 
@@ -66,7 +67,7 @@ pub(super) fn apply(technique: Technique, state: &mut State) -> Result<bool, Con
         Technique::TwoWaysIn => two_ways_in::apply(state),
         Technique::LineColours => line_colours::apply(state),
         Technique::AreaColours => area_colours::apply(state),
-        Technique::WhatIf => what_if::apply(state),
+        Technique::WhatIf | Technique::DeepWhatIf => what_if::apply(state, technique),
     }
 }
 

@@ -8,8 +8,8 @@ use zebra_loop_solver::logic::{
 
 use crate::common::vertical;
 use crate::examples::{
-    AREA_COLOURS, FULL_CELL, LINE_COLOURS, LINE_COUNT, NO_EARLY_LOOP, ROW_COUNT, TWO_OPEN_SIDES,
-    TWO_WAYS_IN, WAYS_THROUGH, WHAT_IF,
+    AREA_COLOURS, DEEP_WHAT_IF, FULL_CELL, LINE_COLOURS, LINE_COUNT, NO_EARLY_LOOP, ROW_COUNT,
+    TWO_OPEN_SIDES, TWO_WAYS_IN, WAYS_THROUGH, WHAT_IF,
 };
 use crate::picture::read;
 
@@ -33,6 +33,7 @@ fn steps() -> Vec<Value> {
         LINE_COLOURS,
         AREA_COLOURS,
         WHAT_IF,
+        DEEP_WHAT_IF,
     ]
     .map(step)
     .to_vec()
@@ -164,13 +165,45 @@ fn one_step_of_each_technique() {
                 },
             },
         }),
+        json!({
+            "technique": "deep-what-if",
+            "marks": [[37, "line"]],
+            "reason": {
+                "kind": "what-if",
+                "side": 37,
+                "assumed": "cross",
+                "rounds": [
+                    [
+                        { "side": 5, "mark": "line", "technique": "two-open-sides" },
+                        { "side": 6, "mark": "line", "technique": "two-open-sides" },
+                        { "side": 10, "mark": "line", "technique": "two-open-sides" },
+                        { "side": 43, "mark": "line", "technique": "two-open-sides" },
+                    ],
+                    [
+                        { "side": 32, "mark": "cross", "technique": "no-early-loop" },
+                        { "side": 36, "mark": "cross", "technique": "full-cell" },
+                    ],
+                    [
+                        { "side": 2, "mark": "line", "technique": "two-open-sides" },
+                        { "side": 7, "mark": "line", "technique": "two-open-sides" },
+                        { "side": 42, "mark": "line", "technique": "two-open-sides" },
+                    ],
+                ],
+                "conflict": { "kind": "early-loop", "cells": [0, 1, 2, 3, 9, 8, 7, 6] },
+            },
+        }),
     ];
     let steps = steps();
     assert_eq!(steps, expected);
     assert_eq!(steps.len(), LADDER.len());
     for (step, rung) in steps.iter().zip(&LADDER) {
         assert_eq!(step["technique"], rung.id);
-        assert_eq!(step["reason"]["kind"], rung.id);
+        // The two what-ifs have one shape of reason.
+        let kind = match rung.id {
+            "deep-what-if" => "what-if",
+            id => id,
+        };
+        assert_eq!(step["reason"]["kind"], kind);
     }
 }
 

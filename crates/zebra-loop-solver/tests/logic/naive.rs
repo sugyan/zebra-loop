@@ -5,8 +5,8 @@
 
 use zebra_loop_core::{Board, CellId, Line, Mark, Puzzle, SideId};
 use zebra_loop_solver::logic::{
-    Area, Boundary, Case, Colour, Conflict, Consequence, Crossings, Half, MAX_ROUNDS, Reason, Step,
-    Technique,
+    Area, Boundary, Case, Colour, Conflict, Consequence, Crossings, Half, MAX_DEEP_ROUNDS,
+    MAX_ROUNDS, Reason, Step, Technique,
 };
 
 /// No solution agrees with the marks.
@@ -26,7 +26,8 @@ pub fn steps(puzzle: &Puzzle, board: &Board, technique: Technique) -> Result<Vec
         Technique::TwoWaysIn => view.two_ways_in(),
         Technique::LineColours => view.line_colours(),
         Technique::AreaColours => view.area_colours(),
-        Technique::WhatIf => view.what_if(),
+        Technique::WhatIf => view.what_if(0, MAX_ROUNDS),
+        Technique::DeepWhatIf => view.what_if(MAX_ROUNDS + 1, MAX_DEEP_ROUNDS),
     }?;
     Ok(found
         .into_iter()
@@ -823,8 +824,14 @@ impl View<'_> {
         found
     }
 
-    /// What one mark leads to in rounds of the four easy techniques.
-    fn refute(&self, side: SideId, assumed: Mark) -> Option<(Vec<Vec<Consequence>>, Conflict)> {
+    /// What one mark leads to in rounds of the four easy techniques, `most` of them
+    /// at most.
+    fn refute(
+        &self,
+        side: SideId,
+        assumed: Mark,
+        most: usize,
+    ) -> Option<(Vec<Vec<Consequence>>, Conflict)> {
         let mut view = self.clone();
         view.marks[side] = assumed;
         let mut rounds = Vec::new();
@@ -832,7 +839,7 @@ impl View<'_> {
             if let Some(conflict) = view.conflicts().into_iter().next() {
                 return Some((rounds, conflict));
             }
-            if rounds.len() == MAX_ROUNDS {
+            if rounds.len() == most {
                 return None;
             }
             let easy = [
@@ -865,11 +872,12 @@ impl View<'_> {
         }
     }
 
-    fn what_if(&self) -> Found {
+    /// The marks that are refuted in `least` to `most` rounds.
+    fn what_if(&self, least: usize, most: usize) -> Found {
         let mut found = Vec::new();
         for side in (0..self.marks.len()).filter(|&side| self.marks[side] == Mark::Unknown) {
-            let line = self.refute(side, Mark::Line);
-            let cross = self.refute(side, Mark::Cross);
+            let line = self.refute(side, Mark::Line, most);
+            let cross = self.refute(side, Mark::Cross, most);
             if line.is_some() && cross.is_some() {
                 return Err(Broken);
             }
@@ -877,7 +885,7 @@ impl View<'_> {
                 (Mark::Line, Mark::Cross, line),
                 (Mark::Cross, Mark::Line, cross),
             ] {
-                if let Some((rounds, conflict)) = refuted {
+                if let Some((rounds, conflict)) = refuted.filter(|(r, _)| r.len() >= least) {
                     let reason = Reason::WhatIf {
                         side,
                         assumed,

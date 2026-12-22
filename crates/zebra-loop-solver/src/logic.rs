@@ -26,7 +26,8 @@
 //!   with two lines, and `full-cell` and `two-open-sides` then say what the chain
 //!   said before.
 //!   `area-colours` leaves out a band of rows or columns once every grid line
-//!   around it has a count, and `line-colours` says it instead.
+//!   around it has a count, and `line-colours` says it instead. And a mark that
+//!   `deep-what-if` refutes can become one that `what-if` refutes.
 //!
 //! So the marks that the techniques up to a difficulty reach do not depend on
 //! the order in which they are applied. "The techniques up to `medium` solve this
@@ -48,7 +49,7 @@
 //! | `two-ways-in` | pairs of sides, by the lower one, then the higher one |
 //! | `line-colours` | counted grid lines as for `line-count`, dark before light |
 //! | `area-colours` | areas by their number of open cells; then rectangles by top row, left column, bottom row and right column; then cuts by their sides |
-//! | `what-if` | marks on open sides by the number of rounds that refute them, then by side, a line before a cross |
+//! | `what-if`, `deep-what-if` | marks on open sides by the number of rounds that refute them, then by side, a line before a cross |
 //!
 //! What each technique derives is documented at the variants of [`Technique`],
 //! and what a step tells about it at those of [`Reason`].
@@ -74,4 +75,4 @@ pub use step::{
     Area, Boundary, Case, Colour, Conflict, Consequence, Crossings, Half, Outcome, Reason, Step,
     TechniqueCount, Trace,
 };
-pub use techniques::MAX_ROUNDS;
+pub use techniques::{MAX_DEEP_ROUNDS, MAX_ROUNDS};

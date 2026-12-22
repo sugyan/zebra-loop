@@ -42,9 +42,15 @@ impl Seen {
 fn check(puzzle: &Puzzle, board: &Board, solutions: &[&Solution], seen: &mut Seen) {
     for technique in techniques() {
         let found = all_steps(puzzle, board, technique);
-        // The second `what-if` takes its time, so larger boards take turns.
-        let slow = technique == Technique::WhatIf && puzzle.n() > 5 && seen.boards % 6 != 0;
-        let naive = (!slow).then(|| naive::steps(puzzle, board, technique));
+        // The second implementation of these two takes its time, so larger boards take
+        // turns.
+        let turn = match technique {
+            Technique::WhatIf => Some(0),
+            Technique::DeepWhatIf => Some(3),
+            _ => None,
+        };
+        let skipped = puzzle.n() > 5 && turn.is_some_and(|turn| seen.boards % 6 != turn);
+        let naive = (!skipped).then(|| naive::steps(puzzle, board, technique));
         let context = || format!("{technique} on\n{}", draw(puzzle, board));
         match found {
             Err(_) => {

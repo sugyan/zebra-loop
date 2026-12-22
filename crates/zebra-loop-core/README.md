@@ -13,7 +13,7 @@ other crate of the workspace builds on them.
 | `Solution` | One closed loop through every open cell. `crossings` counts it along a grid line, `satisfies` checks it against a puzzle, `cycle` lists its cells in order, `inside` tells which points lie inside it, `over` draws it into its puzzle. |
 | `Board` | What a player has marked: one `Mark` (`Unknown`, `Line`, `Cross`) per side. |
 | `Marks` | The marks of a `Board` without its puzzle, as they are stored and sent. |
-| `Difficulty` | `Easy`, `Medium`, `Hard`, `Expert`, in this order. |
+| `Difficulty` | `Easy`, `Medium`, `Hard`, `Expert`, `Master`, in this order. |
 | `Rng64`, `sub_seed` | A random number generator with the same output on every platform, and seeds for sub-tasks. |
 | `SizeError`, `PuzzleError`, `SolutionError`, `MarkError`, `ArtError`, `CompactError`, `DifficultyError` | What the constructors and parsers return for wrong input. |
 
@@ -187,7 +187,7 @@ cargo run -p zebra-loop-core --features serde --example compact_vectors \
   { "vertical": true, "index": 3 }
 
   // Difficulty
-  "easy"                                            // or "medium", "hard", "expert"
+  "easy"                                            // or "medium", "hard", "expert", "master"
   ```
 
   Ids are written in ascending order; they are read in any order, but not twice.

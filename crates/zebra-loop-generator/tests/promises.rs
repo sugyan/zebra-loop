@@ -48,7 +48,7 @@ fn check(n: usize, target: Option<Difficulty>, terrain: Terrain, found: &Generat
     assert!(solution.satisfies(puzzle), "{context}");
 
     assert_eq!(rating(puzzle), Some(*difficulty), "{context}");
-    let cap = target.unwrap_or(Difficulty::Expert);
+    let cap = target.unwrap_or(Difficulty::Master);
     assert!(*difficulty <= cap, "{context}");
     let below = Difficulty::ALL.into_iter().filter(|&d| d < cap).max();
     match target {
@@ -173,11 +173,17 @@ fn attempts_are_counted_and_limited() {
     assert!(used.len() > 5 && missed > 100, "{used:?} {missed}");
 }
 
-/// The default number of attempts is enough from 5×5 boards up.
+/// The default number of attempts is enough from 5×5 boards up, for expert and master
+/// puzzles from 6×6 boards up.
 #[test]
 fn the_default_parameters_reach_every_difficulty() {
     for n in 5..=10 {
-        for difficulty in reached_difficulties() {
+        let hardest = if n < 6 {
+            Difficulty::Hard
+        } else {
+            Difficulty::Master
+        };
+        for difficulty in Difficulty::ALL.into_iter().filter(|&d| d <= hardest) {
             for seed in 0..20 {
                 let found = generated(n, seed, Some(difficulty), &Params::default());
                 assert_eq!(found.difficulty, difficulty, "{n} {seed}");

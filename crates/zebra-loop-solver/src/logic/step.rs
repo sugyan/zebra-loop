@@ -19,7 +19,9 @@ pub struct Step {
 
 /// What a step rests on: the places and the numbers of the deduction, as they
 /// are on the board on which the step is taken. There is one variant per
-/// technique that has steps.
+/// technique, except that `what-if` and `deep-what-if` have [`Reason::WhatIf`] in
+/// common: a variant is the shape of a reason, and which technique took the step is
+/// said by [`Step::technique`].
 ///
 /// `drawn` and `open` are the numbers of `Line` and of `Unknown` sides among
 /// those that a step counts. The cells of a *chain* are in the order in which
@@ -158,8 +160,9 @@ pub enum Reason {
         /// What follows from it, round by round: in each round everything that the
         /// easy techniques derive from the marks of the rounds before it, by
         /// ascending side. The conflict shows after the last one and not before.
-        /// There are no rounds if the assumed mark is in conflict by itself, and
-        /// [`MAX_ROUNDS`](super::MAX_ROUNDS) at most.
+        /// There are no rounds if the assumed mark is in conflict by itself. A
+        /// `what-if` has [`MAX_ROUNDS`](super::MAX_ROUNDS) at most, a `deep-what-if`
+        /// has more than that and [`MAX_DEEP_ROUNDS`](super::MAX_DEEP_ROUNDS) at most.
         rounds: Vec<Vec<Consequence>>,
         /// What is wrong after the last round.
         conflict: Conflict,

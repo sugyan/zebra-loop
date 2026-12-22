@@ -119,7 +119,7 @@ fn expected(n: usize, seed: u64, target: Option<Difficulty>, params: &Params) ->
             .find(|field| count_loops(field) > 0)
             .unwrap();
         let solution = LoopTable::new(&field).sample(&mut rng).unwrap();
-        let puzzle = thinned(&solution, target.unwrap_or(Difficulty::Expert), &mut rng);
+        let puzzle = thinned(&solution, target.unwrap_or(Difficulty::Master), &mut rng);
         let trace = trace(&puzzle);
         let difficulty = trace.difficulty.unwrap();
         let hardest = trace.steps.iter().map(|step| step.technique.difficulty());
