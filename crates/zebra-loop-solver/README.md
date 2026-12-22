@@ -380,17 +380,74 @@ them with no clue to spare. Every row includes the making of the state.
 cargo test -p zebra-loop-solver --release --test timing -- --ignored --nocapture
 ```
 
-A call of `logic::solvable` on a puzzle that is being thinned out takes about 15 to 30
-microseconds on 8×8 boards and 20 to 50 on 10×10 boards, more for a higher difficulty.
-At the difficulty expert it takes about 100 on 8×8 and 250 on 10×10 boards. A hint takes
-some ten microseconds, or one or two milliseconds if it is a `what-if` on a 10×10 board.
-The example `ladder` prints these times. It thins solved boards that carry every wall
-and count for as long as the techniques up to a difficulty solve them, and shows what is
-left of the clues and how often each technique is used:
+A call of `logic::solvable` on a puzzle that is being thinned out takes about 10 to 40
+microseconds up to the difficulty hard. At expert it takes about 80 on 8×8 and 200 on
+10×10 boards, at master 120 and 300. A hint takes some ten microseconds. If it is a
+`what-if` it takes about half a millisecond on an 8×8 board and one on a 10×10 board, and
+up to twice as long if it is a `deep-what-if`.
+
+### What the ladder gives
+
+The example `ladder` thins solved boards that carry every wall and count for as long as
+the techniques up to a difficulty, the *cap*, solve them. A puzzle is *exact* if the cap
+below does not solve it.
 
 ```bash
 cargo run --release -p zebra-loop-solver --example ladder -- 100
 ```
+
+For each kind of board, 100 boards and three random orders of the clues for each:
+*boards* is how many boards gave an exact puzzle, *puzzles* how many of the 300 attempts
+did, *walls* and *counts* are the medians of what is left of the clues, and *µs* is the
+time of one call of `solvable`. Then the mean number of steps of the techniques above the
+easy ones. The example prints more: all techniques, how many of the puzzles need each,
+medians, and the rounds of the what-ifs and the marks in their reasons.
+
+| board, black | cap | boards | puzzles | walls | counts | µs | `row-count` | `ways-through` | `two-ways-in` | `line-colours` | `area-colours` | `what-if` | `deep-what-if` |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 6×6, 0 | easy | 100 | 300 | 1 | 5 | 9 |  |  |  |  |  |  |  |
+| 6×6, 0 | medium | 41 | 60 | 1 | 5 | 14 | 0.7 | 0.9 | 0.2 |  |  |  |  |
+| 6×6, 0 | hard | 79 | 164 | 1 | 6 | 16 | 0.2 | 1.0 | 0.2 | 2.0 |  |  |  |
+| 6×6, 0 | expert | 50 | 91 | 1 | 6 | 39 | 0.3 | 1.2 | 0.2 | 2.6 | 1.4 | 1.0 |  |
+| 6×6, 0 | master | 49 | 79 | 0 | 6 | 42 | 0.2 | 0.9 | 0.3 | 2.6 | 1.1 | 0.7 | 2.1 |
+| 8×8, 0 | easy | 100 | 300 | 5 | 9 | 10 |  |  |  |  |  |  |  |
+| 8×8, 0 | medium | 90 | 174 | 4 | 9 | 17 | 1.0 | 0.7 | 0.1 |  |  |  |  |
+| 8×8, 0 | hard | 99 | 269 | 4 | 9 | 21 | 0.5 | 1.3 | 0.2 | 3.2 |  |  |  |
+| 8×8, 0 | expert | 96 | 210 | 3 | 9 | 79 | 0.5 | 1.6 | 0.3 | 4.1 | 2.0 | 1.2 |  |
+| 8×8, 0 | master | 92 | 181 | 3 | 10 | 123 | 0.4 | 1.3 | 0.2 | 4.1 | 1.8 | 1.2 | 3.4 |
+| 8×8, 2 | easy | 100 | 300 | 3 | 8 | 13 |  |  |  |  |  |  |  |
+| 8×8, 2 | medium | 79 | 153 | 3 | 8 | 17 | 0.8 | 0.9 | 0.1 |  |  |  |  |
+| 8×8, 2 | hard | 99 | 258 | 2 | 9 | 20 | 0.6 | 1.3 | 0.3 | 3.1 |  |  |  |
+| 8×8, 2 | expert | 77 | 148 | 1 | 9 | 66 | 0.4 | 1.5 | 0.2 | 4.0 | 1.4 | 1.4 |  |
+| 8×8, 2 | master | 77 | 134 | 1 | 9 | 98 | 0.4 | 1.2 | 0.2 | 3.9 | 1.4 | 1.2 | 2.8 |
+| 8×8, 6 | easy | 100 | 300 | 0 | 6 | 10 |  |  |  |  |  |  |  |
+| 8×8, 6 | medium | 58 | 109 | 0 | 6 | 15 | 0.6 | 0.8 | 0.1 |  |  |  |  |
+| 8×8, 6 | hard | 81 | 186 | 0 | 6 | 17 | 0.2 | 1.3 | 0.3 | 2.3 |  |  |  |
+| 8×8, 6 | expert | 61 | 102 | 0 | 6 | 47 | 0.2 | 1.4 | 0.3 | 2.5 | 1.1 | 1.0 |  |
+| 8×8, 6 | master | 39 | 61 | 0 | 7 | 60 | 0.2 | 1.2 | 0.1 | 2.8 | 1.0 | 1.0 | 2.3 |
+| 10×10, 0 | easy | 100 | 300 | 11 | 12 | 16 |  |  |  |  |  |  |  |
+| 10×10, 0 | medium | 100 | 247 | 10 | 12 | 38 | 1.3 | 1.2 | 0.2 |  |  |  |  |
+| 10×10, 0 | hard | 100 | 298 | 8 | 13 | 39 | 0.8 | 2.1 | 0.5 | 5.3 |  |  |  |
+| 10×10, 0 | expert | 100 | 267 | 7 | 13 | 230 | 0.7 | 2.2 | 0.4 | 6.3 | 2.6 | 1.7 |  |
+| 10×10, 0 | master | 100 | 256 | 7 | 13 | 318 | 0.5 | 2.0 | 0.3 | 6.4 | 3.1 | 2.3 | 4.7 |
+| 10×10, 2 | easy | 100 | 300 | 8 | 11 | 15 |  |  |  |  |  |  |  |
+| 10×10, 2 | medium | 100 | 234 | 8 | 12 | 28 | 1.2 | 1.0 | 0.2 |  |  |  |  |
+| 10×10, 2 | hard | 100 | 295 | 5 | 13 | 37 | 0.8 | 2.1 | 0.4 | 5.4 |  |  |  |
+| 10×10, 2 | expert | 100 | 237 | 5 | 13 | 189 | 0.8 | 2.3 | 0.3 | 6.1 | 2.5 | 1.8 |  |
+| 10×10, 2 | master | 96 | 230 | 5 | 13 | 299 | 0.6 | 2.1 | 0.4 | 6.4 | 2.6 | 2.1 | 4.1 |
+| 10×10, 8 | easy | 100 | 300 | 3 | 9 | 14 |  |  |  |  |  |  |  |
+| 10×10, 8 | medium | 93 | 200 | 2 | 10 | 23 | 0.8 | 1.3 | 0.2 |  |  |  |  |
+| 10×10, 8 | hard | 97 | 279 | 1 | 10 | 30 | 0.4 | 2.2 | 0.5 | 4.1 |  |  |  |
+| 10×10, 8 | expert | 83 | 179 | 1 | 10 | 117 | 0.4 | 2.3 | 0.5 | 4.7 | 1.9 | 1.1 |  |
+| 10×10, 8 | master | 77 | 142 | 1 | 11 | 162 | 0.4 | 2.2 | 0.4 | 5.2 | 2.1 | 1.3 | 2.8 |
+
+- Every difficulty comes up on every kind of board. Medium, expert and master puzzles are
+  rarer than hard ones, medium most of all on 6×6 boards, and master where black cells
+  take much of a small board: a fifth of the attempts with six of them on 8×8 boards.
+- An expert puzzle has on average one to three colour counts of an area and one or two
+  short what-ifs. A quarter to nearly half of these puzzles need no what-if.
+- A master puzzle has as many of both, and two to five long what-ifs besides.
+- The reason of a `what-if` holds 4 marks, that of a `deep-what-if` 8 or 9 (medians).
 
 ## Tests
 

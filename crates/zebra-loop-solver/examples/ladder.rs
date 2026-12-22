@@ -16,23 +16,25 @@
 //! exact puzzle, the median numbers of walls and counts of these puzzles, and the
 //! times. Then, for the exact puzzles again, each technique with a step in any of
 //! them: in how many of 100 puzzles it has one, its steps per puzzle as the median
-//! and, in brackets, the mean. And for the cap expert how many `what-if` steps took
-//! how many rounds. The seeds are fixed, so only the times change from run to run.
+//! and, in brackets, the mean. And for the caps expert and master how many of the
+//! steps of `what-if` and `deep-what-if` took how many rounds, and the median number
+//! of marks in the reasons of each. The seeds are fixed, so only the times change from run to run.
 
 use std::time::{Duration, Instant};
 
 use zebra_loop_core::{Difficulty, Line, Puzzle, Rng64, SideId, Solution, sub_seed};
 use zebra_loop_sampler::sample_solution;
-use zebra_loop_solver::logic::{LADDER, MAX_ROUNDS, Reason, solvable, trace};
+use zebra_loop_solver::logic::{LADDER, MAX_DEEP_ROUNDS, Reason, Technique, solvable, trace};
 
 /// The sizes and numbers of black cells.
 const KINDS: [(usize, usize); 7] = [(6, 0), (8, 0), (8, 2), (8, 6), (10, 0), (10, 2), (10, 8)];
 /// The caps, each with the one below.
-const CAPS: [(Difficulty, Option<Difficulty>); 4] = [
+const CAPS: [(Difficulty, Option<Difficulty>); 5] = [
     (Difficulty::Easy, None),
     (Difficulty::Medium, Some(Difficulty::Easy)),
     (Difficulty::Hard, Some(Difficulty::Medium)),
     (Difficulty::Expert, Some(Difficulty::Hard)),
+    (Difficulty::Master, Some(Difficulty::Expert)),
 ];
 const ATTEMPTS: u64 = 3;
 
@@ -148,7 +150,8 @@ fn measure(boards: &[Solution], cap: Difficulty, below: Option<Difficulty>, seed
 
     // Per technique, its steps in every puzzle.
     let mut steps: [Vec<usize>; LADDER.len()] = Default::default();
-    let mut rounds = [0; MAX_ROUNDS + 1];
+    let mut rounds = [0; MAX_DEEP_ROUNDS + 1];
+    let mut marks: [Vec<usize>; 2] = Default::default();
     for puzzle in &exact {
         let trace = trace(puzzle);
         assert_eq!(trace.difficulty, Some(cap));
@@ -158,6 +161,8 @@ fn measure(boards: &[Solution], cap: Difficulty, below: Option<Difficulty>, seed
         for step in trace.steps {
             if let Reason::WhatIf { rounds: taken, .. } = step.reason {
                 rounds[taken.len()] += 1;
+                let deep = usize::from(step.technique == Technique::DeepWhatIf);
+                marks[deep].push(taken.iter().map(Vec::len).sum());
             }
         }
     }
@@ -184,7 +189,11 @@ fn measure(boards: &[Solution], cap: Difficulty, below: Option<Difficulty>, seed
         .map(|(rounds, count)| format!("{count} of {rounds}"))
         .collect();
     if !taken.is_empty() {
-        println!("            rounds of what-if: {}", taken.join(", "));
+        let marks = marks.map(median).join(" and ");
+        println!(
+            "            rounds of the what-ifs: {}; marks in a reason: {marks}",
+            taken.join(", ")
+        );
     }
 }
 
