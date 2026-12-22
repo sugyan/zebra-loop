@@ -500,12 +500,21 @@ check("kept: a puzzle that the player has solved has a mark behind its name in t
   assert.equal((await names(board))["fx-focus"], `${label("fx-focus", "ja")} ✓`);
 });
 
-check("kept: a solve with hints has another mark than one without, the better of the two stays, and the list says what they mean", async (session) => {
+check("kept: a solve with hints has another mark than one without, the better of the two stays, and a line under the selectors says what they mean", async (session) => {
   const TITLE = { ja: "★ ヒントなしでクリア　✓ ヒントを使ってクリア", en: "★ solved without hints  ✓ solved with hints" };
-  // The line under a solved message that says the same, where a phone shows no title.
+  // The line under a solved message that says the same in a whole sentence.
   const LIST = { ja: "問題一覧の ★ はヒントなしで、✓ はヒントを使ってクリアした問題です。よいほうの印が残ります。", en: "In the list of puzzles, ★ marks a puzzle solved without hints and ✓ one solved with hints. The better mark stays." };
-  /** The last entry of the list of puzzles, where it cannot be chosen: what the marks mean. */
-  const key = () => board.page.$$eval("#puzzle option", (nodes) => nodes.filter((node) => node.disabled).map((node) => [node.textContent, node === nodes[nodes.length - 1]]));
+  /** The entries of the list of puzzles that cannot be chosen: there are none, the list holds puzzles only. */
+  const key = () => board.page.$$eval("#puzzle option", (nodes) => nodes.filter((node) => node.disabled || !node.value).map((node) => node.textContent));
+  /** What the line under the two selectors says, and whether it stands under both, whole and inside the window. */
+  const line = () =>
+    board.page.evaluate(() => {
+      const node = document.getElementById("list-key");
+      const box = node.getBoundingClientRect();
+      const under = ["variant", "puzzle"].every((id) => box.top >= document.getElementById(id).getBoundingClientRect().bottom - 0.5);
+      const whole = node.scrollWidth <= node.clientWidth + 1 && box.left >= 0 && box.right <= window.innerWidth;
+      return { text: node.textContent, under, whole, height: box.height, title: document.getElementById("puzzle").title };
+    });
   const board = await session.open("fixtures.html", { device: "phone", sample: "fx-traced" });
   const plain = fixture(session, "fx-plain");
   await board.sync();
@@ -519,9 +528,14 @@ check("kept: a solve with hints has another mark than one without, the better of
     return (await board.run()).hints;
   };
 
-  // Nothing solved: no mark, and the list says what the marks will mean.
+  // Nothing solved: no mark, and the line under the selectors says nothing
+  // yet, but has its room. The selector has no title: the line says it on
+  // every screen.
   assert.deepEqual([await name("fx-traced"), await name("fx-plain")], [label("fx-traced"), label("fx-plain")]);
-  assert.equal(await board.page.getAttribute("#puzzle", "title"), TITLE.ja);
+  let seen = await line();
+  assert.deepEqual([seen.text, seen.title, seen.under], ["", "", true]);
+  assert.ok(seen.height >= 15, `the line has ${seen.height} px of room`);
+  const room = seen.height;
   assert.deepEqual(await key(), []);
 
   // Solved with hints: a tick, and the line that says so shows the same mark.
@@ -530,9 +544,12 @@ check("kept: a solve with hints has another mark than one without, the better of
   assert.equal(await name("fx-traced"), `${label("fx-traced")} ✓`);
   assert.equal(await board.text("#message"), `クリア！✓ ヒント ${hints} 回${LIST.ja}`);
   assert.equal((await board.run()).best, 1);
-  // The list now ends in an entry that says what its marks mean, and the
-  // solved message has a line that says so, in the window of the phone.
-  assert.deepEqual(await key(), [[TITLE.ja, true]]);
+  // The line under the selectors now says what the marks mean, in the room
+  // it had, and the list holds puzzles only; the solved message has a line
+  // that says so, in the window of the phone.
+  seen = await line();
+  assert.deepEqual([seen.text, seen.under, seen.whole, seen.height], [TITLE.ja, true, true, room]);
+  assert.deepEqual(await key(), []);
   const box = await board.page.evaluate(() => document.getElementById("message").getBoundingClientRect().bottom);
   assert.ok(box <= 664, `the solved message ends at ${box} px`);
   // Solved without one: a star.
@@ -544,8 +561,9 @@ check("kept: a solve with hints has another mark than one without, the better of
   await board.shot("kept-marks-of-two-kinds");
   await board.press('#lang button[data-lang="en"]');
   assert.equal(await board.text("#message"), `Solved!★ no hints${LIST.en}`);
-  assert.equal(await board.page.getAttribute("#puzzle", "title"), TITLE.en);
-  assert.deepEqual(await key(), [[TITLE.en, true]]);
+  seen = await line();
+  assert.deepEqual([seen.text, seen.whole, seen.title], [TITLE.en, true, ""]);
+  assert.deepEqual(await key(), []);
   await board.press('#lang button[data-lang="ja"]');
 
   // The star stays when the puzzle is solved again with hints: the line
@@ -571,8 +589,42 @@ check("kept: a solve with hints has another mark than one without, the better of
   await reload(board);
   assert.deepEqual([await name("fx-traced"), await name("fx-plain"), await name("fx-focus")], [`${label("fx-traced")} ★`, `${label("fx-plain")} ★`, label("fx-focus")]);
   assert.deepEqual([JSON.parse(await stored(board, "fx-traced")).best, JSON.parse(await stored(board, "fx-plain")).best], [2, 2]);
-  assert.deepEqual(await key(), [[TITLE.ja, true]]);
+  assert.equal((await line()).text, TITLE.ja);
+  assert.deepEqual(await key(), []);
+  // A mark of any puzzle of the page counts: on a puzzle of another variant
+  // the line is there as well.
+  await board.choose("fx-one-way");
+  assert.equal((await line()).text, TITLE.ja);
 });
+
+for (const device of ["phone", "desktop"]) {
+  check(`kept (${device}): the line about the marks stands under the selectors in both languages, and not before a puzzle has a mark`, async (session) => {
+    const options = device === "phone" ? { device } : { viewport: { width: 1280, height: 900 } };
+    const board = await session.open("fixtures.html", { ...options, sample: "fx-plain", lang: "en" });
+    await board.sync();
+    const text = () => board.page.$eval("#list-key", (node) => node.textContent);
+    assert.equal(await text(), "");
+    await solve(board, fixture(session, "fx-plain"));
+    assert.equal((await board.run()).best, 2);
+    for (const [lang, want] of [["en", "★ solved without hints  ✓ solved with hints"], ["ja", "★ ヒントなしでクリア　✓ ヒントを使ってクリア"]]) {
+      await board.press(`#lang button[data-lang="${lang}"]`);
+      assert.equal(await text(), want, lang);
+      const seen = await board.page.evaluate(() => {
+        const node = document.getElementById("list-key");
+        const box = node.getBoundingClientRect();
+        const below = (id) => box.top >= document.getElementById(id).getBoundingClientRect().bottom - 0.5;
+        return {
+          under: below("variant") && below("puzzle"),
+          above: box.bottom <= document.getElementById("rules").getBoundingClientRect().top + 0.5,
+          whole: node.scrollWidth <= node.clientWidth + 1 && box.left >= 0 && box.right <= window.innerWidth,
+          small: parseFloat(getComputedStyle(node).fontSize) < parseFloat(getComputedStyle(document.getElementById("puzzle")).fontSize),
+        };
+      });
+      assert.deepEqual(seen, { under: true, above: true, whole: true, small: true }, `${device} (${lang})`);
+    }
+    await board.shot(`kept-${device}-list-key`);
+  });
+}
 
 check("kept: Reset clears what is kept of a puzzle that has earned nothing, and Undo brings it back", async (session) => {
   const board = await session.open("fixtures.html", { sample: "fx-traced" });

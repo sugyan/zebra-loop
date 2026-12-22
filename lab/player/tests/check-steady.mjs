@@ -1,11 +1,13 @@
 // Nothing moves under the pointer. A line that comes or goes in the status
 // (what is red for a broken rule, the legend of a hint) leaves the switches
-// under it where they are, and a line of legend that goes at the end of the
-// page does not let the window slide over it.
+// under it where they are, the line about the marks of the list that comes
+// with the first solve leaves the board where it is, and a line of legend
+// that goes at the end of the page does not let the window slide over it.
 
 import assert from "node:assert/strict";
 import { countingPage } from "./counting-page.mjs";
 import { check } from "./harness.mjs";
+import * as M from "./model.mjs";
 
 /**
  * Where the things stand that take a pointer, in the window: every switch
@@ -137,6 +139,35 @@ for (const device of ["desktop", "phone"]) {
       assert.deepEqual([await places(idle.page), three.height], [start, two.height], lang);
       await idle.press("#t-autoclue");
       assert.deepEqual(await places(idle.page), start, lang);
+      await session.close();
+    }
+  });
+}
+
+for (const device of ["desktop", "phone"]) {
+  check(`steady (${device}): the line about the marks of the list comes with the first solve in a room of its own, and the board stays where it is`, async (session) => {
+    for (const lang of ["ja", "en"]) {
+      const board = await session.open("fixtures.html", { device, lang, sample: "fx-plain" });
+      const page = board.page;
+      await board.sync();
+      const sample = session.env.fixtures.samples.find((one) => one.id === "fx-plain");
+      const cycle = M.cycle(sample.puzzle.n, sample.puzzle.blocked, sample.solution);
+      // The loop but for its last line: the player is at the board.
+      await board.drag(cycle);
+      const key = () => page.$eval("#list-key", (node) => [node.textContent, node.getBoundingClientRect().height]);
+      const [empty, room] = await key();
+      const before = await places(page);
+      assert.equal(empty, "");
+      await board.drag([cycle[cycle.length - 1], cycle[0]]);
+      assert.equal((await board.run()).complete, "solution");
+      // The board keeps its place on the page. (The window may scroll to
+      // show the whole of the line that says the puzzle is solved, as it
+      // does for every line of the status; the board moves with the page.)
+      const after = await places(page);
+      const onPage = (seen) => [seen.board[0], Math.round((seen.board[1] + seen.scrolled) * 10) / 10];
+      assert.deepEqual(onPage(after), onPage(before), `${lang}: the board moved when the line came`);
+      const [text, height] = await key();
+      assert.ok(text !== "" && height === room, `${lang}: the line says ${JSON.stringify(text)} in ${height} px, it had ${room} px`);
       await session.close();
     }
   });

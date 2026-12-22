@@ -125,6 +125,20 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 #rules-toggle[aria-expanded="true"] { border-color: #a9c0ec; background: #eef4ff; }
 #rules-toggle[aria-expanded="true"]::after { margin-top: 4px; transform: rotate(-135deg); }
 #rules-toggle:active { background: #eceef2; }
+/* What the marks of the list of puzzles mean, in a small line under the two
+   selectors, once a puzzle of the page has a mark. Its room is kept from the
+   start, so that nothing under it moves when it first shows. */
+#list-key {
+  grid-column: 1 / -1;
+  min-height: 15px;
+  margin: -4px 0 -4px;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 15px;
+  white-space: pre;
+  text-overflow: ellipsis;
+  color: var(--soft);
+}
 
 /* Rules of the current variant, and example figures: beside the sentences
    where there is room for both, under them where there is not. */
@@ -507,9 +521,10 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 }
 
 @media (min-width: 700px) {
-  .bar { display: flex; flex-wrap: wrap; padding-top: 12px; }
+  .bar { display: flex; flex-wrap: wrap; padding-top: 9px; }
   .bar select { width: auto; max-width: 100%; }
   .bar .lang { order: 1; margin-left: auto; }
+  #list-key { order: 2; flex: 1 0 100%; }
   #rules { column-gap: 18px; font-size: 14px; line-height: 1.5; }
   #figures { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px 8px; }
   #figures.single { flex-basis: 104px; grid-template-columns: 104px; }
@@ -559,6 +574,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     </div>
     <select id="puzzle"></select>
     <button type="button" id="rules-toggle" aria-controls="rules" aria-expanded="true"><span id="rules-title"></span></button>
+    <p id="list-key"></p>
   </header>
   <section id="rules">
     <div id="rules-text">
@@ -3812,7 +3828,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
         const extra = [t("hintsUsed", S.run.hints)];
         if (S.complete === "other") extra.push(t("solvedOther"));
         add("span", extra.join(" · "), "sub");
-        // What the marks of the list mean, which a phone shows nowhere else.
+        // What the marks of the list mean, in a whole sentence.
         add("span", t("listMarks"), "sub");
       }
     } else if (S.hint) {
@@ -3910,6 +3926,9 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     lastStatus = subject;
   }
 
+  // Whether a puzzle of the page has a mark; null until it is first asked.
+  let anyMark = null;
+
   function renderControls() {
     const done = S.complete !== "";
     el.undo.disabled = S.undo.length === 0;
@@ -3923,17 +3942,13 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     const entry = el.puzzle.selectedOptions[0];
     const name = puzzleName(P.sample);
     if (entry && entry.textContent !== name) entry.textContent = name;
-    // Once a puzzle of the list has a mark, a last entry that cannot be
-    // chosen says what the marks mean.
-    const marked = P.sample.variantRef.samples.some((sample) => bestOf(sample) !== BEST.none);
-    const key = el.puzzle.querySelector("option.marks");
-    if (marked && !key) {
-      const node = document.createElement("option");
-      node.className = "marks";
-      node.disabled = true;
-      node.textContent = t("puzzleMarks");
-      el.puzzle.append(node);
-    } else if (!marked && key) key.remove();
+    // Once a puzzle of the page has a mark, the line under the selectors
+    // says what the marks mean. A mark is never taken away while the page
+    // is open, so after the first look at every puzzle only the one on
+    // screen can bring the first.
+    if (!anyMark) anyMark = (anyMark === null ? DATA.samples : [P.sample]).some((sample) => bestOf(sample) !== BEST.none);
+    const key = anyMark ? t("puzzleMarks") : "";
+    if (el.listKey.textContent !== key) el.listKey.textContent = key;
     renderAssists();
   }
 
@@ -4062,7 +4077,6 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     el.lang.setAttribute("aria-label", t("language"));
     el.variant.setAttribute("aria-label", t("variant"));
     el.puzzle.setAttribute("aria-label", t("puzzle"));
-    el.puzzle.title = t("puzzleMarks");
     el.svg.setAttribute("aria-label", t("board"));
     el.timer.setAttribute("aria-label", t("timer"));
     el.timer.title = t("timer");
@@ -4453,6 +4467,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       lang: id("lang"),
       rules: id("rules"),
       rulesToggle: id("rules-toggle"),
+      listKey: id("list-key"),
       rulesTitle: id("rules-title"),
       ruleList: id("rule-list"),
       ruleNote: id("rule-note"),

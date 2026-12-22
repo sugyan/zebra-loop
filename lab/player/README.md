@@ -51,7 +51,8 @@ inside a word or holds a lone 「す。」; other browsers break it as they alwa
 
 The header holds the variant selector and the language switch, then the puzzle
 selector and the **Rules** button. On a narrow screen these are two rows, so that
-no name is cut; with room to spare they are one. The first selector chooses the
+no name is cut; with room to spare they are one. Under them a small line
+says what the marks of the list mean, once a puzzle has one (see below). The first selector chooses the
 variant; the second lists the puzzles of that variant only, by their label in
 the language of the page. Another variant keeps the level: it brings the puzzle
 of that variant last played on this visit (the last one the player made a move
@@ -550,16 +551,16 @@ back as it was when it was last written.
 
 A puzzle that the player has solved has a mark behind its name in the puzzle
 selector, on this visit and on later ones: ★ for a solve without a hint, ✓ for
-one with hints. The selector says what they mean in its title, 「★ ヒントなしでクリア　✓ ヒントを使ってクリア」 /
-"★ solved without hints  ✓ solved with hints", and, once a puzzle of the list
-has a mark, in a last entry of the list with the same words that cannot be
-chosen. The line that says that a puzzle is solved shows the mark of the run
+one with hints. Once a puzzle of the page has a mark, a small line under
+the two selectors says what they mean, on every screen: 「★ ヒントなしでクリア　✓ ヒントを使ってクリア」 /
+"★ solved without hints  ✓ solved with hints". The list itself holds
+puzzles only, and the selector has no title. The room of that line is kept
+from the start, so the board does not move when the line first shows with
+a solve. The line that says that a puzzle is solved shows the mark of the run
 beside it, 「クリア！ ★ ヒントなし」 or 「クリア！ ✓ ヒント 3 回」, and under it a
 line says what the marks of the list mean: 「問題一覧の ★ はヒントなしで、✓ はヒントを使ってクリアした問題です。よいほうの印が残ります。」 /
 "In the list of puzzles, ★ marks a puzzle solved without hints and ✓ one
-solved with hints. The better mark stays." (A title shows only where a pointer
-can rest on the selector; on a phone the entry of the list and that line say
-what a mark means.) Showing the solution earns no mark. A mark belongs to the puzzle and not to a run: Reset, which starts a new
+solved with hints. The better mark stays." Showing the solution earns no mark. A mark belongs to the puzzle and not to a run: Reset, which starts a new
 run, leaves it, and of several runs the better result stays, so a star is not
 lost to a later solve with hints and a tick becomes a star. An entry in
 storage holds it as `best` beside the run; an entry of an earlier page, which

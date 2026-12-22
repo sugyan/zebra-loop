@@ -330,7 +330,10 @@ for (const device of ["phone", "desktop"]) {
 
     // A line: a ghost of the segment between the two cell centres, as wide
     // as the loop, in the colour of the hint and not in that of a line.
+    // (The window may have scrolled to show all that the hint says: the
+    // board is read where it is now.)
     await board.press("#hint");
+    await board.sync();
     const lines = await seen("#l-ghost .hint-line");
     assert.deepEqual(lines.map((ghost) => ghost.side), [v(0, 0), h(0, 0)]);
     for (const ghost of lines) alongSegment(ghost, ghost.side, 0, `the ghost of the line over side ${ghost.side}`);
