@@ -476,7 +476,7 @@ medians, and the rounds of the what-ifs and the marks in their reasons.
   no clue can be spared have that board as their only solution.
 - `tests/timing.rs`: the measurements of the Cost section, run on request.
 
-`cargo test -p zebra-loop-solver` takes well under a minute. Both `frontier_` files and
+`cargo test -p zebra-loop-solver` takes about a minute. Both `frontier_` files and
 `logic` have longer runs with many more boards, up to 14×14 for the sampled ones:
 
 ```bash
