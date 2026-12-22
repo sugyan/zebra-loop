@@ -200,6 +200,23 @@ impl Solution {
             }
         }
     }
+
+    /// Per point: whether it lies inside the loop. The points of the outer frame
+    /// are outside, and the two end points of a side are on different sides of
+    /// the loop exactly when the loop crosses it.
+    pub fn inside(&self) -> Vec<bool> {
+        let n = self.n();
+        let mut inside = vec![false; self.grid.n_points()];
+        for pc in 1..n {
+            // Down the grid line from the frame: every crossed side changes over.
+            let mut here = false;
+            for pr in 1..n {
+                here ^= self.lines[self.grid.v_side(pr - 1, pc - 1)];
+                inside[self.grid.point(pr, pc)] = here;
+            }
+        }
+        inside
+    }
 }
 
 fn checked_grid(n: usize) -> Result<Grid, SolutionError> {
@@ -311,6 +328,8 @@ mod tests {
         let s = Solution::new(2, vec![false; 4], vec![true; 4]).unwrap();
         assert_eq!(s.cycle(), [0, 1, 3, 2]);
         assert_eq!(s.lines().collect::<Vec<_>>(), [0, 1, 2, 3]);
+        let centre = s.grid().point(1, 1);
+        assert!((0..9).all(|point| s.inside()[point] == (point == centre)));
     }
 
     #[test]
@@ -344,10 +363,23 @@ mod tests {
     }
 
     #[test]
+    fn the_points_inside_a_loop() {
+        let s = notch();
+        let inside = s.inside();
+        let expected = [(1, 1), (2, 1), (3, 1), (1, 2), (1, 3), (2, 3), (3, 3)];
+        for point in 0..s.grid().n_points() {
+            let rc = s.grid().point_rc(point);
+            assert_eq!(inside[point], expected.contains(&rc), "point {rc:?}");
+        }
+    }
+
+    #[test]
     fn a_black_centre() {
         let cycle = [0, 1, 2, 5, 8, 7, 6, 3];
         let s = Solution::from_cycle(3, black(3, &[4]), &cycle).unwrap();
         assert_eq!((s.n_open(), s.cycle()), (8, cycle.to_vec()));
+        // The four corners of the black cell are inside.
+        assert_eq!(s.inside().iter().filter(|&&inside| inside).count(), 4);
         let ids: Vec<SideId> = s.lines().collect();
         assert_eq!(Solution::from_ids(3, &ids), Ok(s));
     }

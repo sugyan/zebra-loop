@@ -144,6 +144,31 @@ fn crossings_are_those_of_a_walk_and_even() {
 }
 
 #[test]
+fn the_loop_runs_between_the_points_inside_and_those_outside() {
+    for s in boards().concat() {
+        let grid = s.grid();
+        let inside = s.inside();
+        assert_eq!(inside.len(), grid.n_points());
+        for point in (0..grid.n_points()).filter(|&point| grid.is_border_point(point)) {
+            assert!(!inside[point], "point {point} of\n{s}");
+        }
+        for side in 0..grid.n_sides() {
+            let (p, q) = grid.side_points(side);
+            assert_eq!(
+                inside[p] != inside[q],
+                s.has_line(side),
+                "side {side} of\n{s}"
+            );
+        }
+        if s.n_open() == grid.n_cells() {
+            // Pick's theorem: a loop through all n² cells has n²/2 - 1 inside.
+            let count = inside.iter().filter(|&&inside| inside).count();
+            assert_eq!(count, s.n_open() / 2 - 1, "\n{s}");
+        }
+    }
+}
+
+#[test]
 fn a_loop_satisfies_a_puzzle_when_a_walk_says_so() {
     let mut rng = Rng64::new(4);
     let (mut yes, mut no) = (0, 0);

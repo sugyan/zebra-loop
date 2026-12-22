@@ -10,7 +10,7 @@ other crate of the workspace builds on them.
 |---|---|
 | `Grid` | The id arithmetic of an `n×n` board: cells, sides, points, grid lines (`Line`) and directions (`Dir`). |
 | `Puzzle` | A board with its black cells, walls and line counts. `Display` and `FromStr` are the [art](#art), `to_compact` and `from_compact` the [compact form](#compact-form). |
-| `Solution` | One closed loop through every open cell. `crossings` counts it along a grid line, `satisfies` checks it against a puzzle, `cycle` lists its cells in order, `over` draws it into its puzzle. |
+| `Solution` | One closed loop through every open cell. `crossings` counts it along a grid line, `satisfies` checks it against a puzzle, `cycle` lists its cells in order, `inside` tells which points lie inside it, `over` draws it into its puzzle. |
 | `Board` | What a player has marked: one `Mark` (`Unknown`, `Line`, `Cross`) per side. |
 | `Marks` | The marks of a `Board` without its puzzle, as they are stored and sent. |
 | `Difficulty` | `Easy`, `Medium`, `Hard`, `Expert`, in this order. |
