@@ -5,11 +5,15 @@ on:
     branches: ["main"]
     paths:
       - "packages/**"
+      # The player's codec is tested against the test vectors of the Rust one.
+      - "crates/zebra-loop-core/tests/data/compact.json"
       - ".github/workflows/web.yml"
   pull_request:
     branches: ["main"]
     paths:
       - "packages/**"
+      # The player's codec is tested against the test vectors of the Rust one.
+      - "crates/zebra-loop-core/tests/data/compact.json"
       - ".github/workflows/web.yml"
 
 jobs:
@@ -50,6 +54,9 @@ jobs:
       - name: Web format check
         working-directory: packages/zebra-loop-web
         run: npm run format:check
+      - name: Web typecheck
+        working-directory: packages/zebra-loop-web
+        run: npm run typecheck
       - name: Web test
         working-directory: packages/zebra-loop-web
         run: npm run test
