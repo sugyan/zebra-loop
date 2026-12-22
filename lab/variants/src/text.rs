@@ -137,6 +137,13 @@ const CHECKERBOARD_FORDS: [Tip; 2] = checkerboard!(
     "たとえば、数字のある格子線の片側にあるマス全部を範囲にとります。濃いマスと薄いマスが同数なら、その格子線を横切る線の半分は濃いマスから、半分は薄いマスから出ます。"
 );
 
+/// The checkerboard tip of lakes, with the cells by which the loop enters
+/// and leaves a tinted region as its example.
+const CHECKERBOARD_LAKES: [Tip; 2] = checkerboard!(
+    " For example, a tinted region with as many dark cells as light ones is entered at a cell of one colour and left at a cell of the other; a region with one more cell of one colour is entered and left at cells of that colour.",
+    "たとえば、濃いマスと薄いマスが同数の領域では、入口と出口の一方が濃いマス、もう一方が薄いマスになります。どちらかが1個多い領域では、入口も出口も多いほうの色のマスになります。"
+);
+
 /// The rule text of a variant: the base rule, then the variant's own
 /// sentences, and its tips, the one about the checkerboard last. A sentence
 /// or a tip with a condition is for the puzzles in which the condition holds;
@@ -278,7 +285,7 @@ pub fn rule_text(variant: VariantId) -> RuleText {
                     when: None,
                 },
             ],
-            &CHECKERBOARD,
+            &CHECKERBOARD_LAKES,
         ),
     };
     RuleText {
@@ -487,7 +494,7 @@ mod tests {
         let forms = [
             (VariantId::Walls, CHECKERBOARD),
             (VariantId::Fords, CHECKERBOARD_FORDS),
-            (VariantId::Lakes, CHECKERBOARD),
+            (VariantId::Lakes, CHECKERBOARD_LAKES),
         ];
         for (variant, form) in forms {
             assert!(rule_text(variant).tips.ends_with(&form), "{variant}");

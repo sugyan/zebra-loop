@@ -567,3 +567,58 @@ fn a_region_that_is_passed_in_one_go_is_crossed_twice_and_ends_at_its_dead_ends(
     }
     assert!(dead_ends > 0);
 }
+
+#[test]
+fn a_region_passed_in_one_go_begins_and_ends_with_the_colour_it_has_more_of() {
+    says(
+        VariantId::Lakes,
+        "For example, a tinted region with as many dark cells as light ones is entered at a cell of one colour and left at a cell of the other; a region with one more cell of one colour is entered and left at cells of that colour.",
+    );
+    let (mut even, mut odd) = (0, 0);
+    for lp in loops() {
+        let grid = lp.grid();
+        let n = lp.n;
+        let cycle = lp.cycle();
+        // Every rectangle of open cells that the loop passes in one go.
+        for (r1, c1) in (0..n).flat_map(|r| (0..n).map(move |c| (r, c))) {
+            for (r2, c2) in (r1..n).flat_map(|r| (c1..n).map(move |c| (r, c))) {
+                let member = |cell: CellId| {
+                    let (r, c) = grid.cell_rc(cell);
+                    (r1..=r2).contains(&r) && (c1..=c2).contains(&c)
+                };
+                let cells: Vec<CellId> = (0..grid.n_cells()).filter(|&cell| member(cell)).collect();
+                if cells.iter().any(|&cell| lp.blocked[cell]) {
+                    continue;
+                }
+                let leaves: Vec<usize> = (0..cycle.len())
+                    .filter(|&i| member(cycle[i]) && !member(cycle[(i + 1) % cycle.len()]))
+                    .collect();
+                if leaves.len() != 1 {
+                    continue;
+                }
+                // The cell the loop leaves from, and the one it came in by.
+                let last = cycle[leaves[0]];
+                let first = cycle[(leaves[0] + cycle.len() + 1 - cells.len()) % cycle.len()];
+                let surplus: i32 = cells
+                    .iter()
+                    .map(|&cell| if grid.is_dark(cell) { 1 } else { -1 })
+                    .sum();
+                let at = |cell: CellId| grid.is_dark(cell);
+                match surplus {
+                    0 => {
+                        even += 1;
+                        assert_ne!(at(first), at(last), "{}", lp.to_ascii());
+                    }
+                    1 | -1 => {
+                        odd += 1;
+                        let dark = surplus == 1;
+                        assert_eq!((at(first), at(last)), (dark, dark), "{}", lp.to_ascii());
+                    }
+                    // The visit alternates colours from end to end.
+                    _ => panic!("a region passed in one go with {surplus} more dark cells"),
+                }
+            }
+        }
+    }
+    assert!(even > 0 && odd > 0);
+}
