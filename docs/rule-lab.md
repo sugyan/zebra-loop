@@ -1461,23 +1461,96 @@ whose page had moved went back to its puzzle; it had seen the first puzzle of a
 candidate that was not one of its two. A second stray command, between two
 other players, failed before it did anything.
 
-### 7.5 What this is worth
+### 7.5 Round four: the control
 
-- The players are language models, and all of them instances of one model.
-  They read a screenshot with unlimited patience, know the vocabulary of loop
-  puzzles from their training (the players who got through the hard puzzle of
-  One-way did it with the inside and outside of grid points, which the rules
-  panel did not teach; the page draws them only with a switch that is off at
-  first), do not get bored, and may be kinder or harsher than people.
-  Their marks are not measurements, and where eight of them agree, that is
-  less than eight people agreeing.
-- They are strong solvers: in round three seven of eight finished every puzzle
-  up to the hard tier without a hint. What they say about difficulty is about
-  the order of the tiers, not about how hard a tier is for a newcomer.
+Is Line counts more fun than the rule set it is built on? Round three could
+not say: the control had been played once, in round one. Four more players
+each took Walls only and Line counts from the first puzzle to the 8×8 hard
+one, two in each order, in both languages, on the phone and in the desktop
+window, on the page of round three. They were instances of a second language
+model, a weaker solver than the first (7.6).
+
+| Player | Candidates, in the order played | Clarity | Depth | Hard puzzle | Would open again |
+|---|---|---:|---:|---|---|
+| Japanese, phone | Walls only | 5 | 3 | 6 hints | |
+| | Line counts | 5 | 5 | 1 hint | yes |
+| English, desktop | Walls only | 5 | 3 | no hint | |
+| | Line counts | 4 | 4 | 1 hint | yes |
+| Japanese, desktop | Line counts | 4 | 4 | 6 hints | yes |
+| | Walls only | 5 | 2 | no hint | |
+| English, phone | Line counts | 5 | 4 | no hint | yes |
+| | Walls only | 5 | 3 | 9 hints | |
+
+All four would open Line counts again, whichever of the two they had played
+first. Below the hard tier all 24 puzzles were solved without a hint.
+
+Of the control they say that it is learned at once and that it runs on two
+ideas, a cell with only two open sides and a loop that must not close early.
+Its easy puzzle "felt like tracing a maze" to one of them; its medium puzzle
+adds a what-if of a few steps. Its hard puzzle is a cliff: after the opening
+nothing is forced. Two players finished it by nested what-ifs, in about 25
+and 35 minutes, and two took six and nine hints. The route of the page passes
+through a count of colours on a block of two by three cells, which none of
+them had thought of, and through steps that try every way through a block of
+four cells, which all four faulted: such a hint gives a result to be taken
+on trust, not a reason.
+
+Of Line counts they say that it gives more kinds of reasoning at every level:
+a number that the lines of two corners use up, so that the row along the
+frame is one straight run; a number as large as the line is long, so that
+every place is crossed; what the cells of a row still need, held against a
+number; a 2 that cuts the board into two parts; and in the medium puzzle, for
+two of them, the parity of the strip that such a 2 cuts off, found unaided.
+One called its easy puzzle more interesting than the medium puzzle of the
+control. In the hard puzzle one player needed no hint and no checkerboard;
+two needed one hint each, the count of colours on a block of three by three
+cells; the fourth looked at six hints, of which one had told it something, a
+count of the places left on a line.
+
+So the cliff of the hard tier is not what the line counts bring. Both rule
+sets have it at the same step, a count of colours on a small area that the
+solver has to pick, and the control has it worse because its puzzles give
+nothing else to go on. The measurements agree: on the scale that knows no
+techniques, 4% of the open 8×8 boards give three tiers of the control and
+95% three tiers of Line counts (5.2).
+
+Asked what they would tell a friend, two said to learn the loop on the first
+puzzles of the control and then to play Line counts, and two to start with
+Line counts; three of the four added that the friend should stop at the
+medium tier until the checkerboard has been learned.
+
+They also found defects of the page that the earlier rounds had not: Reset
+clears the count of hints, so that a puzzle solved after a hint and a reset
+is marked as solved without one; a hint that was shown and not applied is
+counted; the history of Undo does not survive a reload; the line of help
+under the buttons has one wording before the first gesture and another after
+it. One player reported requests to outside hosts while the page was open.
+They were another program's on the same machine: the page makes no request,
+which was checked by listing the requests of a page that is opened and asked
+for a hint.
+
+### 7.6 What this is worth
+
+- The players are language models: instances of one model in rounds one to
+  three, of a second one in round four. They read a screenshot with unlimited
+  patience, know the vocabulary of loop puzzles from their training (the
+  players who got through the hard puzzle of One-way did it with the inside
+  and outside of grid points, which the rules panel did not teach; the page
+  draws them only with a switch that is off at first), do not get bored, and
+  may be kinder or harsher than people. Their marks are not measurements, and
+  where eight of them agree, that is less than eight people agreeing.
+- The players of rounds one to three are strong solvers: in round three seven
+  of eight finished every puzzle up to the hard tier without a hint. What
+  they say about difficulty is about the order of the tiers, not about how
+  hard a tier is for a newcomer. Those of round four are weaker: three of the
+  four took hints in the hard puzzle of Line counts, which all seven of round
+  three had finished without one. The marks of the two groups are not on one
+  scale.
 - Rounds one and two had one or two plays of a candidate each, with two of the
   five candidates per player, and the three rounds used three versions of the
   page. Round three has seven plays of Line counts, five of Lakes and four of
-  One-way; Corner numbers and the control were not played again.
+  One-way; round four has four plays each of the control and of Line counts.
+  Corner numbers was not played again.
 - In round three a player's second candidate came only after the first had
   been played through, hint walks included. In the four comparisons that
   include One-way the candidate played first was chosen every time; in the
@@ -1563,7 +1636,7 @@ recommendation:
    puzzle only on paper, six of them by splitting cases), so the count on a
    checkerboard has to be taught with a figure and met first in a puzzle that
    needs it once; the steps its easier puzzles run on have
-   to be named, in the ladder, the tips and the hints (7.5); and it needs
+   to be named, in the ladder, the tips and the hints (7.6); and it needs
    walls, more of them on larger boards (5.4).
 2. **One-way.** It has the most in it: the most even profile of techniques
    (5.3), a depth of 5 from the two players who learned it first, and a form
