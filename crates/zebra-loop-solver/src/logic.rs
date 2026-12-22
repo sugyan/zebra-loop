@@ -50,6 +50,8 @@
 mod bulk;
 mod cuts;
 mod ladder;
+#[cfg(feature = "serde")]
+mod serde_forms;
 mod solver;
 mod step;
 mod techniques;

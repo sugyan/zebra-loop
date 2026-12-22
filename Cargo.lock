@@ -178,6 +178,8 @@ dependencies = [
 name = "zebra-loop-solver"
 version = "0.1.0"
 dependencies = [
+ "serde",
+ "serde_json",
  "zebra-loop-core",
  "zebra-loop-sampler",
 ]

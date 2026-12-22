@@ -65,7 +65,7 @@ fn expect(
 // ----- one position per technique -----
 
 /// The loop passes straight through the second cell of the second row.
-const FULL_CELL: &str = "
+pub const FULL_CELL: &str = "
   +---+---+---+---+
   | .   .   .   . |
   +   +   +   +   +
@@ -84,7 +84,7 @@ fn full_cell() {
 }
 
 /// A corner has two sides only.
-const TWO_OPEN_SIDES: &str = "
+pub const TWO_OPEN_SIDES: &str = "
   +---+---+---+---+
   | .   .   .   . |
   +   +   +   +   +
@@ -121,7 +121,7 @@ fn two_open_sides_of_which_one_is_a_line() {
 }
 
 /// The four cells in the upper left must not close a loop by themselves.
-const NO_EARLY_LOOP: &str = "
+pub const NO_EARLY_LOOP: &str = "
   +---+---+---+---+
   | .---. x .---. |
   + | + | + | + | +
@@ -148,7 +148,7 @@ fn no_early_loop() {
 }
 
 /// The two corners have the two crossings of the first vertical line.
-const LINE_COUNT: &str = "
+pub const LINE_COUNT: &str = "
       2
   +---+---+---+---+
   | .---.   .---. |
@@ -189,7 +189,7 @@ fn line_count_that_needs_all() {
 
 /// The loop crosses the third row four times, over its two boundaries, so its six
 /// cells are joined by four lines. One of the five places for them is taken.
-const ROW_COUNT: &str = "
+pub const ROW_COUNT: &str = "
   +---+---+---+---+---+---+
   | .---.   .   .   .---. |
   + | +   +   +   +   + | +
@@ -257,7 +257,7 @@ fn row_count_of_a_column_that_is_reached() {
 
 /// The second cell of the third row cannot go left and down: with the corner
 /// that would be a loop of four cells. So it goes up.
-const WAYS_THROUGH: &str = "
+pub const WAYS_THROUGH: &str = "
   +---+---+---+---+
   | .---.   .---. |
   + | +   +   + | +
@@ -285,7 +285,7 @@ fn ways_through() {
 }
 
 /// The six cells in the lower right are joined to the rest by two sides.
-const TWO_WAYS_IN: &str = "
+pub const TWO_WAYS_IN: &str = "
   +---+---+---+---+---+---+
   | .---.   .   .   .---. |
   + | +   +   +   +   + | +
@@ -332,7 +332,7 @@ fn two_ways_in_between_halves_shows_the_first_one() {
 
 /// The left half has as many dark as light cells, so of the two crossings of the
 /// middle line one is at a light cell. The wall leaves one place for it.
-const LINE_COLOURS: &str = "
+pub const LINE_COLOURS: &str = "
           2
   +---+---+---+---+
   | .---.   .---. |

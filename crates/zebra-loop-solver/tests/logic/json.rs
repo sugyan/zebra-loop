@@ -1,0 +1,181 @@
+//! The serde forms, on the positions of `examples`.
+
+use serde_json::{Value, json};
+use zebra_loop_solver::logic::{Boundary, LADDER, Outcome, next_step, trace};
+
+use crate::examples::{
+    FULL_CELL, LINE_COLOURS, LINE_COUNT, NO_EARLY_LOOP, ROW_COUNT, TWO_OPEN_SIDES, TWO_WAYS_IN,
+    WAYS_THROUGH,
+};
+use crate::picture::read;
+
+/// The form of the next step on a position.
+fn step(picture: &str) -> Value {
+    let (puzzle, board) = read(picture);
+    let step = next_step(&puzzle, &board).unwrap().expect("a step");
+    serde_json::to_value(step).unwrap()
+}
+
+#[test]
+fn one_step_of_each_technique() {
+    let steps = [
+        FULL_CELL,
+        TWO_OPEN_SIDES,
+        NO_EARLY_LOOP,
+        LINE_COUNT,
+        ROW_COUNT,
+        WAYS_THROUGH,
+        TWO_WAYS_IN,
+        LINE_COLOURS,
+    ]
+    .map(step);
+    let expected = [
+        json!({
+            "technique": "full-cell",
+            "marks": [[13, "cross"], [17, "cross"]],
+            "reason": { "kind": "full-cell", "cell": 5 },
+        }),
+        json!({
+            "technique": "two-open-sides",
+            "marks": [[0, "line"], [12, "line"]],
+            "reason": { "kind": "two-open-sides", "cell": 0 },
+        }),
+        json!({
+            "technique": "no-early-loop",
+            "marks": [[3, "cross"]],
+            "reason": {
+                "kind": "no-early-loop",
+                "side": 3,
+                "ends": [4, 5],
+                "chain": [4, 0, 1, 5],
+            },
+        }),
+        json!({
+            "technique": "line-count",
+            "marks": [[3, "cross"], [6, "cross"]],
+            "reason": {
+                "kind": "line-count",
+                "line": { "vertical": true, "index": 1 },
+                "count": 2,
+                "drawn": 2,
+                "open": 2,
+                "case": "reached",
+            },
+        }),
+        json!({
+            "technique": "row-count",
+            "marks": [[11, "line"], [12, "line"], [13, "line"], [14, "line"]],
+            "reason": {
+                "kind": "row-count",
+                "column": false,
+                "index": 2,
+                "cells": 6,
+                "before": 2,
+                "after": 2,
+                "joins": 4,
+                "drawn": 0,
+                "open": 4,
+                "case": "needs-all",
+            },
+        }),
+        json!({
+            "technique": "ways-through",
+            "marks": [[17, "line"]],
+            "reason": {
+                "kind": "ways-through",
+                "cell": 9,
+                "side": 17,
+                "ends": [8, 13],
+                "chain": [8, 12, 13],
+            },
+        }),
+        json!({
+            "technique": "two-ways-in",
+            "marks": [[28, "line"], [47, "line"]],
+            "reason": {
+                "kind": "two-ways-in",
+                "sides": [28, 47],
+                "part": [22, 23, 28, 29, 34, 35],
+            },
+        }),
+        json!({
+            "technique": "line-colours",
+            "marks": [[1, "line"]],
+            "reason": {
+                "kind": "line-colours",
+                "line": { "vertical": true, "index": 2 },
+                "count": 2,
+                "half": "before",
+                "dark": 4,
+                "light": 4,
+                "colour": "light",
+                "need": 1,
+                "drawn": 0,
+                "open": 1,
+                "case": "needs-all",
+            },
+        }),
+    ];
+    assert_eq!(steps, expected);
+    for (step, rung) in steps.iter().zip(&LADDER) {
+        assert_eq!(step["technique"], rung.id);
+        assert_eq!(step["reason"]["kind"], rung.id);
+    }
+}
+
+#[test]
+fn a_boundary_is_a_number_or_the_frame() {
+    let forms = [Boundary::Frame, Boundary::Crossed(4)].map(|b| serde_json::to_value(b).unwrap());
+    assert_eq!(forms, [json!("frame"), json!(4)]);
+}
+
+#[test]
+fn a_technique_is_its_id() {
+    for rung in &LADDER {
+        assert_eq!(serde_json::to_value(rung.technique).unwrap(), rung.id);
+    }
+}
+
+#[test]
+fn a_trace_and_its_outcomes() {
+    // Four corners.
+    let (puzzle, _) = read(
+        "
+  +---+---+
+  | .   . |
+  +   +   +
+  | .   . |
+  +---+---+",
+    );
+    let form = serde_json::to_value(trace(&puzzle)).unwrap();
+    let counts: Vec<Value> = LADDER
+        .iter()
+        .map(|rung| {
+            let steps = if rung.id == "two-open-sides" { 3 } else { 0 };
+            json!({ "technique": rung.id, "steps": steps })
+        })
+        .collect();
+    let corner = |cell: usize, marks: Value| {
+        json!({
+            "technique": "two-open-sides",
+            "marks": marks,
+            "reason": { "kind": "two-open-sides", "cell": cell },
+        })
+    };
+    let expected = json!({
+        "steps": [
+            corner(0, json!([[0, "line"], [2, "line"]])),
+            corner(1, json!([[3, "line"]])),
+            corner(2, json!([[1, "line"]])),
+        ],
+        "outcome": "solved",
+        "solved": true,
+        "difficulty": "easy",
+        "counts": counts,
+        "marks": { "lines": [0, 1, 2, 3], "crosses": [] },
+    });
+    assert_eq!(form, expected);
+
+    let forms = [Outcome::Stuck, Outcome::Contradiction].map(|o| serde_json::to_value(o).unwrap());
+    assert_eq!(forms, [json!("stuck"), json!("contradiction")]);
+}

@@ -12,10 +12,12 @@ workspace = true
 
 [features]
 default = []
-serde = ["zebra-loop-core/serde"]
+serde = ["dep:serde", "zebra-loop-core/serde"]
 
 [dependencies]
 zebra-loop-core.workspace = true
+serde = { workspace = true, optional = true }
 
 [dev-dependencies]
+serde_json.workspace = true
 zebra-loop-sampler.workspace = true

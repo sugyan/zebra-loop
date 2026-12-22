@@ -6,11 +6,13 @@ use super::ladder::{LADDER, Technique};
 
 /// One application of one technique at one place.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
 pub struct Step {
     /// The technique.
     pub technique: Technique,
     /// The marks that the step proves, by ascending side: at least one, all of
     /// them `Line` or `Cross`, on sides that were `Unknown`.
+    #[cfg_attr(feature = "serde", serde(serialize_with = "super::serde_forms::marks"))]
     pub marks: Vec<(SideId, Mark)>,
     /// What the step rests on.
     pub reason: Reason,
@@ -24,6 +26,11 @@ pub struct Step {
 /// those that a step counts. The cells of a *chain* are in the order in which
 /// its lines join them, from the lower of its two end cells to the higher one.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[cfg_attr(
+    feature = "serde",
+    derive(serde::Serialize),
+    serde(tag = "kind", rename_all = "kebab-case")
+)]
 pub enum Reason {
     /// `cell` has its two lines.
     FullCell {
@@ -47,6 +54,7 @@ pub enum Reason {
     /// The loop crosses `line` exactly `count` times.
     LineCount {
         /// The grid line.
+        #[cfg_attr(feature = "serde", serde(serialize_with = "super::serde_forms::line"))]
         line: Line,
         /// Its count.
         count: usize,
@@ -105,6 +113,7 @@ pub enum Reason {
     /// that the half has more of this colour than of the other.
     LineColours {
         /// The grid line.
+        #[cfg_attr(feature = "serde", serde(serialize_with = "super::serde_forms::line"))]
         line: Line,
         /// Its count.
         count: usize,
@@ -132,6 +141,11 @@ pub enum Reason {
 /// The two ways in which a number of lines among some sides decides the open
 /// ones.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[cfg_attr(
+    feature = "serde",
+    derive(serde::Serialize),
+    serde(rename_all = "kebab-case")
+)]
 pub enum Case {
     /// All the lines are drawn: the open sides are crosses.
     Reached,
@@ -162,6 +176,11 @@ impl Boundary {
 /// One of the two halves into which a grid line cuts the board. They need not be
 /// of one size.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[cfg_attr(
+    feature = "serde",
+    derive(serde::Serialize),
+    serde(rename_all = "kebab-case")
+)]
 pub enum Half {
     /// Above a horizontal grid line, or left of a vertical one.
     Before,
@@ -172,6 +191,11 @@ pub enum Half {
 /// The colour of a cell on the checkerboard, see
 /// [`Grid::is_dark`](zebra_loop_core::Grid::is_dark).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[cfg_attr(
+    feature = "serde",
+    derive(serde::Serialize),
+    serde(rename_all = "kebab-case")
+)]
 pub enum Colour {
     /// Row plus column is even.
     Dark,
@@ -181,6 +205,11 @@ pub enum Colour {
 
 /// How a trace ended.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[cfg_attr(
+    feature = "serde",
+    derive(serde::Serialize),
+    serde(rename_all = "kebab-case")
+)]
 pub enum Outcome {
     /// The lines are the solution, and the only one that agrees with the marks
     /// the trace started from.
@@ -193,6 +222,7 @@ pub enum Outcome {
 
 /// How often a technique was used in a trace.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
 pub struct TechniqueCount {
     /// The technique.
     pub technique: Technique,
@@ -202,6 +232,7 @@ pub struct TechniqueCount {
 
 /// The way of the logic solver through a puzzle, see [`trace`](super::trace).
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
 pub struct Trace {
     /// The steps in the order in which they were taken.
     pub steps: Vec<Step>,

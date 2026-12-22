@@ -10,11 +10,14 @@
 //! - `examples`: hand-built positions, one or more per technique.
 //! - `row_count`: the number of lines in a row against every loop of small boards.
 //! - `lab`: the marks reached against those of the research code.
+//! - `json`: the serde forms.
 
 #[path = "../common/mod.rs"]
 mod common;
 mod consistency;
 mod examples;
+#[cfg(feature = "serde")]
+mod json;
 mod lab;
 mod naive;
 mod picture;
