@@ -41,6 +41,15 @@ export interface PlayerProps {
    * A host that ranks plays can leave them out where help would not be fair.
    */
   assist?: "none" | "check" | "hint";
+  /**
+   * Whether the switch for the automatic crosses is on, for a host that keeps
+   * it, with `onAutoCrossesChange`. By default the player keeps it itself: it
+   * is on at first, and stays as it is from puzzle to puzzle for as long as
+   * the player is mounted.
+   */
+  autoCrosses?: boolean;
+  /** Called when the player turns that switch. */
+  onAutoCrossesChange?: (on: boolean) => void;
   /** The language of the texts. By default that of the browser. */
   lang?: Lang;
   /**
@@ -64,8 +73,9 @@ export interface PlayerProps {
    * replay it. The host adds its own timestamps.
    *
    * An error the callback throws is reported with `reportError` (logged where
-   * there is none), and the game carries on. The same goes for `onComplete`
-   * and `onHintRequest`.
+   * there is none), and the game carries on. The same goes for the other
+   * callbacks that tell of the play: `onComplete`, `onHintRequest` and
+   * `onAutoCrossesChange`.
    */
   onAction?: (action: GameAction) => void;
   /**
@@ -82,16 +92,19 @@ export interface PlayerProps {
  * is remounted whenever they change to another puzzle. The key is built from
  * their content rather than their identity, so that a host that builds an
  * equal puzzle on every render keeps the player's progress. The switch for the
- * automatic crosses is a preference and stays as it is from puzzle to puzzle.
+ * automatic crosses is a preference and not part of a session.
  */
 export function Player(props: PlayerProps) {
-  const [autoCrosses, setAutoCrosses] = useState(true);
+  const [ownAutoCrosses, setOwnAutoCrosses] = useState(true);
   return (
     <PuzzleSession
       key={puzzleKey(props.puzzle, props.solution)}
       {...props}
-      autoCrosses={autoCrosses}
-      onAutoCrossesChange={setAutoCrosses}
+      autoCrosses={props.autoCrosses ?? ownAutoCrosses}
+      onAutoCrossesChange={(on) => {
+        setOwnAutoCrosses(on);
+        callHost(props.onAutoCrossesChange, on);
+      }}
     />
   );
 }

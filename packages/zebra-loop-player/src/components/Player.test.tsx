@@ -1018,6 +1018,28 @@ describe("the switch for the automatic crosses", () => {
     expect(auto()).toEqual([new Grid(8).hSide(0, 1)]);
   });
 
+  it("is as the host says, who hears of each turn", () => {
+    const onAutoCrossesChange = vi.fn();
+    const isOn = () => find<HTMLInputElement>("[role=switch]").checked;
+    open(comb4, { autoCrosses: false, onAutoCrossesChange });
+    drag([4, 5, 9]);
+    expect([isOn(), auto()]).toEqual([false, []]);
+    flip();
+    expect(onAutoCrossesChange.mock.calls).toEqual([[true]]);
+    expect([isOn(), auto()]).toEqual([false, []]);
+    open(comb4, { autoCrosses: true, onAutoCrossesChange });
+    expect([isOn(), auto()]).toEqual([true, [v(1, 1), h(0, 1)]]);
+    flip();
+    expect(onAutoCrossesChange).toHaveBeenLastCalledWith(false);
+    // A host may only listen.
+    onAutoCrossesChange.mockClear();
+    open(comb4, { autoCrosses: undefined, onAutoCrossesChange });
+    const before = isOn();
+    flip();
+    expect(isOn()).toBe(!before);
+    expect(onAutoCrossesChange.mock.calls).toEqual([[!before]]);
+  });
+
   it("says what the light crosses are while it is on", () => {
     open(comb4);
     const note = () =>

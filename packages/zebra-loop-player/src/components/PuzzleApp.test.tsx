@@ -322,6 +322,27 @@ describe("a generated puzzle", () => {
     expect([boardSize(), onCleared.mock.calls.length]).toEqual([0, 1]);
   });
 
+  it("has the switch for the automatic crosses as it was for the one before", async () => {
+    const { engine, answer } = engineOf();
+    open(engine);
+    press("Generate");
+    await answer();
+    const toggle = () =>
+      container.querySelector<HTMLInputElement>("[role=switch]")!;
+    expect(toggle().checked).toBe(true);
+    act(() => toggle().click());
+    expect(toggle().checked).toBe(false);
+    press("New puzzle");
+    press("Generate");
+    await answer({ ...easy8 });
+    expect(toggle().checked).toBe(false);
+    act(() => toggle().click());
+    press("New puzzle");
+    press("Generate");
+    await answer();
+    expect(toggle().checked).toBe(true);
+  });
+
   it("stays as it is when the language changes", async () => {
     const { engine, asked, answer } = engineOf();
     open(engine);

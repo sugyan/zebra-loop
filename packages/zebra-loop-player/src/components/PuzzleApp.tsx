@@ -72,6 +72,8 @@ export function PuzzleApp({
   const [failure, setFailure] = useState<Failure | null>(null);
   const [lastSeed, setLastSeed] = useState(initialRequest?.seed.toString());
   const [showHowToPlay, setShowHowToPlay] = useState(false);
+  // A preference of the player, which is kept while no puzzle is on the screen.
+  const [autoCrosses, setAutoCrosses] = useState(true);
 
   const [size, setSize] = useState<number>(
     PUZZLE_SIZES.find((n) => n === initialRequest?.n) ?? PUZZLE_SIZES[0],
@@ -148,6 +150,8 @@ export function PuzzleApp({
             difficulty={game.difficulty}
             engine={engine}
             lang={lang}
+            autoCrosses={autoCrosses}
+            onAutoCrossesChange={setAutoCrosses}
             onNewPuzzle={leave}
             onShowHowToPlay={() => setShowHowToPlay(true)}
           />
