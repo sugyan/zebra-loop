@@ -139,6 +139,52 @@ fn hands(grid: Grid, from: CellId, to: CellId) -> (PointId, PointId) {
 }
 
 #[test]
+fn a_chain_whose_ends_are_neighbours_is_closed_only_by_the_whole_loop() {
+    for variant in VariantId::ALL {
+        says(
+            variant,
+            "Never close a loop early: when the two ends of one chain of lines are neighbours, the side between them gets an ×, unless that line completes the whole loop.",
+        );
+    }
+    // The chains with neighbouring ends that are not the whole loop, by the
+    // black cells of their board.
+    let mut chains: Vec<(Vec<bool>, usize)> = Vec::new();
+    for lp in loops() {
+        let grid = lp.grid();
+        let cycle = lp.cycle();
+        let len = cycle.len();
+        let mut found = 0;
+        // A chain is a run of cells that follow each other on the loop, of
+        // three cells or more, from any cell on.
+        for start in 0..len {
+            let end = |cells: usize| cycle[(start + cells - 1) % len];
+            for cells in 3..len {
+                let (first, last) = (cycle[start], end(cells));
+                if let Some(side) = grid.side_between(first, last) {
+                    found += 1;
+                    assert!(!lp.lines[side], "{first} to {last} of\n{}", lp.to_ascii());
+                }
+            }
+            // The chain of every cell is the whole loop: its two ends are
+            // neighbours, and the side between them is a line.
+            let (first, last) = (cycle[start], end(len));
+            let side = grid.side_between(first, last).expect("neighbours");
+            assert!(lp.lines[side], "{first} to {last} of\n{}", lp.to_ascii());
+        }
+        match chains
+            .iter_mut()
+            .find(|(blocked, _)| *blocked == lp.blocked)
+        {
+            Some((_, count)) => *count += found,
+            None => chains.push((lp.blocked.clone(), found)),
+        }
+    }
+    // Every board has them.
+    assert_eq!(chains.len(), 3);
+    assert!(chains.iter().all(|&(_, count)| count > 0), "{chains:?}");
+}
+
+#[test]
 fn the_places_of_a_grid_line_are_counted_as_the_tips_say() {
     says(
         VariantId::Fords,

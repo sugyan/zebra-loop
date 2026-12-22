@@ -1852,15 +1852,46 @@ mod tests {
     fn the_door_argument_goes_by_the_words_of_its_tip() {
         let name = door_name();
         assert_eq!(name, text("One way in, one way out", "入口と出口は1つずつ"));
-        // The first tip of the one-way variant states the argument in the
-        // same words, so a player finds the tip from the step.
-        let tip = rule_text(VariantId::OneWay).tips[0];
-        assert!(tip.en.contains("one way in and one way out"), "{}", tip.en);
+        // The first tip of the one-way variant after that of the base rule
+        // states the argument in the same words, so a player finds the tip
+        // from the step.
+        let tips = rule_text(VariantId::OneWay).tips;
+        let tip = tips
+            .iter()
+            .find(|tip| tip.en.contains("one way in and one way out"))
+            .expect("the tip of the door");
         assert!(tip.ja.contains("入口が1つと出口が1つ"), "{}", tip.ja);
         // It is the name of no technique: the ladder keeps "cell-patterns"
         // under its own.
         for entry in &LADDER {
             assert_ne!(Text::from(entry.name), name, "{}", entry.id);
+        }
+    }
+
+    #[test]
+    fn no_early_loop_goes_by_the_words_of_its_tip() {
+        // Every variant tips the step first, in the words of the hints: a
+        // loop closed early, the two ends of one chain of lines as the hint
+        // of a junction has them, and the × the side gets.
+        let explanation = Text::from(Technique::EarlyLoop.explanation());
+        let junction = junction_third_way();
+        for variant in VariantId::ALL {
+            let tip = rule_text(variant).tips[0];
+            assert!(tip.en.starts_with("Never close a loop early"), "{variant}");
+            for words in ["close a loop", "gets an ×"] {
+                assert!(
+                    tip.en.contains(words) && explanation.en.contains(words),
+                    "{words}"
+                );
+            }
+            let words = "two ends of one chain of lines";
+            assert!(tip.en.contains(words) && junction.en.contains(words));
+            let words = "ひとつながりの線の両端";
+            assert!(tip.ja.contains(words) && junction.ja.contains(words));
+            // The Japanese of the step says that the loop closes (輪が閉じて
+            // しまう) and that the side is ×, and the tip says it, too.
+            assert!(explanation.ja.contains("輪が閉じて") && tip.ja.contains("閉じすぎて"));
+            assert!(explanation.ja.contains("×") && tip.ja.contains("辺は×です"));
         }
     }
 

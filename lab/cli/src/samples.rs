@@ -976,16 +976,20 @@ mod tests {
                 .all(|rule| rule["en"].is_string() && rule["ja"].is_string())
         );
         let tips = oneway["tips"].as_array().expect("a list");
-        assert_eq!(tips.len(), 3);
+        assert_eq!(tips.len(), 4);
         assert!(tips.iter().all(|tip| tip.get("when").is_none()));
-        // A tip that is not for every puzzle has its condition, too.
+        // A tip that is not for every puzzle has its condition, too; the
+        // tip of the base rule, first, is for every puzzle.
         assert_eq!(doc["variants"][1]["id"], "walls");
         let tips = doc["variants"][1]["tips"].as_array().expect("a list");
         let conditions: Vec<&str> = tips
             .iter()
-            .map(|tip| tip["when"].as_str().expect("a word"))
+            .map(|tip| {
+                tip.get("when")
+                    .map_or("", |when| when.as_str().expect("a word"))
+            })
             .collect();
-        assert_eq!(conditions, ["open", "blocked"]);
+        assert_eq!(conditions, ["", "open", "blocked"]);
         assert_eq!(
             doc["variants"][1]["rules"]
                 .as_array()

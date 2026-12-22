@@ -1483,7 +1483,7 @@ mod tests {
         // Tips have both texts, too.
         assert_eq!(
             good["variants"][oneway]["tips"].as_array().map(Vec::len),
-            Some(3)
+            Some(4)
         );
         let mut doc = good.clone();
         doc["variants"][oneway]["tips"][0]["en"] = "".into();
@@ -1491,27 +1491,43 @@ mod tests {
         let mut doc = good.clone();
         doc["variants"][oneway]["tips"] = "none".into();
         assert_complains(&doc, "the tips of the variant \"oneway\" are not a list");
-        // A tip may have a condition as a rule may, and of the same four.
-        assert_eq!(good["variants"][posts]["tips"][1]["when"], "walls");
-        let mut doc = good.clone();
-        doc["variants"][posts]["tips"][1]["when"] = "night".into();
-        assert_complains(
-            &doc,
-            "tip 1 of the variant \"posts\" has the unknown condition \"night\"",
+        // A tip may have a condition as a rule may, and of the same four:
+        // the tip of corner numbers beside a wall has one.
+        let beside_a_wall = good["variants"][posts]["tips"]
+            .as_array()
+            .expect("tips")
+            .iter()
+            .position(|tip| {
+                tip["en"]
+                    .as_str()
+                    .is_some_and(|en| en.contains("beside a wall"))
+            })
+            .expect("the tip beside a wall");
+        assert_eq!(beside_a_wall, 2);
+        assert_eq!(
+            good["variants"][posts]["tips"][beside_a_wall]["when"],
+            "walls"
         );
-        doc["variants"][posts]["tips"][1]["when"] = json!(["walls"]);
+        let mut doc = good.clone();
+        doc["variants"][posts]["tips"][beside_a_wall]["when"] = "night".into();
         assert_complains(
             &doc,
-            "tip 1 of the variant \"posts\" has the unknown condition [\"walls\"]",
+            "tip 2 of the variant \"posts\" has the unknown condition \"night\"",
+        );
+        doc["variants"][posts]["tips"][beside_a_wall]["when"] = json!(["walls"]);
+        assert_complains(
+            &doc,
+            "tip 2 of the variant \"posts\" has the unknown condition [\"walls\"]",
         );
         // A known condition on the wrong tip, or a condition left out, makes
         // the tips other than the lab's.
         let not_the_labs = ["the tips of the variant posts are not the lab's"];
         let mut doc = good.clone();
+        assert!(doc["variants"][posts]["tips"][0].get("when").is_none());
         doc["variants"][posts]["tips"][0]["when"] = "walls".into();
         assert_eq!(problems_of(&doc), not_the_labs);
         let mut doc = good.clone();
-        doc["variants"][posts]["tips"][1]
+        doc["variants"][posts]["tips"][beside_a_wall]
             .as_object_mut()
             .expect("a tip")
             .remove("when");

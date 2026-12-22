@@ -93,6 +93,16 @@ const BASE: [Rule; 3] = [
     },
 ];
 
+/// The tip of the base rule, first among the tips of every variant: the
+/// side that would join the two ends of a chain of lines closes a loop, and
+/// a loop that leaves cells out breaks the rule. The hints call it "No early
+/// loop".
+const NO_EARLY_LOOP: Tip = Tip {
+    en: "Never close a loop early: when the two ends of one chain of lines are neighbours, the side between them gets an ×, unless that line completes the whole loop.",
+    ja: "輪を早く閉じすぎてはいけません。ひとつながりの線の両端がとなり合っているとき、そのあいだの辺は×です（その1本で輪全体が完成する場合を除きます）。",
+    when: None,
+};
+
 /// The tip about counting on a checkerboard, for the variants whose harder
 /// puzzles need it. Like the first sentence of the base rule it comes in two
 /// forms: black cells have no colour, and only a board that has some says so.
@@ -159,9 +169,10 @@ const CHECKERBOARD_LAKES: [Tip; 2] = checkerboard!(
 );
 
 /// The rule text of a variant: the base rule, then the variant's own
-/// sentences, and its tips, the one about the checkerboard last. A sentence
-/// or a tip with a condition is for the puzzles in which the condition holds;
-/// the others are for every puzzle of the variant.
+/// sentences, and its tips: the one of the base rule first, the one about
+/// the checkerboard last. A sentence or a tip with a condition is for the
+/// puzzles in which the condition holds; the others are for every puzzle of
+/// the variant.
 pub fn rule_text(variant: VariantId) -> RuleText {
     let (name_en, name_ja, own, tips, checkerboard): (_, _, &[Rule], &[Tip], &[Tip]) = match variant
     {
@@ -321,7 +332,7 @@ pub fn rule_text(variant: VariantId) -> RuleText {
         name_en,
         name_ja,
         rules: [&BASE[..], own].concat(),
-        tips: [tips, checkerboard].concat(),
+        tips: [&[NO_EARLY_LOOP][..], tips, checkerboard].concat(),
     }
 }
 
@@ -339,6 +350,14 @@ mod tests {
             .chain(rules)
             .chain(tips)
             .collect()
+    }
+
+    /// The one tip of the variant whose English has `words`.
+    fn tip_saying(variant: VariantId, words: &str) -> Tip {
+        let tips = rule_text(variant).tips;
+        let found: Vec<&Tip> = tips.iter().filter(|tip| tip.en.contains(words)).collect();
+        assert_eq!(found.len(), 1, "{variant}: {words}");
+        *found[0]
     }
 
     #[test]
@@ -379,14 +398,37 @@ mod tests {
             assert!(blocked.en.contains("black") && blocked.ja.contains("黒マス"));
             assert!(walls.en.contains("wall") && walls.ja.contains("壁"));
             let sizes = match variant {
-                VariantId::Walls => (0, 2),
-                VariantId::Posts => (2, 3),
-                VariantId::OneWay => (3, 3),
-                VariantId::Fords => (2, 9),
-                VariantId::Lakes => (1, 4),
+                VariantId::Walls => (0, 3),
+                VariantId::Posts => (2, 4),
+                VariantId::OneWay => (3, 4),
+                VariantId::Fords => (2, 10),
+                VariantId::Lakes => (1, 5),
             };
             assert_eq!((text.rules.len() - 3, text.tips.len()), sizes, "{variant}");
         }
+    }
+
+    #[test]
+    fn the_tip_of_the_base_rule_comes_first_in_every_variant() {
+        // Never closing a loop early is a consequence of the base rule, so
+        // every variant tips it first, for every board, in the words of the
+        // hints: the two ends of one chain of lines (ひとつながりの線の両端),
+        // as the hint of a junction has them, and the side that gets an ×.
+        for variant in VariantId::ALL {
+            let tips = rule_text(variant).tips;
+            assert_eq!(tips[0], NO_EARLY_LOOP, "{variant}");
+            assert_eq!(tips.iter().filter(|&&tip| tip == NO_EARLY_LOOP).count(), 1);
+        }
+        assert_eq!(NO_EARLY_LOOP.when, None);
+        let Tip { en, ja, .. } = NO_EARLY_LOOP;
+        assert!(en.starts_with("Never close a loop early: "));
+        assert!(en.contains("the two ends of one chain of lines are neighbours"));
+        assert!(en.contains("the side between them gets an ×"));
+        assert!(en.ends_with(", unless that line completes the whole loop."));
+        assert!(ja.starts_with("輪を早く閉じすぎてはいけません。"));
+        assert!(ja.contains("ひとつながりの線の両端がとなり合っているとき"));
+        assert!(ja.contains("そのあいだの辺は×です"));
+        assert!(ja.ends_with("（その1本で輪全体が完成する場合を除きます）。"));
     }
 
     #[test]
@@ -423,19 +465,19 @@ mod tests {
             let tips = rule_text(variant).tips;
             let conditions: Vec<Option<When>> = tips.iter().map(|tip| tip.when).collect();
             let expected: &[Option<When>] = match variant {
-                VariantId::Walls => &[open, blocked],
-                VariantId::Lakes => &[None, None, open, blocked],
-                VariantId::Posts => &[None, walls, None],
-                VariantId::OneWay => &[None, None, None],
+                VariantId::Walls => &[None, open, blocked],
+                VariantId::Lakes => &[None, None, None, open, blocked],
+                VariantId::Posts => &[None, None, walls, None],
+                VariantId::OneWay => &[None, None, None, None],
                 VariantId::Fords => &[
-                    None, None, walls, blocked, open, blocked, open, blocked, None,
+                    None, None, None, walls, blocked, open, blocked, open, blocked, None,
                 ],
             };
             assert_eq!(conditions, expected, "{variant}");
-            for (place, tip) in tips.iter().enumerate() {
+            for tip in &tips {
                 // One tip is about no wall and names one all the same: among
                 // the sides that the loop does not cross, in brackets.
-                let aside = variant == VariantId::OneWay && place == 2;
+                let aside = variant == VariantId::OneWay && tip.en.contains("(a wall, an ×)");
                 let of_walls = tip.when == walls || aside;
                 assert_eq!(tip.en.contains("wall"), of_walls, "{variant}: {}", tip.en);
                 assert_eq!(tip.ja.contains('壁'), of_walls, "{variant}: {}", tip.ja);
@@ -444,7 +486,7 @@ mod tests {
                 assert_eq!(tip.ja.contains("黒マス"), of_black_cells, "{variant}");
             }
         }
-        let aside = rule_text(VariantId::OneWay).tips[2];
+        let aside = tip_saying(VariantId::OneWay, "(a wall, an ×)");
         assert!(
             aside
                 .en
@@ -479,8 +521,11 @@ mod tests {
         // hints: a place (場所) is where the loop could cross the line, it
         // is open while it can still be crossed (まだ横切れる), and the mark
         // on one that is not crossed is ×.
-        let tips = rule_text(VariantId::Fords).tips;
-        let (reached, needs_all, wall, black) = (tips[0], tips[1], tips[2], tips[3]);
+        let fords = |words| tip_saying(VariantId::Fords, words);
+        let reached = fords("as often as its number says");
+        let needs_all = fords("When the places still open on a grid line");
+        let wall = fords("A place with a wall on it");
+        let black = fords("A place beside a black cell");
         assert!(reached.en.contains("as often as its number says"));
         assert!(reached.en.ends_with("every other place on it gets an ×."));
         assert!(
@@ -517,8 +562,33 @@ mod tests {
         }
         // A crossing is counted in 回, never in 本, which counts the sides
         // at a number on a grid point; so do the tips of one grid line.
-        for tip in tips[..4].iter().chain(&tips[6..8]) {
+        let [line_open, line_blocked, _] = CHECKERBOARD_FORDS;
+        for tip in [reached, needs_all, wall, black, line_open, line_blocked] {
             assert!(!tip.ja.contains('本'), "{}", tip.ja);
+        }
+    }
+
+    #[test]
+    fn the_tips_of_line_counts_come_in_their_order() {
+        // The tip of the base rule, the places of a grid line, the count
+        // along a row and then the colours, first on one side of a grid
+        // line and then on any part of the board.
+        let order = [
+            "Never close a loop early",
+            "as often as its number says",
+            "When the places still open",
+            "A place with a wall on it",
+            "A place beside a black cell",
+            "are as many as its cells, less",
+            "are as many as its cells other than the black ones, less",
+            "colour the cells like a checkerboard",
+            "colour the cells other than the black ones like a checkerboard",
+            "any part of the board",
+        ];
+        let tips = rule_text(VariantId::Fords).tips;
+        assert_eq!(tips.len(), order.len());
+        for (tip, words) in tips.iter().zip(order) {
+            assert!(tip.en.contains(words), "{words}: {}", tip.en);
         }
     }
 
@@ -528,13 +598,19 @@ mod tests {
         // places and before the tips of one grid line. It has two forms,
         // because a black cell is no cell of its row.
         let tips = rule_text(VariantId::Fords).tips;
-        let (row, blocked) = (tips[4], tips[5]);
+        let row_at = tips
+            .iter()
+            .position(|tip| tip.en.starts_with("The lines that join the cells of a row"))
+            .expect("a tip of a row");
+        let (row, blocked) = (tips[row_at], tips[row_at + 1]);
         assert_eq!(
             (row.when, blocked.when),
             (Some(When::Open), Some(When::Blocked))
         );
-        assert!(tips[..4].iter().all(|tip| tip.en.contains("place")));
-        assert!(tips[6..].ends_with(&CHECKERBOARD_FORDS));
+        // Before it: the tip of the base rule and the four of the places.
+        assert_eq!((row_at, tips[0]), (5, NO_EARLY_LOOP));
+        assert!(tips[1..row_at].iter().all(|tip| tip.en.contains("place")));
+        assert_eq!(&tips[row_at + 2..], &CHECKERBOARD_FORDS);
         assert!(!row.en.contains("black") && !row.ja.contains("黒マス"));
         assert_eq!(
             row.en
@@ -695,8 +771,10 @@ mod tests {
             "A number stands on a grid point where four sides of cells meet. It tells how many of those four the loop crosses."
         );
         assert!(text.rules[3].ja.contains("4本の辺"));
+        // The tip of the base rule speaks of the side between the two ends
+        // of a chain, and three of corner numbers of the sides at a point.
         let sides = text.tips.iter().filter(|tip| tip.en.contains("side"));
-        assert_eq!(sides.count(), 3);
+        assert_eq!(sides.count(), 4);
     }
 
     #[test]
@@ -737,7 +815,7 @@ mod tests {
         let tip = serde_json::to_value(text.tips[0]).unwrap();
         assert_eq!(tip.as_object().unwrap().len(), 2);
         assert_eq!(tip["en"], text.tips[0].en);
-        let beside_a_wall = rule_text(VariantId::Posts).tips[1];
+        let beside_a_wall = tip_saying(VariantId::Posts, "a side that carries a wall");
         assert_eq!(
             serde_json::to_value(beside_a_wall).unwrap(),
             serde_json::json!({
