@@ -101,6 +101,8 @@ the puzzle. It branches on the lowest `Unknown` side of the lowest cell with the
 `Unknown` sides, `Line` first, so results and node counts are reproducible.
 `exact::unique_solution` asks for two solutions and returns the only one, or says
 whether there is none or more than one; `exact::is_unique` is its yes or no.
+`exact::solve_within` and `exact::unique_solution_within` take a limit on the number of
+nodes besides.
 
 Propagation is local, so a wrong choice can leave one part of the board without a
 solution while the search goes through everything the rest of the board allows. The
@@ -117,6 +119,34 @@ solutions abound, on boards with few clues or none. The open 10×10 board with t
 clue that the loop crosses the middle vertical line twice takes 1.3 million nodes and
 half a minute to the first of its solutions. One 12×12 board with eight black cells and
 no clue has 240 billion loops, and the search had found none of them after nine minutes.
+
+So a caller that takes puzzles from anywhere should set a limit. A search that is given
+up returns `OutOfNodes`, with the solutions it had found, and claims nothing about the
+rest; one that ends within the limit returns what it would have returned without one.
+
+```rust
+use zebra_loop_core::Puzzle;
+use zebra_loop_solver::exact::{NotUnique, OutOfNodes, unique_solution_within};
+
+let mut counts = [None; 9];
+let open = Puzzle::from_ids(10, &[], &[], &counts, &counts).unwrap();
+counts[4] = Some(2);
+let counted = Puzzle::from_ids(10, &[], &[], &counts, &[None; 9]).unwrap();
+
+let answer = |puzzle| match unique_solution_within(puzzle, 1000) {
+    Ok(Ok(_)) => "one solution",
+    Ok(Err(NotUnique::NoSolution)) => "no solution",
+    Ok(Err(NotUnique::SeveralSolutions)) => "several solutions",
+    Err(OutOfNodes(_)) => "it would take too long to say",
+};
+assert_eq!(answer(&open), "several solutions");
+assert_eq!(answer(&counted), "it would take too long to say");
+```
+
+On a 10×10 board a node costs 1 to 5 microseconds as long as the search does not probe,
+and 30 to 200 microseconds once it does, which is what a long search does nearly all the
+time. With a limit of 10 000 nodes a search takes up to half a second as a rule and two
+seconds at worst.
 
 Two kinds of board are settled before the search, because propagation does not see that
 they have no solution and a search would take exponential time to prove it:

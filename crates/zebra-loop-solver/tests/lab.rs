@@ -25,7 +25,7 @@
 
 use zebra_loop_core::{Mark, Puzzle, SideId};
 use zebra_loop_solver::engine::{Outcome, Rules, State, propagate, propagate_rounds};
-use zebra_loop_solver::exact::{PATIENCE, solve};
+use zebra_loop_solver::exact::{OutOfNodes, PATIENCE, solve, solve_within};
 
 const LIMIT: usize = 12;
 
@@ -87,6 +87,15 @@ fn solve_finds_what_the_lab_found_in_as_many_nodes() {
             .collect();
         assert_eq!(loops, solutions, "\n{puzzle}");
         assert_eq!(found.nodes, nodes, "\n{puzzle}");
+        // The same with just enough nodes, and one node fewer are not enough.
+        assert_eq!(solve_within(puzzle, LIMIT, nodes).as_ref(), Ok(&found));
+        if nodes > 0 {
+            let Err(OutOfNodes(part)) = solve_within(puzzle, LIMIT, nodes - 1) else {
+                panic!("{} nodes are enough for\n{puzzle}", nodes - 1);
+            };
+            assert_eq!(part.nodes, nodes - 1);
+            assert!(found.solutions.starts_with(&part.solutions));
+        }
         match solutions.len() {
             0 => none += 1,
             1 => one += 1,

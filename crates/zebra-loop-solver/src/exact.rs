@@ -6,7 +6,7 @@ use zebra_loop_core::{Mark, Puzzle, SideId, Solution};
 
 use crate::engine::{Contradiction, Rules, State, propagate};
 
-/// The result of [`solve`].
+/// What a search found: the result of [`solve`].
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Solutions {
     /// The solutions in the order the search found them.
@@ -41,6 +41,8 @@ pub const PATIENCE: u32 = 256;
 /// Probing does not see everything either. Where solutions abound, on boards
 /// with few clues or none, the search can still spend a very long time below
 /// one choice that leaves no solution before it finds the first one.
+/// [`solve_within`] puts a limit on that and is the one to call for a puzzle
+/// that comes from anywhere.
 ///
 /// The search is complete and exact: with a `limit` above the number of
 /// solutions it returns every solution once, and it never returns anything
@@ -62,32 +64,100 @@ pub const PATIENCE: u32 = 256;
 /// A third kind, a puzzle with an odd line count, does not get here:
 /// [`Puzzle::new`] refuses it.
 pub fn solve(puzzle: &Puzzle, limit: usize) -> Solutions {
-    let mut found = Solutions {
-        solutions: Vec::new(),
-        nodes: 0,
+    match solve_within(puzzle, limit, u64::MAX) {
+        // No search gets to the end of that many nodes.
+        Ok(found) | Err(OutOfNodes(found)) => found,
+    }
+}
+
+/// Like [`solve`], but the search visits `max_nodes` nodes at most. If it ends
+/// within them, the result is that of `solve`, solution for solution and node
+/// for node. If it needs another node, it gives up and returns what it has found
+/// so far as [`OutOfNodes`]: there may be more solutions, or some where it has
+/// none.
+///
+/// A puzzle that is settled before the search takes no node. The nodes are not
+/// all of one cost, a probed one is much dearer than a plain one; the README of
+/// the crate has some times.
+pub fn solve_within(
+    puzzle: &Puzzle,
+    limit: usize,
+    max_nodes: u64,
+) -> Result<Solutions, OutOfNodes> {
+    let mut hunt = Hunt {
+        limit,
+        max_nodes,
+        found: Solutions {
+            solutions: Vec::new(),
+            nodes: 0,
+        },
+        barren: 0,
+        gave_up: false,
     };
     if limit > 0 && colours_balance(puzzle) {
         let mut state = State::new(puzzle);
         if !comes_apart(&mut state) {
-            let mut hunt = Hunt {
-                limit,
-                found: &mut found,
-                barren: 0,
-            };
             search(&mut state, &mut hunt);
         }
     }
-    found
+    if hunt.gave_up {
+        Err(OutOfNodes(hunt.found))
+    } else {
+        Ok(hunt.found)
+    }
 }
 
+/// A search that was given up, see [`solve_within`]. It holds what had been found
+/// by then: the first solutions of the puzzle, if any, and the number of nodes,
+/// which is the limit.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OutOfNodes(pub Solutions);
+
+impl fmt::Display for OutOfNodes {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let nodes = self.0.nodes;
+        let s = if nodes == 1 { "" } else { "s" };
+        write!(f, "the search was given up after {nodes} node{s}, with ")?;
+        match self.0.solutions.len() {
+            0 => f.write_str("no solution found"),
+            1 => f.write_str("one solution found"),
+            count => write!(f, "{count} solutions found"),
+        }
+    }
+}
+
+impl std::error::Error for OutOfNodes {}
+
 /// True if `puzzle` has exactly one solution.
+///
+/// This can take very long for a puzzle with few clues, see [`solve`];
+/// [`unique_solution_within`] has a limit.
 pub fn is_unique(puzzle: &Puzzle) -> bool {
     unique_solution(puzzle).is_ok()
 }
 
 /// The solution of `puzzle`, if it has exactly one.
+///
+/// This can take very long for a puzzle with few clues, see [`solve`];
+/// [`unique_solution_within`] has a limit.
 pub fn unique_solution(puzzle: &Puzzle) -> Result<Solution, NotUnique> {
-    let mut solutions = solve(puzzle, 2).solutions.into_iter();
+    only_one(solve(puzzle, 2))
+}
+
+/// Like [`unique_solution`], but the search visits `max_nodes` nodes at most. If
+/// they do not settle the question, the answer is [`OutOfNodes`]: the puzzle may
+/// have no solution, one or more. With one solution found it is known to have
+/// one at least. Two solutions settle the question.
+pub fn unique_solution_within(
+    puzzle: &Puzzle,
+    max_nodes: u64,
+) -> Result<Result<Solution, NotUnique>, OutOfNodes> {
+    solve_within(puzzle, 2, max_nodes).map(only_one)
+}
+
+/// What a complete search for two solutions says.
+fn only_one(found: Solutions) -> Result<Solution, NotUnique> {
+    let mut solutions = found.solutions.into_iter();
     match (solutions.next(), solutions.next()) {
         (None, _) => Err(NotUnique::NoSolution),
         (Some(solution), None) => Ok(solution),
@@ -167,15 +237,30 @@ fn cells_connect(state: &State) -> bool {
     reached == state.n_open()
 }
 
-/// The bookkeeping of one call of [`solve`].
-struct Hunt<'a> {
+/// The bookkeeping of one search.
+struct Hunt {
+    /// The number of solutions after which it stops.
     limit: usize,
-    found: &'a mut Solutions,
+    /// The number of nodes after which it gives up.
+    max_nodes: u64,
+    found: Solutions,
     /// Dead ends since the last solution, or since the start.
     barren: u32,
+    /// Whether it needed a node more than it may visit.
+    gave_up: bool,
 }
 
-fn search(state: &mut State, hunt: &mut Hunt<'_>) {
+impl Hunt {
+    fn is_over(&self) -> bool {
+        self.gave_up || self.found.solutions.len() >= self.limit
+    }
+}
+
+fn search(state: &mut State, hunt: &mut Hunt) {
+    if hunt.found.nodes == hunt.max_nodes {
+        hunt.gave_up = true;
+        return;
+    }
     hunt.found.nodes += 1;
     let probing = hunt.barren >= PATIENCE;
     if propagate(state, Rules::ALL).is_err() || (probing && probe(state).is_err()) {
@@ -197,7 +282,7 @@ fn search(state: &mut State, hunt: &mut Hunt<'_>) {
         state.set(side, mark);
         search(state, hunt);
         state.rollback(checkpoint);
-        if hunt.found.solutions.len() >= hunt.limit {
+        if hunt.is_over() {
             return;
         }
     }

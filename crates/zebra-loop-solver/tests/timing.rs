@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 
 use zebra_loop_core::Puzzle;
 use zebra_loop_solver::engine::{Rules, State, propagate};
-use zebra_loop_solver::exact::{is_unique, solve};
+use zebra_loop_solver::exact::{OutOfNodes, PATIENCE, is_unique, solve, solve_within};
 
 /// The puzzles of size `n` with one solution.
 fn unique_puzzles(n: usize) -> Vec<Puzzle> {
@@ -71,5 +71,60 @@ fn timing() {
             black_box(solve(puzzle, 2));
         });
         println!("  solve, limit 2    {search}");
+    }
+}
+
+/// What a node of the search costs: on puzzles that keep it busy, before it runs
+/// out of patience and once it probes.
+#[test]
+#[ignore = "timing; run with --release -- --ignored --nocapture"]
+fn nodes() {
+    let open = |n: usize, black: &[usize], count: Option<u8>| {
+        let (mut vertical, horizontal) = (vec![None; n - 1], vec![None; n - 1]);
+        vertical[n / 2 - 1] = count;
+        Puzzle::from_ids(n, black, &[], &vertical, &horizontal).unwrap()
+    };
+    let boards = [
+        ("8x8, no clue", open(8, &[], None)),
+        ("10x10, no clue", open(10, &[], None)),
+        (
+            "10x10, the middle line crossed twice",
+            open(10, &[], Some(2)),
+        ),
+        (
+            "12x12, eight black cells",
+            open(12, &[13, 18, 40, 41, 54, 79, 116, 137], None),
+        ),
+    ];
+    println!("microseconds per node, of the first nodes of a search for every solution");
+    for (name, puzzle) in &boards {
+        for max_nodes in [u64::from(PATIENCE), 2_000, 20_000] {
+            let start = Instant::now();
+            let (Ok(found) | Err(OutOfNodes(found))) =
+                black_box(solve_within(puzzle, usize::MAX, max_nodes));
+            let micros = start.elapsed().as_secs_f64() * 1e6;
+            println!(
+                "{name}: {:.1} for {} nodes, {} solutions",
+                micros / found.nodes as f64,
+                found.nodes,
+                found.solutions.len()
+            );
+        }
+    }
+    println!("10x10 puzzles of tests/data/lab.txt, all nodes of a search for two solutions");
+    let mut costs: Vec<(f64, u64)> = include_str!("data/lab.txt")
+        .lines()
+        .filter(|line| line.starts_with("z1.10."))
+        .map(|line| Puzzle::from_compact(line.split(' ').next().unwrap()).unwrap())
+        .filter_map(|puzzle| {
+            let start = Instant::now();
+            let nodes = black_box(solve(&puzzle, 2)).nodes;
+            let micros = start.elapsed().as_secs_f64() * 1e6;
+            (nodes >= 20).then(|| (micros / nodes as f64, nodes))
+        })
+        .collect();
+    costs.sort_by(|a, b| a.0.total_cmp(&b.0));
+    for (micros, nodes) in costs {
+        println!("  {micros:.1} for {nodes} nodes");
     }
 }

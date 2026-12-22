@@ -6,7 +6,10 @@ mod common;
 use common::*;
 use zebra_loop_core::{MAX_N, Mark, Puzzle, Rng64, Solution};
 use zebra_loop_solver::engine::{Contradiction, Rules, State, propagate, propagate_rounds};
-use zebra_loop_solver::exact::{NotUnique, PATIENCE, is_unique, solve, unique_solution};
+use zebra_loop_solver::exact::{
+    NotUnique, OutOfNodes, PATIENCE, Solutions, is_unique, solve, solve_within, unique_solution,
+    unique_solution_within,
+};
 
 /// Asserts that the solver finds exactly the loops of `all` that satisfy the
 /// puzzle, each once, and returns how many there are.
@@ -44,7 +47,34 @@ fn assert_finds(puzzle: &Puzzle, expected: &[Solution], context: &str) -> u64 {
         );
         assert!(some.nodes <= found.nodes);
     }
+    assert_node_limits(puzzle, usize::MAX, &found, context);
+    let two = solve(puzzle, 2);
+    assert_node_limits(puzzle, 2, &two, context);
+    // Two solutions, or the end of the search, settle whether there is one.
+    let within = |max_nodes| unique_solution_within(puzzle, max_nodes);
+    assert_eq!(within(two.nodes), Ok(unique), "{context}");
+    if let Some(fewer) = two.nodes.checked_sub(1) {
+        assert!(within(fewer).is_err(), "{context}");
+    }
     found.nodes
+}
+
+/// Asserts what a search for `limit` solutions gives when it may visit as many
+/// nodes as it needs to get `whole`, or fewer.
+fn assert_node_limits(puzzle: &Puzzle, limit: usize, whole: &Solutions, context: &str) {
+    for enough in [whole.nodes, whole.nodes + 1, u64::MAX] {
+        let found = solve_within(puzzle, limit, enough);
+        assert_eq!(found.as_ref(), Ok(whole), "{context}: {enough} nodes");
+    }
+    for fewer in [0, 1, whole.nodes / 2, whole.nodes.saturating_sub(1)] {
+        if fewer < whole.nodes {
+            let Err(OutOfNodes(found)) = solve_within(puzzle, limit, fewer) else {
+                panic!("{context}: {fewer} nodes of {} are not enough", whole.nodes);
+            };
+            assert_eq!(found.nodes, fewer, "{context}");
+            assert!(whole.solutions.starts_with(&found.solutions), "{context}");
+        }
+    }
 }
 
 #[test]
@@ -472,8 +502,85 @@ fn a_smaller_limit_returns_the_first_solutions_of_a_probing_search() {
                 .get(limit - 1)
                 .map_or(seen.nodes, |find| find.0);
             assert_eq!(found.nodes, nodes, "limit {limit}");
+            assert_node_limits(&puzzle, limit, &found, &format!("limit {limit}"));
+        }
+        // A search that is given up has the solutions up to its last node.
+        for &(nodes, _) in &seen.found_at {
+            for max_nodes in [nodes - 1, nodes, nodes + 1] {
+                let count = seen.found_at.iter().filter(|f| f.0 <= max_nodes).count();
+                let found = match solve_within(&puzzle, usize::MAX, max_nodes) {
+                    Ok(found) | Err(OutOfNodes(found)) => found,
+                };
+                assert_eq!(found.solutions, all.solutions[..count], "{max_nodes} nodes");
+            }
         }
     }
+}
+
+/// Two boards on which the search finds nothing for a very long time, though they
+/// have billions of solutions: the open 10x10 board whose middle line is crossed
+/// twice, and a 12x12 board with eight black cells.
+fn boards_that_take_too_long() -> [Puzzle; 2] {
+    let counted = with_clues(&board(10, &[]), &[Clue::Count(vertical(5), 2)]);
+    let none = [None; 11];
+    let black = [13, 18, 40, 41, 54, 79, 116, 137];
+    let misleading = Puzzle::from_ids(12, &black, &[], &none, &none).unwrap();
+    [counted, misleading]
+}
+
+#[test]
+fn a_limit_ends_the_searches_that_take_too_long() {
+    for puzzle in boards_that_take_too_long() {
+        // Before and after the search begins to probe.
+        for max_nodes in [0, 1, 100, 1000] {
+            let nothing = OutOfNodes(Solutions {
+                solutions: Vec::new(),
+                nodes: max_nodes,
+            });
+            let unique = unique_solution_within(&puzzle, max_nodes);
+            assert_eq!(unique, Err(nothing), "\n{puzzle}");
+        }
+    }
+}
+
+#[test]
+fn a_search_that_is_given_up_says_what_it_found() {
+    // The open 4x4 board has six solutions.
+    let puzzle = board(4, &[]);
+    let first = solve(&puzzle, 1);
+    let error = |max_nodes| unique_solution_within(&puzzle, max_nodes).unwrap_err();
+    assert_eq!(error(first.nodes), OutOfNodes(first.clone()));
+    assert_eq!(
+        error(first.nodes).to_string(),
+        format!(
+            "the search was given up after {} nodes, with one solution found",
+            first.nodes
+        )
+    );
+    assert_eq!(
+        error(1).to_string(),
+        "the search was given up after 1 node, with no solution found"
+    );
+    let all = solve(&puzzle, usize::MAX);
+    let Err(part) = solve_within(&puzzle, usize::MAX, all.nodes - 1) else {
+        panic!("one node is missing");
+    };
+    assert_eq!(
+        part.to_string(),
+        "the search was given up after 10 nodes, with 5 solutions found"
+    );
+}
+
+#[test]
+fn puzzles_that_are_settled_before_the_search_need_no_node() {
+    // One black cell too many of a colour, and a board cut in two.
+    let halves = with_clues(&board(8, &[]), &[Clue::Count(vertical(4), 0)]);
+    for puzzle in [board(4, &[(0, 0)]), halves] {
+        let unique = unique_solution_within(&puzzle, 0);
+        assert_eq!(unique, Ok(Err(NotUnique::NoSolution)), "\n{puzzle}");
+    }
+    // Nor does a search for no solution.
+    assert!(solve_within(&board(4, &[]), 0, 0).is_ok());
 }
 
 #[test]
