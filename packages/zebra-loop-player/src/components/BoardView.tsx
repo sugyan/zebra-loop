@@ -1,4 +1,9 @@
-import type { CSSProperties } from "react";
+import {
+  useEffect,
+  useRef,
+  type CSSProperties,
+  type PointerEvent,
+} from "react";
 import { Grid, type Line } from "../grid";
 import {
   countOf,
@@ -7,12 +12,20 @@ import {
   type Puzzle,
   type Solution,
 } from "../types";
+import type { Derived } from "../utils/derive";
+import {
+  CELL,
+  COUNT_FONT,
+  TALLY_FONT,
+  TICK,
+  TICK_GAP,
+  drawingBox,
+} from "../utils/geometry";
 
 /*
- * The measures of the drawing, in units of the viewBox: a cell is 100 wide.
- * Everything but the thin lines of the grid scales with the cell.
+ * The widths of the strokes, in units of the viewBox. Everything but the thin
+ * lines of the grid scales with the cell.
  */
-const CELL = 100;
 const FRAME_W = 6;
 const WALL_W = 12;
 const LOOP_W = 19;
@@ -21,21 +34,23 @@ const CASING = 5;
 /** Half the width of a cross, and the width of its strokes. */
 const CROSS_R = 11;
 const CROSS_W = 4.5;
-const COUNT_FONT = 36;
-/** The tick that joins a count to its grid line, and the gap behind it. */
-const TICK = 25;
-const TICK_GAP = 5;
-/** The room around the frame where no counts stand. */
-const GUTTER = 18;
+/** The size of an automatic cross, as a share of a player's. */
+const AUTO_CROSS = 0.72;
+/** The dashed ring round a wrong cross, and the dashes of a wrong line. */
+const RING_R = 23;
+const RING_W = 5;
+const RING_DASHES = 8;
+const LINE_DASHES = "24 14";
 
-/** The room for the counts above the frame: the tick and one row of them. */
-const TOP_MARGIN = TICK + TICK_GAP + COUNT_FONT + 5;
+/** A wall or a black cell that has just refused a stroke. */
+export type Refusal =
+  { kind: "wall"; side: number } | { kind: "cell"; cell: number };
 
-/** The room for the counts left of the frame: the tick and the widest one. */
-function leftMargin(counts: number[]): number {
-  const digits = Math.max(...counts.map((count) => String(count).length));
-  return TICK + TICK_GAP + digits * COUNT_FONT * 0.62 + 10;
-}
+/** What makes a board take input, see `useBoardInput`. */
+export type BoardHandlers = Record<
+  "onPointerDown" | "onPointerMove" | "onPointerUp" | "onPointerCancel",
+  (event: PointerEvent<SVGSVGElement>) => void
+>;
 
 export interface BoardViewProps {
   puzzle: Puzzle;
@@ -46,6 +61,19 @@ export interface BoardViewProps {
    * place of the marks of `board`.
    */
   loop?: Solution;
+  /**
+   * What `derive` gives for the marks: the automatic crosses, the tallies of
+   * the counts, and what breaks a rule, which is drawn in the warning colour.
+   */
+  derived?: Derived;
+  /** The sides whose marks are wrong. They are drawn dashed. */
+  wrong?: ReadonlySet<number>;
+  /** What lights up because it refused a stroke. */
+  refused?: readonly Refusal[];
+  /** The accessible name of the board. */
+  label?: string;
+  /** Makes the board take the pointer and the focus. */
+  handlers?: BoardHandlers;
 }
 
 /**
@@ -55,12 +83,21 @@ export interface BoardViewProps {
  *
  * The top left corner of the board is the origin of the drawing, and a cell is
  * 100 units wide. The layers are groups with a `data-layer`, from the bottom:
- * `background`, `shading`, `grid`, `black`, `walls`, `marks`, `labels`. Cells
- * have a `data-cell`, walls, lines and crosses a `data-side`, grid lines and
- * their counts a `data-line` (`v1` for the vertical line 1, `h1` for the
- * horizontal one).
+ * `background`, `shading`, `grid`, `black`, `walls`, `marks`, `labels`,
+ * `refused`. Cells have a `data-cell`, walls, lines and crosses a `data-side`,
+ * grid lines and their counts a `data-line` (`v1` for the vertical line 1, `h1`
+ * for the horizontal one) and, with `derived`, a `data-state`.
  */
-export function BoardView({ puzzle, board, loop }: BoardViewProps) {
+export function BoardView({
+  puzzle,
+  board,
+  loop,
+  derived,
+  wrong,
+  refused = [],
+  label,
+  handlers,
+}: BoardViewProps) {
   const grid = new Grid(puzzle.n);
   const size = puzzle.n * CELL;
   const cells = Array.from({ length: grid.nCells }, (_, cell) => cell);
@@ -69,27 +106,58 @@ export function BoardView({ puzzle, board, loop }: BoardViewProps) {
     return count === null ? [] : [{ line, count }];
   });
 
-  const above = counted.filter(({ line }) => line.vertical);
-  const beside = counted.filter(({ line }) => !line.vertical);
-  const top = above.length > 0 ? TOP_MARGIN : GUTTER;
-  const left =
-    beside.length > 0 ? leftMargin(beside.map(({ count }) => count)) : GUTTER;
-  const width = left + size + GUTTER;
-  const height = top + size + GUTTER;
+  const { left, top, width, height } = drawingBox(puzzle);
+  const tallies = new Map(
+    derived?.tallies.map((tally) => [lineId(tally.line), tally]),
+  );
 
   const lines = loop?.lines ?? board?.lines ?? [];
-  const crosses = loop ? [] : (board?.crosses ?? []);
-  const linePath = lines
-    .map((side) => {
-      const { x1, y1, x2, y2 } = lineEnds(grid, side);
-      return `M${x1} ${y1}L${x2} ${y2}`;
-    })
-    .join("");
+  const isBroken = (side: number) => derived?.broken.has(side) ?? false;
+  const isWrong = (side: number) => wrong?.has(side) ?? false;
+  const pathOf = (sides: number[]) =>
+    sides
+      .map((side) => {
+        const { x1, y1, x2, y2 } = lineEnds(grid, side);
+        return `M${x1} ${y1}L${x2} ${y2}`;
+      })
+      .join("");
+  // The lines by how they look, those that stand out on top.
+  const looks = [
+    { dashed: false, broken: false },
+    { dashed: false, broken: true },
+    { dashed: true, broken: false },
+    { dashed: true, broken: true },
+  ].map((look) => ({
+    ...look,
+    sides: lines.filter(
+      (side) => isWrong(side) === look.dashed && isBroken(side) === look.broken,
+    ),
+  }));
+
+  const playable = handlers !== undefined;
+  const svgRef = useRef<SVGSVGElement>(null);
+  useEffect(() => {
+    // To the browser a quick stroke is a fling, even though nothing scrolls,
+    // and it takes the next tap, on Undo say, for the one that stops the
+    // fling: the tap has no click. A stroke whose moves are cancelled is no
+    // fling. React listens passively, so the listener is set by hand.
+    const svg = svgRef.current;
+    if (!playable || !svg) return;
+    const cancel = (event: TouchEvent) => event.preventDefault();
+    svg.addEventListener("touchmove", cancel, { passive: false });
+    return () => svg.removeEventListener("touchmove", cancel);
+  }, [playable]);
 
   return (
     <svg
-      className="zebra-board"
+      ref={svgRef}
+      className={playable ? "zebra-board zebra-playable" : "zebra-board"}
       data-solved={loop ? "" : undefined}
+      role={label === undefined ? undefined : "img"}
+      aria-label={label}
+      tabIndex={playable ? 0 : undefined}
+      onContextMenu={playable ? (event) => event.preventDefault() : undefined}
+      {...handlers}
       viewBox={`${-left} ${-top} ${width} ${height}`}
       style={{ "--zebra-board-cells": width / CELL } as CSSProperties}
     >
@@ -113,6 +181,7 @@ export function BoardView({ puzzle, board, loop }: BoardViewProps) {
           <line
             key={lineId(line)}
             data-line={lineId(line)}
+            data-state={tallies.get(lineId(line))?.state}
             className={
               countOf(puzzle, line) === null
                 ? "zebra-grid"
@@ -157,35 +226,48 @@ export function BoardView({ puzzle, board, loop }: BoardViewProps) {
         ))}
       </g>
       <g data-layer="marks">
-        {crosses.map((side) => {
-          const [x, y] = sideCentre(grid, side);
-          const d =
-            `M${x - CROSS_R} ${y - CROSS_R}L${x + CROSS_R} ${y + CROSS_R}` +
-            `M${x - CROSS_R} ${y + CROSS_R}L${x + CROSS_R} ${y - CROSS_R}`;
-          return (
-            <g key={side} data-side={side} className="zebra-cross">
-              <path
-                className="zebra-casing"
-                strokeWidth={CROSS_W + CASING}
-                d={d}
-              />
-              <path strokeWidth={CROSS_W} d={d} />
-            </g>
-          );
-        })}
-        {/* All lines are painted as one path: strokes that overlap at the
-            cell centres would show their ends there. The elements per line
-            paint nothing themselves; they are there to be addressed. */}
+        {!loop &&
+          derived?.autoCrosses.map((side) => (
+            <Cross key={side} grid={grid} side={side} automatic />
+          ))}
+        {!loop &&
+          board?.crosses.map((side) => (
+            <Cross key={side} grid={grid} side={side} wrong={isWrong(side)} />
+          ))}
+        {/* All lines of one look are painted as one path: strokes that
+            overlap at the cell centres would show their ends there. The
+            elements per line paint nothing themselves; they are there to be
+            addressed. */}
         <path
           className="zebra-casing"
           strokeWidth={LOOP_W + CASING}
-          d={linePath}
+          d={pathOf(lines.filter((side) => !isWrong(side)))}
         />
-        <path className="zebra-line" strokeWidth={LOOP_W} d={linePath} />
+        <path
+          className="zebra-casing"
+          data-wrong=""
+          strokeWidth={LOOP_W + CASING}
+          d={pathOf(lines.filter(isWrong))}
+        />
+        {looks.map(({ dashed, broken, sides }) =>
+          sides.length === 0 && (dashed || broken) ? null : (
+            <path
+              key={`${dashed} ${broken}`}
+              className="zebra-line"
+              data-broken={broken ? "" : undefined}
+              data-wrong={dashed ? "" : undefined}
+              strokeWidth={LOOP_W}
+              strokeDasharray={dashed ? LINE_DASHES : undefined}
+              d={pathOf(sides)}
+            />
+          ),
+        )}
         {lines.map((side) => (
           <line
             key={side}
             data-side={side}
+            data-broken={isBroken(side) ? "" : undefined}
+            data-wrong={isWrong(side) ? "" : undefined}
             className="zebra-segment"
             strokeWidth={LOOP_W}
             {...lineEnds(grid, side)}
@@ -196,22 +278,108 @@ export function BoardView({ puzzle, board, loop }: BoardViewProps) {
         {counted.map(({ line, count }) => {
           const at = line.index * CELL;
           const off = -TICK - TICK_GAP;
+          const tally = tallies.get(lineId(line));
           return (
             <text
               key={lineId(line)}
               data-line={lineId(line)}
+              data-state={tally?.state}
               className="zebra-count"
               fontSize={COUNT_FONT}
               {...(line.vertical
                 ? { x: at, y: off, textAnchor: "middle" }
                 : { x: off, y: at, dy: "0.36em", textAnchor: "end" })}
             >
+              {tally && tally.drawn > 0 && (
+                <tspan className="zebra-tally" fontSize={TALLY_FONT}>
+                  {`${tally.drawn}/`}
+                </tspan>
+              )}
               {count}
             </text>
           );
         })}
       </g>
+      <g data-layer="refused">
+        {refused.map((refusal) =>
+          refusal.kind === "wall" ? (
+            <line
+              key={`wall-${refusal.side}`}
+              data-side={refusal.side}
+              className="zebra-refused"
+              strokeWidth={WALL_W + 8}
+              {...wallEnds(grid, refusal.side)}
+            />
+          ) : (
+            <rect
+              key={`cell-${refusal.cell}`}
+              data-cell={refusal.cell}
+              className="zebra-refused"
+              {...cellBox(grid, refusal.cell)}
+            />
+          ),
+        )}
+      </g>
+      {/* One element lies over the whole board and takes the pointer. It stays
+          while everything under it is drawn anew: a touch whose target leaves
+          the document can cost the tap after it its click. */}
+      {playable && (
+        <rect
+          className="zebra-touch"
+          x={-left}
+          y={-top}
+          width={width}
+          height={height}
+        />
+      )}
     </svg>
+  );
+}
+
+interface CrossProps {
+  grid: Grid;
+  side: number;
+  /** An automatic cross: smaller and lighter than one of the player. */
+  automatic?: boolean;
+  /** A dashed ring round the cross says that it is wrong. */
+  wrong?: boolean;
+}
+
+function Cross({ grid, side, automatic, wrong }: CrossProps) {
+  const [x, y] = sideCentre(grid, side);
+  const r = automatic ? CROSS_R * AUTO_CROSS : CROSS_R;
+  const d =
+    `M${x - r} ${y - r}L${x + r} ${y + r}` +
+    `M${x - r} ${y + r}L${x + r} ${y - r}`;
+  const dash = (Math.PI * RING_R) / RING_DASHES;
+  return (
+    <g
+      data-side={side}
+      data-wrong={wrong ? "" : undefined}
+      className={automatic ? "zebra-cross zebra-auto" : "zebra-cross"}
+    >
+      <path className="zebra-casing" strokeWidth={CROSS_W + CASING} d={d} />
+      <path strokeWidth={CROSS_W} d={d} />
+      {wrong && (
+        <>
+          <circle
+            className="zebra-casing"
+            strokeWidth={RING_W + CASING}
+            cx={x}
+            cy={y}
+            r={RING_R}
+          />
+          <circle
+            className="zebra-ring"
+            strokeWidth={RING_W}
+            strokeDasharray={`${dash * 1.2} ${dash * 0.8}`}
+            cx={x}
+            cy={y}
+            r={RING_R}
+          />
+        </>
+      )}
+    </g>
   );
 }
 

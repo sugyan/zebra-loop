@@ -33,6 +33,13 @@
     --zebra-line: #2160d4;
     --zebra-line-solved: #16864a;
     --zebra-cross: #4a5361;
+    /* An automatic cross, lighter than one of the player. */
+    --zebra-cross-auto: #858d9b;
+    /* What breaks a rule, and nothing else but what refuses a stroke. */
+    --zebra-warning: #d7301f;
+    /* The tally of a count, and a count that is met. */
+    --zebra-tally: #596270;
+    --zebra-count-met: #a9b0bc;
     /* The rim that keeps a line or a cross clear of what lies under it. */
     --zebra-casing: rgb(255 255 255 / 0.85);
   }
@@ -79,6 +86,11 @@
     stroke-width: 1.6px;
   }
 
+  .zebra-grid[data-state="broken"] {
+    stroke: color-mix(in srgb, var(--zebra-warning) 62%, transparent);
+    stroke-width: 3px;
+  }
+
   .zebra-tick {
     stroke: var(--zebra-frame);
     stroke-width: 1.5px;
@@ -99,6 +111,26 @@
     font-variant-numeric: tabular-nums;
   }
 
+  .zebra-tally {
+    fill: var(--zebra-tally);
+    font-weight: 400;
+  }
+
+  .zebra-count[data-state="started"] .zebra-tally {
+    fill: var(--zebra-count);
+  }
+
+  .zebra-count[data-state="met"],
+  .zebra-count[data-state="met"] .zebra-tally {
+    fill: var(--zebra-count-met);
+  }
+
+  .zebra-count[data-state="broken"],
+  .zebra-count[data-state="broken"] .zebra-tally {
+    fill: var(--zebra-warning);
+    font-weight: 700;
+  }
+
   .zebra-casing,
   .zebra-line,
   .zebra-segment,
@@ -110,6 +142,17 @@
     stroke: var(--zebra-line);
   }
 
+  .zebra-line[data-broken] {
+    stroke: var(--zebra-warning);
+  }
+
+  /* What Check found has a marker that is no colour: dashes. So a line can be
+     red, dashed, or both. */
+  .zebra-line[data-wrong],
+  .zebra-casing[data-wrong] {
+    stroke-linecap: butt;
+  }
+
   .zebra-board[data-solved] .zebra-line {
     stroke: var(--zebra-line-solved);
   }
@@ -118,7 +161,67 @@
     stroke: var(--zebra-cross);
   }
 
+  .zebra-cross.zebra-auto {
+    stroke: var(--zebra-cross-auto);
+  }
+
+  .zebra-ring {
+    stroke: var(--zebra-count);
+    stroke-linecap: butt;
+  }
+
   .zebra-casing {
     stroke: var(--zebra-casing);
+  }
+
+  /* A stroke that runs into a wall or a black cell draws nothing there. What
+     refused it lights up for a moment instead, so that the gesture is not
+     taken to have failed. */
+  .zebra-refused {
+    animation: zebra-refused 0.6s ease-out forwards;
+  }
+
+  line.zebra-refused {
+    stroke: var(--zebra-warning);
+  }
+
+  rect.zebra-refused {
+    fill: var(--zebra-warning);
+  }
+
+  @keyframes zebra-refused {
+    from {
+      opacity: 0.9;
+    }
+    to {
+      opacity: 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .zebra-refused {
+      animation: none;
+      opacity: 0.6;
+    }
+  }
+
+  .zebra-touch {
+    pointer-events: all;
+  }
+
+  /* A drag on a board that is played draws, and does not scroll the page. */
+  .zebra-playable {
+    touch-action: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .zebra-playable:focus-visible {
+    outline: 2px solid var(--zebra-line);
+    outline-offset: 2px;
+  }
+
+  .zebra-playable:focus:not(:focus-visible) {
+    outline: none;
   }
 }

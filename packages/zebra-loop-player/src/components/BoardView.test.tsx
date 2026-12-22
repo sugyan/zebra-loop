@@ -4,7 +4,9 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 import * as fixtures from "../fixtures";
 import { Grid } from "../grid";
-import type { Puzzle } from "../types";
+import { marksOf, puzzleOf, tour, sidesAlong } from "../test-boards";
+import type { Board, Puzzle } from "../types";
+import { derive } from "../utils/derive";
 import { BoardView, type BoardViewProps } from "./BoardView";
 
 // Lets React know that the updates below are wrapped in act().
@@ -277,6 +279,212 @@ describe("BoardView", () => {
         }
       }
       act(() => root?.unmount());
+    }
+  });
+
+  describe("with what derives from the marks", () => {
+    const grid = new Grid(4);
+    const [v, h] = [grid.vSide.bind(grid), grid.hSide.bind(grid)];
+    /** Two crossings of the vertical line 2, four of the horizontal one. */
+    const counted = puzzleOf(4, {
+      vertical: [null, 2, null],
+      horizontal: [null, 4, null],
+    });
+    const drawMarks = (
+      board: Partial<Board>,
+      props: Partial<BoardViewProps> = {},
+      { puzzle = counted, autoCrosses = true } = {},
+    ) =>
+      draw({
+        puzzle,
+        board: { lines: [], crosses: [], ...board },
+        derived: derive(puzzle, marksOf(puzzle.n, board), { autoCrosses }),
+        ...props,
+      });
+    const counts = (svg: Element) =>
+      all(svg, ".zebra-count").map((text) => [
+        text.textContent,
+        text.getAttribute("data-state"),
+      ]);
+
+    it("draws the automatic crosses smaller than those of the player", () => {
+      const svg = drawMarks({ lines: [v(1, 0), h(1, 1)], crosses: [v(1, 1)] });
+      const width = (cross: Element) => {
+        const [x1, , x2] = cross
+          .querySelector("path")!
+          .getAttribute("d")!
+          .split(/[ LM]/)
+          .slice(1)
+          .map(Number);
+        return x2 - x1;
+      };
+      const [auto] = all(svg, ".zebra-cross.zebra-auto");
+      const [own] = all(svg, ".zebra-cross:not(.zebra-auto)");
+      expect(all(svg, ".zebra-cross")).toHaveLength(2);
+      expect(ids([auto, own], "data-side")).toEqual([v(1, 1), h(0, 1)]);
+      expect(width(auto) / width(own)).toBeCloseTo(0.72);
+    });
+
+    it("shows the tally of a count from its first line on", () => {
+      expect(counts(drawMarks({}))).toEqual([
+        ["2", "untouched"],
+        ["4", "untouched"],
+      ]);
+      act(() => root?.unmount());
+      expect(counts(drawMarks({ lines: [v(2, 1), v(3, 1), h(1, 0)] }))).toEqual(
+        [
+          ["2/2", "met"],
+          ["1/4", "started"],
+        ],
+      );
+    });
+
+    it("marks a count that is broken along its whole grid line", () => {
+      const svg = drawMarks({ crosses: [h(1, 0)] });
+      expect(counts(svg)).toEqual([
+        ["2", "untouched"],
+        ["4", "broken"],
+      ]);
+      const red = all(svg, ".zebra-grid[data-state=broken]");
+      expect(red.map((line) => line.getAttribute("data-line"))).toEqual(["h2"]);
+    });
+
+    it("paints broken, wrong and other lines each in their own look", () => {
+      // A loop closed too early, with one line that the player checked, and
+      // two lines elsewhere, one of them checked.
+      const ring = [v(0, 0), h(0, 1), v(1, 0), h(0, 0)];
+      const wrong = new Set([v(1, 0), v(3, 0)]);
+      const lines = [...ring, v(3, 0), v(3, 2)];
+      const svg = drawMarks({ lines }, { wrong });
+      const looks = all(svg, ".zebra-line").map((path) => [
+        path.hasAttribute("data-broken"),
+        path.hasAttribute("data-wrong"),
+        path.hasAttribute("stroke-dasharray"),
+        path.getAttribute("d")!.split("M").length - 1,
+      ]);
+      expect(looks).toEqual([
+        [false, false, false, 1],
+        [true, false, false, 3],
+        [false, true, true, 1],
+        [true, true, true, 1],
+      ]);
+      const sides = (look: string) =>
+        ids(all(svg, `.zebra-segment${look}`), "data-side");
+      const sorted = (list: number[]) => [...list].sort((a, b) => a - b);
+      expect(sides("[data-broken]")).toEqual(sorted(ring));
+      expect(sides("[data-wrong]")).toEqual([v(1, 0), v(3, 0)]);
+      expect(sides("")).toEqual(sorted(lines));
+    });
+
+    it("puts a ring round a wrong cross, and round no other", () => {
+      const svg = drawMarks(
+        { crosses: [v(0, 0), v(2, 1)] },
+        { wrong: new Set([v(2, 1)]) },
+      );
+      const rings = all(svg, ".zebra-ring");
+      expect(rings.map((ring) => numbers(ring, "cx", "cy"))).toEqual([
+        [200, 250],
+      ]);
+    });
+
+    it("keeps the box of the board and all tallies in it", () => {
+      const wide: Puzzle = {
+        ...puzzleOf(10),
+        vertical: Array<number>(9).fill(10),
+        horizontal: Array<number>(9).fill(10),
+      };
+      const boxOf = (svg: Element) => svg.getAttribute("viewBox");
+      const empty = boxOf(draw({ puzzle: wide }));
+      act(() => root?.unmount());
+      const zigzag = Array.from({ length: 100 }, (_, i) =>
+        Math.floor(i / 10) % 2 === 0
+          ? i
+          : 10 * Math.floor(i / 10) + 9 - (i % 10),
+      );
+      const svg = drawMarks(
+        { lines: sidesAlong(10, zigzag) },
+        {},
+        { puzzle: wide },
+      );
+      expect(boxOf(svg)).toBe(empty);
+      expect(counts(svg)[0]).toEqual(["10/10", "met"]);
+      const [x] = empty!.split(" ").map(Number);
+      for (const text of all(svg, "text[text-anchor=end]")) {
+        const [tx, font] = numbers(text, "x", "font-size");
+        const small = numbers(text.querySelector("tspan")!, "font-size")[0];
+        // Three more characters at most, in the smaller font: "10/".
+        expect(tx - 2 * font * 0.6 - (2 * 0.6 + 0.4) * small).toBeGreaterThan(
+          x,
+        );
+      }
+    });
+
+    it("draws the solved board with its tallies and without a cross", () => {
+      const { puzzle, solution } = tutorial6;
+      const lines = sidesAlong(6, tour(solution));
+      const svg = drawMarks(
+        { lines, crosses: [5] },
+        { loop: solution },
+        { puzzle },
+      );
+      expect(all(svg, ".zebra-cross")).toEqual([]);
+      expect(new Set(counts(svg).map(([, state]) => state))).toEqual(
+        new Set(["met"]),
+      );
+    });
+  });
+
+  it("lights up a wall or a black cell that refused a stroke", () => {
+    const puzzle = puzzleOf(3, { black: [4], walls: [0] });
+    const svg = draw({
+      puzzle,
+      refused: [
+        { kind: "wall", side: 0 },
+        { kind: "cell", cell: 4 },
+      ],
+    });
+    const lit = all(svg, ".zebra-refused");
+    expect(lit.map((node) => node.tagName.toLowerCase())).toEqual([
+      "line",
+      "rect",
+    ]);
+    expect(numbers(lit[0], "x1", "x2")).toEqual([100, 100]);
+    expect(numbers(lit[1], "x", "y")).toEqual([100, 100]);
+  });
+
+  it("takes the pointer and the focus only with handlers", () => {
+    const { puzzle } = tutorial6;
+    const still = draw({ puzzle, label: "Board" });
+    expect(still.classList.contains("zebra-playable")).toBe(false);
+    expect(still.hasAttribute("tabindex")).toBe(false);
+    expect(still.querySelector(".zebra-touch")).toBeNull();
+    expect([
+      still.getAttribute("role"),
+      still.getAttribute("aria-label"),
+    ]).toEqual(["img", "Board"]);
+    act(() => root?.unmount());
+
+    const nothing = () => {};
+    const svg = draw({
+      puzzle,
+      handlers: {
+        onPointerDown: nothing,
+        onPointerMove: nothing,
+        onPointerUp: nothing,
+        onPointerCancel: nothing,
+      },
+    });
+    expect(svg.classList.contains("zebra-playable")).toBe(true);
+    expect(svg.getAttribute("tabindex")).toBe("0");
+    // It lies over everything else.
+    expect(svg.lastElementChild!.getAttribute("class")).toBe("zebra-touch");
+    // Neither the menu of a right-click nor the fling of a quick stroke.
+    for (const type of ["contextmenu", "touchmove"]) {
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      act(() => {
+        svg.lastElementChild!.dispatchEvent(event);
+      });
+      expect(event.defaultPrevented).toBe(true);
     }
   });
 });
