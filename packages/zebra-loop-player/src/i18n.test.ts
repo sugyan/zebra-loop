@@ -22,8 +22,11 @@ function textsOf(value: unknown, path = ""): Map<string, unknown> {
 const en = textsOf(TEXTS.en);
 const ja = textsOf(TEXTS.ja);
 
-/** What reads the same in both languages. */
-const SAME = ["title"];
+/** What reads the same in both languages, and what is a sign and no word. */
+const SAME = ["title", "speech.crosses(1)", "speech.crosses(2)"];
+
+/** What stands between other texts, and is no word in every language. */
+const BETWEEN = ["sentenceGap", "speech.comma", "speech.and"];
 
 describe("the texts", () => {
   it("are there in both languages", () => {
@@ -38,7 +41,7 @@ describe("the texts", () => {
     const japanese = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u;
     for (const [key, text] of en) expect(text, key).not.toMatch(japanese);
     for (const [key, text] of ja) {
-      if (SAME.includes(key) || key === "sentenceGap") continue;
+      if ([...SAME, ...BETWEEN].includes(key)) continue;
       expect(text, key).toMatch(japanese);
     }
   });

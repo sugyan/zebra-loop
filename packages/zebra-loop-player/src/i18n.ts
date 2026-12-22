@@ -1,3 +1,4 @@
+import type { Dir } from "./grid";
 import type { Difficulty } from "./types";
 import { MAX_SEED } from "./utils/seed";
 
@@ -109,6 +110,47 @@ export interface Texts {
     keys: string;
     keysText: string;
   };
+  /**
+   * What a screen reader says for somebody at the keys, put together by
+   * `utils/speech.ts`. Rows and columns are counted from 1.
+   */
+  speech: {
+    /** How the board is played by key. */
+    help: string;
+    /** The numbers outside the grid: what leads them, and one of them. */
+    counts: string;
+    countBetweenColumns: (left: number, count: number) => string;
+    countBetweenRows: (upper: number, count: number) => string;
+
+    cell: (row: number, column: number) => string;
+    blackCell: string;
+    /** The directions, and what stands between them and before the last. */
+    dirs: Record<Dir, string>;
+    comma: string;
+    and: string;
+    /** What the cell has, and in how many directions `where` it has it. */
+    lines: (many: number, where: string) => string;
+    crosses: (many: number, where: string) => string;
+    walls: (many: number, where: string) => string;
+    blackCells: (many: number, where: string) => string;
+    edges: (many: number, where: string) => string;
+
+    /** What a key has done. */
+    lineDrawn: (where: string) => string;
+    lineErased: (where: string) => string;
+    crossSet: (where: string) => string;
+    crossErased: (where: string) => string;
+    undone: string;
+    redone: string;
+    /** X waits for a direction, or no longer. */
+    crossWaits: string;
+    crossCancelled: string;
+    /** Why a key has done nothing. */
+    noCell: (where: string) => string;
+    wallInTheWay: (where: string) => string;
+    blackInTheWay: (where: string) => string;
+    inBlackCell: string;
+  };
 }
 
 export const TEXTS: Record<Lang, Texts> = {
@@ -218,6 +260,39 @@ export const TEXTS: Record<Lang, Texts> = {
       keysText:
         "Ctrl+Z is Undo, and Ctrl+Y or Shift+Ctrl+Z is Redo (on a Mac Cmd+Z and Shift+Cmd+Z). Click the board first.",
     },
+    speech: {
+      help: "Arrow keys move from cell to cell. Shift with an arrow key draws a line into the next cell, or erases the one that is there. X and then an arrow key sets a cross on the side in that direction, or takes it away. Ctrl+Z is Undo.",
+      counts: "Numbers outside the grid:",
+      countBetweenColumns: (left, count) =>
+        `Between columns ${left} and ${left + 1}: ${count}.`,
+      countBetweenRows: (upper, count) =>
+        `Between rows ${upper} and ${upper + 1}: ${count}.`,
+
+      cell: (row, column) => `Row ${row}, column ${column}.`,
+      blackCell: "Black cell.",
+      dirs: { N: "up", E: "right", S: "down", W: "left" },
+      comma: ", ",
+      and: " and ",
+      lines: (many, where) => `${many === 1 ? "Line" : "Lines"} ${where}.`,
+      crosses: (many, where) => `${many === 1 ? "Cross" : "Crosses"} ${where}.`,
+      walls: (many, where) => `${many === 1 ? "Wall" : "Walls"} ${where}.`,
+      blackCells: (many, where) =>
+        `${many === 1 ? "Black cell" : "Black cells"} ${where}.`,
+      edges: (_, where) => `Edge of the board ${where}.`,
+
+      lineDrawn: (where) => `Line drawn ${where}.`,
+      lineErased: (where) => `Line erased ${where}.`,
+      crossSet: (where) => `Cross set ${where}.`,
+      crossErased: (where) => `Cross erased ${where}.`,
+      undone: "Undone.",
+      redone: "Redone.",
+      crossWaits: "Cross: choose a side with an arrow key.",
+      crossCancelled: "Cross cancelled.",
+      noCell: (where) => `No cell ${where}.`,
+      wallInTheWay: (where) => `Not possible: wall ${where}.`,
+      blackInTheWay: (where) => `Not possible: black cell ${where}.`,
+      inBlackCell: "Not possible: this is a black cell.",
+    },
   },
   ja: {
     title: "Zebra Loop",
@@ -325,6 +400,38 @@ export const TEXTS: Record<Lang, Texts> = {
       keys: "キーボード",
       keysText:
         "Ctrl+Z で元に戻し、Ctrl+Y か Shift+Ctrl+Z でやり直します（Mac では Cmd+Z と Shift+Cmd+Z）。先に盤面をクリックしてください。",
+    },
+    speech: {
+      help: "矢印キーでマスを移動します。Shift を押しながら矢印キーを押すと、となりのマスへ線を引きます。線があれば消します。X のあとに矢印キーを押すと、その方向の辺に×をつけます。×があれば消します。Ctrl+Z で元に戻します。",
+      counts: "盤面の外の数字：",
+      countBetweenColumns: (left, count) =>
+        `${left}列と${left + 1}列の間は${count}。`,
+      countBetweenRows: (upper, count) =>
+        `${upper}行と${upper + 1}行の間は${count}。`,
+
+      cell: (row, column) => `${row}行${column}列。`,
+      blackCell: "黒マス。",
+      dirs: { N: "上", E: "右", S: "下", W: "左" },
+      comma: "・",
+      and: "・",
+      lines: (_, where) => `線：${where}。`,
+      crosses: (_, where) => `×：${where}。`,
+      walls: (_, where) => `壁：${where}。`,
+      blackCells: (_, where) => `黒マス：${where}。`,
+      edges: (_, where) => `盤面の端：${where}。`,
+
+      lineDrawn: (where) => `${where}に線を引きました。`,
+      lineErased: (where) => `${where}の線を消しました。`,
+      crossSet: (where) => `${where}に×をつけました。`,
+      crossErased: (where) => `${where}の×を消しました。`,
+      undone: "元に戻しました。",
+      redone: "やり直しました。",
+      crossWaits: "×をつける辺を矢印キーで選んでください。",
+      crossCancelled: "×をつけるのをやめました。",
+      noCell: (where) => `${where}にマスはありません。`,
+      wallInTheWay: (where) => `できません。${where}は壁です。`,
+      blackInTheWay: (where) => `できません。${where}は黒マスです。`,
+      inBlackCell: "できません。ここは黒マスです。",
     },
   },
 };
