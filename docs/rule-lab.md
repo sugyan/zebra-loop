@@ -464,7 +464,8 @@ until it learned to probe; that is fixed.
   difficulty from scratch.
 - **The natural tiers of a product are the rungs:** easy = *basic*, medium =
   *local*, hard = *regions*, and one or two tiers of what-ifs above for the
-  candidates that have them.
+  candidates that have them. (For Line counts a tier between *local* and
+  *regions* was found later: 5.8.)
 - **What the ladder still lacks.** *Block patterns* and *cell patterns* are
   exhaustive checks of a window, not techniques a person would name; a product
   splits them into the handful of patterns that actually occur. *Colour count* is
@@ -486,7 +487,76 @@ until it learned to probe; that is fixed.
   (example `band_identity`). The hard end of this candidate does rest on
   colour counting, patterns and what-ifs.
 
-### 5.8 Limits of these numbers
+### 5.8 A tier of one grid line for Line counts
+
+The play-tests found the hard tier of Line counts to be a cliff (7.4, 7.5):
+its puzzles turn on a count of colours on an area that the solver has to
+pick, in the sample puzzle a block of three by three cells. A second study,
+made after those rounds, asked whether there is a tier whose puzzles need
+the count only where the area picks itself.
+
+*Colour count* got three narrower forms (the type `Areas` of `lab-rate`): on
+*bands* only, a band being full rows or full columns; on bands all of whose
+grid lines carry a number, so that the number of lines that leave the band
+is known; and on *one side of a numbered grid line*, all the cells between
+that line and the frame. Each form makes a tier: the local techniques, *two
+ways in*, and the count in that form. The boards are those of the study, 200
+of each kind at 8×8 and 100 at 10×10, each thinned for the tier with four
+attempts; a puzzle counts if it needs the tier, that is if the local
+techniques do not solve it.
+
+The tier of one side of a line (medians over its puzzles):
+
+| Boards | Give a puzzle of the tier | Walls | Numbers | Steps after basic | Colour counts |
+|---|---:|---:|---:|---:|---:|
+| 8×8 | 199 of 200 | 3 | 9 | 5 | 3 |
+| 8×8, 2 black cells | 196 of 200 | 1 | 8 | 5 | 3 |
+| 10×10 | 100 of 100 | 8 | 13 | 10 | 7 |
+| 10×10, 2 black cells | 100 of 100 | 5 | 12 | 11 | 6 |
+
+- **The tier is there on nearly every board**, 98% to 100% of them; the two
+  band tiers come out the same to within two boards of a kind.
+- **One side of one line is enough.** All 595 puzzles thinned for numbered
+  bands are solved with counts on one side of a line alone, and all 595
+  thinned for one side of a line with numbered bands; on 336 smaller puzzles
+  a test finds the same marks in both forms (`lab/rate/tests/areas.rs`). The
+  reason is that a band between two numbered lines is one side of the one
+  less one side of the other, and that each side settles how the crossings
+  of its own line divide between the colours. So the rule of the tier is
+  about one grid line. On a board without black cells the cells on one side
+  of any grid line are as many dark as light, and **the loop crosses the
+  grid line as often from dark cells as from light ones**: a line with the
+  number 4 twice from each. With black cells, a side that has k more cells
+  of one colour sends 2k more crossings from cells of that colour.
+- **It is a tier, not one step.** A puzzle of the tier has 3 colour counts
+  at 8×8 and 6 or 7 at 10×10 (medians); a single one is all it takes in 16%
+  and 15% of the 8×8 puzzles and in none of the 10×10 ones. Of the 2,610
+  colour counts all but 9 rest on the number of their line.
+- **It is much of what the rating calls hard.** Of the puzzles that need the
+  *regions* rung (5.2), the tier of one line solves 70% and 80% at 8×8
+  (without and with black cells) and 38% and 53% at 10×10. A puzzle of the
+  *regions* rung that it does not solve can still be made on 70%, 54%, 94%
+  and 85% of the boards.
+- **Four tiers from one board.** *Basic*, *local* and one line each give a
+  puzzle of their own on 83%, 82%, 100% and 99% of the boards (8×8, 8×8
+  with black cells, 10×10, 10×10 with black cells); with *regions* above as
+  a fourth, on 58%, 46%, 94% and 84%.
+- **Counting along a row does not replace it.** Players count the lines
+  along a row from the two numbers beside it (7.5), which is the identity
+  of 5.7 for a band of one row. Handed to the rater as plain counts, it
+  solves 13 of the 595 puzzles of the tier with the basic techniques and 20
+  with the local ones. With it in every tier, a puzzle that needs one line
+  still comes from 99% to 100% of the boards, with 3, 3, 6 and 5 colour
+  counts, and *local* stays a tier of its own on 86%, 80%, 100% and 99%.
+- Thinning a board for the tier takes 8 to 9 ms at 8×8 and 22 to 24 ms at
+  10×10 (medians of one run; the slowest stayed under a tenth of a second).
+
+For Line counts the rungs therefore give four tiers, not three: *basic*,
+*local*, one line, *regions*. The sample page has four puzzles of the new
+one, under the level name "Fairly hard" between Medium and Hard (example
+`band_tier`; `lab samples` writes the four).
+
+### 5.9 Limits of these numbers
 
 - Four attempts per puzzle, and the first puzzle of the wanted tier is taken. A
   generator that tries longer gets higher shares; one that picks among several
@@ -1645,6 +1715,9 @@ cargo run --release -p lab-variants --example direct -- 8 40
 
 # The band identity of line counts as a count of its own (5.7)
 cargo run --release -p lab-cli --example band_identity -- 60
+
+# A tier of one grid line for line counts (5.8; under a minute)
+cargo run --release -p lab-cli --example band_tier -- 200 100 3
 
 # The sample page: eight puzzles per candidate and four fairly hard ones of line counts, checked from scratch
 lab samples --out samples.json
