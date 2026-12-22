@@ -1,8 +1,14 @@
 # zebra-loop-solver
 
-Solving Zebra Loop puzzles: a side-state engine that applies a switchable set of rules
-to a board, and an exact solver on top of it that finds the solutions of a puzzle and
-tells whether there is only one.
+Solving Zebra Loop puzzles, in three modules:
+
+| Module | Description |
+|---|---|
+| `engine` | A side-state engine that applies a switchable set of rules to a board. The other two build on it. |
+| `exact` | A search that finds the solutions of a puzzle and tells whether there is only one. |
+| `logic` | A solver that goes step by step with named techniques, as a person does, gives the reason of every step, and rates a puzzle by the techniques it needs. |
+
+Nothing is exported from the root of the crate.
 
 ```rust
 use zebra_loop_core::{Grid, Mark, Puzzle};
@@ -124,6 +130,115 @@ they have no solution and a search would take exponential time to prove it:
 A puzzle with an odd line count would be a third kind. `Puzzle` does not allow one, since
 a loop that crosses a grid line has to come back across it.
 
+## Logic solver
+
+`logic::trace(puzzle)` solves a puzzle with techniques that a person can follow. The
+solver knows the puzzle and the mark of every side, nothing else, and it never guesses.
+
+```rust
+use zebra_loop_core::{Board, Difficulty, Grid, Mark, Puzzle};
+use zebra_loop_solver::logic::{Reason, Technique, next_step, rating, solvable, trace};
+
+let grid = Grid::new(4);
+let walls = [grid.v_side(1, 1), grid.v_side(2, 1)];
+let puzzle = Puzzle::from_ids(4, &[], &walls, &[None; 3], &[None; 3]).unwrap();
+
+// The first step from an empty board: a corner has only two sides.
+let step = next_step(&puzzle, &Board::new(&puzzle)).unwrap().unwrap();
+assert_eq!(step.technique, Technique::TwoOpenSides);
+assert_eq!(step.reason, Reason::TwoOpenSides { cell: 0 });
+assert_eq!(
+    step.marks,
+    [(grid.v_side(0, 0), Mark::Line), (grid.h_side(0, 0), Mark::Line)]
+);
+
+// The whole way takes a technique of medium difficulty.
+let trace = trace(&puzzle);
+assert!(trace.solved);
+assert_eq!(trace.difficulty, Some(Difficulty::Medium));
+assert_eq!(rating(&puzzle), Some(Difficulty::Medium));
+assert!(!solvable(&puzzle, Difficulty::Easy));
+```
+
+| Function | Description |
+|---|---|
+| `trace`, `trace_from` | All steps from the givens or from the marks of a board, how the trace ended, its difficulty, and how often each technique was used. |
+| `next_step` | The first step from the marks of a board. |
+| `all_steps` | Every step that one technique has on a board. |
+| `solvable` | Whether the techniques up to a difficulty solve a puzzle; the answer of a trace without its steps. |
+| `rating` | The lowest difficulty that solves a puzzle, `None` if the ladder does not. |
+
+### The ladder
+
+The table `LADDER` holds the techniques in order, with their ids and difficulties. A
+trace always takes the first technique of the ladder that has a step, and of its steps
+the one at the smallest place; the documentation of the module lists the order of the
+places. A puzzle is as difficult as the hardest technique in its trace.
+
+| # | Difficulty | Technique |
+|---:|---|---|
+| 1 | easy | `full-cell` |
+| 2 | easy | `two-open-sides` |
+| 3 | easy | `no-early-loop` |
+| 4 | easy | `line-count` |
+| 5 | medium | `row-count` |
+| 6 | medium | `ways-through` |
+| 7 | medium | `two-ways-in` |
+| 8 | hard | `line-colours` |
+| 9 | expert | `area-colours` (not implemented yet) |
+| 10 | expert | `what-if` (not implemented yet) |
+
+A *chain* is a path of two or more cells joined by lines. A side is *open* while it has
+no mark.
+
+- **`full-cell`**: the loop passes through a cell once. A cell with two lines gets
+  crosses on its open sides.
+- **`two-open-sides`**: the loop enters every open cell and leaves it. A cell with only
+  two sides that are not crosses has lines on both.
+- **`no-early-loop`**: a side between the two ends of a chain would close a loop. It is
+  a cross unless the chain holds every open cell.
+- **`line-count`**: a grid line with a count that has all its lines gets crosses on its
+  open sides. If it needs all its open sides, they are lines.
+- **`row-count`**: the same for the lines between the cells of a row or column. Every
+  cell has two lines; a line inside the row is counted for two cells and a line across
+  one of its two boundaries for one. So there are `cells - (a + b) / 2` lines inside
+  the row, where the loop crosses its boundaries `a` and `b` times. A boundary is known
+  if it is the frame, has a count, or has no open side left.
+- **`ways-through`**: a cell without lines has three open sides, and two of them lead to
+  the two ends of one chain. Taking both would close a loop that misses a cell, so the
+  third side is a line.
+- **`two-ways-in`**: if two sides are the only way between two parts of the board, the
+  loop goes in by one and out by the other. Both are lines.
+- **`line-colours`**: take the cells between a counted grid line and the frame. Every
+  line joins a dark cell and a light one, so the loop crosses the grid line at a dark
+  one of these cells `count / 2 + dark - light` times, and at a light one
+  `count / 2 - dark + light` times. For each colour this decides the open sides as a
+  count does.
+
+### Model
+
+Every technique is *sound*: what it derives holds in every solution that agrees with
+the marks. And every technique is *monotone*: with more marks or more clues it derives
+what it derived before, or finds it marked already. For `no-early-loop` and
+`ways-through` this holds together with the techniques above them. So the marks that a
+set of techniques from the top of the ladder down to some difficulty reaches do not
+depend on the order of the steps, and `solvable` is free to take another way: the engine
+propagates `BASIC`, which is the easy techniques, and `JUNCTION`, which adds
+`ways-through` to them, and the other techniques are applied to the whole board at once
+whenever the engine has come to rest.
+
+A puzzle that a trace solves has one solution. A trace that finds a contradiction shows
+that there is none; one that gets stuck shows nothing.
+
+### Steps and reasons
+
+A `Step` is one application of a technique at one place: the technique, the marks it
+proves, and a `Reason`. The reason is data, not a sentence: the cells, sides, grid lines
+and numbers that the deduction rests on, as they are on the board before the step. For
+`line-count`, say, it holds the grid line, its count, the lines drawn across it, the
+open sides on it, and whether the count is reached or needs them all. That is enough to
+say the step in words in any language and to point at the board.
+
 ## Cost
 
 Release build, one thread of an x86-64 machine: mean / median / maximum in microseconds
@@ -139,6 +254,16 @@ them with no clue to spare. Every row includes the making of the state.
 
 ```bash
 cargo test -p zebra-loop-solver --release --test timing -- --ignored --nocapture
+```
+
+A call of `logic::solvable` on a puzzle that is being thinned out takes about 15 to 30
+microseconds on 8×8 boards and 20 to 50 on 10×10 boards, more for a higher difficulty.
+The example `ladder` prints these times. It thins solved boards that carry every wall
+and count for as long as the techniques up to a difficulty solve them, and shows what is
+left of the clues and how often each technique is used:
+
+```bash
+cargo run --release -p zebra-loop-solver --example ladder -- 100
 ```
 
 ## Tests
@@ -168,16 +293,50 @@ cargo test -p zebra-loop-solver --release --test timing -- --ignored --nocapture
   no clue can be spared have that board as their only solution.
 - `tests/timing.rs`: the measurements of the Cost section, run on request.
 
-`cargo test -p zebra-loop-solver` takes well under a minute. Both `frontier_` files have
-longer runs with many more boards, up to 14×14 for the sampled ones:
+`cargo test -p zebra-loop-solver` takes well under a minute. Both `frontier_` files and
+`logic` have longer runs with many more boards, up to 14×14 for the sampled ones:
 
 ```bash
-cargo test -p zebra-loop-solver --release --test 'frontier_*' -- --ignored
+cargo test -p zebra-loop-solver --release --test 'frontier_*' --test logic -- --ignored
 ```
+
+`tests/logic/` is one test binary for the logic solver:
+
+- `naive.rs` is a second implementation of every technique, reasons included, written
+  from the definitions and without anything the crate computes. `soundness.rs` compares
+  the lists of all steps with it, contradictions too, and checks every mark against all
+  loops of 4×4 and 6×6 boards that solve the puzzle and agree with the marks, on puzzles
+  without a solution, and along walks to the solution on 8×8 and 10×10 boards.
+- `consistency.rs`: `trace`, `next_step`, `solvable` and `rating` agree; a trace replays
+  step by step; steps in random order reach the same marks; more clues and more marks
+  never solve less; `ways-through` is what `JUNCTION` adds to the easy techniques.
+- `row_count.rs`: the number of lines in a row in every loop of small boards, and
+  `row-count` on each of them.
+- `examples.rs`: hand-built positions, drawn as pictures, in which a technique is the
+  cheapest one with a step; the order of the places; what each technique objects to.
+- `lab.rs`: the marks that techniques reach on 320 puzzles, against those of the lab's
+  rater, kept in [`tests/data/logic.txt`](tests/data/logic.txt).
+- `json.rs`: the serde forms, with the feature.
 
 `tests/common/mod.rs` holds what the test files share: the brute-force enumeration, the
 clues that hold in a solved board, and a snapshot of everything a state shows.
 
 ## Features
 
-- `serde`: turns on the feature of the same name of `zebra-loop-core`.
+- `serde`: turns on the feature of the same name of `zebra-loop-core`, and `Serialize`
+  for the types of a trace: `Trace`, `Step`, `Reason`, `Technique` and what they are made
+  of. Techniques, cases and outcomes are their ids in kebab case, a mark is `"line"` or
+  `"cross"`, a grid line `{ "vertical": true, "index": 3 }`, the frame as a boundary
+  `"frame"`, and a reason carries the id of its technique as `kind`:
+
+  ```json
+  {
+    "technique": "line-count",
+    "marks": [[3, "cross"], [6, "cross"]],
+    "reason": {
+      "kind": "line-count",
+      "line": { "vertical": true, "index": 1 },
+      "count": 2, "drawn": 2, "open": 2, "case": "reached"
+    }
+  }
+  ```
