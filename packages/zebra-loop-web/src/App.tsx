@@ -23,13 +23,13 @@ const TEXTS: Record<
 > = {
   en: {
     language: "Language",
-    noPuzzle: "The link does not lead to a puzzle. Choose one here.",
+    noPuzzle: "This link does not lead to a puzzle.",
     standIn:
       "This demo does not generate puzzles yet: it has one fixed puzzle per size, whatever the seed and the difficulty, and no hints.",
   },
   ja: {
     language: "言語",
-    noPuzzle: "このリンクでは問題を開けません。ここで選んでください。",
+    noPuzzle: "このリンクでは問題を開けません。",
     standIn:
       "このデモはまだ問題を自動で作れないため、シードや難易度に関係なく、サイズごとに決まった1問が出ます（ヒントもありません）。",
   },

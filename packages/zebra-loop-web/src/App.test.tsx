@@ -90,9 +90,7 @@ describe("the puzzle in the URL", () => {
       const generate = vi.spyOn(FixtureEngine.prototype, "generatePuzzle");
       open(url);
       expect(generate).not.toHaveBeenCalled();
-      expect(notice()).toBe(
-        "The link does not lead to a puzzle. Choose one here.",
-      );
+      expect(notice()).toBe("This link does not lead to a puzzle.");
       const fields = container.querySelectorAll<
         HTMLSelectElement | HTMLInputElement
       >("form select, form input");
@@ -111,9 +109,7 @@ describe("the puzzle in the URL", () => {
   it("is no longer missed once one is generated", async () => {
     open("?n=8&seed=x");
     press("日本語");
-    expect(notice()).toBe(
-      "このリンクでは問題を開けません。ここで選んでください。",
-    );
+    expect(notice()).toBe("このリンクでは問題を開けません。");
     press("問題を作る");
     await wait();
     expect(cells()).toBe(64);
