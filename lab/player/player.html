@@ -181,6 +181,13 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 #board-touch { fill: none; pointer-events: all; }
 .board text { font-family: var(--font); font-variant-numeric: tabular-nums; pointer-events: none; }
 .board .bg { fill: #fff; }
+/* With the checkerboard on, every open cell is tinted in one of two faint
+   shades, dark where its row and its column add up to an even number. They
+   are greys, under everything else, so that what a hint paints in its own
+   colour stays the stronger. */
+.board .shade { fill: #5a6378; }
+.board .shade.dark { fill-opacity: 0.13; }
+.board .shade.light { fill-opacity: 0.035; }
 .board .grid { stroke: var(--rule); stroke-width: 1; shape-rendering: crispEdges; }
 /* A grid line with a number is a shade stronger than the others, so that
    the number is seen to belong to a line and not to a row. It is red along
@@ -697,6 +704,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       flow: "向きを表示",
       points: "内側・外側を表示",
       chains: "線を色分け",
+      checker: "市松模様",
       autoClue: (p) => (p.hasNumbers ? "数字がそろったら×" : "領域が決まったら×"),
       autoXTitle: "線が2本入ったマスの残りの辺に、うすい×を自動でつけます",
       autoClueTitle: (p) =>
@@ -706,6 +714,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       flowTitle: (p) => `外枠${p.oneWays.length ? "・段差" : ""}${p.arrows.length ? "・矢印" : ""}から向きが読み取れる線に、矢羽を表示します`,
       pointsTitle: "輪の内側・外側と分かった交点に印をつけます",
       chainsTitle: "つながっている線を、ひとつながりごとに違う色で表示します",
+      checkerTitle: "マスを市松模様（濃い・薄い）に塗り分けて表示します",
       autoXLegend: "うすい×は自動でついたものです。線が2本入ったマスの残りの辺につきます。",
       autoClueLegend: (p) =>
         [
@@ -724,6 +733,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
         (full ? "" : "「内側・外側を表示」もオンにすると、さらに多くの食い違いが赤になります。"),
       pointsLegend: "交点：● 輪の内側　○ 輪の外側　となり合う交点で印が違えば、そのあいだに線が通ります。",
       chainsLegend: "つながっている線は同じ色です。同じ色の端どうしをつなぐと輪が閉じます。",
+      checkerLegend: "市松模様：輪は濃いマスと薄いマスを交互に通ります。",
       idle: "ドラッグで線を引きます。辺をタップ（クリック）すると×。もう一度なぞるかタップすると消えます。",
       idleTouch: "なぞって線を引きます。辺をタップすると×がつきます。もう一度なぞるかタップすると消えます。",
       checkNone: "いまある線と×に、解答と食い違うものはありません。",
@@ -811,6 +821,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       flow: "Show direction",
       points: "Show inside/outside",
       chains: "Colour chains",
+      checker: "Checkerboard",
       autoClue: (p) => (p.hasNumbers ? "× when a number is met" : "× when a region is settled"),
       autoXTitle: "Put a light × on the remaining sides of a cell that has two lines",
       autoClueTitle: (p) =>
@@ -823,6 +834,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
         }`,
       pointsTitle: "Mark the grid points known to be inside or outside the loop",
       chainsTitle: "Draw every chain of joined lines in a colour of its own",
+      checkerTitle: "Shows the cells as a checkerboard of dark and light cells",
       autoXLegend: "The light × marks are automatic: they go on the remaining sides of a cell that has two lines.",
       autoClueLegend: (p) =>
         [
@@ -841,6 +853,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
         (full ? "." : "; with Show inside/outside on as well, more clashes turn red."),
       pointsLegend: "Grid points: ● inside the loop  ○ outside the loop  A line passes between two neighbouring grid points of different kinds.",
       chainsLegend: "Lines that are joined have one colour. Joining two ends of the same colour closes a loop.",
+      checkerLegend: "Checkerboard: the loop alternates between dark and light cells.",
       idle: "Drag to draw a line; tap (click) a side for ×. Drag or tap again to erase.",
       idleTouch: "Drag a finger to draw a line; tap a side for ×. Drag or tap again to erase.",
       checkNone: "No line or × on the board contradicts the solution.",
@@ -929,7 +942,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 
   // `folded` names the variants whose rules are folded away, one to a line,
   // and is "" while every panel shows.
-  const prefs = { lang: browserLang(), autoX: true, autoClue: false, flow: true, points: false, chains: false, folded: "" };
+  const prefs = { lang: browserLang(), autoX: true, autoClue: false, flow: true, points: false, chains: false, checker: true, folded: "" };
 
   /** Whether the rules of variant `id` are folded away. */
   const isFolded = (id) => prefs.folded.split("\n").includes(id);
@@ -2558,7 +2571,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   const LEDGE_TEETH = [0.12, 0.3, 0.7, 0.88];
 
   // The layers of a board, bottom to top.
-  const LAYERS = ["bg", "grid", "blocked", "lakes", "hint", "bars", "frame", "points", "focus", "x", "loop", "ghost", "arrows", "labels", "flash"];
+  const LAYERS = ["bg", "shade", "grid", "blocked", "lakes", "hint", "bars", "frame", "points", "focus", "x", "loop", "ghost", "arrows", "labels", "flash"];
 
   // The assists, in the order of their switches. `key` is the preference a
   // switch sets and the name of its texts (`<key>Title` for the tooltip,
@@ -2572,8 +2585,15 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     { key: "flow", id: "t-flow", legend: true, only: (p) => p.hasFlow },
     { key: "points", id: "t-points", legend: true },
     { key: "chains", id: "t-chains", legend: true },
+    { key: "checker", id: "t-checker", legend: true, only: (p) => p.lineV.length + p.lineH.length > 0 },
   ];
   const switches = new Map(); // per key of an assist: { row, input, name }
+
+  /** Whether puzzle `p` offers the assist `key`. */
+  const offers = (key, p) => {
+    const assist = ASSISTS.find((one) => one.key === key);
+    return !assist.only || assist.only(p);
+  };
 
   const el = {}; // the page's controls
   const layer = {}; // the groups of the board on the page, by name
@@ -3003,8 +3023,9 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
      * out, `flow` (what `flowOnShow` gives, or null) draws the direction of
      * travel, `points` the labels of the grid points, `chains` (what
      * `chainsOf` made of the marks, or null) gives every line the colour of
-     * its chain, and `plainLabels` leaves the number of a grid line that the
-     * hint rests on without a mark behind it.
+     * its chain, `checker` tints the open cells as a checkerboard, and
+     * `plainLabels` leaves the number of a grid line that the hint rests on
+     * without a mark behind it.
      */
     function moving(play) {
       const m = play.marks;
@@ -3022,6 +3043,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       let hint = "";
       let focused = "";
       let ghost = "";
+      const tinted = new Set(); // the cells that the hint tints
       if (play.hint) {
         const focus = play.hint.focus;
         const marked = new Set(play.hint.marks.map((mark) => mark[0]));
@@ -3035,6 +3057,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
         for (const c of outlined && !shades ? [] : focus.cells) {
           const shade = shades ? ((g.cellR(c) + g.cellC(c)) % 2 === 0 ? " dark" : " light") : "";
           hint += cellRect(c, `class="focus-cell${shade}${p.lakeOf[c] >= 0 ? " own" : ""}" data-cell="${c}"`);
+          tinted.add(c);
         }
         if (hintRegion(play.hint) && !outlined) {
           const member = new Uint8Array(g.nCells);
@@ -3107,6 +3130,16 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
           }
         }
         if (lines) ghost = `<g class="hint-lines"><g stroke-width="${q(l.loopW + 3)}">${edges}</g><g stroke-width="${q(l.loopW)}">${lines}</g></g>${ghost}`;
+      }
+
+      // The checkerboard: every open cell in one of two faint shades, dark
+      // where row and column add up to an even number, as under the hint of
+      // a count of colours. A cell that the hint tints shows the hint's
+      // colour over white, as it does without the checkerboard, so that the
+      // hint stands out as it always does.
+      let shade = "";
+      for (let c = 0; c < g.nCells && play.checker; c++) {
+        if (!p.blocked[c] && !tinted.has(c)) shade += cellRect(c, `class="shade ${(g.cellR(c) + g.cellC(c)) % 2 === 0 ? "dark" : "light"}" data-cell="${c}"`);
       }
 
       // x marks: the user's, and lighter automatic ones. Each lies on a light
@@ -3186,7 +3219,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
         }
       }
 
-      return { hint, points, focus: focused, x, loop, ghost };
+      return { shade, hint, points, focus: focused, x, loop, ghost };
     }
 
     return { fixed, moving };
@@ -3293,6 +3326,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       flow,
       points: prefs.points,
       chains,
+      checker: prefs.checker && offers("checker", P),
     });
     for (const [name, markup] of Object.entries(art)) layer[name].innerHTML = markup;
 
@@ -3546,6 +3580,8 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
         flow: spec.flow === true ? flowOnShow(derived, true) : null,
         points: spec.points === true,
         chains: null,
+        // A figure keeps its own shades: the cells of its focus only.
+        checker: false,
       }),
     };
     const box = spec.cut
@@ -3884,7 +3920,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     const lines = [];
     for (const assist of ASSISTS) {
       const { row, input } = switches.get(assist.key);
-      const offered = !assist.only || assist.only(P);
+      const offered = offers(assist.key, P);
       row.hidden = !offered;
       input.checked = prefs[assist.key];
       if (offered && assist.legend && prefs[assist.key]) lines.push([assist.key, t(`${assist.key}Legend`, P, prefs.points)]);

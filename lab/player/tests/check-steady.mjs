@@ -150,16 +150,21 @@ check("steady (phone): a line of legend that goes at the end of the page does no
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   const before = await places(page);
   assert.ok(before.scrolled > 0, "the page of this case does not scroll");
-  assert.equal(await board.count("#legend p"), 1);
-  // The switch that is on goes off, and its line of legend with it.
+  assert.equal(await board.count("#legend p"), 2);
+  // The switches that are on go off, and their lines of legend with them.
   await board.press("#t-autox");
+  assert.equal(await board.count("#legend p"), 1);
+  assert.deepEqual(await places(page), before, "the page slid under the finger");
+  await board.press("#t-checker");
   assert.equal(await board.count("#legend p"), 0);
   assert.deepEqual(await places(page), before, "the page slid under the finger");
   // On again, and off once more: the same switch every time.
-  await board.press("#t-autox");
-  await board.press("#t-autox");
-  assert.equal(await page.isChecked("#t-autox"), false);
-  assert.deepEqual(await places(page), before);
+  for (const id of ["#t-autox", "#t-checker"]) {
+    await board.press(id);
+    await board.press(id);
+    assert.equal(await page.isChecked(id), false, id);
+    assert.deepEqual(await places(page), before, id);
+  }
   // The page is as long as its parts again once the window has moved up.
   await page.evaluate(() => window.scrollTo(0, 0));
   await board.sync();
@@ -177,12 +182,12 @@ check("steady: where the board is fitted to what stands under it, a switch leave
   const cell = (await board.sync()).cell;
   assert.ok(cell > 40 && cell < 80, `the board of this case is not fitted: cells of ${cell} px`);
   const before = await places(page);
-  for (const id of ["#t-points", "#t-chains", "#t-points"]) {
+  for (const id of ["#t-points", "#t-chains", "#t-points", "#t-checker", "#t-checker"]) {
     await board.press(id);
     assert.deepEqual([(await page.evaluate(() => window.loopPlayer.view())).cell, await places(page)], [cell, before], `after ${id}`);
   }
   // The next time the window changes, the board is fitted to what is there now.
-  assert.equal(await board.count("#legend p"), 2);
+  assert.equal(await board.count("#legend p"), 3);
   await page.setViewportSize({ width: 800, height: 961 });
   await page.waitForFunction((was) => window.loopPlayer.view().cell < was, cell);
 });

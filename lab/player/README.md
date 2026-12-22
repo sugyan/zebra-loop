@@ -472,6 +472,21 @@ legend under the switches says how to read what it shows.
   of the chain. The finished loop looks as it does without the assist: green
   when solved, the plain colour of a line after the solution was shown, with
   dark arrows.
+- 「市松模様」 / **Checkerboard** (on; only for puzzles with a line count):
+  every open cell is tinted in one of two faint greys, the darker where its
+  row and its column, counted from 0, add up to an even number. These are
+  the dark and light cells of the tips and of the hint of a count of
+  colours. Black cells keep their own look. The tints lie under everything
+  else on the board, right above its white (and the tint of a lake), and
+  they are greys, so that the shades of a hint, in its own colour, stay the
+  stronger ones. The cells that a hint tints give their grey up while it is
+  on show: they have the hint's colour over white, as without the
+  checkerboard, and a count of colours there shows the same dark and light
+  cells in its own two shades. The figures of the rules and the swatches
+  under a hint keep their own shades. The legend says 「市松模様：輪は濃いマスと薄いマスを交互に通ります。」 /
+  "Checkerboard: the loop alternates between dark and light cells." With
+  the switch off the board is drawn as without the assist. A visitor whose
+  stored choices are older than the switch finds it on.
 
 The id of the sample and its `meta` are lab data, in the words of the lab and
 not of the page. They show only where the address asks for them with `?dev`

@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { buildPage } from "../build.mjs";
+import { countingPage } from "./counting-page.mjs";
 import { CROSS, SEG, check } from "./harness.mjs";
 import * as M from "./model.mjs";
 
@@ -762,8 +763,13 @@ check("assists: points known to be inside or outside can be shown", async (sessi
 
 // What the switches are called, in the order they stand in.
 const NAMES = {
-  ja: { "t-autox": "×を自動でつける", "t-flow": "向きを表示", "t-points": "内側・外側を表示", "t-chains": "線を色分け" },
-  en: { "t-autox": "Auto ×", "t-flow": "Show direction", "t-points": "Show inside/outside", "t-chains": "Colour chains" },
+  ja: { "t-autox": "×を自動でつける", "t-flow": "向きを表示", "t-points": "内側・外側を表示", "t-chains": "線を色分け", "t-checker": "市松模様" },
+  en: { "t-autox": "Auto ×", "t-flow": "Show direction", "t-points": "Show inside/outside", "t-chains": "Colour chains", "t-checker": "Checkerboard" },
+};
+// The longer explanation of a switch, where a check reads it.
+const TITLES = {
+  ja: { checker: "マスを市松模様（濃い・薄い）に塗り分けて表示します" },
+  en: { checker: "Shows the cells as a checkerboard of dark and light cells" },
 };
 // The switch for the x of a full clue is named after the clues of the puzzle.
 const CLUE_NAMES = {
@@ -789,6 +795,7 @@ const LEGENDS = {
     },
     points: "交点：● 輪の内側　○ 輪の外側　となり合う交点で印が違えば、そのあいだに線が通ります。",
     chains: "つながっている線は同じ色です。同じ色の端どうしをつなぐと輪が閉じます。",
+    checker: "市松模様：輪は濃いマスと薄いマスを交互に通ります。",
   },
   en: {
     autoX: "The light × marks are automatic: they go on the remaining sides of a cell that has two lines.",
@@ -806,6 +813,7 @@ const LEGENDS = {
     },
     points: "Grid points: ● inside the loop  ○ outside the loop  A line passes between two neighbouring grid points of different kinds.",
     chains: "Lines that are joined have one colour. Joining two ends of the same colour closes a loop.",
+    checker: "Checkerboard: the loop alternates between dark and light cells.",
   },
 };
 
@@ -1000,24 +1008,26 @@ check("assists: the x of a full clue has a switch of its own, off at first and n
   const g = board.grid;
   const POST = 0;
 
-  // Numbers and a lake: the switch stands behind the one for the cells, and is off.
+  // Numbers and a lake: the switch stands behind the one for the cells, and
+  // is off. (The line counts bring the checkerboard as well.)
   let seen = await switches(board);
-  assert.deepEqual(seen.map((one) => one.id), ["t-autox", "t-autoclue", "t-points", "t-chains"]);
-  assert.deepEqual(seen.map((one) => one.on), [true, false, false, false]);
+  assert.deepEqual(seen.map((one) => one.id), ["t-autox", "t-autoclue", "t-points", "t-chains", "t-checker"]);
+  assert.deepEqual(seen.map((one) => one.on), [true, false, false, false, true]);
   assert.deepEqual([seen[1].type, seen[1].role, seen[1].text], ["checkbox", "switch", CLUE_NAMES.ja.numbers]);
   assert.notEqual(seen[1].tip, "", "the switch has no longer explanation");
   assert.ok(seen[1].height >= 40, `the switch is ${seen[1].height} px high`);
 
   // Each of the two has its line of legend while it is on. The first says
   // which marks are the automatic ones.
-  assert.deepEqual(await legend(board), { autoX: LEGENDS.ja.autoX });
+  assert.deepEqual(await legend(board), { autoX: LEGENDS.ja.autoX, checker: LEGENDS.ja.checker });
   await board.press("#t-autoclue");
   assert.deepEqual(Object.entries(await legend(board)), [
     ["autoX", LEGENDS.ja.autoX],
     ["autoClue", LEGENDS.ja.numbers + LEGENDS.ja.lakes],
+    ["checker", LEGENDS.ja.checker],
   ]);
   await board.press("#t-autox");
-  assert.deepEqual(await legend(board), { autoClue: LEGENDS.ja.numbers + LEGENDS.ja.lakes });
+  assert.deepEqual(await legend(board), { autoClue: LEGENDS.ja.numbers + LEGENDS.ja.lakes, checker: LEGENDS.ja.checker });
 
   // A puzzle whose only such clue is a lake: the switch speaks of regions.
   await board.choose("fx-lake-square");
@@ -1030,7 +1040,7 @@ check("assists: the x of a full clue has a switch of its own, off at first and n
   assert.deepEqual(await legend(board), { autoClue: LEGENDS.en.lakes });
   await board.choose("fx-counting");
   assert.equal((await switches(board))[1].text, CLUE_NAMES.en.numbers);
-  assert.deepEqual(await legend(board), { autoClue: `${LEGENDS.en.numbers} ${LEGENDS.en.lakes}` });
+  assert.deepEqual(await legend(board), { autoClue: `${LEGENDS.en.numbers} ${LEGENDS.en.lakes}`, checker: LEGENDS.en.checker });
 
   // Without a number and without a lake there is nothing to switch: no
   // switch and no line of legend, although the choice is still on.
@@ -1066,7 +1076,7 @@ check("assists: the x of a full clue has a switch of its own, off at first and n
   }
 });
 
-check("assists (phone): five switches and their legends stay within the screen, in both languages", async (session) => {
+check("assists (phone): six switches and their legends stay within the screen, in both languages", async (session) => {
   const board = await session.open("demo.html", { device: "phone", sample: "demo-mixed-6" });
   await board.sync();
   const width = await board.page.evaluate(() => window.innerWidth);
@@ -1074,15 +1084,16 @@ check("assists (phone): five switches and their legends stay within the screen, 
   for (const lang of ["ja", "en"]) {
     if (lang === "en") await board.press('#lang button[data-lang="en"]');
     const seen = await switches(board);
-    assert.deepEqual(seen.map((one) => one.id), ["t-autox", "t-autoclue", "t-flow", "t-points", "t-chains"]);
+    assert.deepEqual(seen.map((one) => one.id), ["t-autox", "t-autoclue", "t-flow", "t-points", "t-chains", "t-checker"]);
     assert.ok(seen.every((one) => one.on), "a switch is off");
     // Numbers and lakes: the switch is named after the numbers, and its legend speaks of both.
     assert.equal(seen[1].text, CLUE_NAMES[lang].numbers);
     for (const one of seen) assert.ok(one.left >= 0 && one.right <= width && one.height >= 40, `${one.id} (${lang}): ${one.left} to ${one.right}, ${one.height} px high`);
     const lines = await legend(board);
-    assert.deepEqual(Object.keys(lines), ["autoX", "autoClue", "flow", "points", "chains"]);
+    assert.deepEqual(Object.keys(lines), ["autoX", "autoClue", "flow", "points", "chains", "checker"]);
     assert.equal(lines.autoClue, lang === "ja" ? LEGENDS.ja.numbers + LEGENDS.ja.lakes : `${LEGENDS.en.numbers} ${LEGENDS.en.lakes}`);
     assert.equal(lines.flow, LEGENDS[lang].flowFull.both);
+    assert.equal(lines.checker, LEGENDS[lang].checker);
     const box = await board.page.evaluate(() => {
       const rect = document.getElementById("legend").getBoundingClientRect();
       return { left: rect.left, right: rect.right, page: document.documentElement.scrollWidth };
@@ -1217,4 +1228,145 @@ check("clues: a violated clue turns red, a satisfied post, count or line count i
   assert.equal(await state(LAKE), "bad");
   const shore = await board.page.$eval(`#board g.lake[data-clue="${LAKE}"] path`, (node) => getComputedStyle(node).stroke);
   assert.equal(shore, "rgb(215, 48, 31)");
+});
+
+/**
+ * The cells tinted as a checkerboard on the board of the page, as
+ * { cell: "dark" | "light" }, and the colour each of the two shades gives
+ * a white cell, as [r, g, b].
+ */
+function checkerboard(board) {
+  return board.page.evaluate(() => {
+    const cells = {};
+    for (const node of document.querySelectorAll("#l-shade rect")) cells[node.getAttribute("data-cell")] = node.classList.contains("dark") ? "dark" : node.classList.contains("light") ? "light" : node.getAttribute("class");
+    const over = (kind) => {
+      const node = document.querySelector(`#l-shade rect.${kind}`);
+      if (!node) return null;
+      const style = getComputedStyle(node);
+      const alpha = Number(style.fillOpacity) * Number(style.opacity);
+      return style.fill.match(/[\d.]+/g).slice(0, 3).map((value) => Math.round(255 + (Number(value) - 255) * alpha));
+    };
+    return { cells, dark: over("dark"), light: over("light") };
+  });
+}
+
+/** The tints a checkerboard of puzzle `sample` has: every open cell, dark where row and column add up to an even number. */
+function expectedCheckerboard(sample) {
+  const n = sample.puzzle.n;
+  const cells = {};
+  sample.puzzle.blocked.forEach((black, cell) => {
+    if (!black) cells[cell] = (Math.floor(cell / n) + (cell % n)) % 2 === 0 ? "dark" : "light";
+  });
+  return cells;
+}
+
+for (const device of ["phone", "desktop"]) {
+  check(`assists (${device}): on a puzzle with line counts a checkerboard tints every open cell from the first visit, under everything else`, async (session) => {
+    const board = await session.open("demo.html", { device, sample: "demo-line-counts-10" });
+    await board.sync();
+    const sample = demo(session, "demo-line-counts-10");
+    assert.ok(sample.puzzle.blocked.includes(true), "the board of this case has no black cell");
+
+    // The last switch, on at a first visit, with its line of legend.
+    let seen = await switches(board);
+    const last = seen[seen.length - 1];
+    assert.deepEqual([last.id, last.on, last.text, last.tip], ["t-checker", true, NAMES.ja["t-checker"], TITLES.ja.checker]);
+    assert.equal((await legend(board)).checker, LEGENDS.ja.checker);
+
+    // Every open cell is tinted, dark where row and column add up to an
+    // even number, and no black cell.
+    let tints = await checkerboard(board);
+    assert.deepEqual(tints.cells, expectedCheckerboard(sample));
+    // Two faint shades: the dark one darker than the light one, which is
+    // not white either; both greys, not the orange of a hint.
+    const light = (rgb) => rgb.reduce((sum, value) => sum + value, 0) / 3;
+    assert.ok(light(tints.dark) < light(tints.light) && light(tints.light) < 255, `shades ${tints.dark} and ${tints.light}`);
+    assert.ok(light(tints.dark) > 220, `the dark shade ${tints.dark} is not faint`);
+    for (const rgb of [tints.dark, tints.light]) assert.ok(Math.max(...rgb) - Math.min(...rgb) <= 12, `the shade ${rgb} is no grey`);
+    // Under everything else: right above the white of the board. At the
+    // centre of a tinted cell only the background lies under its tint.
+    const layers = await board.page.$$eval("#board > g", (groups) => groups.map((group) => group.id));
+    assert.deepEqual(layers.slice(0, 3), ["l-bg", "l-shade", "l-grid"]);
+    const open = Number(Object.keys(tints.cells)[0]);
+    const stack = await board.stackAt(...board.center(open));
+    const at = stack.findIndex((name) => name && name.startsWith("shade"));
+    assert.ok(at > 0 && stack[at + 1] === "bg", `what lies at a tinted cell: ${stack}`);
+
+    // In English.
+    await board.press('#lang button[data-lang="en"]');
+    seen = await switches(board);
+    assert.deepEqual([seen[seen.length - 1].text, seen[seen.length - 1].tip], [NAMES.en["t-checker"], TITLES.en.checker]);
+    assert.equal((await legend(board)).checker, LEGENDS.en.checker);
+    await board.shot(`${device}-checkerboard`);
+
+    // A puzzle without line counts offers no checkerboard: no switch, no
+    // tint, no line of legend, although the choice is still on.
+    for (const id of ["demo-walls-6", "demo-lakes-10", "demo-posts-6"]) {
+      await board.choose(id);
+      assert.ok(await board.page.locator("#t-checker").isHidden(), `${id} offers the checkerboard`);
+      assert.equal(await board.count("#l-shade rect"), 0, id);
+      assert.equal((await legend(board)).checker, undefined, id);
+    }
+    // One with line counts among other clues does.
+    await board.choose("demo-mixed-6");
+    assert.deepEqual((await checkerboard(board)).cells, expectedCheckerboard(demo(session, "demo-mixed-6")));
+  });
+}
+
+check("assists: the checkerboard goes with its switch, and the choice is kept across a reload, also by a visitor whose stored choices do not name it", async (session) => {
+  const board = await session.open("demo.html", { sample: "demo-line-counts-6" });
+  await board.sync();
+  const sample = demo(session, "demo-line-counts-6");
+  // Off: nothing is tinted and the line of legend goes; the other switches
+  // keep their lines.
+  await board.press("#t-checker");
+  assert.deepEqual([await switchedOn(board, "t-checker"), await board.count("#l-shade rect")], [false, 0]);
+  assert.deepEqual(Object.keys(await legend(board)), ["autoX"]);
+  // Marks come and go on a board without tints.
+  await board.drag([board.grid.cell(0, 0), board.grid.cell(0, 1), board.grid.cell(1, 1)]);
+  assert.equal(await board.count("#l-shade rect"), 0);
+  await board.page.reload();
+  await board.sync();
+  assert.deepEqual([await switchedOn(board, "t-checker"), await board.count("#l-shade rect")], [false, 0]);
+  // On again, with the marks on the board.
+  await board.press("#t-checker");
+  assert.deepEqual((await checkerboard(board)).cells, expectedCheckerboard(sample));
+  assert.deepEqual(Object.keys(await legend(board)), ["autoX", "checker"]);
+  await board.page.reload();
+  await board.sync();
+  assert.ok(await switchedOn(board, "t-checker"));
+  assert.deepEqual((await checkerboard(board)).cells, expectedCheckerboard(sample));
+  await session.close();
+
+  // Choices stored by a page that had no checkerboard: they are kept, and
+  // the checkerboard is on.
+  const init = () => localStorage.setItem("loop-player:prefs", JSON.stringify({ autoX: false, autoClue: false, flow: true, points: false, chains: true, folded: "" }));
+  const earlier = await session.open("demo.html", { sample: "demo-line-counts-6", init });
+  await earlier.sync();
+  assert.deepEqual(
+    await Promise.all(["t-autox", "t-chains", "t-checker"].map((id) => switchedOn(earlier, id))),
+    [false, true, true],
+  );
+  assert.deepEqual((await checkerboard(earlier)).cells, expectedCheckerboard(sample));
+});
+
+check("assists: the cells that a hint tints show the hint's colour over white, and the checkerboard comes back when the hint goes", async (session) => {
+  const sample = countingPage(session.env);
+  const board = await session.open("counting.html", { device: "phone" });
+  await board.sync();
+  const all = expectedCheckerboard(sample);
+  // The third step counts the colours of three cells: while it is on show,
+  // those cells have the two shades of the hint and none of the board.
+  for (let k = 0; k < 4; k++) await board.press("#hint");
+  await board.press("#hint");
+  const step = sample.steps[2];
+  const hinted = await board.page.$$eval("#l-hint rect.focus-cell", (nodes) => nodes.map((node) => Number(node.getAttribute("data-cell"))).sort((a, b) => a - b));
+  assert.deepEqual(hinted, [...step.focus.cells].sort((a, b) => a - b));
+  const rest = Object.fromEntries(Object.entries(all).filter(([cell]) => !step.focus.cells.includes(Number(cell))));
+  assert.deepEqual((await checkerboard(board)).cells, rest);
+  await board.shot("phone-checkerboard-hint");
+  // Put on the board, the hint goes, and the cells are tinted again.
+  await board.press("#hint");
+  assert.equal(await board.count("#l-hint rect.focus-cell"), 0);
+  assert.deepEqual((await checkerboard(board)).cells, all);
 });

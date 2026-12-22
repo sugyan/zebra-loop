@@ -1129,14 +1129,16 @@ check("preferences: toggles, language and the folded rules are remembered", asyn
   const changed = { autoX: false, flow: false, points: true, chains: true, rules: false, lang: "en" };
   assert.deepEqual(await read(), changed);
   assert.ok((await page.locator("#board").boundingBox()).y < top, "folding the rules did not move the board up");
-  // The rules are folded away for the variant on screen. The switch for the
-  // x of a full clue is not offered here and stays as it was.
+  // The rules are folded away for the variant on screen. The switches for
+  // the x of a full clue and for the checkerboard are not offered here and
+  // stay as they were.
   assert.deepEqual(JSON.parse(await page.evaluate(() => localStorage.getItem("loop-player:prefs"))), {
     autoX: false,
     autoClue: false,
     flow: false,
     points: true,
     chains: true,
+    checker: true,
     folded: "demo-one-way",
     lang: "en",
   });
