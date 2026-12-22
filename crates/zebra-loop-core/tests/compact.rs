@@ -77,6 +77,49 @@ fn malformed_texts_are_refused() {
     }
 }
 
+/// A text with several errors is refused for the first one in this order: the
+/// version, the number of parts, the size, then field by field a character, the
+/// length and the unused bits, and last the codes of the counts.
+#[test]
+fn the_first_of_several_errors_is_reported() {
+    use CompactError::*;
+    let (black, walls, counts) = (
+        CompactField::Black,
+        CompactField::Walls,
+        CompactField::Counts,
+    );
+    let base64 = |field, found| Base64 { field, found };
+    let length = |field, expected, found| Length {
+        field,
+        expected,
+        found,
+    };
+    let line = Line {
+        vertical: true,
+        index: 1,
+    };
+    let cases = [
+        ("z2.99.+", Version),
+        ("z1.99.+.+", Parts(4)),
+        ("z1.99.+.+.+.+", Parts(6)),
+        ("z1.99.+.+.+", Size),
+        // The first wrong character, in a field that is too short or too long.
+        ("z1.4.+/.+.+", base64(black, '+')),
+        ("z1.4.EAAAA/+.+.+", base64(black, '/')),
+        // Too long, and with bits after the end; the walls have a wrong character.
+        ("z1.4.EABB.+.+", length(black, 3, 4)),
+        ("z1.4.EAB.+.+", UnusedBits(black)),
+        ("z1.4.EAA.CAAI+.+", base64(walls, '+')),
+        ("z1.4.EAA.CAA.+", length(walls, 4, 3)),
+        ("z1.4.EAA.CAAI.-AYBA", length(counts, 6, 5)),
+        ("z1.4.EAA.CAAI.-AYBAB", UnusedBits(counts)),
+        ("z1.4.EAA.CAAI.-AYBAA", CountCode { line, code: 31 }),
+    ];
+    for (text, error) in cases {
+        assert_eq!(Puzzle::from_compact(text), Err(error), "{text}");
+    }
+}
+
 #[test]
 fn codes_that_are_no_count_are_refused() {
     let line = Line {
@@ -121,14 +164,45 @@ fn no_edit_is_overlooked() {
 
 #[test]
 fn errors_say_what_is_wrong() {
-    let message = |text| Puzzle::from_compact(text).unwrap_err().to_string();
-    assert_eq!(message("x"), "expected a text that starts with `z1.`");
-    assert_eq!(
-        message("z1.4.EA.CAAI.EAYBAA"),
-        "black cells: expected 3 characters, found 2"
-    );
-    assert_eq!(
-        message("z1.4.EAA.CA/I.EAYBAA"),
-        "walls: '/' is not a base64url character"
-    );
+    let line = Line {
+        vertical: false,
+        index: 3,
+    };
+    let cases = [
+        (
+            CompactError::Version,
+            "expected a text that starts with `z1.`",
+        ),
+        (
+            CompactError::Parts(4),
+            "expected 5 parts separated by `.`, found 4",
+        ),
+        (CompactError::Size, "expected a board size from 2 to 16"),
+        (
+            CompactError::Base64 {
+                field: CompactField::Walls,
+                found: '/',
+            },
+            "walls: '/' is not a base64url character",
+        ),
+        (
+            CompactError::Length {
+                field: CompactField::Black,
+                expected: 3,
+                found: 2,
+            },
+            "black cells: expected 3 characters, found 2",
+        ),
+        (
+            CompactError::UnusedBits(CompactField::Counts),
+            "counts: the unused bits at the end are not 0",
+        ),
+        (
+            CompactError::CountCode { line, code: 31 },
+            "counts: the code 31 of horizontal line 3 is no count",
+        ),
+    ];
+    for (error, message) in cases {
+        assert_eq!(error.to_string(), message);
+    }
 }

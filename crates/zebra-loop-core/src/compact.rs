@@ -49,9 +49,10 @@ impl Puzzle {
         if parts.next() != Some(VERSION) {
             return Err(CompactError::Version);
         }
-        let parts: Vec<&str> = parts.collect();
-        let &[n, black, walls, counts] = &parts[..] else {
-            return Err(CompactError::Parts(parts.len() + 1));
+        let found = 1 + parts.clone().count();
+        let parts = std::array::from_fn(|_| parts.next());
+        let ([Some(n), Some(black), Some(walls), Some(counts)], 5) = (parts, found) else {
+            return Err(CompactError::Parts(found));
         };
         let n = (2..=MAX_N)
             .find(|size| size.to_string() == n)
@@ -95,15 +96,16 @@ fn encode(bits: &[bool]) -> String {
         .collect()
 }
 
-/// The `len` bits of a field.
+/// The value of a digit of base64url.
+fn digit_value(c: char) -> Option<usize> {
+    BASE64.iter().position(|&digit| char::from(digit) == c)
+}
+
+/// The `len` bits of a field. Nothing is stored before the length of the text is
+/// known to be right, so a long text from outside takes no memory.
 fn decode(field: CompactField, text: &str, len: usize) -> Result<Vec<bool>, CompactError> {
-    let mut bits = Vec::with_capacity(text.len() * 6);
-    for c in text.chars() {
-        let value = BASE64
-            .iter()
-            .position(|&digit| char::from(digit) == c)
-            .ok_or(CompactError::Base64 { field, found: c })?;
-        bits.extend((0..6).rev().map(|bit| value >> bit & 1 == 1));
+    if let Some(found) = text.chars().find(|&c| digit_value(c).is_none()) {
+        return Err(CompactError::Base64 { field, found });
     }
     let (expected, found) = (encoded_len(len), text.len());
     if found != expected {
@@ -113,6 +115,11 @@ fn decode(field: CompactField, text: &str, len: usize) -> Result<Vec<bool>, Comp
             found,
         });
     }
+    let mut bits: Vec<bool> = text
+        .chars()
+        .filter_map(digit_value)
+        .flat_map(|value| (0..6).rev().map(move |bit| value >> bit & 1 == 1))
+        .collect();
     if bits.drain(len..).any(|bit| bit) {
         return Err(CompactError::UnusedBits(field));
     }
