@@ -11,6 +11,7 @@ the product that is tested with it.
 | `sampler` | [`pinned.txt`](../../crates/zebra-loop-sampler/tests/data/pinned.txt): loop counts, loops by index and the draws of fixed seeds | `lab-frontier` | `tests/pinned.rs` of `zebra-loop-sampler` |
 | `solver` | [`lab.txt`](../../crates/zebra-loop-solver/tests/data/lab.txt): solutions, node counts and propagated marks of 396 puzzles | `lab-engine` | `tests/lab.rs` of `zebra-loop-solver` |
 | `logic` | [`logic.txt`](../../crates/zebra-loop-solver/tests/data/logic.txt): the marks that four sets of techniques reach on 320 puzzles | `lab-rate` | `tests/logic/lab.rs` of `zebra-loop-solver` |
+| `areas` | [`areas.txt`](../../crates/zebra-loop-solver/tests/data/areas.txt): what the colour count on all regions marks on 320 puzzles, alone and with other techniques | `lab-rate` | `tests/logic/lab.rs` of `zebra-loop-solver` |
 
 **The values must never change.** Stored seeds and indices depend on those of the
 sampler. When a test finds a difference, the code is wrong and not the file.
@@ -28,6 +29,7 @@ repository:
 cargo run --release -p lab-pins --bin sampler > crates/zebra-loop-sampler/tests/data/pinned.txt
 cargo run --release -p lab-pins --bin solver > crates/zebra-loop-solver/tests/data/lab.txt
 cargo run --release -p lab-pins --bin logic > crates/zebra-loop-solver/tests/data/logic.txt
+cargo run --release -p lab-pins --bin areas > crates/zebra-loop-solver/tests/data/areas.txt
 ```
 
 Afterwards `git diff` shows no change. The second takes about half a minute, the others
@@ -42,6 +44,6 @@ cargo test -p lab-pins
 cargo test --release -p lab-pins -- --ignored
 ```
 
-The first command checks `pinned.txt` and `logic.txt` whole and `lab.txt` up to its last
-twelve puzzles. Those need searches of up to 63 000 nodes, most of them for puzzles
-that are then left out, so the test of the whole file runs on request.
+The first command checks `pinned.txt`, `logic.txt` and `areas.txt` whole and `lab.txt`
+up to its last twelve puzzles. Those need searches of up to 63 000 nodes, most of them
+for puzzles that are then left out, so the test of the whole file runs on request.

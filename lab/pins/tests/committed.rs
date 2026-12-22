@@ -25,6 +25,12 @@ fn the_data_of_the_logic_solver() {
     assert_same(&lab_pins::logic::file(), committed);
 }
 
+#[test]
+fn the_data_of_the_colour_count() {
+    let committed = include_str!("../../../crates/zebra-loop-solver/tests/data/areas.txt");
+    assert_same(&lab_pins::areas::file(), committed);
+}
+
 const SOLVER: &str = include_str!("../../../crates/zebra-loop-solver/tests/data/lab.txt");
 
 /// All but the last twelve puzzles, which take most of the time.

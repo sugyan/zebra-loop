@@ -7,6 +7,7 @@
 //! returns the complete file, and the binary prints it. It uses the lab crates
 //! only, so that the values stay independent of the code that they check.
 
+pub mod areas;
 mod format;
 pub mod logic;
 pub mod sampler;
