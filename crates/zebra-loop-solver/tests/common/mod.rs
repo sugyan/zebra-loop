@@ -36,12 +36,6 @@ pub fn board(n: usize, black: &Cells) -> Puzzle {
     Puzzle::from_ids(n, &black, &[], &none, &none).unwrap()
 }
 
-/// One flag per cell: whether it is black.
-fn black_flags(puzzle: &Puzzle) -> Vec<bool> {
-    let cells = 0..puzzle.grid().n_cells();
-    cells.map(|cell| puzzle.is_black(cell)).collect()
-}
-
 /// The same board with these clues and no others. Of two counts on one grid
 /// line the later one stands.
 pub fn with_clues(base: &Puzzle, clues: &[Clue]) -> Puzzle {
@@ -54,7 +48,7 @@ pub fn with_clues(base: &Puzzle, clues: &[Clue]) -> Puzzle {
             Clue::Count(line, count) => counts[grid.line_position(line)] = Some(count),
         }
     }
-    Puzzle::new(base.n(), black_flags(base), walls, counts).unwrap()
+    Puzzle::new(base.n(), base.black_flags().to_vec(), walls, counts).unwrap()
 }
 
 /// The clues of a puzzle.
@@ -78,7 +72,7 @@ pub fn brute_force_loops(puzzle: &Puzzle) -> Vec<Solution> {
         out: &mut Vec<Solution>,
     ) {
         if cell == grid.n_cells() {
-            let black = black_flags(puzzle);
+            let black = puzzle.black_flags().to_vec();
             out.extend(Solution::new(puzzle.n(), black, lines.clone()));
             return;
         }
