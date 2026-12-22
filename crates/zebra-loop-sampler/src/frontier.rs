@@ -485,7 +485,7 @@ mod tests {
         assert!(rule(0, 3).row_end && !rule(0, 2).row_end);
         assert_eq!((rule(1, 0).shift, rule(1, 2).shift), (0, 4));
 
-        // Blocked cells before the last open one are scanned as well.
+        // Black cells before the last open one are scanned as well.
         let field = field_with(&[grid.cell(0, 0), grid.cell(0, 1)]);
         let scan = Scan::new(&field).expect("nothing rules a loop out");
         assert_eq!(scan.rules().len(), 16);
