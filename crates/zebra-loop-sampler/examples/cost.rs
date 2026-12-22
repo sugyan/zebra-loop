@@ -1,7 +1,7 @@
 //! Timings and sizes of the frontier method on open boards.
 //!
 //! ```text
-//! cargo run --release -p zebra-loop-sampler --example timing -- 6 8 10 12
+//! cargo run --release -p zebra-loop-sampler --example cost -- 6 8 10 12
 //! ```
 //!
 //! Prints one line per board size: the number of loops, the size of the automaton,

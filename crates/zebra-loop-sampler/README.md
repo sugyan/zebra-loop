@@ -108,7 +108,7 @@ while a table has about a hundred million states and takes more than 2 GB. Forbi
 and forced sides only remove states, so they never make a board more expensive.
 
 ```bash
-cargo run --release -p zebra-loop-sampler --example timing -- 6 8 10 12 14
+cargo run --release -p zebra-loop-sampler --example cost -- 6 8 10 12 14
 ```
 
 ## Tests
