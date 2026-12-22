@@ -92,6 +92,19 @@ the board brings its own:
   the grid line it belongs to is traced in the colour of a hint.
 - regions: one passed in one go (✓) and one entered twice (✗).
 
+The tips on show bring figures as well, after those of the clues. A tip
+that speaks of grid points inside and outside the loop (「交点」 and then
+「内側」, or "grid point" and then "inside", as the hard tips of corner
+numbers and one-way do) brings the loop of the first figure with its grid
+points marked as 「内側・外側を表示」 marks them, a wall between two points
+outside and an × between two inside: 「● 輪の内側 ○ 輪の外側：線の両側の交点は別の側、壁や×の両端は同じ側」.
+A tip that speaks of a checkerboard (「市松」 or "checkerboard") brings the
+same loop with an area of three by three cells painted as under the hint of
+a count of colours: 4 dark and 5 light cells, 3 lines leaving it from light
+cells and 1 from a dark one, 「例：濃いマス4個・薄いマス5個の範囲では、外へ出る線は薄いマスからのほうが2本多い」.
+A tip with a condition brings its figure where it shows. The marks ● and ○
+in the words are drawn as on the board.
+
 What a figure shows is printed under it in the language of the page; the words
 of the first figure follow the board (「例：黒マス以外のすべてのマスを通る輪（時計回りに進む）」
 on a board with black cells and a direction). Every figure is a square drawing

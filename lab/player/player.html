@@ -679,6 +679,8 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       figLine: "例：格子線を2回横切る輪",
       figLakeYes: "正しい例：領域に1回入り、中をすべて通って出る",
       figLakeNo: "まちがいの例：領域に2回入っている",
+      figPoints: "● 輪の内側 ○ 輪の外側：線の両側の交点は別の側、壁や×の両端は同じ側",
+      figChecker: "例：濃いマス4個・薄いマス5個の範囲では、外へ出る線は薄いマスからのほうが2本多い",
       board: "盤面",
       undo: "戻す",
       redo: "進む",
@@ -786,6 +788,8 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       figLine: "Example: a loop that crosses the grid line twice",
       figLakeYes: "Right: the loop enters the region once and runs through all of it",
       figLakeNo: "Wrong: the loop enters the region twice",
+      figPoints: "● inside the loop, ○ outside: the grid points on either side of a line differ, the two ends of a wall or an × agree",
+      figChecker: "Example: an area with 4 dark and 5 light cells: 2 more lines leave it from light cells",
       board: "Board",
       undo: "Undo",
       redo: "Redo",
@@ -3341,10 +3345,13 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
    * drawn so far, as [left, top, right, bottom], in place of the whole loop;
    * `mark` ("yes" or "no"); `flow` (draw the direction of travel);
    * `clockwise` (draw the arrows round the frame); `focus` (what to mark,
-   * as the focus of a hint) and `tally` (the text under it explains how a
-   * line count reads).
+   * as the focus of a hint), `tally` (the text under it explains how a
+   * line count reads), `crosses` (sides that carry an x) and `points` (draw
+   * the grid points inside and outside the loop), `shades` (the cells of
+   * `focus` are a checkerboard, as under the hint of a count of colours).
+   * The figures of the tips among `tips` come last.
    */
-  function figuresOf(p) {
+  function figuresOf(p, tips) {
     const g4 = makeGrid(4);
     const g6 = makeGrid(6);
     const black = p.nOpen < p.g.nCells;
@@ -3425,8 +3432,29 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       });
       list.push(lake("figLakeYes", LOOPS.comb, "yes"), lake("figLakeNo", LOOPS.twice, "no"));
     }
+    // A tip that speaks of grid points inside and outside the loop brings
+    // them as the switch draws them: on the loop of the base rule, with a
+    // wall between two points outside and an x between two inside.
+    if (tips.some((tip) => TIP_POINTS.test(tip.text))) {
+      list.push({ key: "figPoints", loop: LOOPS.comb, clues: [{ kind: "wall", side: g4.vSide(1, 1) }], crosses: [g4.vSide(2, 0)], gutter: 6, points: true });
+    }
+    // A tip that speaks of a checkerboard brings an area of three by three
+    // cells as a hint that counts colours paints it: on the loop of the base
+    // rule, the area of the lower three rows and left three columns has 4
+    // dark and 5 light cells, and 3 lines leave it from light cells, 1 from a
+    // dark one.
+    if (tips.some((tip) => TIP_CHECKER.test(tip.text))) {
+      const cells = [1, 2, 3].flatMap((r) => [0, 1, 2].map((c) => g4.cell(r, c)));
+      list.push({ key: "figChecker", loop: LOOPS.comb, clues: [], gutter: 6, focus: { ...NO_FOCUS, cells }, shades: true });
+    }
     return list;
   }
+
+  // The words by which a tip is known to speak of grid points inside and
+  // outside the loop, in either language.
+  const TIP_POINTS = /交点.*内側|grid point.*inside/;
+  // And by which it is known to speak of a checkerboard.
+  const TIP_CHECKER = /市松|checkerboard/;
 
   // The two marks of a figure, as path data in a box of 12 by 12.
   const MARKS = { yes: "M2.5 6.5L5 9L9.5 3.5", no: "M3 3L9 9M9 3L3 9" };
@@ -3447,11 +3475,14 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     // middle of it, with its margins.
     const room = Math.max(leftMargin(p, spec.gutter, FIGURE_FONTS), topMargin(p, spec.gutter, FIGURE_FONTS, false)) + spec.gutter;
     const cs = spec.cut ? FIGURE / spec.cut[2] : (FIGURE - room) / g.n;
-    const l = layoutFor(p, cs, spec.gutter, FIGURE_FONTS, false);
+    // Marks of grid points as large as where a finger is the pointer.
+    const l = { ...layoutFor(p, cs, spec.gutter, FIGURE_FONTS, false), coarse: spec.points === true };
     const within = ([left, top, right, bottom], cell) => g.cellC(cell) >= left && g.cellC(cell) <= right && g.cellR(cell) >= top && g.cellR(cell) <= bottom;
     const drawn = (s) => !spec.part || (within(spec.part, g.sideA[s]) && within(spec.part, g.sideB[s]));
     const marks = Uint8Array.from(sample.solution, (on, s) => (on && drawn(s) ? SEG : NONE));
-    const derived = derive(p, marks, { cells: true, clues: true });
+    for (const s of spec.crosses || []) marks[s] = CROSS;
+    // Where the figure has x marks of its own, it has no automatic ones.
+    const derived = derive(p, marks, { cells: !spec.crosses, clues: !spec.crosses });
     const paint = painter(p, l);
     const art = {
       ...paint.fixed(),
@@ -3459,12 +3490,12 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
         marks,
         derived,
         flagged: new Set(),
-        hint: spec.focus ? { id: "", marks: [], focus: spec.focus } : null,
+        hint: spec.focus ? { id: spec.shades ? "colour-count" : "", marks: [], focus: spec.focus } : null,
         // The number in the margin stands as it does beside the board.
         plainLabels: true,
-        bare: true,
+        bare: !spec.crosses,
         flow: spec.flow === true ? flowOnShow(derived, true) : null,
-        points: false,
+        points: spec.points === true,
         chains: null,
       }),
     };
@@ -3508,7 +3539,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     const holds = (entry) => entry.when === "" || WHEN[entry.when](p);
     const rules = p.sample.variantRef.rules[lang].filter(holds);
     const tips = p.sample.variantRef.tips[lang].filter(holds);
-    return { rules, tips, figures: rules.length + tips.length ? figuresOf(p) : [] };
+    return { rules, tips, figures: rules.length + tips.length ? figuresOf(p, tips) : [] };
   }
 
   /** Every text of that panel: the sentences, the tips and what is printed under the figures. */
@@ -3531,7 +3562,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       const caption = document.createElement("figcaption");
       if (spec.mark) caption.innerHTML = `<svg class="mark ${spec.mark}" viewBox="0 0 12 12" aria-hidden="true"><path d="${MARKS[spec.mark]}"/></svg>`;
       if (spec.tally) caption.append(tallySample(), t("lineCountNote"));
-      else caption.append(text);
+      else appendLegend(caption, text);
       node.append(svg, caption);
       return node;
     });

@@ -5,6 +5,8 @@ import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { buildPage } from "../build.mjs";
+import { verifySample } from "./check-data.mjs";
+import { snake } from "./fixtures.mjs";
 import { check } from "./harness.mjs";
 import * as M from "./model.mjs";
 
@@ -49,6 +51,8 @@ const CAPTIONS = {
     figLineTally: "2/4 ＝ 4回のうち、いま2回",
     figLakeYes: "正しい例：領域に1回入り、中をすべて通って出る",
     figLakeNo: "まちがいの例：領域に2回入っている",
+    figPoints: "● 輪の内側 ○ 輪の外側：線の両側の交点は別の側、壁や×の両端は同じ側",
+    figChecker: "例：濃いマス4個・薄いマス5個の範囲では、外へ出る線は薄いマスからのほうが2本多い",
   },
   en: {
     figBase: (black, clockwise) => `Example: a loop through every cell${black ? " except the black ones" : ""}${clockwise ? ", travelled clockwise" : ""}`,
@@ -66,6 +70,8 @@ const CAPTIONS = {
     figLineTally: "2/4 = two of four crossings drawn",
     figLakeYes: "Right: the loop enters the region once and runs through all of it",
     figLakeNo: "Wrong: the loop enters the region twice",
+    figPoints: "● inside the loop, ○ outside: the grid points on either side of a line differ, the two ends of a wall or an × agree",
+    figChecker: "Example: an area with 4 dark and 5 light cells: 2 more lines leave it from light cells",
   },
 };
 
@@ -147,6 +153,8 @@ function readFigures(board) {
           stroke: getComputedStyle(line).stroke,
         })),
         marks: all("path.x").length,
+        crosses: all("path.x").map(centre),
+        points: all("circle[data-point]").map((dot) => ({ at: centre(dot), kind: dot.getAttribute("class") })),
         walls: all("line.wall").map((line) => ({ ends: ends(line), stroke: getComputedStyle(line).stroke })),
         blocked: all("rect.blocked").length,
         clockwise: all("path.cw").length,
@@ -178,6 +186,8 @@ function readFigures(board) {
         numbered: all("line.grid.numbered").map(ends),
         lakes: all("g.lake").map((group) => ({ bad: group.classList.contains("bad"), stroke: getComputedStyle(group.querySelector("path")).stroke })),
         tints: all('rect[fill^="url(#lake-"]').map(rect),
+        shades: all("rect.focus-cell").map((cell) => ({ box: rect(cell), dark: cell.classList.contains("dark"), light: cell.classList.contains("light") })),
+        region: all("path.focus-region").length,
       };
     }),
   );
@@ -234,6 +244,40 @@ function zeroPage(env) {
   return doc.samples[0];
 }
 
+// The hard tip of the checkerboard, as a samples file has it.
+const CHECKER_TIP = {
+  en: "For harder puzzles: colour the cells like a checkerboard. The loop alternates between dark and light cells.",
+  ja: "むずかしい問題のコツ：マスを市松模様（濃い・薄い）に塗り分けると、輪は濃いマスと薄いマスを交互に通ります。",
+};
+
+// The hard tip of corner numbers, as a samples file has it: it speaks of
+// grid points inside and outside the loop.
+const POINTS_TIP = {
+  en: "For harder puzzles: think of every grid point as lying inside or outside the loop. The frame is outside.",
+  ja: "むずかしい問題のコツ：交点を「輪の内側」と「輪の外側」に分けて考えます。外枠は外側です。",
+};
+
+/**
+ * A page whose one variant has a tip that brings no figure and two that
+ * do: that of grid points for boards with walls, and that of the
+ * checkerboard for boards without black cells. Two boards of six by six,
+ * the second with a wall, and one of four by four with black cells.
+ * Returns the samples.
+ */
+function tipsPage(env) {
+  const { n, blocked, lines } = M.fromAscii(snake(6));
+  const g = new M.Grid(n);
+  const sample = (id, clues) => ({ id, variant: "tips", label: { en: id, ja: id }, puzzle: { n, blocked, clues }, solution: lines });
+  const samples = [sample("tips-plain", []), sample("tips-wall", [{ kind: "wall", side: g.vSide(1, 0) }])];
+  const round = M.fromAscii("┌──┐\n│##│\n│┌┐│\n└┘└┘");
+  samples.push({ id: "tips-black", variant: "tips", label: { en: "black", ja: "black" }, puzzle: { n: round.n, blocked: round.blocked, clues: [] }, solution: round.lines });
+  for (const one of samples) verifySample(one);
+  const tips = [{ en: "A tip of no figure.", ja: "図のないコツです。" }, { ...POINTS_TIP, when: "walls" }, { ...CHECKER_TIP, when: "open" }];
+  const doc = { version: 2, variants: [{ id: "tips", name: { en: "Tips", ja: "コツ" }, rules: [{ en: "A loop.", ja: "輪。" }], tips }], samples };
+  writeFileSync(join(env.outDir, "tips.html"), buildPage(env.template, doc));
+  return samples;
+}
+
 check("figures: a board brings the figure of the base rule and those of its kinds of clue", async (session) => {
   const board = await session.open("demo.html", { device: "phone" });
   const kinds = new Set();
@@ -261,8 +305,9 @@ check("figures: a board brings the figure of the base rule and those of its kind
     }
     if (sample.id.endsWith("-6")) await board.shot(`figures-${sample.id}`, "#rules");
   }
-  // Every figure but that of a 0, which no demo board has.
-  assert.deepEqual([...kinds].sort(), Object.keys(CAPTIONS.ja).filter((key) => key !== "figPost0").sort(), "the demo boards do not bring every figure");
+  // Every figure but that of a 0 and those of tips, which no demo board has.
+  const elsewhere = ["figPost0", "figPoints", "figChecker"];
+  assert.deepEqual([...kinds].sort(), Object.keys(CAPTIONS.ja).filter((key) => !elsewhere.includes(key)).sort(), "the demo boards do not bring every figure");
 
   // A variant without a sentence has no panel, and no figures.
   const bare = await session.open("fixtures.html", { sample: "fx-stray" });
@@ -732,3 +777,90 @@ check("figures (desktop): at least 104 px wide, beside the sentences", async (se
   for (const figure of many) assert.ok(figure.drawing.width >= 104, `${figure.key} is ${figure.drawing.width} px wide`);
   await board.shot("figures-desktop-mixed");
 });
+
+check("figures: a tip of grid points inside and outside brings them, with a wall and an x whose ends agree", async (session) => {
+  tipsPage(session.env);
+  for (const lang of ["ja", "en"]) {
+    const board = await session.open("tips.html", { device: "phone", sample: "tips-plain", lang });
+    // The tip is for boards with walls: so is its figure.
+    assert.deepEqual((await readFigures(board)).map((figure) => figure.key), ["figBase", "figChecker"], lang);
+    await board.choose("tips-wall");
+    const figures = await readFigures(board);
+    assert.deepEqual(figures.map((figure) => figure.key), ["figBase", "figPoints", "figChecker"], lang);
+    // A board with black cells has neither tip.
+    await board.choose("tips-black");
+    assert.deepEqual((await readFigures(board)).map((figure) => figure.key), ["figBase"], lang);
+    await board.choose("tips-wall");
+    const figure = figures[1];
+    assert.equal(figure.caption, CAPTIONS[lang].figPoints, lang);
+    // The two marks in the words are drawn as on the board.
+    assert.deepEqual(await board.page.$$eval('#figures figure[data-fig="figPoints"] figcaption span', (nodes) => nodes.map((node) => node.className)), ["dot-in", "dot-out"]);
+    // Every grid point off the frame is marked, inside as the loop has it.
+    assert.ok(oneLoop(figure.segments, 16), lang);
+    const cell = length(figure.segments[0].ends);
+    const markAt = ([x, y]) => {
+      const found = figure.points.filter((point) => near(point.at[0], x, 1.5) && near(point.at[1], y, 1.5));
+      assert.ok(found.length <= 1, `${lang}: two marks at ${x}, ${y}`);
+      return found.length ? found[0].kind : "frame";
+    };
+    assert.equal(figure.points.length, 9, lang);
+    assert.deepEqual([figure.points.filter((point) => point.kind === "pt-in").length, figure.points.filter((point) => point.kind === "pt-out").length], [7, 2], lang);
+    // A side that a line crosses has ends of either kind; one that the loop
+    // does not cross, under the wall and the x, ends of one kind.
+    const ends = ([x, y], vertical) => (vertical ? [[x, y - cell / 2], [x, y + cell / 2]] : [[x - cell / 2, y], [x + cell / 2, y]]);
+    for (const segment of figure.segments) {
+      const [a, b] = ends(middle(segment.ends), near(segment.ends[1], segment.ends[3])).map(markAt);
+      if (a !== "frame" && b !== "frame") assert.notEqual(a, b, `${lang}: a line crosses between two points of one kind`);
+    }
+    assert.equal(figure.walls.length, 1, lang);
+    assert.equal(figure.crosses.length, 1, lang);
+    const kinds = [];
+    for (const [at, vertical] of [[middle(figure.walls[0].ends), near(figure.walls[0].ends[0], figure.walls[0].ends[2])], [figure.crosses[0], true]]) {
+      const [a, b] = ends(at, vertical).map(markAt);
+      assert.ok(a === b && a !== "frame", `${lang}: the ends of a side without a line are ${a} and ${b}`);
+      kinds.push(a);
+    }
+    // One of the two is between points outside, the other between points inside.
+    assert.deepEqual(kinds.sort(), ["pt-in", "pt-out"], lang);
+    if (lang === "ja") await board.shot("figures-points-phone", "#rules");
+    await session.close();
+  }
+});
+
+check("figures: a tip of the checkerboard brings an area of four dark and five light cells, from which two more lines leave at light cells", async (session) => {
+  tipsPage(session.env);
+  for (const lang of ["ja", "en"]) {
+    const board = await session.open("tips.html", { device: "phone", sample: "tips-plain", lang });
+    const figure = (await readFigures(board)).find((entry) => entry.key === "figChecker");
+    assert.equal(figure.caption, CAPTIONS[lang].figChecker, lang);
+    assert.ok(oneLoop(figure.segments, 16), lang);
+    // The area: three by three cells in two shades, with an outline round it.
+    assert.equal(figure.shades.length, 9, lang);
+    assert.equal(figure.region, 1, lang);
+    const dark = figure.shades.filter((cell) => cell.dark);
+    const light = figure.shades.filter((cell) => cell.light);
+    assert.deepEqual([dark.length, light.length], [4, 5], lang);
+    // A checkerboard: two cells that share a side have two shades.
+    const cell = length(figure.segments[0].ends);
+    const centre = (box) => [(box.left + box.right) / 2, (box.top + box.bottom) / 2];
+    for (const a of figure.shades) {
+      for (const b of figure.shades) {
+        const [[ax, ay], [bx, by]] = [centre(a.box), centre(b.box)];
+        if (near(Math.hypot(ax - bx, ay - by), cell, 1.5)) assert.notEqual(a.dark, b.dark, `${lang}: two neighbours of one shade`);
+      }
+    }
+    // Count the lines that leave it, by the shade of the cell they leave.
+    const inside = ([x, y]) => figure.shades.find((one) => x > one.box.left && x < one.box.right && y > one.box.top && y < one.box.bottom);
+    const leave = { dark: 0, light: 0 };
+    for (const segment of figure.segments) {
+      const [a, b] = [inside(segment.ends.slice(0, 2)), inside(segment.ends.slice(2))];
+      if (!a === !b) continue;
+      leave[(a || b).dark ? "dark" : "light"]++;
+    }
+    assert.deepEqual(leave, { dark: 1, light: 3 }, `${lang}: lines leave the area ${JSON.stringify(leave)}`);
+    assert.equal(leave.light - leave.dark, 2 * (light.length - dark.length), lang);
+    if (lang === "ja") await board.shot("figures-checker-phone", "#rules");
+    await session.close();
+  }
+});
+
