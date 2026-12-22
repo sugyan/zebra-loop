@@ -257,6 +257,16 @@ fn the_lines_along_a_row_are_its_cells_less_half_the_numbers_beside_it() {
         VariantId::Fords,
         "For example, if the grid line next to a row along the frame has the number 2, the row has just one line fewer than cells, so all its cells are joined in one straight run.",
     );
+    // On a board with black cells the cells of a row are those that are
+    // not black, which is what this test counts.
+    says(
+        VariantId::Fords,
+        "The lines that join the cells of a row (or column) are as many as its cells other than the black ones, less half the sum of the numbers of the two grid lines beside it (the frame counts as 0).",
+    );
+    says(
+        VariantId::Fords,
+        "For example, if the grid line next to a row along the frame has the number 2, the row has just one line fewer than such cells, so all of them are joined in one straight run.",
+    );
     // Rows along the frame beside a grid line crossed twice, those of them
     // with black cells, rows with black cells, and rows between two grid
     // lines.

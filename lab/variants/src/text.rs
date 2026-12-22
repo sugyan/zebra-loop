@@ -284,7 +284,12 @@ pub fn rule_text(variant: VariantId) -> RuleText {
                 Tip {
                     en: "The lines that join the cells of a row (or column) are as many as its cells, less half the sum of the numbers of the two grid lines beside it (the frame counts as 0). For example, if the grid line next to a row along the frame has the number 2, the row has just one line fewer than cells, so all its cells are joined in one straight run.",
                     ja: "行（または列）の中でマスどうしをつなぐ線の本数は、その行のマスの数から、両側の格子線の数字の合計の半分を引いた数です（外枠は0と数えます）。たとえば、外枠沿いの行のとなりの格子線の数字が2なら、線はマスの数より1本少ないだけなので、その行のマスはすべてまっすぐ1本につながります。",
-                    when: None,
+                    when: Some(When::Open),
+                },
+                Tip {
+                    en: "The lines that join the cells of a row (or column) are as many as its cells other than the black ones, less half the sum of the numbers of the two grid lines beside it (the frame counts as 0). For example, if the grid line next to a row along the frame has the number 2, the row has just one line fewer than such cells, so all of them are joined in one straight run.",
+                    ja: "行（または列）の中でマスどうしをつなぐ線の本数は、その行の黒マス以外のマスの数から、両側の格子線の数字の合計の半分を引いた数です（外枠は0と数えます）。たとえば、外枠沿いの行のとなりの格子線の数字が2なら、線は黒マス以外のマスの数より1本少ないだけなので、それらのマスはすべてまっすぐ1本につながります。",
+                    when: Some(When::Blocked),
                 },
             ],
             &CHECKERBOARD_FORDS,
@@ -377,7 +382,7 @@ mod tests {
                 VariantId::Walls => (0, 2),
                 VariantId::Posts => (2, 3),
                 VariantId::OneWay => (3, 3),
-                VariantId::Fords => (2, 8),
+                VariantId::Fords => (2, 9),
                 VariantId::Lakes => (1, 4),
             };
             assert_eq!((text.rules.len() - 3, text.tips.len()), sizes, "{variant}");
@@ -422,7 +427,9 @@ mod tests {
                 VariantId::Lakes => &[None, None, open, blocked],
                 VariantId::Posts => &[None, walls, None],
                 VariantId::OneWay => &[None, None, None],
-                VariantId::Fords => &[None, None, walls, blocked, None, open, blocked, None],
+                VariantId::Fords => &[
+                    None, None, walls, blocked, open, blocked, open, blocked, None,
+                ],
             };
             assert_eq!(conditions, expected, "{variant}");
             for (place, tip) in tips.iter().enumerate() {
@@ -510,7 +517,7 @@ mod tests {
         }
         // A crossing is counted in 回, never in 本, which counts the sides
         // at a number on a grid point; so do the tips of one grid line.
-        for tip in tips[..4].iter().chain(&tips[5..7]) {
+        for tip in tips[..4].iter().chain(&tips[6..8]) {
             assert!(!tip.ja.contains('本'), "{}", tip.ja);
         }
     }
@@ -518,12 +525,37 @@ mod tests {
     #[test]
     fn line_counts_tip_the_count_along_a_row_before_one_grid_line() {
         // The count along a row is for every board, after the tips of the
-        // places and before the tips of one grid line.
+        // places and before the tips of one grid line. It has two forms,
+        // because a black cell is no cell of its row.
         let tips = rule_text(VariantId::Fords).tips;
-        let row = tips[4];
-        assert_eq!(row.when, None);
+        let (row, blocked) = (tips[4], tips[5]);
+        assert_eq!(
+            (row.when, blocked.when),
+            (Some(When::Open), Some(When::Blocked))
+        );
         assert!(tips[..4].iter().all(|tip| tip.en.contains("place")));
-        assert!(tips[5..].ends_with(&CHECKERBOARD_FORDS));
+        assert!(tips[6..].ends_with(&CHECKERBOARD_FORDS));
+        assert!(!row.en.contains("black") && !row.ja.contains("黒マス"));
+        assert_eq!(
+            row.en
+                .replace(
+                    "its cells, less",
+                    "its cells other than the black ones, less"
+                )
+                .replace(
+                    "fewer than cells, so all its cells are",
+                    "fewer than such cells, so all of them are"
+                ),
+            blocked.en
+        );
+        assert_eq!(
+            row.ja
+                .replace("その行のマスの数から", "その行の黒マス以外のマスの数から")
+                .replace("線はマスの数より", "線は黒マス以外のマスの数より")
+                .replace("その行のマスはすべて", "それらのマスはすべて"),
+            blocked.ja
+        );
+        assert!(blocked.en != row.en && blocked.ja != row.ja);
         assert!(row.en.starts_with(
             "The lines that join the cells of a row (or column) are as many as its cells, less half the sum of the numbers of the two grid lines beside it (the frame counts as 0)."
         ));
