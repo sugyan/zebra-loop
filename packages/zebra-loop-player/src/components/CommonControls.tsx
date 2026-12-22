@@ -173,7 +173,7 @@ export function CommonControls({
 }: CommonControlsProps) {
   return (
     <div className="flex w-full max-w-md flex-wrap items-center justify-between gap-x-3 gap-y-2">
-      <div className="flex gap-1.5">
+      <div className="flex flex-wrap gap-1.5">
         <button
           type="button"
           className={plainButton}
@@ -203,7 +203,7 @@ export function CommonControls({
         </button>
       </div>
       {(allowCheck || allowHint) && (
-        <div className="flex gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
           {allowCheck && (
             <AssistButton
               label={texts.check}
