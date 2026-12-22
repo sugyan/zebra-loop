@@ -355,6 +355,40 @@ fn a_cell_has_one_way_in_and_neighbouring_lines_run_opposite_ways() {
 }
 
 #[test]
+fn a_line_along_the_frame_goes_the_way_of_the_arrow_beside_it() {
+    says(
+        VariantId::OneWay,
+        "The loop is travelled clockwise (the arrows round the frame show the direction). A line that runs along the frame goes the way of the arrow beside it. The inside of the loop",
+    );
+    // The arrows round the frame, as steps (rows down, columns right):
+    // east along the top, south along the right, west along the bottom
+    // and north along the left.
+    let arrows: [(isize, isize); 4] = [(0, 1), (1, 0), (0, -1), (-1, 0)];
+    let mut along = [0; 4];
+    for lp in loops() {
+        let grid = lp.grid();
+        let last = lp.n - 1;
+        for (from, to) in clockwise(&lp) {
+            let ((r0, c0), (r1, c1)) = (grid.cell_rc(from), grid.cell_rc(to));
+            // A line between two cells of the outermost row or column
+            // that runs parallel to the frame beside it.
+            let beside = [
+                r0 == 0 && r1 == 0,
+                c0 == last && c1 == last,
+                r0 == last && r1 == last,
+                c0 == 0 && c1 == 0,
+            ];
+            let step = (r1 as isize - r0 as isize, c1 as isize - c0 as isize);
+            for edge in (0..4).filter(|&edge| beside[edge]) {
+                along[edge] += 1;
+                assert_eq!(step, arrows[edge], "{from} to {to} of\n{}", lp.to_ascii());
+            }
+        }
+    }
+    assert!(along.iter().all(|&lines| lines > 0));
+}
+
+#[test]
 fn a_ledge_is_crossed_with_the_inside_on_the_right() {
     let tip = "The frame is outside. The two ends of a side lie on the same side when the loop does not cross it (a wall, an ×) and on different sides when it does.";
     says(VariantId::OneWay, tip);

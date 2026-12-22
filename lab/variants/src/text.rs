@@ -197,8 +197,8 @@ pub fn rule_text(variant: VariantId) -> RuleText {
             "一方通行",
             &[
                 Rule {
-                    en: "The loop is travelled clockwise (the arrows round the frame show the direction). The inside of the loop is always on the right-hand side of the direction of travel.",
-                    ja: "輪は時計回りに進みます（外枠の矢印の向き）。進む向きの右側が、いつも輪の内側です。",
+                    en: "The loop is travelled clockwise (the arrows round the frame show the direction). A line that runs along the frame goes the way of the arrow beside it. The inside of the loop is always on the right-hand side of the direction of travel.",
+                    ja: "輪は時計回りに進みます（外枠の矢印の向き）。外枠に沿って進む線は、そばの矢印と同じ向きになります。進む向きの右側が、いつも輪の内側です。",
                     when: None,
                 },
                 Rule {
