@@ -10,6 +10,7 @@ members = [
     "lab/variants",
     "lab/rate",
     "lab/cli",
+    "lab/pins",
 ]
 # What a plain `cargo build` or `cargo test` works on: the product, not the lab.
 default-members = [

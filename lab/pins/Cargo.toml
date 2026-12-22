@@ -1,0 +1,15 @@
+[package]
+name = "lab-pins"
+version = "0.0.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Rule lab: writes the values of the lab that tests of the product are compared with."
+
+[lints]
+workspace = true
+
+[dependencies]
+lab-core.workspace = true
+lab-frontier.workspace = true

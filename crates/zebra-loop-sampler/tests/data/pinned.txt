@@ -2,7 +2,9 @@
 #
 # These values must never change: loops stored by index and boards stored by seed
 # depend on them. They were not computed by this crate but by the research code that
-# it was ported from (`lab/frontier`).
+# it was ported from (`lab/frontier`). `lab/pins` writes this file:
+#
+# cargo run --release -p lab-pins --bin sampler > crates/zebra-loop-sampler/tests/data/pinned.txt
 #
 # The file is a list of records, separated by blank lines. Each line is a word and
 # its values.

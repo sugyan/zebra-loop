@@ -45,6 +45,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "lab-pins"
+version = "0.0.0"
+dependencies = [
+ "lab-core",
+ "lab-frontier",
+]
+
+[[package]]
 name = "lab-rate"
 version = "0.0.0"
 dependencies = [

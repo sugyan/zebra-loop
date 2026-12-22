@@ -15,6 +15,7 @@ The variants differ in the clues they add on top of walls and blocked cells.
 | `lab-variants` | Per-variant clue derivation and clue removal. |
 | `lab-rate` | Named solving techniques and step traces. |
 | `lab-cli` | The `lab` binary: the measurement study and the tables made of it (`study`, `report`), the puzzles of the sample page (`samples`) and their check from scratch (`verify`). |
+| `lab-pins` | The writers of the pinned test data that the crates of the product are compared with. |
 | `player/` | A single-file page for trying sample puzzles by hand. |
 
 ## Conventions

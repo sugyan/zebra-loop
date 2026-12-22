@@ -125,7 +125,8 @@ cargo run --release -p zebra-loop-sampler --example cost -- 6 8 10 12 14
 - Chi-square checks of loop sampling, of black-cell sampling and of solved boards,
   with fixed seeds.
 - Counts, loops by index and draws of fixed seeds on boards of size 4 to 10, pinned in
-  [`tests/data/pinned.txt`](tests/data/pinned.txt).
+  [`tests/data/pinned.txt`](tests/data/pinned.txt). The binary `sampler` of
+  [`lab-pins`](../../lab/pins/README.md) writes the file.
 
 `cargo test -p zebra-loop-sampler` takes a few seconds; `-- --ignored` adds the 16×16
 count and a 14×14 table (about 250 MB).
