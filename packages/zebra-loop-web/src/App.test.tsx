@@ -1,0 +1,138 @@
+// @vitest-environment happy-dom
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import App from "./App";
+import { FixtureEngine } from "./engine/fixture-engine";
+
+// Lets React know that the updates below are wrapped in act().
+(
+  globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+).IS_REACT_ACT_ENVIRONMENT = true;
+
+let container: HTMLDivElement;
+let root: Root;
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.spyOn(navigator, "language", "get").mockReturnValue("en-US");
+});
+
+afterEach(() => {
+  act(() => root.unmount());
+  container.remove();
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
+
+/** Opens the app at a URL. */
+function open(search: string) {
+  window.history.replaceState(null, "", `/${search}`);
+  container = document.createElement("div");
+  document.body.appendChild(container);
+  root = createRoot(container);
+  act(() => root.render(<App />));
+}
+
+const search = () => window.location.search;
+const text = () => container.textContent;
+const press = (name: string) =>
+  act(() =>
+    [...container.querySelectorAll("button")]
+      .find((button) => button.textContent === name)!
+      .click(),
+  );
+/** Lets the engine finish. */
+const wait = () => act(() => vi.advanceTimersByTimeAsync(1000));
+const cells = () => container.querySelectorAll("[data-cell]").length;
+
+describe("the puzzle in the URL", () => {
+  it("is asked for at once, and the URL stays as it is", async () => {
+    const generate = vi.spyOn(FixtureEngine.prototype, "generatePuzzle");
+    open("?n=8&seed=18446744073709551615&difficulty=Hard");
+    expect(generate.mock.calls).toEqual([[8, 18446744073709551615n, "hard"]]);
+    await wait();
+    expect(cells()).toBe(64);
+    expect(search()).toBe("?n=8&seed=18446744073709551615&difficulty=Hard");
+  });
+
+  it("may have no difficulty, or one that there is not", () => {
+    const generate = vi.spyOn(FixtureEngine.prototype, "generatePuzzle");
+    open("?n=10&seed=1&difficulty=extreme");
+    expect(generate.mock.calls).toEqual([[10, 1n, undefined]]);
+  });
+
+  it.each([
+    "",
+    "?n=8",
+    "?seed=1",
+    "?n=7&seed=1",
+    "?n=08&seed=1",
+    "?n=8&seed=-1",
+    "?n=8&seed=x",
+  ])("is none if it is not whole: %j", (url) => {
+    const generate = vi.spyOn(FixtureEngine.prototype, "generatePuzzle");
+    open(url);
+    expect(generate).not.toHaveBeenCalled();
+    expect(text()).toContain("Generate");
+  });
+
+  it("is written when one is generated and taken away when it is left", async () => {
+    vi.spyOn(FixtureEngine.prototype, "randomSeed").mockReturnValue(5n);
+    open("?ref=x&lang=en");
+    const entries = window.history.length;
+    press("Generate");
+    expect(search()).toBe("?ref=x&lang=en");
+    await wait();
+    expect(search()).toBe("?ref=x&lang=en&n=6&seed=5&difficulty=easy");
+    press("New puzzle");
+    expect(search()).toBe("?ref=x&lang=en");
+    expect(window.history.length).toBe(entries);
+  });
+});
+
+describe("the language", () => {
+  it.each([
+    ["?lang=ja", "en-US", "ja"],
+    ["?lang=en", "ja-JP", "en"],
+    ["", "ja-JP", "ja"],
+    ["", "en-US", "en"],
+    ["?lang=fr", "ja-JP", "ja"],
+  ])("of %j in a browser in %s is %s", (url, browser, lang) => {
+    vi.spyOn(navigator, "language", "get").mockReturnValue(browser);
+    open(url);
+    expect(document.documentElement.lang).toBe(lang);
+    expect(text()).toContain(lang === "ja" ? "問題を作る" : "Generate");
+    expect(container.querySelector("[aria-pressed=true]")!.textContent).toBe(
+      lang === "ja" ? "日本語" : "English",
+    );
+    // The URL gets no language that nobody chose.
+    expect(search()).toBe(url);
+  });
+
+  it("changes with the switch, and the game goes on", async () => {
+    const generate = vi.spyOn(FixtureEngine.prototype, "generatePuzzle");
+    open("?n=6&seed=1");
+    await wait();
+    press("Check");
+    const uses = () => container.querySelector("button ~ [aria-hidden]");
+    expect(uses()!.textContent).toBe("1");
+    press("日本語");
+    expect(search()).toBe("?n=6&seed=1&lang=ja");
+    expect(document.documentElement.lang).toBe("ja");
+    expect(text()).toContain("チェック");
+    expect(uses()!.textContent).toBe("1");
+    expect(generate).toHaveBeenCalledTimes(1);
+    press("English");
+    expect(search()).toBe("?n=6&seed=1&lang=en");
+    expect(text()).toContain("Check");
+  });
+
+  it("has a word about the fixed puzzles in the footer", () => {
+    open("");
+    const footer = () => container.querySelector("footer")!.textContent;
+    expect(footer()).toMatch(/one fixed puzzle per size/);
+    press("日本語");
+    expect(footer()).toMatch(/サイズごとに決まった1問/);
+  });
+});

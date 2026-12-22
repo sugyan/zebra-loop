@@ -1,48 +1,84 @@
-import { useState } from "react";
-import { Player, type ZebraLoopEngine } from "zebra-loop-player";
-import { black8, easy8, medium10, tutorial6 } from "zebra-loop-player/fixtures";
+import { useEffect, useState } from "react";
+import { PuzzleApp, type Lang } from "zebra-loop-player";
+import { FixtureEngine } from "./engine/fixture-engine";
+import {
+  langFromUrl,
+  putLangInUrl,
+  putPuzzleInUrl,
+  requestFromUrl,
+  takePuzzleFromUrl,
+} from "./url";
 import "zebra-loop-player/styles.css";
 
-const PUZZLES = [
-  { name: "6×6, first steps", ...tutorial6 },
-  { name: "8×8, easy", ...easy8 },
-  { name: "8×8, two black cells", ...black8 },
-  { name: "10×10, medium", ...medium10 },
+const LANGUAGES: { lang: Lang; name: string }[] = [
+  { lang: "en", name: "English" },
+  { lang: "ja", name: "日本語" },
 ];
 
-/** Stands in for the engine that will generate puzzles and give hints. */
-const engine: ZebraLoopEngine = {
-  generatePuzzle: () => Promise.reject(new Error("There is no generator yet")),
-  requestHint: () => Promise.resolve(null),
-  randomSeed: () => 0n,
+/** What the page says around the app. */
+const TEXTS: Record<Lang, { language: string; standIn: string }> = {
+  en: {
+    language: "Language",
+    standIn:
+      "This demo does not generate puzzles yet: it has one fixed puzzle per size, whatever the seed and the difficulty, and no hints.",
+  },
+  ja: {
+    language: "言語",
+    standIn:
+      "このデモはまだ問題を自動で作れないため、シードや難易度に関係なく、サイズごとに決まった1問が出ます（ヒントもありません）。",
+  },
 };
 
 /**
- * A stand-in until there is an engine that generates puzzles: it lets one play
- * a few fixed ones.
+ * The web page around `<PuzzleApp>`. It brings the engine, keeps the parameters
+ * of the puzzle and the language in the URL, and lets one change the language.
  */
 function App() {
-  const [chosen, setChosen] = useState(0);
-  const { puzzle, solution } = PUZZLES[chosen];
+  const [engine] = useState(() => new FixtureEngine());
+  const [initialRequest] = useState(requestFromUrl);
+  const [lang, setLang] = useState(langFromUrl);
+  const texts = TEXTS[lang];
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
+
+  const choose = (chosen: Lang) => {
+    setLang(chosen);
+    putLangInUrl(chosen);
+  };
 
   return (
-    <main className="mx-auto flex max-w-2xl flex-col items-center gap-2 px-2 py-2">
-      <label className="flex items-center gap-2">
-        Puzzle
-        <select
-          className="rounded-lg border border-gray-300 bg-white px-2 py-1"
-          value={chosen}
-          onChange={(e) => setChosen(Number(e.target.value))}
-        >
-          {PUZZLES.map(({ name }, i) => (
-            <option key={name} value={i}>
+    <div className="mx-auto max-w-2xl px-2">
+      <header className="flex justify-end">
+        <div role="group" aria-label={texts.language} className="flex">
+          {LANGUAGES.map(({ lang: other, name }) => (
+            <button
+              key={other}
+              type="button"
+              lang={other}
+              aria-pressed={other === lang}
+              onClick={() => choose(other)}
+              className="min-h-7 cursor-pointer touch-manipulation px-2 text-xs text-blue-700 underline aria-pressed:font-semibold aria-pressed:text-gray-900 aria-pressed:no-underline"
+            >
               {name}
-            </option>
+            </button>
           ))}
-        </select>
-      </label>
-      <Player puzzle={puzzle} solution={solution} engine={engine} />
-    </main>
+        </div>
+      </header>
+      <main>
+        <PuzzleApp
+          engine={engine}
+          initialRequest={initialRequest}
+          lang={lang}
+          onGenerated={putPuzzleInUrl}
+          onCleared={takePuzzleFromUrl}
+        />
+      </main>
+      <footer className="mx-auto mt-6 max-w-md pb-4 text-center text-xs [word-break:auto-phrase] text-gray-600">
+        {texts.standIn}
+      </footer>
+    </div>
   );
 }
 
