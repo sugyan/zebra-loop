@@ -15,9 +15,15 @@ person would, and rates it by the techniques it needs.
 - `rating(puzzle)` is the lowest position on the ladder that solves the
   puzzle.
 - `trace_in`, `solvable_in` and `closure_in` take an `Areas` as well: the
-  regions that "colour-count" looks at, all of them (as the functions
-  without the suffix do), only bands of full rows or columns, or only bands
-  whose bounding grid lines carry line counts.
+  regions that "colour-count" looks at. There are four modes: all of them
+  (as the functions without the suffix do), only bands of full rows or
+  columns, only bands whose bounding grid lines carry line counts, and only
+  the cells on one side of a grid line with a line count (`Lines`). The
+  last two solve the same puzzles and reach the same marks: each side of a
+  numbered grid line pins how often the loop crosses that line from dark
+  and from light cells, and the equations of a band between two numbered
+  lines are the difference of the equations of two such sides. Of the two
+  sides of a line, a step is on the one with fewer open cells.
 
 The ladder `LADDER` is one table: seventeen techniques in five tiers (basic,
 flow, local, regions, what-if) with ids, names and one-sentence explanations
@@ -47,7 +53,8 @@ cargo test -p lab-rate -- --ignored    # larger samples, a few minutes
   more clues, more marks or a higher cap never solve less; traces replay.
 - `tests/areas.rs`: the modes of "colour-count": all regions is the
   default, the band modes are sound, solve no more, count on their bands
-  only, and their bulk and step paths agree.
+  only, and their bulk and step paths agree; the two sides of a grid line
+  give the same marks, and `Lines` solves what the numbered bands solve.
 - `tests/agnostic.rs`: the what-if caps contain the technique-agnostic tiers
   of `lab-engine`.
 - `tests/export.rs`: the serialized form.

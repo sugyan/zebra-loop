@@ -111,12 +111,16 @@
 //!
 //! [`trace_in`], [`solvable_in`] and [`closure_in`] restrict "colour-count"
 //! to fewer regions, for experiments with what a person looks at: the
-//! [`Areas`] are all of the above, the bands of full rows or columns, or the
-//! bands whose bounding grid lines all carry a line count. A cut of two
-//! sides stays in every mode; the functions without the suffix look at all
-//! the regions. Each restriction makes a technique that is sound and
-//! monotone in its own right, so everything said here about one cap holds
-//! for a cap in one mode.
+//! [`Areas`] are all of the above, the bands of full rows or columns, the
+//! bands whose bounding grid lines all carry a line count, or all the cells
+//! on one side of a grid line with a line count. A cut of two sides stays
+//! in every mode; the functions without the suffix look at all the regions.
+//! Each restriction makes a technique that is sound and monotone in its own
+//! right, so everything said here about one cap holds for a cap in one
+//! mode. The last two modes solve the same puzzles: each side of a numbered
+//! grid line pins how often the loop crosses it from dark and from light
+//! cells, and the equations of a band between two such lines are the
+//! difference of those of two sides.
 //!
 //! **What-if** (14 to 17). Assume one mark on one unknown side and propagate
 //! the base rule set `Rules::ALL | Rules::JUNCTION` of the engine in

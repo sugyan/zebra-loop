@@ -52,7 +52,15 @@ use crate::step::{Deduction, Focus, Step, SubKind};
 /// of one side of the cut. A trace whose cap has "two-ways-in" never comes
 /// to such a step, since "two-ways-in" takes every 2-edge cut first. So in
 /// such a trace every step of "colour-count" in the mode [`Areas::Bands`]
-/// is on a band, and in the mode [`Areas::NumberedBands`] on a numbered one.
+/// is on a band, in the mode [`Areas::NumberedBands`] on a numbered one, and
+/// in the mode [`Areas::Lines`] on one side of a numbered grid line.
+///
+/// [`Areas::Lines`] and [`Areas::NumberedBands`] solve the same puzzles and
+/// reach the same marks. The equations of the two sides of a numbered grid
+/// line are the same, and each pins the number of crossings of that line
+/// from its dark and from its light cells; a band between two numbered
+/// lines adds nothing to that, because its equations are the difference of
+/// those of the sides above (or left of) its two lines.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Areas {
     /// Every rectangle of cells, every lake, and one side of every cut of
@@ -65,6 +73,9 @@ pub enum Areas {
     /// The bands every bounding grid line of which carries a line count, so
     /// that the number of their crossed boundary sides is known.
     NumberedBands,
+    /// The bands at the frame that one grid line with a line count bounds:
+    /// all the cells on one side of a numbered grid line, either side.
+    Lines,
 }
 
 /// What is known about a region and its boundary.
@@ -813,6 +824,11 @@ impl Regions {
             Areas::All => true,
             Areas::Bands => self.band(r1, c1, r2, c2).is_some(),
             Areas::NumberedBands => self.band_total(r1, c1, r2, c2).is_some(),
+            Areas::Lines => {
+                self.band(r1, c1, r2, c2)
+                    .is_some_and(|(_, first, last)| (first == 0) != (last + 1 == self.n))
+                    && self.band_total(r1, c1, r2, c2).is_some()
+            }
         }
     }
 
@@ -957,7 +973,9 @@ impl Regions {
     /// Places: the regions by their number of open cells; among regions of
     /// one size the rectangles (bands included) by top row, left column,
     /// bottom row and right column, then the lakes in clue order, then the
-    /// cuts by their sides.
+    /// cuts by their sides. The two sides of a grid line give the same
+    /// marks, so of the two the step is on the side with fewer open cells,
+    /// and on the side above or to the left where both have as many.
     pub fn colour_count_steps(
         &mut self,
         state: &State,
