@@ -57,6 +57,28 @@ pub enum Reason {
         /// Which end of the count is met.
         case: Case,
     },
+    /// `joins = cells - (before + after) / 2` of the sides between two cells of a
+    /// row or column are lines.
+    RowCount {
+        /// True for a column, false for a row.
+        column: bool,
+        /// The row from the top, or the column from the left, from 0.
+        index: usize,
+        /// Its open cells.
+        cells: usize,
+        /// The crossings of the boundary above the row, or left of the column.
+        before: Boundary,
+        /// The crossings of the boundary below the row, or right of the column.
+        after: Boundary,
+        /// How many of the sides between two of its cells are lines.
+        joins: usize,
+        /// How many of them are drawn.
+        drawn: usize,
+        /// How many of them are open, before the step.
+        open: usize,
+        /// Which end of the number is met.
+        case: Case,
+    },
 }
 
 /// The two ways in which a number of lines among some sides decides the open
@@ -67,6 +89,26 @@ pub enum Case {
     Reached,
     /// It takes every open side to get there: the open sides are lines.
     NeedsAll,
+}
+
+/// The grid line or the frame along one side of a row or column.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Boundary {
+    /// The frame, which the loop never crosses.
+    Frame,
+    /// A grid line that the loop crosses so many times: its count, or, without a
+    /// count, the number of its lines once none of its sides is open.
+    Crossed(usize),
+}
+
+impl Boundary {
+    /// How many times the loop crosses the boundary.
+    pub fn crossings(self) -> usize {
+        match self {
+            Boundary::Frame => 0,
+            Boundary::Crossed(times) => times,
+        }
+    }
 }
 
 /// How a trace ended.

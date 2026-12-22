@@ -2,10 +2,13 @@
 //!
 //! The techniques are sound and monotone, so the order in which they are applied
 //! does not matter (see the [module documentation](super)). The engine propagates
-//! the easy ones, which are its rules `CELL`, `LOOP` and `EXACT`.
+//! the easy ones, which are its rules `CELL`, `LOOP` and `EXACT`. The others are
+//! applied to the whole board at once whenever the engine has come to rest.
 
 use zebra_loop_core::{Difficulty, Puzzle};
 
+use super::ladder::LADDER;
+use super::techniques::apply;
 use crate::engine::{Contradiction, Rules, State, propagate};
 
 /// Whether the techniques up to and including those of difficulty `cap` solve
@@ -34,8 +37,23 @@ pub fn rating(puzzle: &Puzzle) -> Option<Difficulty> {
     None
 }
 
-/// Brings `state` to where no technique up to `cap` has a step. So far only the
-/// easy techniques have any.
-fn close(state: &mut State, _cap: Difficulty) -> Result<(), Contradiction> {
-    propagate(state, Rules::BASIC).map(|_| ())
+/// Brings `state` to where no technique up to `cap` has a step.
+fn close(state: &mut State, cap: Difficulty) -> Result<(), Contradiction> {
+    loop {
+        propagate(state, Rules::BASIC)?;
+        if state.is_decided() {
+            return Ok(());
+        }
+        // The cheaper techniques get to act first after every change.
+        let mut progress = false;
+        for rung in LADDER.iter().take_while(|rung| rung.difficulty <= cap) {
+            if apply(rung.technique, state)? {
+                progress = true;
+                break;
+            }
+        }
+        if !progress {
+            return Ok(());
+        }
+    }
 }

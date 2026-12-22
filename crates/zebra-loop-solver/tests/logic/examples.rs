@@ -2,7 +2,7 @@
 
 use zebra_loop_core::Mark;
 use zebra_loop_sampler::{Field, LoopTable};
-use zebra_loop_solver::logic::{Case, LADDER, Reason, Technique, all_steps, next_step};
+use zebra_loop_solver::logic::{Boundary, Case, LADDER, Reason, Technique, all_steps, next_step};
 
 use Mark::{Cross, Line as Drawn};
 
@@ -182,4 +182,72 @@ fn line_count_that_needs_all() {
     };
     let marks = [(V, 1, 0, Drawn), (V, 2, 0, Drawn)];
     expect(&picture, Technique::LineCount, reason, &marks);
+}
+
+/// The loop crosses the third row four times, over its two boundaries, so its six
+/// cells are joined by four lines. One of the five places for them is taken.
+const ROW_COUNT: &str = "
+  +---+---+---+---+---+---+
+  | .---.   .   .   .---. |
+  + | +   +   +   +   + | +
+  | . x .   .   .   .   . |
+2 + | +   +   +   +   +   +
+  | . x .   .   .   .   . |
+2 + | +   +   +   +   +   +
+  | . x .   .   .   .   . |
+  + | +   +   +   +   +   +
+  | . x .   .   .   .   . |
+  + | +   +   +   +   + | +
+  | .---.   .   .   .---. |
+  +---+---+---+---+---+---+";
+
+#[test]
+fn row_count_that_needs_all() {
+    let reason = Reason::RowCount {
+        column: false,
+        index: 2,
+        cells: 6,
+        before: Boundary::Crossed(2),
+        after: Boundary::Crossed(2),
+        joins: 4,
+        drawn: 0,
+        open: 4,
+        case: Case::NeedsAll,
+    };
+    let marks = [1, 2, 3, 4].map(|c| (V, 2, c, Drawn));
+    expect(ROW_COUNT, Technique::RowCount, reason, &marks);
+}
+
+#[test]
+fn row_count_of_a_column_that_is_reached() {
+    // Of the six cells of the third column two pairs are joined, and there is no
+    // third pair: the other two cells are passed from left to right.
+    let picture = "
+          4   4
+  +---+---+---+---+---+---+
+  | .---.   .   .   .---. |
+  + | +   + | +   +   + | +
+  | .   .   .   .   .   . |
+  +   +   +   +   +   +   +
+  | .   .   .   .   .   . |
+  +   +   +   +   +   +   +
+  | .   .   .   .   .   . |
+  +   +   +   +   +   +   +
+  | .   .   .   .   .   . |
+  + | +   + | +   +   + | +
+  | .---.   .   .   .---. |
+  +---+---+---+---+---+---+";
+    let reason = Reason::RowCount {
+        column: true,
+        index: 2,
+        cells: 6,
+        before: Boundary::Crossed(4),
+        after: Boundary::Crossed(4),
+        joins: 2,
+        drawn: 2,
+        open: 3,
+        case: Case::Reached,
+    };
+    let marks = [1, 2, 3].map(|r| (H, r, 2, Cross));
+    expect(picture, Technique::RowCount, reason, &marks);
 }

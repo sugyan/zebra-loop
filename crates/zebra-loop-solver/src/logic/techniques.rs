@@ -4,10 +4,15 @@
 //! step, or none, or it finds that no solution agrees with the marks.
 //! [`steps_of`] gives that sequence. It is lazy, so that taking the first step
 //! costs no more than the way to it.
+//!
+//! [`apply`] is the same deduction in bulk, for the closures of
+//! [`solvable`](super::solvable): it sets the marks of all places and builds no
+//! step.
 
 mod full_cell;
 mod line_count;
 mod no_early_loop;
+mod row_count;
 mod two_open_sides;
 
 use zebra_loop_core::{CellId, Mark, SideId};
@@ -30,13 +35,32 @@ pub(super) fn steps_of(
         Technique::TwoOpenSides => Box::new(two_open_sides::steps(state)),
         Technique::NoEarlyLoop => Box::new(no_early_loop::steps(state)),
         Technique::LineCount => Box::new(line_count::steps(state)),
-        // Not implemented yet.
-        Technique::RowCount
-        | Technique::WaysThrough
+        Technique::RowCount => Box::new(row_count::steps(state)),
+        // Not implemented yet; `apply` below has the other half.
+        Technique::WaysThrough
         | Technique::TwoWaysIn
         | Technique::LineColours
         | Technique::AreaColours
         | Technique::WhatIf => Box::new(std::iter::empty()),
+    }
+}
+
+/// Applies `technique` at all of its places and returns whether it set a mark.
+/// The techniques that the engine propagates have nothing to do here, see
+/// [`bulk`](super::bulk).
+pub(super) fn apply(technique: Technique, state: &mut State) -> Result<bool, Contradiction> {
+    match technique {
+        Technique::FullCell
+        | Technique::TwoOpenSides
+        | Technique::NoEarlyLoop
+        | Technique::LineCount => Ok(false),
+        Technique::RowCount => row_count::apply(state),
+        // Not implemented yet; `steps_of` above has the other half.
+        Technique::WaysThrough
+        | Technique::TwoWaysIn
+        | Technique::LineColours
+        | Technique::AreaColours
+        | Technique::WhatIf => Ok(false),
     }
 }
 
@@ -71,6 +95,19 @@ impl Case {
     }
 }
 
+/// The numbers of `Line` and of `Unknown` sides among `sides`.
+fn tally(state: &State, sides: impl Iterator<Item = SideId>) -> (usize, usize) {
+    let (mut drawn, mut open) = (0, 0);
+    for side in sides {
+        match state.mark(side) {
+            Mark::Line => drawn += 1,
+            Mark::Unknown => open += 1,
+            Mark::Cross => {}
+        }
+    }
+    (drawn, open)
+}
+
 /// `mark` for each `Unknown` side among `sides`, by ascending side.
 fn open_sides(
     state: &State,
@@ -83,6 +120,19 @@ fn open_sides(
         .collect();
     marks.sort_unstable_by_key(|&(side, _)| side);
     marks
+}
+
+/// Sets each `Unknown` side among `sides` to `mark`; returns whether there was
+/// one.
+fn fill(state: &mut State, sides: impl Iterator<Item = SideId>, mark: Mark) -> bool {
+    let mut progress = false;
+    for side in sides {
+        if state.mark(side) == Mark::Unknown {
+            state.set(side, mark);
+            progress = true;
+        }
+    }
+    progress
 }
 
 // ----- shared by the techniques that follow chains -----
