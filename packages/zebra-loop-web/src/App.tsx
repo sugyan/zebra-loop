@@ -75,7 +75,7 @@ function App() {
               lang={other}
               aria-pressed={other === lang}
               onClick={() => choose(other)}
-              className="min-h-7 cursor-pointer touch-manipulation px-2 text-xs text-blue-700 underline aria-pressed:font-semibold aria-pressed:text-gray-900 aria-pressed:no-underline"
+              className="min-h-10 min-w-10 cursor-pointer touch-manipulation px-2 text-xs text-blue-700 underline aria-pressed:font-semibold aria-pressed:text-gray-900 aria-pressed:no-underline"
             >
               {name}
             </button>

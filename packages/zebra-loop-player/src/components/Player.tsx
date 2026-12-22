@@ -307,10 +307,12 @@ function PuzzleSession({
             <button
               type="button"
               onClick={onShowHowToPlay}
-              className="size-7 cursor-pointer rounded-full border border-gray-400 text-sm font-bold text-gray-600 hover:bg-gray-200"
+              className="group flex size-10 cursor-pointer touch-manipulation items-center justify-center text-sm font-bold text-gray-600"
               aria-label={texts.howToPlay}
             >
-              ?
+              <span className="flex size-7 items-center justify-center rounded-full border border-gray-400 group-hover:bg-gray-200">
+                ?
+              </span>
             </button>
           )}
           {onNewPuzzle && (
@@ -320,7 +322,7 @@ function PuzzleSession({
                 if (hasMarks && !state.completed) ask("leave");
                 else onNewPuzzle();
               }}
-              className="ml-auto cursor-pointer text-sm text-blue-700 underline hover:text-blue-900"
+              className="ml-auto min-h-10 min-w-10 cursor-pointer touch-manipulation text-sm text-blue-700 underline hover:text-blue-900"
             >
               {texts.newPuzzle}
             </button>
