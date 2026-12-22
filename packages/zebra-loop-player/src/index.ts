@@ -2,7 +2,28 @@
 export { Player } from "./components/Player";
 export type { PlayerProps } from "./components/Player";
 export { BoardView } from "./components/BoardView";
-export type { BoardViewProps } from "./components/BoardView";
+export type {
+  BoardHandlers,
+  BoardViewProps,
+  Refusal,
+} from "./components/BoardView";
+export type { Lang } from "./i18n";
+
+// The game's state and reducer, for replaying a play that `<Player>` reported
+// through `onAction`: reducing its actions, in order, from
+// `createInitialState(puzzle, solution)` rebuilds the game. `boardOf` and
+// `derive` give what `<BoardView>` needs to draw it.
+export type {
+  GameAction,
+  GameState,
+  HintMark,
+  Mark,
+  Marks,
+} from "./state/types";
+export { createInitialState, gameReducer } from "./state/reducer";
+export { boardOf } from "./utils/marks";
+export { derive } from "./utils/derive";
+export type { Derived, Tally, TallyState } from "./utils/derive";
 
 // The interface of the engine that a host provides. This package ships no
 // implementation.

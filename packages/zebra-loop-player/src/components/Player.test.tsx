@@ -1,10 +1,19 @@
 // @vitest-environment happy-dom
-import { act } from "react";
-import { createRoot } from "react-dom/client";
-import { expect, it, onTestFinished } from "vitest";
+import { Activity, StrictMode, act, type ReactNode } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { ZebraLoopEngine } from "../engine/types";
-import { easy8 } from "../fixtures";
-import { Player } from "./Player";
+import { black8, easy8, tutorial6, type Fixture } from "../fixtures";
+import { Grid } from "../grid";
+// From the entry of the package, as a host replays a play.
+import {
+  boardOf,
+  createInitialState,
+  gameReducer,
+  type GameAction,
+} from "../index";
+import { comb4, otherLoop4, puzzleOf, tour, walled4 } from "../test-boards";
+import { Player, type PlayerProps } from "./Player";
 
 // Lets React know that the updates below are wrapped in act().
 (
@@ -30,4 +39,804 @@ it("shows the puzzle between its header and its controls, not the solution", () 
     0,
   );
   expect(controls.getAttribute("data-slot")).toBe("controls");
+});
+
+let container: HTMLDivElement;
+let root: Root | null = null;
+
+function render(node: ReactNode) {
+  if (!root) {
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+  }
+  act(() => root!.render(node));
+}
+
+afterEach(() => {
+  act(() => root?.unmount());
+  root = null;
+  container?.remove();
+  vi.useRealTimers();
+});
+
+/** Shows a puzzle, in English unless the props say otherwise. */
+function open(fixture: Fixture, props: Partial<PlayerProps> = {}) {
+  render(<Player {...fixture} engine={engine} lang="en" {...props} />);
+}
+
+const find = <E extends Element>(selector: string) =>
+  container.querySelector<E>(selector)!;
+const sides = (selector: string) =>
+  [...container.querySelectorAll(selector)]
+    .map((element) => Number(element.getAttribute("data-side")))
+    .sort((a, b) => a - b);
+const lines = () => sides(".zebra-segment");
+const crosses = () => sides(".zebra-cross:not(.zebra-auto)");
+const solved = () => find(".zebra-board").hasAttribute("data-solved");
+/** What the status line says, and the line about what is red. */
+const status = () =>
+  [...container.querySelectorAll("[role=status]")].map(
+    (line) => line.textContent,
+  );
+const HELP =
+  "Drag to draw a line; tap (click) a side for ×. Drag or tap again to erase.";
+
+const buttons = () =>
+  [...container.querySelectorAll("button")].map(
+    (button) => button.getAttribute("aria-label") ?? button.textContent,
+  );
+function button(name: string): HTMLButtonElement {
+  const found = [...container.querySelectorAll("button")].find(
+    (b) => (b.getAttribute("aria-label") ?? b.textContent) === name,
+  );
+  if (!found) throw new Error(`no "${name}" button`);
+  return found;
+}
+const press = (name: string) => act(() => button(name).click());
+const disabled = (...names: string[]) =>
+  names.map((name) => button(name).disabled);
+
+type At = readonly [x: number, y: number];
+
+/**
+ * Sends a pointer event to the board. The place is given in cells from the top
+ * left corner of the board, whose cells are `CELL_PX` wide on the screen.
+ */
+const CELL_PX = 40;
+function pointer(
+  type: "down" | "move" | "up" | "cancel",
+  [x, y]: At,
+  init: PointerEventInit = {},
+  through: At[] = [],
+) {
+  const svg = find<SVGSVGElement>(".zebra-board");
+  const [left, top, width, height] = svg
+    .getAttribute("viewBox")!
+    .split(" ")
+    .map((value) => (Number(value) * CELL_PX) / 100);
+  svg.getBoundingClientRect = () => new DOMRect(70, 30, width, height);
+  const place = ([x, y]: At) => ({
+    clientX: 70 - left + x * CELL_PX,
+    clientY: 30 - top + y * CELL_PX,
+  });
+  const event = new PointerEvent(`pointer${type}`, {
+    bubbles: true,
+    pointerId: 1,
+    pointerType: "touch",
+    ...place([x, y]),
+    ...init,
+  });
+  if (through.length > 0) {
+    event.getCoalescedEvents = () =>
+      through.map((at) => new PointerEvent("pointermove", place(at)));
+  }
+  act(() => {
+    find(".zebra-touch").dispatchEvent(event);
+  });
+}
+
+const centre = (n: number, cell: number): At => {
+  const [r, c] = new Grid(n).cellRC(cell);
+  return [c + 0.5, r + 0.5];
+};
+const middle = (n: number, side: number): At => {
+  const [a, b] = new Grid(n).sideCells(side).map((cell) => centre(n, cell));
+  return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+};
+
+/** A stroke through the centres of cells of the 4×4 board, or of another. */
+function drag(cells: number[], n = 4) {
+  pointer("down", centre(n, cells[0]));
+  for (const cell of cells.slice(1)) pointer("move", centre(n, cell));
+  pointer("up", centre(n, cells[cells.length - 1]));
+}
+function tapAt(at: At, init?: PointerEventInit) {
+  pointer("down", at, init);
+  pointer("up", at, init);
+}
+const tap = (side: number, n = 4) => tapAt(middle(n, side));
+const rightClick = (side: number) =>
+  tapAt(middle(4, side), { button: 2, pointerType: "mouse" });
+
+const grid = new Grid(4);
+const at = (r: number, c: number) => grid.cell(r, c);
+const v = (r: number, c: number) => grid.vSide(r, c);
+const h = (r: number, c: number) => grid.hSide(r, c);
+
+describe("the pointer", () => {
+  it("draws along the cells it passes, and shows the line while it is down", () => {
+    const onAction = vi.fn();
+    open(comb4, { onAction });
+    pointer("down", centre(4, 0));
+    pointer("move", centre(4, 1));
+    expect(lines()).toEqual([v(0, 0)]);
+    pointer("move", centre(4, 5));
+    expect(lines()).toEqual([v(0, 0), h(0, 1)]);
+    expect(onAction).not.toHaveBeenCalled();
+    pointer("up", centre(4, 5));
+    expect(lines()).toEqual([v(0, 0), h(0, 1)]);
+    expect(onAction.mock.calls).toEqual([
+      [{ type: "STROKE", cells: [0, 1, 5] }],
+    ]);
+  });
+
+  it("erases back along a line, and gives the line back when it turns off it", () => {
+    open(comb4);
+    drag([4, 5, 6]);
+    pointer("down", centre(4, 4));
+    pointer("move", centre(4, 5));
+    expect(lines()).toEqual([v(1, 1)]);
+    pointer("move", centre(4, 6));
+    expect(lines()).toEqual([]);
+    pointer("move", centre(4, 7));
+    expect(lines()).toEqual([v(1, 0), v(1, 1), v(1, 2)]);
+    pointer("up", centre(4, 7));
+    press("Undo");
+    expect(lines()).toEqual([v(1, 0), v(1, 1)]);
+  });
+
+  it("draws every side on its way when it jumps, along the way it was moved", () => {
+    const onAction = vi.fn();
+    open(comb4, { onAction });
+    pointer("down", centre(4, 0));
+    pointer("move", centre(4, 3));
+    // One event for a way round the corner.
+    pointer("move", centre(4, 14), {}, [centre(4, 15), centre(4, 14)]);
+    pointer("up", centre(4, 14));
+    expect(onAction.mock.calls[0][0].cells).toEqual([
+      0, 1, 2, 3, 7, 11, 15, 14,
+    ]);
+  });
+
+  it("does not leave its row for a wobble along the border", () => {
+    open(comb4);
+    pointer("down", centre(4, 4));
+    pointer("move", [1.5, 1.95]);
+    pointer("move", [2.5, 2.05]);
+    pointer("up", [2.5, 2.05]);
+    expect(lines()).toEqual([v(1, 0), v(1, 1)]);
+  });
+
+  it("stops at the frame when it leaves the board, and may start a little outside", () => {
+    open(comb4);
+    pointer("down", [-0.3, 0.5]);
+    pointer("move", [1.5, -3]);
+    pointer("move", [9, 0.5]);
+    pointer("up", [9, 0.5]);
+    expect(lines()).toEqual([v(0, 0), v(0, 1), v(0, 2)]);
+    press("Reset");
+    pointer("down", [-0.5, 0.5]);
+    pointer("move", centre(4, 1));
+    pointer("up", centre(4, 1));
+    expect(lines()).toEqual([]);
+  });
+
+  it("sets a cross with a tap on a side and takes it away again", () => {
+    const onAction = vi.fn();
+    open(comb4, { onAction });
+    tap(v(1, 1));
+    expect(crosses()).toEqual([v(1, 1)]);
+    // Off the middle by a quarter of a cell, and it slips a little.
+    const [x, y] = middle(4, h(1, 2));
+    pointer("down", [x + 0.2, y - 0.25]);
+    pointer("move", [x + 0.2, y - 0.1]);
+    pointer("up", [x + 0.2, y - 0.1]);
+    expect(crosses()).toEqual([v(1, 1), h(1, 2)]);
+    tap(v(1, 1));
+    expect(crosses()).toEqual([h(1, 2)]);
+    expect(onAction.mock.calls.map(([action]) => action)).toEqual([
+      { type: "TOGGLE_CROSS", side: v(1, 1) },
+      { type: "TOGGLE_CROSS", side: h(1, 2) },
+      { type: "TOGGLE_CROSS", side: v(1, 1) },
+    ]);
+  });
+
+  it("does nothing with a tap in a cell, on a grid point or on a given", () => {
+    const onAction = vi.fn();
+    open(walled4, { onAction });
+    tapAt(centre(4, 9));
+    tapAt([3.03, 3.02]);
+    for (const side of walled4.puzzle.walls) tap(side);
+    tap(h(0, 1));
+    rightClick(v(2, 0));
+    rightClick(h(0, 1));
+    expect(crosses()).toEqual([]);
+    expect(onAction).not.toHaveBeenCalled();
+  });
+
+  it("takes a line away with a tap, and puts a cross there with a right-click", () => {
+    open(comb4);
+    drag([0, 1]);
+    tap(v(0, 0));
+    expect([lines(), crosses()]).toEqual([[], []]);
+    drag([0, 1]);
+    rightClick(v(0, 0));
+    expect([lines(), crosses()]).toEqual([[], [v(0, 0)]]);
+    rightClick(v(0, 0));
+    expect(crosses()).toEqual([]);
+    // The middle button has no meaning.
+    tapAt(middle(4, v(0, 0)), { button: 1, pointerType: "mouse" });
+    expect(crosses()).toEqual([]);
+  });
+
+  it("is one at a time: a second one is ignored", () => {
+    open(comb4);
+    pointer("down", centre(4, 0));
+    pointer("move", centre(4, 1));
+    const other = { pointerId: 2 };
+    pointer("down", middle(4, v(2, 1)), other);
+    pointer("move", centre(4, 8), other);
+    pointer("up", middle(4, v(2, 1)), other);
+    pointer("move", centre(4, 2));
+    pointer("up", centre(4, 2));
+    expect([lines(), crosses()]).toEqual([[v(0, 0), v(0, 1)], []]);
+  });
+
+  it("that the browser takes away leaves its stroke, but is no tap", () => {
+    open(comb4);
+    pointer("down", centre(4, 0));
+    pointer("move", centre(4, 1));
+    pointer("cancel", [0, 0]);
+    expect(lines()).toEqual([v(0, 0)]);
+    pointer("down", middle(4, v(2, 1)));
+    pointer("cancel", [0, 0]);
+    expect(crosses()).toEqual([]);
+  });
+
+  it("whose end the board did not hear of can draw again", () => {
+    open(comb4);
+    pointer("down", centre(4, 0));
+    pointer("move", centre(4, 1));
+    drag([12, 13]);
+    expect(lines()).toEqual([v(0, 0), v(3, 0)]);
+  });
+
+  it("lights up the wall or the black cell that refuses its stroke, for a moment", () => {
+    vi.useFakeTimers();
+    open(walled4);
+    const lit = () =>
+      [...container.querySelectorAll(".zebra-refused")].map((node) =>
+        node.hasAttribute("data-side")
+          ? `side ${node.getAttribute("data-side")}`
+          : `cell ${node.getAttribute("data-cell")}`,
+      );
+    drag([0, 1]);
+    expect(lit()).toEqual([]);
+    drag([at(2, 0), at(2, 1), at(2, 2)]);
+    expect(lines()).toEqual([v(0, 0), v(2, 1)]);
+    expect(lit()).toEqual([`side ${v(2, 0)}`]);
+    act(() => vi.advanceTimersByTime(300));
+    // Into a black cell, through the one beside it and out: each once.
+    drag([at(0, 1), at(1, 1), at(1, 2), at(0, 2)]);
+    drag([at(2, 1), at(2, 0)]);
+    expect(lit()).toEqual([
+      `side ${v(2, 0)}`,
+      `cell ${at(1, 1)}`,
+      `cell ${at(1, 2)}`,
+    ]);
+    act(() => vi.advanceTimersByTime(400));
+    expect(lit()).toHaveLength(2);
+    act(() => vi.advanceTimersByTime(300));
+    expect(lit()).toEqual([]);
+    // Out of a black cell that the stroke began in.
+    drag([at(1, 1), at(2, 1)]);
+    expect(lit()).toEqual([`cell ${at(1, 1)}`]);
+    expect(lines()).toEqual([v(0, 0), v(2, 1)]);
+  });
+
+  it("ends its stroke when the loop is complete, whatever it does after that", () => {
+    const onComplete = vi.fn();
+    open(comb4, { onComplete });
+    const path = tour(comb4.solution);
+    pointer("down", centre(4, path[0]));
+    for (const cell of path.slice(1)) pointer("move", centre(4, cell));
+    expect(solved()).toBe(true);
+    pointer("move", centre(4, 2));
+    pointer("up", centre(4, 2));
+    expect(lines()).toEqual(comb4.solution.lines);
+    expect(onComplete).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("a completed puzzle", () => {
+  const solve = (fixture: Fixture) =>
+    drag(tour(fixture.solution), fixture.puzzle.n);
+
+  it("shows the loop alone, says so and takes no input", () => {
+    const onAction = vi.fn();
+    open(tutorial6, { onAction });
+    tap(5, 6);
+    solve(tutorial6);
+    expect(solved()).toBe(true);
+    expect(container.querySelectorAll(".zebra-cross")).toHaveLength(0);
+    expect(status()).toEqual(["Solved!", ""]);
+    expect(disabled("Undo", "Reset", "Check", "Hint")).toEqual([
+      false,
+      false,
+      true,
+      true,
+    ]);
+    const actions = onAction.mock.calls.length;
+    drag([0, 1], 6);
+    tap(5, 6);
+    rightClick(5);
+    expect(onAction).toHaveBeenCalledTimes(actions);
+    expect(lines()).toEqual(tutorial6.solution.lines);
+  });
+
+  it("opens with Undo, and is reported again when it is completed again", () => {
+    const onComplete = vi.fn();
+    open(comb4, { onComplete });
+    expect(onComplete).not.toHaveBeenCalled();
+    solve(comb4);
+    expect(onComplete).toHaveBeenCalledTimes(1);
+    press("Undo");
+    expect([solved(), lines()]).toEqual([false, []]);
+    press("Redo");
+    expect(solved()).toBe(true);
+    expect(onComplete).toHaveBeenCalledTimes(2);
+  });
+
+  it("is reported once under StrictMode, and not again by an <Activity>", () => {
+    const onComplete = vi.fn();
+    const tree = (mode: "visible" | "hidden") => (
+      <StrictMode>
+        <Activity mode={mode}>
+          <Player {...comb4} engine={engine} onComplete={onComplete} />
+        </Activity>
+      </StrictMode>
+    );
+    render(tree("visible"));
+    solve(comb4);
+    expect(onComplete).toHaveBeenCalledTimes(1);
+    render(tree("hidden"));
+    render(tree("visible"));
+    expect(solved()).toBe(true);
+    expect(onComplete).toHaveBeenCalledTimes(1);
+  });
+
+  it("is not one with a loop that breaks a count, and the status says why", () => {
+    const puzzle = puzzleOf(4, { horizontal: [4, null, null] });
+    open({ puzzle, solution: comb4.solution });
+    drag(tour(otherLoop4));
+    expect(solved()).toBe(false);
+    expect(status()).toEqual([
+      "The loop is closed, but it breaks a rule (shown in red).",
+      "A number can no longer be met.",
+    ]);
+  });
+});
+
+describe("onAction", () => {
+  it("reports what rebuilds the game when it is replayed", () => {
+    const actions: GameAction[] = [];
+    open(comb4, { onAction: (action) => actions.push(action) });
+    drag([0, 1, 2]);
+    tap(v(2, 1));
+    drag([4, 5, 6]);
+    press("Undo");
+    press("Check");
+    press("Reset");
+    press("Undo");
+    press("Redo");
+    press("Undo");
+    rightClick(v(0, 1));
+    drag([12, 13]);
+    expect(actions.map(({ type }) => type)).toEqual([
+      "STROKE",
+      "TOGGLE_CROSS",
+      "STROKE",
+      "UNDO",
+      "CHECK",
+      "RESET",
+      "UNDO",
+      "REDO",
+      "UNDO",
+      "TOGGLE_CROSS",
+      "STROKE",
+    ]);
+    const start = createInitialState(comb4.puzzle, comb4.solution);
+    const game = actions.reduce(gameReducer, start);
+    expect(boardOf(game.marks)).toEqual({ lines: lines(), crosses: crosses() });
+    expect(lines()).toEqual([v(0, 0), v(3, 0)]);
+    expect(crosses()).toEqual([v(0, 1), v(2, 1)]);
+  });
+
+  it("is the latest function, and one that throws does not stop the game", () => {
+    const reported = vi.fn();
+    vi.stubGlobal("reportError", reported);
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+    const fail = () => {
+      throw new Error("host");
+    };
+    const first = vi.fn();
+    open(comb4, { onAction: first });
+    open(comb4, { onAction: fail, onComplete: fail, onHintRequest: fail });
+    press("Hint");
+    expect(status()[0]).toBe("No hint available yet.");
+    drag(tour(comb4.solution));
+    expect(solved()).toBe(true);
+    expect(first).not.toHaveBeenCalled();
+    expect(reported).toHaveBeenCalledTimes(3);
+  });
+
+  it("applies an action before those that its report sets off", () => {
+    let undoes = false;
+    open(comb4, {
+      onAction: ({ type }) => {
+        if (undoes && type === "TOGGLE_CROSS") button("Undo").click();
+      },
+    });
+    tap(v(0, 0));
+    undoes = true;
+    tap(v(2, 1));
+    // Undo took back the cross that set it off, not the one before.
+    expect(crosses()).toEqual([v(0, 0)]);
+  });
+});
+
+describe("the puzzle", () => {
+  it("starts from scratch when it is another one", () => {
+    open(tutorial6);
+    drag([0, 1], 6);
+    press("Check");
+    open(easy8);
+    expect([lines(), status()[0]]).toEqual([[], HELP]);
+    expect(disabled("Undo", "Redo", "Reset")).toEqual([true, true, true]);
+    // Another solution of an equal puzzle is another puzzle too.
+    open(comb4);
+    drag([0, 1]);
+    open({ ...comb4, solution: otherLoop4 });
+    expect(lines()).toEqual([]);
+  });
+
+  it("keeps the progress when an equal one is passed again", () => {
+    open(black8);
+    drag([0, 1], 8);
+    open(structuredClone(black8));
+    expect(lines()).toEqual([0]);
+  });
+});
+
+describe("the controls", () => {
+  it("follow what there is to undo, redo and reset", () => {
+    open(comb4);
+    const state = () => disabled("Undo", "Redo", "Reset", "Check", "Hint");
+    expect(state()).toEqual([true, true, true, false, false]);
+    tap(v(0, 0));
+    expect(state()).toEqual([false, true, false, false, false]);
+    press("Undo");
+    expect(state()).toEqual([true, false, true, false, false]);
+    press("Redo");
+    press("Reset");
+    expect(crosses()).toEqual([]);
+    expect(state()).toEqual([false, true, true, false, false]);
+    expect(status()[0]).toBe(
+      "Board reset. Undo brings the lines and × marks back.",
+    );
+    press("Undo");
+    expect(crosses()).toEqual([v(0, 0)]);
+    expect(status()[0]).toBe(HELP);
+  });
+
+  it("leave out what assist leaves out", () => {
+    const rest = ["Undo", "Redo", "Reset"];
+    open(comb4);
+    expect(buttons()).toEqual([...rest, "Check", "Hint"]);
+    open(comb4, { assist: "check" });
+    expect(buttons()).toEqual([...rest, "Check"]);
+    open(comb4, { assist: "none" });
+    expect(buttons()).toEqual(rest);
+  });
+
+  it("mark with Check what the solution does not have, and say how many", () => {
+    open(comb4);
+    const dashed = () => sides(".zebra-segment[data-wrong]");
+    const ringed = () => sides(".zebra-cross[data-wrong]");
+    press("Check");
+    expect(status()[0]).toBe(
+      "No line or × on the board contradicts the solution.",
+    );
+    drag([0, 1, 2]); // v(0, 0) is right, v(0, 1) is not
+    tap(h(1, 3)); // on a line of the loop
+    tap(h(2, 1)); // beside the loop
+    expect([dashed(), ringed()]).toEqual([[], []]);
+    press("Check");
+    expect(status()[0]).toBe(
+      "2 marks on the board contradict the solution (shown dashed).",
+    );
+    expect([dashed(), ringed()]).toEqual([[v(0, 1)], [h(1, 3)]]);
+    tap(v(0, 1));
+    expect([dashed(), ringed()]).toEqual([[], [h(1, 3)]]);
+    // A line drawn in place of the wrong cross is right from the start.
+    pointer("down", centre(4, at(1, 3)));
+    pointer("move", centre(4, at(2, 3)));
+    expect(lines()).toContain(h(1, 3));
+    expect([dashed(), ringed()]).toEqual([[], []]);
+    pointer("up", centre(4, at(2, 3)));
+    tap(v(0, 1));
+    drag([1, 2]);
+    press("Check");
+    expect(status()[0]).toBe(
+      "1 mark on the board contradicts the solution (shown dashed).",
+    );
+  });
+
+  it("count the uses of Check and Hint, which Undo and Reset leave", () => {
+    open(comb4);
+    const used = (name: string) => {
+      const id = button(name).getAttribute("aria-describedby");
+      return id && document.getElementById(id)!.textContent;
+    };
+    expect([used("Check"), used("Hint")]).toEqual([null, null]);
+    press("Check");
+    expect([used("Check"), used("Hint")]).toEqual(["Used 1 time", null]);
+    tap(v(0, 0));
+    press("Check");
+    press("Hint");
+    press("Undo");
+    press("Redo");
+    press("Reset");
+    expect([used("Check"), used("Hint")]).toEqual([
+      "Used 2 times",
+      "Used 1 time",
+    ]);
+    open(easy8);
+    expect([used("Check"), used("Hint")]).toEqual([null, null]);
+  });
+
+  it("ask the host and the engine for a hint, and say that there is none", async () => {
+    const onHintRequest = vi.fn();
+    const requestHint = vi.fn(() => Promise.reject(new Error("no engine")));
+    open(comb4, { onHintRequest, engine: { ...engine, requestHint } });
+    drag([0, 1]);
+    tap(v(2, 1));
+    await act(async () => button("Hint").click());
+    expect(onHintRequest).toHaveBeenCalledTimes(1);
+    expect(requestHint.mock.calls).toEqual([
+      [comb4.puzzle, { lines: [v(0, 0)], crosses: [v(2, 1)] }],
+    ]);
+    expect(status()[0]).toBe("No hint available yet.");
+    tap(v(2, 1));
+    expect(status()[0]).toBe(HELP);
+  });
+
+  it("have the links of the host in the header", () => {
+    const [onNewPuzzle, onShowHowToPlay] = [vi.fn(), vi.fn()];
+    open(comb4, { onNewPuzzle, onShowHowToPlay });
+    press("New puzzle");
+    press("How to play");
+    expect(onNewPuzzle).toHaveBeenCalledTimes(1);
+    expect(onShowHowToPlay).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("the switch for the automatic crosses", () => {
+  const auto = () => sides(".zebra-auto");
+  const flip = () => act(() => find<HTMLInputElement>("[role=switch]").click());
+
+  it("is on at first, and stays as it was for the next puzzle", () => {
+    open(comb4);
+    drag([4, 5, 9]);
+    expect(auto()).toEqual([v(1, 1), h(0, 1)]);
+    flip();
+    expect(auto()).toEqual([]);
+    open(easy8);
+    drag([0, 1, 2], 8);
+    expect(auto()).toEqual([]);
+    flip();
+    expect(auto()).toEqual([new Grid(8).hSide(0, 1)]);
+  });
+
+  it("is no action, and its crosses are no marks", () => {
+    const onAction = vi.fn();
+    open(comb4, { onAction });
+    drag([4, 5, 9]);
+    flip();
+    flip();
+    expect(onAction).toHaveBeenCalledTimes(1);
+    // A tap makes an automatic cross one of the player.
+    tap(v(1, 1));
+    expect([crosses(), auto()]).toEqual([[v(1, 1)], [h(0, 1)]]);
+  });
+});
+
+describe("the keys", () => {
+  /** Presses a key on an element of the player. */
+  function key(target: Element, name: string, init: KeyboardEventInit) {
+    const event = new KeyboardEvent("keydown", {
+      key: name,
+      bubbles: true,
+      cancelable: true,
+      ...init,
+    });
+    act(() => {
+      target.dispatchEvent(event);
+    });
+    return event.defaultPrevented;
+  }
+  const board = () => find(".zebra-board");
+
+  it("undo and redo while the player has the focus", () => {
+    open(comb4);
+    tap(v(0, 0));
+    tap(v(2, 1));
+    const [both, one] = [[v(0, 0), v(2, 1)], [v(0, 0)]];
+    for (const [name, init, expected] of [
+      ["z", { ctrlKey: true }, one],
+      ["Z", { ctrlKey: true, shiftKey: true }, both],
+      ["z", { metaKey: true }, one],
+      ["z", { metaKey: true, shiftKey: true }, both],
+      ["z", { ctrlKey: true }, one],
+      ["y", { ctrlKey: true }, both],
+    ] as const) {
+      expect(key(board(), name, init)).toBe(true);
+      expect(crosses()).toEqual(expected);
+    }
+    for (const [name, init] of [
+      ["z", {}],
+      ["y", { metaKey: true }],
+      ["z", { ctrlKey: true, altKey: true }],
+      ["a", { ctrlKey: true }],
+    ] as const) {
+      expect(key(board(), name, init)).toBe(false);
+    }
+    key(document.body, "z", { ctrlKey: true });
+    expect(crosses()).toEqual(both);
+  });
+
+  it("send no action when there is nothing to undo or redo", () => {
+    const onAction = vi.fn();
+    open(comb4, { onAction });
+    key(board(), "z", { ctrlKey: true });
+    key(board(), "y", { ctrlKey: true });
+    expect(onAction).not.toHaveBeenCalled();
+  });
+
+  it("take back in the middle of a stroke what it has done, and it goes on", () => {
+    const onAction = vi.fn();
+    open(comb4, { onAction });
+    drag([4, 5, 6]);
+    // The stroke has erased the line when the key is pressed.
+    pointer("down", centre(4, 4));
+    pointer("move", centre(4, 5));
+    pointer("move", centre(4, 6));
+    expect(lines()).toEqual([]);
+    key(board(), "z", { ctrlKey: true });
+    expect(lines()).toEqual([v(1, 0), v(1, 1)]);
+    pointer("move", centre(4, 7));
+    pointer("up", centre(4, 7));
+    expect(lines()).toEqual([v(1, 0), v(1, 1), v(1, 2)]);
+    expect(onAction.mock.calls.map(([action]) => action)).toEqual([
+      { type: "STROKE", cells: [4, 5, 6] },
+      { type: "STROKE", cells: [4, 5, 6] },
+      { type: "UNDO" },
+      { type: "STROKE", cells: [6, 7] },
+    ]);
+    press("Undo");
+    expect(lines()).toEqual([v(1, 0), v(1, 1)]);
+  });
+
+  it("take back a first stroke that is not finished", () => {
+    open(comb4);
+    pointer("down", centre(4, 0));
+    pointer("move", centre(4, 1));
+    key(board(), "z", { ctrlKey: true });
+    expect(lines()).toEqual([]);
+    pointer("up", centre(4, 1));
+    expect(lines()).toEqual([]);
+  });
+
+  it("still reach the player after a button was disabled by its own press", () => {
+    open(comb4);
+    tap(v(0, 0));
+    button("Reset").focus();
+    press("Reset");
+    expect(document.activeElement).toBe(board());
+  });
+});
+
+describe("the status line", () => {
+  it("says which rules are broken where something is red", () => {
+    open({
+      puzzle: puzzleOf(4, { vertical: [0, null, null] }),
+      solution: comb4.solution,
+    });
+    expect(status()).toEqual([HELP, ""]);
+    drag([1, 2, 6, 5, 1]);
+    const lead = "What is red breaks a rule.";
+    const early = "A loop closes before every cell is visited.";
+    expect(status()[1]).toBe(`${lead} ${early}`);
+    drag([6, 10]);
+    const crowded = "A cell has more than two lines.";
+    expect(status()[1]).toBe(`${lead} ${crowded} ${early}`);
+    drag([12, 13]);
+    expect(status()).toEqual([
+      HELP,
+      `${lead} ${crowded} ${early} A number can no longer be met.`,
+    ]);
+    // Under what Check says as well.
+    press("Check");
+    expect(status()[0]).toMatch(/shown dashed/);
+    expect(status()[1]).toMatch(/^What is red breaks a rule/);
+  });
+
+  it("has the room for everything that it can say, hidden from readers", () => {
+    open(comb4);
+    const hidden = [...container.querySelectorAll("[role=status]")].map(
+      (line) =>
+        [...line.parentElement!.querySelectorAll(".invisible")].map((text) => {
+          expect(text.getAttribute("aria-hidden")).toBe("true");
+          return text.textContent;
+        }),
+    );
+    press("Check");
+    expect(hidden[0]).toContain(status()[0]);
+    drag([0, 1]);
+    press("Reset");
+    expect(hidden[0]).toContain(status()[0]);
+    expect(hidden[1]).toHaveLength(1);
+  });
+});
+
+describe("the language", () => {
+  it("is that of the browser unless the host sets it", () => {
+    const language = vi.spyOn(navigator, "language", "get");
+    onTestFinished(() => language.mockRestore());
+    for (const [browser, name] of [
+      ["ja-JP", "チェック"],
+      ["ja", "チェック"],
+      ["en-GB", "Check"],
+      ["fr-FR", "Check"],
+    ]) {
+      language.mockReturnValue(browser);
+      open(comb4, { lang: undefined });
+      expect(buttons()).toContain(name);
+    }
+    language.mockReturnValue("ja-JP");
+    open(comb4, { lang: "en" });
+    expect(buttons()).toContain("Check");
+  });
+
+  it("holds for all that is said", () => {
+    open(tutorial6, { lang: "ja" });
+    expect(find(".zebra-player").getAttribute("lang")).toBe("ja");
+    expect(find(".zebra-board").getAttribute("aria-label")).toBe("盤面（6×6）");
+    tap(0, 6);
+    press("チェック");
+    expect(status()).toEqual([
+      "解答と食い違う線・×が 1 か所あります（点線で表示）。",
+      "",
+    ]);
+    drag([1, 2, 8, 7, 1], 6);
+    expect(status()[1]).toBe(
+      "赤いところはルールに合っていません。すべてのマスを通る前に輪が閉じています。",
+    );
+    drag([1, 2, 8, 7, 1], 6);
+    drag(tour(tutorial6.solution), 6);
+    expect(status()[0]).toBe("クリア！");
+  });
 });

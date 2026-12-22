@@ -1,43 +1,354 @@
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from "react";
 import type { ZebraLoopEngine } from "../engine/types";
+import { useBoardInput } from "../hooks/useBoardInput";
+import { TEXTS, browserLang, type Lang } from "../i18n";
+import { createInitialState, gameReducer } from "../state/reducer";
+import type { GameAction } from "../state/types";
 import type { Puzzle, Solution } from "../types";
+import { derive, isComplete } from "../utils/derive";
+import { boardOf } from "../utils/marks";
+import { strokeMarks } from "../utils/stroke";
 import { BoardView } from "./BoardView";
+import { CommonControls } from "./CommonControls";
+import { StatusLine, type Notice } from "./StatusLine";
+import { ZebraLoopTools } from "./ZebraLoopTools";
 
-/**
- * Only `puzzle` has an effect so far. The other props are the interface that
- * the controls, the hints and the callbacks will be built on.
- */
 export interface PlayerProps {
-  /** The puzzle to play, with its `solution`. */
+  /**
+   * The puzzle to play, with its `solution`. Passing a different puzzle or
+   * solution starts that puzzle from scratch: the marks, the undo history and
+   * the completion are reset. An equal one passed again keeps the progress.
+   */
   puzzle: Puzzle;
   solution: Solution;
   engine: ZebraLoopEngine;
   /**
-   * The help the player may ask for: `"hint"`, the default, for Check and
-   * Hint, `"check"` for Check only, `"none"` for neither.
+   * The help the player may ask for, which uses the solution: `"hint"`, the
+   * default, shows Check and Hint, `"check"` only Check, and `"none"` neither.
+   * A host that ranks plays can leave them out where help would not be fair.
    */
   assist?: "none" | "check" | "hint";
-  /** Called when the player asks for another puzzle. */
+  /** The language of the texts. By default that of the browser. */
+  lang?: Lang;
+  /** Shows a "New puzzle" link that calls it. */
   onNewPuzzle?: () => void;
-  /** Called when the player asks for the rules. */
+  /** Shows a "?" button that calls it. */
   onShowHowToPlay?: () => void;
-  /** Called when the loop is complete. */
+  /**
+   * Called when the lines are the loop of the solution. Called again if the
+   * player undoes a step and completes the loop again.
+   */
   onComplete?: () => void;
   /**
-   * Called with every action that changes the game. The type of an action
-   * comes with the reducer, which defines it.
+   * Called with every action that reaches the reducer, just before the reducer
+   * applies it. Actions that leave the game as it was are reported too.
+   * Feeding the reported actions, in order, through `gameReducer` from
+   * `createInitialState(puzzle, solution)`, both exported by this package,
+   * rebuilds the game after each of them, so a host can record a play and
+   * replay it. The host adds its own timestamps.
+   *
+   * An error the callback throws is reported with `reportError` (logged where
+   * there is none), and the game carries on. The same goes for `onComplete`
+   * and `onHintRequest`.
    */
-  onAction?: (action: unknown) => void;
-  /** Called each time the player asks for a hint. */
+  onAction?: (action: GameAction) => void;
+  /**
+   * Called each time the player asks for a hint, before the engine answers,
+   * whether or not a hint comes back.
+   */
   onHintRequest?: () => void;
 }
 
-/** The surface a puzzle is played on: a header, the board and its controls. */
-export function Player({ puzzle }: PlayerProps) {
+/**
+ * The play surface for one puzzle.
+ *
+ * The session below reads `puzzle` and `solution` once, when it mounts, so it
+ * is remounted whenever they change to another puzzle. The key is built from
+ * their content rather than their identity, so that a host that builds an
+ * equal puzzle on every render keeps the player's progress. The switch for the
+ * automatic crosses is a preference and stays as it is from puzzle to puzzle.
+ */
+export function Player(props: PlayerProps) {
+  const [autoCrosses, setAutoCrosses] = useState(true);
   return (
-    <div className="flex w-full flex-col items-center gap-3">
-      <header data-slot="header" className="w-full" />
-      <BoardView puzzle={puzzle} />
-      <div data-slot="controls" className="w-full" />
+    <PuzzleSession
+      key={puzzleKey(props.puzzle, props.solution)}
+      {...props}
+      autoCrosses={autoCrosses}
+      onAutoCrossesChange={setAutoCrosses}
+    />
+  );
+}
+
+/** Identifies a puzzle by its givens, counts and solution. */
+function puzzleKey(puzzle: Puzzle, solution: Solution): string {
+  const { n, black, walls, vertical, horizontal } = puzzle;
+  return JSON.stringify([
+    n,
+    black,
+    walls,
+    vertical,
+    horizontal,
+    solution.lines,
+  ]);
+}
+
+/**
+ * Calls one of the host's callbacks. An error it throws is reported, as an
+ * uncaught one would be, instead of being thrown into the player, where it
+ * would leave the input that called it half done.
+ */
+function callHost<A extends unknown[]>(
+  callback: ((...args: A) => void) | undefined,
+  ...args: A
+): void {
+  try {
+    callback?.(...args);
+  } catch (error) {
+    if (typeof reportError === "function") reportError(error);
+    else console.error(error);
+  }
+}
+
+interface PuzzleSessionProps extends PlayerProps {
+  autoCrosses: boolean;
+  onAutoCrossesChange: (on: boolean) => void;
+}
+
+function PuzzleSession({
+  puzzle,
+  solution,
+  engine,
+  assist = "hint",
+  lang = browserLang(),
+  onNewPuzzle,
+  onShowHowToPlay,
+  onComplete,
+  onAction,
+  onHintRequest,
+  autoCrosses,
+  onAutoCrossesChange,
+}: PuzzleSessionProps) {
+  const texts = TEXTS[lang];
+  const [state, reducerDispatch] = useReducer(
+    gameReducer,
+    { puzzle, solution },
+    ({ puzzle, solution }) => createInitialState(puzzle, solution),
+  );
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  // The latest callbacks are read through a ref: a host that passes new
+  // functions on every render sets off nothing by that.
+  const hostRef = useRef({ onAction, onComplete, onHintRequest });
+  useEffect(() => {
+    hostRef.current = { onAction, onComplete, onHintRequest };
+  }, [onAction, onComplete, onHintRequest]);
+
+  // How many times this play used Check and Hint, shown on their buttons.
+  // Reset and Undo leave them as they are, since the player was told
+  // something all the same.
+  const [checksUsed, setChecksUsed] = useState(0);
+  const [hintsUsed, setHintsUsed] = useState(0);
+  const [notice, setNotice] = useState<Notice>(null);
+
+  // Every action goes through here, so the host hears of each one.
+  const dispatch = useCallback((action: GameAction) => {
+    if (action.type === "CHECK") setChecksUsed((count) => count + 1);
+    setNotice(
+      action.type === "CHECK"
+        ? "check"
+        : action.type === "RESET"
+          ? "reset"
+          : null,
+    );
+    // Queued before the host hears of it. The reducer applies it at the next
+    // render all the same, and an action that the host's callback sets off is
+    // then applied after this one, in the order the host heard of them.
+    reducerDispatch(action);
+    callHost(hostRef.current.onAction, action);
+  }, []);
+
+  // Tell the host about each completion once, when `completed` turns true.
+  // The effect also runs again while the board stays completed (React
+  // re-creates effects when an `<Activity>` is shown again), so remember
+  // whether this completion was reported.
+  const reportedRef = useRef(false);
+  useEffect(() => {
+    if (!state.completed) {
+      reportedRef.current = false;
+    } else if (!reportedRef.current) {
+      reportedRef.current = true;
+      callHost(hostRef.current.onComplete);
+    }
+  }, [state.completed]);
+
+  const input = useBoardInput({
+    puzzle,
+    disabled: state.completed,
+    onStroke: (cells) => dispatch({ type: "STROKE", cells }),
+    onToggleCross: (side, overLine) =>
+      dispatch(
+        overLine
+          ? { type: "TOGGLE_CROSS", side, overLine }
+          : { type: "TOGGLE_CROSS", side },
+      ),
+    completes: (cells) =>
+      isComplete(strokeMarks(puzzle, state.marks, cells), solution),
+  });
+
+  // What is on the board: the marks, with the stroke that is being drawn.
+  const marks = useMemo(
+    () => strokeMarks(puzzle, state.marks, input.cells),
+    [puzzle, state.marks, input.cells],
+  );
+  const derived = useMemo(
+    () => derive(puzzle, marks, { autoCrosses }),
+    [puzzle, marks, autoCrosses],
+  );
+  const drawing = marks !== state.marks;
+  // What Check found, without the marks that the stroke has just changed.
+  const wrong = new Set(
+    [...state.wrong].filter((side) => marks[side] === state.marks[side]),
+  );
+  const canUndo = state.history.length > 0 || drawing;
+  const canRedo = state.undone.length > 0;
+
+  // What a control does comes after what the stroke in progress has done.
+  const control = (action: GameAction) => {
+    input.settle();
+    dispatch(action);
+  };
+
+  // There are no hints yet: the engine is asked, and its answer is not read.
+  // This is the one place that the hints will be built into.
+  const requestHint = async () => {
+    input.settle();
+    setHintsUsed((count) => count + 1);
+    callHost(hostRef.current.onHintRequest);
+    setNotice("noHint");
+    try {
+      await engine.requestHint(puzzle, boardOf(marks));
+    } catch {
+      // The line above says all there is to say.
+    }
+  };
+
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+    const key = event.key.toLowerCase();
+    const redo =
+      (key === "z" && event.shiftKey) ||
+      (key === "y" && event.ctrlKey && !event.shiftKey);
+    if (!redo && key !== "z") return;
+    event.preventDefault();
+    if (redo ? canRedo : canUndo) control({ type: redo ? "REDO" : "UNDO" });
+  };
+
+  // A button that is disabled by its own press loses the focus, and the keys
+  // with it. The board takes both over.
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    const tree = root?.getRootNode() as Partial<DocumentOrShadowRoot>;
+    const focused = tree?.activeElement;
+    if (
+      focused instanceof HTMLButtonElement &&
+      focused.disabled &&
+      root?.contains(focused)
+    ) {
+      root
+        .querySelector<SVGSVGElement>(".zebra-playable")
+        ?.focus({ preventScroll: true });
+    }
+  });
+
+  const hasCounts = derived.tallies.length > 0;
+  return (
+    <div
+      ref={rootRef}
+      lang={lang}
+      className="zebra-player flex w-full flex-col items-center gap-1"
+      onKeyDown={onKeyDown}
+    >
+      <header
+        data-slot="header"
+        className="flex w-full max-w-md items-center gap-3"
+      >
+        <h1 className="text-xl font-bold">{texts.title}</h1>
+        {onShowHowToPlay && (
+          <button
+            type="button"
+            onClick={onShowHowToPlay}
+            className="size-7 cursor-pointer rounded-full border border-gray-400 text-sm font-bold text-gray-600 hover:bg-gray-200"
+            aria-label={texts.howToPlay}
+          >
+            ?
+          </button>
+        )}
+        {onNewPuzzle && (
+          <button
+            type="button"
+            onClick={onNewPuzzle}
+            className="ml-auto cursor-pointer text-sm text-blue-700 underline hover:text-blue-900"
+          >
+            {texts.newPuzzle}
+          </button>
+        )}
+      </header>
+      <BoardView
+        puzzle={puzzle}
+        board={boardOf(marks)}
+        loop={state.completed ? solution : undefined}
+        derived={derived}
+        wrong={wrong}
+        refused={input.refused}
+        label={texts.board(puzzle.n)}
+        handlers={input.handlers}
+      />
+      <div
+        data-slot="controls"
+        className="flex w-full flex-col items-center gap-1"
+      >
+        {hasCounts && (
+          <p className="text-xs text-gray-600">{texts.tallyNote}</p>
+        )}
+        <StatusLine
+          state={state}
+          derived={derived}
+          notice={notice}
+          texts={texts}
+        />
+        <ZebraLoopTools
+          autoCrosses={autoCrosses}
+          onAutoCrossesChange={onAutoCrossesChange}
+          texts={texts}
+        />
+        <hr className="mt-1 mb-2 w-full max-w-md border-gray-300" />
+        <CommonControls
+          canUndo={canUndo}
+          onUndo={() => control({ type: "UNDO" })}
+          canRedo={canRedo}
+          onRedo={() => control({ type: "REDO" })}
+          canReset={marks.some((mark) => mark !== "unknown")}
+          onReset={() => control({ type: "RESET" })}
+          onCheck={() => control({ type: "CHECK" })}
+          onHint={requestHint}
+          allowCheck={assist !== "none"}
+          allowHint={assist === "hint"}
+          completed={state.completed}
+          checksUsed={checksUsed}
+          hintsUsed={hintsUsed}
+          texts={texts}
+        />
+      </div>
     </div>
   );
 }
