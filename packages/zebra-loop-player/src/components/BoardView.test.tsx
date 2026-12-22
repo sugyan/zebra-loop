@@ -477,7 +477,12 @@ describe("BoardView", () => {
     expect(svg.classList.contains("zebra-playable")).toBe(true);
     expect(svg.getAttribute("tabindex")).toBe("0");
     // It lies over everything else.
-    expect(svg.lastElementChild!.getAttribute("class")).toBe("zebra-touch");
+    const touch = svg.lastElementChild!;
+    expect(touch.getAttribute("class")).toBe("zebra-touch");
+    // And over the margins, where a stroke may start.
+    expect(numbers(touch, "x", "y", "width", "height")).toEqual(
+      svg.getAttribute("viewBox")!.split(" ").map(Number),
+    );
     const isPrevented = (type: string, fingers = 0) => {
       const event = new Event(type, { bubbles: true, cancelable: true });
       Object.assign(event, { targetTouches: Array(fingers).fill({}) });

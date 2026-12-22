@@ -41,6 +41,18 @@ describe("sideAt", () => {
     }
   });
 
+  it("ends 0.4 cells across a side and 0.38 along it when it is strict", () => {
+    const [x, y] = middle(grid.vSide(1, 1));
+    const at = (dx: number, dy: number) =>
+      sideAt(grid, x + dx, y + dy, { strict: true });
+    for (const sign of [1, -1]) {
+      expect(at(0.39 * sign, 0)).toBe(grid.vSide(1, 1));
+      expect(at(0.41 * sign, 0)).toBeNull();
+      expect(at(0, 0.37 * sign)).toBe(grid.vSide(1, 1));
+      expect(at(0, 0.39 * sign)).toBeNull();
+    }
+  });
+
   it("finds none on the frame or outside of it", () => {
     for (const [x, y] of [
       [0.05, 1.5],

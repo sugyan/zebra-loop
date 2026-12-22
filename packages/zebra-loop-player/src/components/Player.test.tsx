@@ -12,6 +12,7 @@ import {
   gameReducer,
   type GameAction,
 } from "../index";
+import type { Puzzle } from "../types";
 import { comb4, otherLoop4, puzzleOf, tour, walled4 } from "../test-boards";
 import { Player, type PlayerProps } from "./Player";
 
@@ -58,6 +59,7 @@ afterEach(() => {
   root = null;
   container?.remove();
   vi.useRealTimers();
+  cellPx = 40;
 });
 
 /** Shows a puzzle, in English unless the props say otherwise. */
@@ -115,9 +117,9 @@ type At = readonly [x: number, y: number];
 
 /**
  * Sends a pointer event to the board. The place is given in cells from the top
- * left corner of the board, whose cells are `CELL_PX` wide on the screen.
+ * left corner of the board, whose cells are `cellPx` wide on the screen.
  */
-const CELL_PX = 40;
+let cellPx = 40;
 function pointer(
   type: "down" | "move" | "up" | "cancel",
   [x, y]: At,
@@ -128,11 +130,11 @@ function pointer(
   const [left, top, width, height] = svg
     .getAttribute("viewBox")!
     .split(" ")
-    .map((value) => (Number(value) * CELL_PX) / 100);
+    .map((value) => (Number(value) * cellPx) / 100);
   svg.getBoundingClientRect = () => new DOMRect(70, 30, width, height);
   const place = ([x, y]: At) => ({
-    clientX: 70 - left + x * CELL_PX,
-    clientY: 30 - top + y * CELL_PX,
+    clientX: 70 - left + x * cellPx,
+    clientY: 30 - top + y * cellPx,
   });
   const event = new PointerEvent(`pointer${type}`, {
     bubbles: true,
@@ -315,10 +317,87 @@ describe("the pointer", () => {
     pointer("up", [9, 0.5]);
     expect(lines()).toEqual([v(0, 0), v(0, 1), v(0, 2)]);
     reset();
-    pointer("down", [-0.5, 0.5]);
+    pointer("down", [-0.41, 0.5]);
     pointer("move", centre(4, 1));
     pointer("up", centre(4, 1));
     expect(lines()).toEqual([]);
+    pointer("down", [4.39, 0.5]);
+    pointer("move", centre(4, 2));
+    pointer("up", centre(4, 2));
+    expect(lines()).toEqual([v(0, 2)]);
+  });
+
+  it("steps on once it is 0.6 cells from the centre of its cell", () => {
+    open(comb4);
+    pointer("down", centre(4, 5));
+    for (const [x, y, side] of [
+      [1, 0, v(1, 1)],
+      [0, 1, h(1, 1)],
+      [-1, 0, v(1, 0)],
+      [0, -1, h(0, 1)],
+    ]) {
+      const off = (by: number): At => [1.5 + x * by, 1.5 + y * by];
+      pointer("move", off(0.59));
+      expect(lines()).toEqual([]);
+      pointer("move", off(0.61));
+      expect(lines()).toEqual([side]);
+      // As far from the next centre before it goes back.
+      pointer("move", off(0.41));
+      expect(lines()).toEqual([side]);
+      pointer("move", off(0.39));
+      expect(lines()).toEqual([]);
+    }
+  });
+
+  it.each([
+    { cell: 12, slop: 5 },
+    { cell: 30, slop: 7.5 },
+    { cell: 80, slop: 10 },
+  ])(
+    "drags once it has moved $slop px where a cell is $cell px wide",
+    ({ cell, slop }) => {
+      cellPx = cell;
+      open(comb4);
+      const press = (px: number) => {
+        const [x, y] = middle(4, v(1, 1));
+        const slipped: At = [x, y + px / cell];
+        pointer("down", [x, y]);
+        pointer("move", slipped);
+        pointer("up", slipped);
+      };
+      // A drag that does not leave its cell marks nothing.
+      press(slop + 0.5);
+      expect(crosses()).toEqual([]);
+      press(slop - 0.5);
+      expect(crosses()).toEqual([v(1, 1)]);
+    },
+  );
+
+  it("is followed outside the board while it draws", () => {
+    open(comb4);
+    const capture = vi.fn();
+    find(".zebra-board").setPointerCapture = capture;
+    rightClick(v(0, 0));
+    expect(capture).not.toHaveBeenCalled();
+    pointer("down", centre(4, 0), { pointerId: 7 });
+    expect(capture.mock.calls).toEqual([[7]]);
+  });
+
+  it("taps where it went down, though it slips to another side", () => {
+    open(comb4);
+    pointer("down", [2.08, 1.2]);
+    pointer("move", [2.2, 1.08]);
+    pointer("up", [2.2, 1.08]);
+    expect(crosses()).toEqual([v(1, 1)]);
+  });
+
+  it("finds the nearest side with a right-click near the middle of a cell", () => {
+    open(comb4);
+    const nearMiddle: At = [1.5, 1.45];
+    tapAt(nearMiddle);
+    expect(crosses()).toEqual([]);
+    tapAt(nearMiddle, { button: 2, pointerType: "mouse" });
+    expect(crosses()).toEqual([h(0, 1)]);
   });
 
   it("sets a cross with a tap on a side and takes it away again", () => {
@@ -693,6 +772,21 @@ describe("the puzzle", () => {
     expect(lines()).toEqual([]);
   });
 
+  it.each<[string, Partial<Puzzle>]>([
+    ["a black cell more", { black: [63] }],
+    ["a wall more", { walls: [40, 41, 52, 73] }],
+    ["a wall less", { walls: [41, 52] }],
+    ["a vertical count less", { vertical: [null, null, null, 4, 4, null, 4] }],
+    ["a horizontal count less", { horizontal: [2, 8, 6, 6, 4, null, null] }],
+  ])("is another one with the same solution and %s", (_, parts) => {
+    open(easy8);
+    drag([0, 1], 8);
+    expect(lines()).toEqual([0]);
+    open({ ...easy8, puzzle: { ...easy8.puzzle, ...parts } });
+    expect(lines()).toEqual([]);
+    expect(disabled("Undo", "Reset")).toEqual([true, true]);
+  });
+
   it("keeps the progress when an equal one is passed again", () => {
     open(black8);
     drag([0, 1], 8);
@@ -924,6 +1018,21 @@ describe("the switch for the automatic crosses", () => {
     expect(auto()).toEqual([new Grid(8).hSide(0, 1)]);
   });
 
+  it("says what the light crosses are while it is on", () => {
+    open(comb4);
+    const note = () =>
+      document.getElementById(
+        find("[role=switch]").getAttribute("aria-describedby")!,
+      )!;
+    expect(note().textContent).toMatch(/^The light × marks are automatic/);
+    const shown = () => !note().classList.contains("invisible");
+    expect(shown()).toBe(true);
+    flip();
+    expect(shown()).toBe(false);
+    flip();
+    expect(shown()).toBe(true);
+  });
+
   it("is no action, and its crosses are no marks", () => {
     const onAction = vi.fn();
     open(comb4, { onAction });
@@ -1042,6 +1151,24 @@ describe("the keys", () => {
 });
 
 describe("the status line", () => {
+  it("speaks of a finger where that is the main pointer, and hears of a change", () => {
+    const query = Object.assign(new EventTarget(), { matches: true });
+    const matchMedia = vi
+      .spyOn(window, "matchMedia")
+      .mockReturnValue(query as unknown as MediaQueryList);
+    onTestFinished(() => matchMedia.mockRestore());
+    open(comb4);
+    expect(matchMedia).toHaveBeenCalledWith("(pointer: coarse)");
+    expect(status()[0]).toBe(
+      "Drag a finger to draw, back to shorten. Tap a side for ×. A new drag or tap erases.",
+    );
+    query.matches = false;
+    act(() => {
+      query.dispatchEvent(new Event("change"));
+    });
+    expect(status()[0]).toBe(HELP);
+  });
+
   it("says which rules are broken where something is red", () => {
     open({
       puzzle: puzzleOf(4, { vertical: [0, null, null] }),
@@ -1084,6 +1211,21 @@ describe("the status line", () => {
   });
 });
 
+describe("the note about the tallies", () => {
+  it("is there where the puzzle has counts", () => {
+    const note = "2/4 = two of four crossings drawn";
+    open(easy8);
+    expect(container.textContent).toContain(note);
+    open(comb4);
+    expect(container.textContent).not.toContain(note);
+    open({
+      ...comb4,
+      puzzle: puzzleOf(4, { horizontal: [2, null, null] }),
+    });
+    expect(container.textContent).toContain(note);
+  });
+});
+
 describe("the language", () => {
   it("is that of the browser unless the host sets it", () => {
     const language = vi.spyOn(navigator, "language", "get");
@@ -1101,6 +1243,22 @@ describe("the language", () => {
     language.mockReturnValue("ja-JP");
     open(comb4, { lang: "en" });
     expect(buttons()).toContain("Check");
+  });
+
+  it("holds for the questions", () => {
+    open(comb4, { lang: "ja", onNewPuzzle: vi.fn() });
+    tap(v(0, 0));
+    press("リセット");
+    expect(question().lang).toBe("ja");
+    expect(question().textContent).toBe(
+      "盤面をリセットしますか？線と×がすべて消えます。「元に戻す」を押すと戻ります。キャンセルリセット",
+    );
+    answer("キャンセル");
+    press("新しい問題");
+    expect(question().lang).toBe("ja");
+    expect(question().textContent).toBe(
+      "新しい問題に移りますか？この盤面の線と×は失われます。キャンセル新しい問題へ",
+    );
   });
 
   it("holds for all that is said", () => {
