@@ -416,10 +416,11 @@ fn check_sample(sample: &SampleIn<'_>, declared: &[&str], limit: u128, report: &
     // A sample without a tier was a complaint when it was read. The steps of
     // a wrong puzzle are not worth a second complaint.
     if let Some(tier) = sample.meta.tier {
-        if let Some(tier) = check_tier(tier, puzzle, problems, notes)
-            && problems.is_empty()
-        {
-            check_derived(sample, tier, &solution, problems);
+        match check_tier(tier, puzzle, problems, notes) {
+            Some(tier) if problems.is_empty() => {
+                check_derived(sample, tier, &solution, problems);
+            }
+            _ => {}
         }
     }
 }
