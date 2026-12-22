@@ -63,8 +63,9 @@ A rule sentence can carry a condition and then shows only for a puzzle that meet
 it, so the rules never speak of walls, black cells or arrows on a board that has
 none. The tips of the variant stand under the rules in a lighter colour, each
 behind 「コツ：」 or "Tip:"; a tip can carry a condition as a rule can. A tip
-whose own first words end in that lead word (「むずかしい問題のコツ：…」) is not
-given it a second time: its own opening stands as the lead.
+whose own first words end in that lead word (「むずかしい問題のコツ：…」,
+「ややむずかしい問題のコツ：…」) is not given it a second time: its own opening
+stands as the lead.
 
 Between the rules and the tips the panel says 「どの問題も答えは1通りです。」 /
 "Every puzzle has exactly one answer." The page does not check that; it takes
@@ -102,10 +103,22 @@ that speaks of grid points inside and outside the loop (「交点」 and then
 numbers and one-way do) brings the loop of the first figure with its grid
 points marked as 「内側・外側を表示」 marks them, a wall between two points
 outside and an × between two inside: 「● 輪の内側 ○ 輪の外側：線の両側の交点は別の側、壁や×の両端は同じ側」.
-A tip that speaks of a checkerboard (「市松」 or "checkerboard") brings the
-same loop with an area of three by three cells painted as under the hint of
-a count of colours: 4 dark and 5 light cells, 3 lines leaving it from light
-cells and 1 from a dark one, 「例：濃いマス4個・薄いマス5個の範囲では、外へ出る線は薄いマスからのほうが2本多い」.
+A tip that speaks of the checkerboard along one side of a grid line
+(「市松」 and then 「格子線の片側」, or "checkerboard" and then "one side of a
+grid line", as the tips of fairly hard puzzles of line counts do) brings
+the same loop with the grid line down its middle numbered 2, drawn and
+traced as in the figure of a line count, and all the cells on one side of
+it painted as under the hint of a count of colours: 4 dark and 4 light
+cells, from which the loop crosses the line once from a dark cell and once
+from a light one, 「例：数字2の格子線。片側のマスは濃い・薄いが同数なので、濃いマスから1回、薄いマスから1回」.
+A tip that speaks of a part of the board with k more dark cells than light
+ones (「濃いマス」 and then 「2k」, or "dark cells" and then "2k", as the hard
+tips of walls only, line counts and lakes do) brings the same loop with an
+area of three by three cells painted as under the hint of a count of
+colours: 4 dark and 5 light cells, 3 lines leaving it from light cells and
+1 from a dark one, 「例：濃いマス4個・薄いマス5個の範囲では、外へ出る線は薄いマスからのほうが2本多い」.
+The words are those of the tips, not of a list of tips: a samples file
+gives a tip no id.
 A tip with a condition brings its figure where it shows. The marks ● and ○
 in the words are drawn as on the board.
 

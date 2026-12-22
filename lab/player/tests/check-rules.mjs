@@ -171,6 +171,8 @@ check("rules: a tip that opens with the lead word itself is not given it twice",
     tips: [
       // Its opening ends in the lead word: that opening is the lead.
       { en: "For harder puzzles: colour the cells like a checkerboard.", ja: "むずかしい問題のコツ：マスを市松模様に塗り分けます。" },
+      // A longer opening, as the tip of fairly hard puzzles has it.
+      { en: "For fairly hard puzzles: colour the cells like a checkerboard.", ja: "ややむずかしい問題のコツ：マスを市松模様に塗り分けます。" },
       // It is the lead word that it opens with.
       { en: "Tip: look at the corners first.", ja: "コツ：はじめに角を見ます。" },
       // The word comes after the first sentence, or without its colon: the tip has no lead of its own.
@@ -190,27 +192,31 @@ check("rules: a tip that opens with the lead word itself is not given it twice",
 
   assert.deepEqual(await tips(board), [
     "むずかしい問題のコツ：マスを市松模様に塗り分けます。",
+    "ややむずかしい問題のコツ：マスを市松模様に塗り分けます。",
     "コツ：はじめに角を見ます。",
     "コツ：角を見ます。コツ：は、ここではただの言葉です。",
     "コツ：ふつうのコツです。",
   ]);
   assert.deepEqual(await leads(), [
     [true, "むずかしい問題のコツ：", true],
+    [true, "ややむずかしい問題のコツ：", true],
     [true, "コツ：", true],
     [true, "コツ：", true],
     [true, "コツ：", true],
   ]);
   await board.shot("rules-tip-own-lead");
 
-  // In English the first tip does not open with the word, so the page puts it there.
+  // In English the first two tips do not open with the word, so the page puts it there.
   await language(board, "en");
   assert.deepEqual(await tips(board), [
     "Tip: For harder puzzles: colour the cells like a checkerboard.",
+    "Tip: For fairly hard puzzles: colour the cells like a checkerboard.",
     "Tip: look at the corners first.",
     "Tip: Look at the corners. Tip: is a word here.",
     "Tip: A plain tip.",
   ]);
   assert.deepEqual(await leads(), [
+    [true, "Tip: ", true],
     [true, "Tip: ", true],
     [true, "Tip:", true],
     [true, "Tip: ", true],

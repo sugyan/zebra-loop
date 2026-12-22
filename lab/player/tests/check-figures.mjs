@@ -53,6 +53,7 @@ const CAPTIONS = {
     figLakeNo: "まちがいの例：領域に2回入っている",
     figPoints: "● 輪の内側 ○ 輪の外側：線の両側の交点は別の側、壁や×の両端は同じ側",
     figChecker: "例：濃いマス4個・薄いマス5個の範囲では、外へ出る線は薄いマスからのほうが2本多い",
+    figLineChecker: "例：数字2の格子線。片側のマスは濃い・薄いが同数なので、濃いマスから1回、薄いマスから1回",
   },
   en: {
     figBase: (black, clockwise) => `Example: a loop through every cell${black ? " except the black ones" : ""}${clockwise ? ", travelled clockwise" : ""}`,
@@ -72,6 +73,7 @@ const CAPTIONS = {
     figLakeNo: "Wrong: the loop enters the region twice",
     figPoints: "● inside the loop, ○ outside: the grid points on either side of a line differ, the two ends of a wall or an × agree",
     figChecker: "Example: an area with 4 dark and 5 light cells: 2 more lines leave it from light cells",
+    figLineChecker: "Example: a grid line with the number 2. The cells on one side are as many dark as light, so the loop crosses once from a dark and once from a light cell",
   },
 };
 
@@ -176,6 +178,7 @@ function readFigures(board) {
         flows: all("path.flow").map((path) => ({ at: centre(path), side: Number(path.getAttribute("data-side")), dir: path.getAttribute("data-dir") })),
         counts: all("text.lc").map((label) => ({
           text: label.textContent,
+          n: Number(label.querySelector(".n").textContent),
           fill: getComputedStyle(label.querySelector(".n")).fill,
           size: parseFloat(getComputedStyle(label.querySelector(".n")).fontSize) * (svg.getBoundingClientRect().width / svg.viewBox.baseVal.width),
           box: rect(label),
@@ -244,10 +247,12 @@ function zeroPage(env) {
   return doc.samples[0];
 }
 
-// The hard tip of the checkerboard, as a samples file has it.
+// The hard tip of the checkerboard, as a samples file has it for boards
+// without black cells: it speaks of a part of the board with k more dark
+// cells than light ones.
 const CHECKER_TIP = {
-  en: "For harder puzzles: colour the cells like a checkerboard. The loop alternates between dark and light cells.",
-  ja: "むずかしい問題のコツ：マスを市松模様（濃い・薄い）に塗り分けると、輪は濃いマスと薄いマスを交互に通ります。",
+  en: "For harder puzzles: colour the cells like a checkerboard. The loop alternates between dark and light cells, so if a part of the board has k more dark cells than light ones, the lines that leave it from dark cells outnumber those that leave it from light cells by 2k.",
+  ja: "むずかしい問題のコツ：マスを市松模様（濃い・薄い）に塗り分けると、輪は濃いマスと薄いマスを交互に通ります。盤面のある範囲に濃いマスが薄いマスより k 個多ければ、その範囲から外へ出る線は、濃いマスからのほうが薄いマスからより 2k 本多くなります。",
 };
 
 // The hard tip of corner numbers, as a samples file has it: it speaks of
@@ -306,7 +311,7 @@ check("figures: a board brings the figure of the base rule and those of its kind
     if (sample.id.endsWith("-6")) await board.shot(`figures-${sample.id}`, "#rules");
   }
   // Every figure but that of a 0 and those of tips, which no demo board has.
-  const elsewhere = ["figPost0", "figPoints", "figChecker"];
+  const elsewhere = ["figPost0", "figPoints", "figChecker", "figLineChecker"];
   assert.deepEqual([...kinds].sort(), Object.keys(CAPTIONS.ja).filter((key) => !elsewhere.includes(key)).sort(), "the demo boards do not bring every figure");
 
   // A variant without a sentence has no panel, and no figures.
@@ -949,3 +954,226 @@ check("figures: a tip of the checkerboard brings an area of four dark and five l
   }
 });
 
+
+// The tips of line counts that bring figures, as a samples file has them:
+// that of one grid line on boards without and with black cells, and that
+// of any part of the board.
+const LINE_TIP_OPEN = {
+  en: "For fairly hard puzzles: colour the cells like a checkerboard. The loop alternates between dark and light cells. So look at the cells along one side of a grid line: the loop crosses that grid line as often from dark cells as from light cells. A grid line with the number 4, for example, is crossed twice from dark cells and twice from light cells.",
+  ja: "ややむずかしい問題のコツ：マスを市松模様（濃い・薄い）に塗り分けると、輪は濃いマスと薄いマスを交互に通ります。そのため、格子線の片側に並ぶマスを見ると、輪がその格子線を横切る回数は、濃いマスからと薄いマスからで同じになります。たとえば数字4の格子線は、濃いマスから2回、薄いマスから2回横切ります。",
+};
+const LINE_TIP_BLOCKED = {
+  en: "For fairly hard puzzles: colour the cells other than the black ones like a checkerboard. The loop alternates between dark and light cells. So count all the cells on one side of a grid line: if they have as many dark cells as light ones, the loop crosses that grid line as often from dark cells of that side as from light cells. If one colour has one cell more, two more crossings come from cells of that colour.",
+  ja: "ややむずかしい問題のコツ：黒マス以外のマスを市松模様（濃い・薄い）に塗り分けると、輪は濃いマスと薄いマスを交互に通ります。そのため、格子線の片側にあるマス全部を数えて、濃いマスと薄いマスが同数なら、輪がその格子線を横切る回数は、その側の濃いマスからと薄いマスからで同じになります。どちらかの色が1個多ければ、その色のマスから横切る回数が2回多くなります。",
+};
+const AREA_TIP = {
+  en: "For hard puzzles: the same count works for any part of the board, not only for one side of a grid line. If a part has k more dark cells than light ones, the lines that leave it from dark cells outnumber those that leave it from light cells by 2k.",
+  ja: "むずかしい問題のコツ：同じ数え方は、格子線の片側だけでなく、盤面のどんな範囲にも使えます。範囲の中に濃いマスが薄いマスより k 個多ければ、その範囲から外へ出る線は、濃いマスからのほうが薄いマスからより 2k 本多くなります。",
+};
+
+// The tips of the other variants, as a samples file has them.
+const OTHER_TIPS = [
+  {
+    en: "For harder puzzles: colour the cells like a checkerboard. The loop alternates between dark and light cells, so if a part of the board has k more dark cells than light ones, the lines that leave it from dark cells outnumber those that leave it from light cells by 2k.",
+    ja: "むずかしい問題のコツ：マスを市松模様（濃い・薄い）に塗り分けると、輪は濃いマスと薄いマスを交互に通ります。盤面のある範囲に濃いマスが薄いマスより k 個多ければ、その範囲から外へ出る線は、濃いマスからのほうが薄いマスからより 2k 本多くなります。",
+    when: "open",
+  },
+  {
+    en: "For harder puzzles: colour the cells other than the black ones like a checkerboard. The loop alternates between dark and light cells, so if a part of the board has k more dark cells than light ones, the lines that leave it from dark cells outnumber those that leave it from light cells by 2k.",
+    ja: "むずかしい問題のコツ：黒マス以外のマスを市松模様（濃い・薄い）に塗り分けると、輪は濃いマスと薄いマスを交互に通ります。盤面のある範囲に濃いマスが薄いマスより k 個多ければ、その範囲から外へ出る線は、濃いマスからのほうが薄いマスからより 2k 本多くなります。",
+    when: "blocked",
+  },
+  {
+    en: "A 3 means the loop turns round that point. A 0 means the loop crosses none of the four sides.",
+    ja: "3 は、輪がその交点をぐるっと回り込む形です。0 は、4本とも横切りません。",
+  },
+  {
+    en: "The loop cannot cross a side that carries a wall, so a wall never adds to a number: at a 3 beside a wall the loop crosses the other three sides.",
+    ja: "壁のある辺は横切れないので、本数には入りません。壁に接した 3 は、残りの3本すべてを横切ります。",
+    when: "walls",
+  },
+  {
+    en: "For harder puzzles: think of every grid point as lying inside or outside the loop. The frame is outside, and the two ends of a side lie on different sides exactly when the loop crosses it. So a number counts the neighbouring grid points that lie on the other side.",
+    ja: "むずかしい問題のコツ：交点を「輪の内側」と「輪の外側」に分けて考えます。外枠は外側です。輪が横切る辺の両端は内側と外側に分かれ、横切らない辺の両端は同じ側になります。つまり数字は、上下左右のとなりの交点のうち、自分と反対側にあるものの数です。",
+  },
+  {
+    en: "Every cell the loop passes through has one way in and one way out, so a ledge works like a one-way door: a cell that already has its way out cannot use a ledge that only leads out of it, and a cell that already has its way in cannot use one that only leads into it.",
+    ja: "輪が通るどのマスにも、入口が1つと出口が1つあります。段差は一方通行のドアのようなものです。出口がもう決まっているマスでは、出る向きにしか越えられない段差は使えません。入口が決まっているマスでは、入る向きにしか越えられない段差は使えません。",
+  },
+  {
+    en: "Two neighbouring parallel lines always run in opposite directions, because the strip between them is either inside the loop or outside it.",
+    ja: "となり合って並ぶ2本の線は、必ず逆向きに進みます。2本のあいだは、輪の内側か外側のどちらか一方だからです。",
+  },
+  {
+    en: "For harder puzzles: think of every grid point as lying inside or outside the loop. The frame is outside. The two ends of a side lie on the same side when the loop does not cross it (a wall, an ×) and on different sides when it does. Going over a ledge, the end of the ledge on the right of the way across is inside and the end on its left is outside. So a ledge whose right-hand end is known to be outside, or whose left-hand end is known to be inside, stays uncrossed.",
+    ja: "むずかしい問題のコツ：交点を「輪の内側」と「輪の外側」に分けて考えます。外枠は外側です。輪が横切らない辺（壁や×の辺）の両端は同じ側に、横切る辺の両端は内側と外側に分かれます。段差を越えるときは、越える向きの右手側の端が内側、左手側の端が外側になります。ですから、右手側の端が外側、または左手側の端が内側と分かっている段差は越えられません。",
+  },
+  {
+    en: "The loop crosses the outline of a tinted region exactly twice, once on its way in and once on its way out. A region of k cells therefore has k - 1 lines between its cells.",
+    ja: "輪が領域の輪郭を横切るのは、入るときと出るときのちょうど2回です。ですから k マスの領域では、中のマスどうしをつなぐ線はちょうど k−1 本になります。",
+  },
+  {
+    en: "A cell from which only one side leads to another cell of its region is an end of the visit: the loop enters or leaves the region there.",
+    ja: "同じ領域のマスへ進める方向が1つしかないマスは、通り抜けの端になります。輪はそのマスで領域に入るか、領域から出ます。",
+  },
+  {
+    en: "For harder puzzles: colour the cells like a checkerboard. The loop alternates between dark and light cells, so if a part of the board has k more dark cells than light ones, the lines that leave it from dark cells outnumber those that leave it from light cells by 2k. For example, a tinted region with as many dark cells as light ones is entered at a cell of one colour and left at a cell of the other; a region with one more cell of one colour is entered and left at cells of that colour.",
+    ja: "むずかしい問題のコツ：マスを市松模様（濃い・薄い）に塗り分けると、輪は濃いマスと薄いマスを交互に通ります。盤面のある範囲に濃いマスが薄いマスより k 個多ければ、その範囲から外へ出る線は、濃いマスからのほうが薄いマスからより 2k 本多くなります。たとえば、濃いマスと薄いマスが同数の領域では、入口と出口の一方が濃いマス、もう一方が薄いマスになります。どちらかが1個多い領域では、入口も出口も多いほうの色のマスになります。",
+    when: "open",
+  },
+  {
+    en: "For harder puzzles: colour the cells other than the black ones like a checkerboard. The loop alternates between dark and light cells, so if a part of the board has k more dark cells than light ones, the lines that leave it from dark cells outnumber those that leave it from light cells by 2k. For example, a tinted region with as many dark cells as light ones is entered at a cell of one colour and left at a cell of the other; a region with one more cell of one colour is entered and left at cells of that colour.",
+    ja: "むずかしい問題のコツ：黒マス以外のマスを市松模様（濃い・薄い）に塗り分けると、輪は濃いマスと薄いマスを交互に通ります。盤面のある範囲に濃いマスが薄いマスより k 個多ければ、その範囲から外へ出る線は、濃いマスからのほうが薄いマスからより 2k 本多くなります。たとえば、濃いマスと薄いマスが同数の領域では、入口と出口の一方が濃いマス、もう一方が薄いマスになります。どちらかが1個多い領域では、入口も出口も多いほうの色のマスになります。",
+    when: "blocked",
+  },
+];
+
+/**
+ * A page with three variants of line counts, each with a board of six by
+ * six without black cells and one of four by four with two, and the
+ * number of one grid line: one with the three tips of line counts, one
+ * with the tip of one grid line only and one with that of any part of the
+ * board only. A fourth variant has the tips of all the other variants, on
+ * the same two boards without a number. Returns the samples.
+ */
+function linesPage(env) {
+  const open = M.fromAscii(snake(6));
+  const black = M.fromAscii("┌──┐\n│##│\n│┌┐│\n└┘└┘");
+  const crossings = (art, n, index) => new M.Grid(n).lineSides(true, index).filter((side) => art.lines[side]).length;
+  const board = (variant, art, n, numbered) => ({
+    id: `${variant}-${n === 6 ? "open" : "black"}`,
+    variant,
+    label: { en: `${variant} ${n}`, ja: `${variant} ${n}` },
+    puzzle: { n, blocked: art.blocked, clues: numbered ? [{ kind: "line-count", vertical: true, index: 2, n: crossings(art, n, 2) }] : [] },
+    solution: art.lines,
+  });
+  const variants = [
+    ["lines", [{ ...LINE_TIP_OPEN, when: "open" }, { ...LINE_TIP_BLOCKED, when: "blocked" }, AREA_TIP]],
+    ["one-line", [{ ...LINE_TIP_OPEN, when: "open" }, { ...LINE_TIP_BLOCKED, when: "blocked" }]],
+    ["any-part", [AREA_TIP]],
+    ["others", OTHER_TIPS],
+  ];
+  const samples = variants.flatMap(([id]) => [board(id, open, 6, id !== "others"), board(id, black, 4, id !== "others")]);
+  for (const one of samples) verifySample(one);
+  const doc = {
+    version: 2,
+    variants: variants.map(([id, tips]) => ({ id, name: { en: id, ja: id }, rules: [{ en: "A loop.", ja: "輪。" }], tips })),
+    samples,
+  };
+  writeFileSync(join(env.outDir, "lines.html"), buildPage(env.template, doc));
+  return samples;
+}
+
+check("figures: the tip of one grid line brings a figure of its own on boards with line counts, with or without black cells, and the tip of any part of the board the area", async (session) => {
+  const samples = linesPage(session.env);
+  const want = {
+    lines: ["figBase", "figLine", "figLineTally", "figLineChecker", "figChecker"],
+    "one-line": ["figBase", "figLine", "figLineTally", "figLineChecker"],
+    "any-part": ["figBase", "figLine", "figLineTally", "figChecker"],
+    // The tips of the other variants bring what they brought before.
+    others: ["figBase", "figPoints", "figChecker"],
+  };
+  for (const lang of ["ja", "en"]) {
+    const board = await session.open("lines.html", { device: "phone", sample: "lines-open", lang });
+    for (const sample of samples) {
+      await board.choose(sample.id);
+      const figures = await readFigures(board);
+      assert.deepEqual(figures.map((figure) => figure.key), want[sample.variant], `${sample.id} (${lang})`);
+      for (const figure of figures) {
+        if (figure.key !== "figLineTally") assert.equal(figure.caption, captionOf(lang, figure.key, sample), `${sample.id} (${lang}): ${figure.key}`);
+      }
+    }
+    await session.close();
+  }
+});
+
+check("figures: what is printed under the figure of one grid line is true of what it draws", async (session) => {
+  linesPage(session.env);
+  for (const lang of ["ja", "en"]) {
+    const board = await session.open("lines.html", { device: "phone", sample: "lines-open", lang });
+    const figures = await readFigures(board);
+    const figure = figures.find((entry) => entry.key === "figLineChecker");
+    assert.equal(figure.caption, CAPTIONS[lang].figLineChecker, lang);
+    assert.equal(figure.label, figure.caption, lang);
+    assert.ok(oneLoop(figure.segments, 16), `${lang}: the figure is not one loop through every cell`);
+    // ONE grid line with a number, 2, drawn as the figure of a line count
+    // draws one: stronger, with a tick and the number in the margin, and
+    // traced from end to end in the colour of a hint.
+    const line = figures.find((entry) => entry.key === "figLine");
+    assert.deepEqual([figure.numbered.length, figure.counts.length, figure.ticks.length, figure.focus.length], [1, 1, 1, 1], lang);
+    assert.equal(figure.counts[0].n, 2, lang);
+    assert.equal(figure.gridNumbered, line.gridNumbered, lang);
+    assert.equal(figure.counts[0].size, line.counts[0].size, lang);
+    const [numbered] = figure.numbered;
+    const vertical = near(numbered[0], numbered[2]);
+    const across = vertical ? 0 : 1;
+    const at = numbered[across];
+    assert.ok(near(figure.focus[0][across], at) && near(figure.focus[0][across + 2], at), `${lang}: the traced line is not the numbered one`);
+    // The loop crosses that line as often as its number says.
+    const crossing = figure.segments.filter((segment) => (segment.ends[across] - at) * (segment.ends[across + 2] - at) < 0);
+    assert.equal(crossing.length, figure.counts[0].n, `${lang}: the loop crosses the line ${crossing.length} times`);
+    // The shaded cells are all the cells on one side of that line, as many
+    // dark as light, in a checkerboard whose top-left cell is dark.
+    const { left, top, width } = figure.frame;
+    const n = Math.round(width / length(figure.segments[0].ends));
+    assert.equal(n, 4, lang);
+    const size = width / n;
+    const place = (box) => [Math.floor(((box.top + box.bottom) / 2 - top) / size), Math.floor(((box.left + box.right) / 2 - left) / size)];
+    const shaded = figure.shades.map((shade) => ({ ...shade, rc: place(shade.box) }));
+    const side = (r, c) => Math.sign((vertical ? left + (c + 0.5) * size : top + (r + 0.5) * size) - at);
+    const sides = new Set(shaded.map(({ rc: [r, c] }) => side(r, c)));
+    assert.equal(sides.size, 1, `${lang}: shaded cells on both sides of the line`);
+    const [which] = sides;
+    const all = [];
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (side(r, c) === which) all.push(`${r},${c}`);
+    assert.deepEqual(shaded.map(({ rc }) => rc.join(",")).sort(), all.sort(), `${lang}: the shaded cells are not all the cells on one side`);
+    for (const { rc: [r, c], dark, light } of shaded) assert.ok(dark === ((r + c) % 2 === 0) && light === !dark, `${lang}: cell ${r},${c} has the wrong shade`);
+    assert.equal(shaded.filter((one) => one.dark).length, shaded.filter((one) => one.light).length, `${lang}: not as many dark as light cells`);
+    assert.equal(figure.region, 1, lang);
+    // One crossing from a dark cell of that side, one from a light one.
+    const from = { dark: 0, light: 0 };
+    for (const segment of crossing) {
+      const inside = [segment.ends.slice(0, 2), segment.ends.slice(2)].map(([x, y]) => shaded.find((one) => x > one.box.left && x < one.box.right && y > one.box.top && y < one.box.bottom));
+      assert.equal(inside.filter(Boolean).length, 1, `${lang}: a crossing that does not come from the shaded side`);
+      from[inside.find(Boolean).dark ? "dark" : "light"]++;
+    }
+    assert.deepEqual(from, { dark: 1, light: 1 }, `${lang}: the loop crosses ${JSON.stringify(from)}`);
+    await session.close();
+  }
+});
+
+for (const device of ["phone", "desktop"]) {
+  check(`figures (${device}): the five figures of line counts stand as the panel lays them out, none over another and none cut`, async (session) => {
+    linesPage(session.env);
+    for (const lang of ["ja", "en"]) {
+      const options = device === "phone" ? { device } : { viewport: { width: 1280, height: 900 } };
+      const board = await session.open("lines.html", { ...options, sample: "lines-black", lang });
+      const width = await board.page.evaluate(() => window.innerWidth);
+      for (const id of ["lines-black", "lines-open"]) {
+        await board.choose(id);
+        const where = `${id} (${device}, ${lang})`;
+        const figures = await readFigures(board);
+        assert.equal(figures.length, 5, where);
+        for (const figure of figures) {
+          assert.ok(figure.box.left >= 0 && figure.box.right <= width, `${where}: ${figure.key} leaves the window`);
+          assert.ok(figure.drawing.width >= (device === "phone" ? 88 : 104), `${where}: ${figure.key} is ${figure.drawing.width} px wide`);
+          assert.ok(figure.captionShows && figure.captionBox.top >= figure.drawing.bottom, `${where}: the words of ${figure.key} are not under it`);
+          const inside = figure.captionBox.left >= figure.box.left - 0.5 && figure.captionBox.right <= figure.box.right + 0.5 && figure.captionBox.bottom <= figure.box.bottom + 0.5;
+          assert.ok(inside, `${where}: the words of ${figure.key} leave it`);
+        }
+        // Every word is whole: no caption is clipped or runs out of its box.
+        const cut = await board.page.$$eval("#figures figcaption", (nodes) => nodes.filter((node) => node.scrollHeight > node.clientHeight + 1 || node.scrollWidth > node.clientWidth + 1).length);
+        assert.equal(cut, 0, `${where}: a caption is cut`);
+        for (const a of figures) {
+          for (const b of figures) {
+            const apart = a.box.right <= b.box.left || b.box.right <= a.box.left || a.box.bottom <= b.box.top || b.box.bottom <= a.box.top;
+            assert.ok(a === b || apart, `${where}: ${a.key} and ${b.key} overlap`);
+          }
+        }
+        if (device === "desktop") await lowest(board, where);
+      }
+      await board.shot(`figures-lines-${device}-${lang}`, "#rules");
+      await session.close();
+    }
+  });
+}

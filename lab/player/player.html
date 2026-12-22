@@ -683,6 +683,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       figLakeYes: "正しい例：領域に1回入り、中をすべて通って出る",
       figLakeNo: "まちがいの例：領域に2回入っている",
       figPoints: "● 輪の内側 ○ 輪の外側：線の両側の交点は別の側、壁や×の両端は同じ側",
+      figLineChecker: "例：数字2の格子線。片側のマスは濃い・薄いが同数なので、濃いマスから1回、薄いマスから1回",
       figChecker: "例：濃いマス4個・薄いマス5個の範囲では、外へ出る線は薄いマスからのほうが2本多い",
       board: "盤面",
       undo: "元に戻す",
@@ -796,6 +797,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       figLakeYes: "Right: the loop enters the region once and runs through all of it",
       figLakeNo: "Wrong: the loop enters the region twice",
       figPoints: "● inside the loop, ○ outside: the grid points on either side of a line differ, the two ends of a wall or an × agree",
+      figLineChecker: "Example: a grid line with the number 2. The cells on one side are as many dark as light, so the loop crosses once from a dark and once from a light cell",
       figChecker: "Example: an area with 4 dark and 5 light cells: 2 more lines leave it from light cells",
       board: "Board",
       undo: "Undo",
@@ -3464,12 +3466,29 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     if (tips.some((tip) => TIP_POINTS.test(tip.text))) {
       list.push({ key: "figPoints", loop: LOOPS.comb, clues: [{ kind: "wall", side: g4.vSide(1, 1) }], crosses: [g4.vSide(2, 0)], gutter: 6, points: true });
     }
-    // A tip that speaks of a checkerboard brings an area of three by three
-    // cells as a hint that counts colours paints it: on the loop of the base
-    // rule, the area of the lower three rows and left three columns has 4
-    // dark and 5 light cells, and 3 lines leave it from light cells, 1 from a
-    // dark one.
-    if (tips.some((tip) => TIP_CHECKER.test(tip.text))) {
+    // A tip that speaks of the checkerboard along one side of a grid line
+    // brings a grid line with the number 2 and all the cells on one side of
+    // it as a hint that counts colours paints them: on the loop of the base
+    // rule, the left half has 4 dark and 4 light cells, and the loop
+    // crosses the grid line down the middle from two cells of the third and
+    // the fourth row, a light one and a dark one.
+    if (tips.some((tip) => TIP_LINE.test(tip.text))) {
+      const cells = [0, 1, 2, 3].flatMap((r) => [0, 1].map((c) => g4.cell(r, c)));
+      list.push({
+        key: "figLineChecker",
+        loop: LOOPS.comb,
+        clues: [{ kind: "line-count", vertical: true, index: 2, n: 2 }],
+        gutter: 6,
+        focus: { ...NO_FOCUS, cells, clues: [0] },
+        shades: true,
+      });
+    }
+    // A tip that speaks of k more cells of one colour in any part of the
+    // board brings an area of three by three cells as a hint that counts
+    // colours paints it: on the loop of the base rule, the area of the
+    // lower three rows and left three columns has 4 dark and 5 light
+    // cells, and 3 lines leave it from light cells, 1 from a dark one.
+    if (tips.some((tip) => TIP_AREA.test(tip.text))) {
       const cells = [1, 2, 3].flatMap((r) => [0, 1, 2].map((c) => g4.cell(r, c)));
       list.push({ key: "figChecker", loop: LOOPS.comb, clues: [], gutter: 6, focus: { ...NO_FOCUS, cells }, shades: true });
     }
@@ -3479,8 +3498,12 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   // The words by which a tip is known to speak of grid points inside and
   // outside the loop, in either language.
   const TIP_POINTS = /交点.*内側|grid point.*inside/;
-  // And by which it is known to speak of a checkerboard.
-  const TIP_CHECKER = /市松|checkerboard/;
+  // By which it is known to speak of the checkerboard along one side of a
+  // grid line.
+  const TIP_LINE = /市松.*格子線の片側|checkerboard.*one side of a grid line/;
+  // And by which it is known to speak of a part of the board with k more
+  // dark cells than light ones, from which 2k more lines leave.
+  const TIP_AREA = /濃いマス.*2k|dark cells.*2k/;
 
   // The two marks of a figure, as path data in a box of 12 by 12.
   const MARKS = { yes: "M2.5 6.5L5 9L9.5 3.5", no: "M3 3L9 9M9 3L3 9" };
