@@ -958,28 +958,37 @@ check("figures: a tip of the checkerboard brings an area of four dark and five l
 });
 
 
+// The tip of the base rule, which every variant has first and which brings
+// no figure, as a samples file has it.
+const EARLY_LOOP_TIP = {
+  en: "Never close a loop early: when the two ends of one chain of lines are neighbours, the side between them gets an ×, unless that line completes the whole loop.",
+  ja: "輪を早く閉じすぎてはいけません。ひとつながりの線の両端がとなり合っているとき、そのあいだの辺は×です（その1本で輪全体が完成する場合を除きます）。",
+};
+
 // The tips of line counts that bring figures, as a samples file has them:
 // that of the lines inside a row, that of one grid line on boards without
 // and with black cells, and that of any part of the board.
 const ROW_TIP = {
-  en: "The lines that join the cells of a row (or column) are as many as its cells, less half the sum of the numbers of the two grid lines beside it (the frame counts as 0). For example, if the grid line next to a row along the frame has the number 2, the row has just one line fewer than cells, so all its cells are joined in one straight run.",
-  ja: "行（または列）の中でマスどうしをつなぐ線の本数は、その行のマスの数から、両側の格子線の数字の合計の半分を引いた数です（外枠は0と数えます）。たとえば、外枠沿いの行のとなりの格子線の数字が2なら、線はマスの数より1本少ないだけなので、その行のマスはすべてまっすぐ1本につながります。",
+  en: "The lines that join the cells of a row (or column) are as many as its cells, less half the sum of the numbers of the two grid lines beside it (both need a number; the frame counts as 0). For example, if the grid line next to a row along the frame has the number 2, the row has just one line fewer than cells, so all its cells are joined in one straight run.",
+  ja: "行（または列）の中でマスどうしをつなぐ線の本数は、その行のマスの数から、両側の格子線の数字の合計の半分を引いた数です（両側とも数字が必要です。外枠は0と数えます）。たとえば、外枠沿いの行のとなりの格子線の数字が2なら、線はマスの数より1本少ないだけなので、その行のマスはすべてまっすぐ1本につながります。",
 };
 const LINE_TIP_OPEN = {
-  en: "For fairly hard puzzles: colour the cells like a checkerboard. The loop alternates between dark and light cells. So look at the cells along one side of a grid line: the loop crosses that grid line as often from dark cells as from light cells. A grid line with the number 4, for example, is crossed twice from dark cells and twice from light cells.",
-  ja: "ややむずかしい問題のコツ：マスを市松模様（濃い・薄い）に塗り分けると、輪は濃いマスと薄いマスを交互に通ります。そのため、格子線の片側に並ぶマスを見ると、輪がその格子線を横切る回数は、濃いマスからと薄いマスからで同じになります。たとえば数字4の格子線は、濃いマスから2回、薄いマスから2回横切ります。",
+  en: "For fairly hard puzzles: colour the cells like a checkerboard. The loop alternates between dark and light cells. Now take all the cells on one side of a grid line. On a board without black cells they are as many dark as light, so the loop crosses that grid line as often from the dark cells of that side as from its light cells. A grid line with the number 4, for example, is crossed twice from dark cells and twice from light cells. Once the crossings from one colour are all drawn, every other place where the loop could cross from a cell of that colour gets an ×.",
+  ja: "ややむずかしい問題のコツ：マスを市松模様（濃い・薄い）に塗り分けると、輪は濃いマスと薄いマスを交互に通ります。そこで、格子線の片側にあるマス全部を見ます。黒マスのない盤面では濃いマスと薄いマスが同数なので、輪がその格子線を横切る回数は、その側の濃いマスからと薄いマスからで同じになります。たとえば数字4の格子線は、濃いマスから2回、薄いマスから2回横切ります。片方の色からの回数がそろったら、その色のマスから横切れる残りの場所はすべて×です。",
 };
 const LINE_TIP_BLOCKED = {
-  en: "For fairly hard puzzles: colour the cells other than the black ones like a checkerboard. The loop alternates between dark and light cells. So count all the cells on one side of a grid line: if they have as many dark cells as light ones, the loop crosses that grid line as often from dark cells of that side as from light cells. If one colour has one cell more, two more crossings come from cells of that colour.",
-  ja: "ややむずかしい問題のコツ：黒マス以外のマスを市松模様（濃い・薄い）に塗り分けると、輪は濃いマスと薄いマスを交互に通ります。そのため、格子線の片側にあるマス全部を数えて、濃いマスと薄いマスが同数なら、輪がその格子線を横切る回数は、その側の濃いマスからと薄いマスからで同じになります。どちらかの色が1個多ければ、その色のマスから横切る回数が2回多くなります。",
+  en: "For fairly hard puzzles: colour the cells other than the black ones like a checkerboard. The loop alternates between dark and light cells. Now count all the cells on one side of a grid line. If they are as many dark as light, the loop crosses that grid line as often from the dark cells of that side as from its light cells. If one colour has one cell more, two more crossings come from the cells of that colour. Once the crossings from one colour are all drawn, every other place where the loop could cross from a cell of that colour gets an ×.",
+  ja: "ややむずかしい問題のコツ：黒マス以外のマスを市松模様（濃い・薄い）に塗り分けると、輪は濃いマスと薄いマスを交互に通ります。そこで、格子線の片側にあるマス全部を数えます。濃いマスと薄いマスが同数なら、輪がその格子線を横切る回数は、その側の濃いマスからと薄いマスからで同じになります。どちらかの色が1個多ければ、その色のマスから横切る回数が2回多くなります。片方の色からの回数がそろったら、その色のマスから横切れる残りの場所はすべて×です。",
 };
 const AREA_TIP = {
-  en: "For hard puzzles: the same count works for any part of the board, not only for one side of a grid line. If a part has k more dark cells than light ones, the lines that leave it from dark cells outnumber those that leave it from light cells by 2k.",
-  ja: "むずかしい問題のコツ：同じ数え方は、格子線の片側だけでなく、盤面のどんな範囲にも使えます。範囲の中に濃いマスが薄いマスより k 個多ければ、その範囲から外へ出る線は、濃いマスからのほうが薄いマスからより 2k 本多くなります。",
+  en: "For hard puzzles: the same count works for any part of the board, not only for one side of a grid line. If a part has k more dark cells than light ones, the lines that leave it from dark cells outnumber those that leave it from light cells by 2k. Parts worth trying: a row or column between two numbered grid lines, which as many lines leave as the two numbers say together, and a small block most of whose outline is already decided.",
+  ja: "むずかしい問題のコツ：同じ数え方は、格子線の片側だけでなく、盤面のどんな範囲にも使えます。範囲の中に濃いマスが薄いマスより k 個多ければ、その範囲から外へ出る線は、濃いマスからのほうが薄いマスからより 2k 本多くなります。試しやすい範囲は、数字のある2本の格子線にはさまれた行や列（外へ出る線の数は、2つの数字の合計です）と、輪郭のほとんどがすでに決まっている小さなブロックです。",
 };
 
-// The tips of the other variants, as a samples file has them.
+// The tips of the other variants, as a samples file has them, the tip of
+// the base rule once.
 const OTHER_TIPS = [
+  EARLY_LOOP_TIP,
   {
     en: "For harder puzzles: colour the cells like a checkerboard. The loop alternates between dark and light cells, so if a part of the board has k more dark cells than light ones, the lines that leave it from dark cells outnumber those that leave it from light cells by 2k.",
     ja: "むずかしい問題のコツ：マスを市松模様（濃い・薄い）に塗り分けると、輪は濃いマスと薄いマスを交互に通ります。盤面のある範囲に濃いマスが薄いマスより k 個多ければ、その範囲から外へ出る線は、濃いマスからのほうが薄いマスからより 2k 本多くなります。",
@@ -1038,10 +1047,11 @@ const OTHER_TIPS = [
 /**
  * A page with three variants of line counts, each with a board of six by
  * six without black cells and one of four by four with two, and the
- * number of one grid line: one with the four tips of line counts, one
- * with the tip of one grid line only and one with that of any part of the
- * board only. A fourth variant has the tips of all the other variants, on
- * the same two boards without a number. Returns the samples.
+ * number of one grid line: one with the tip of the base rule and the four
+ * tips of line counts that bring figures, one with the tip of one grid line
+ * only and one with that of any part of the board only. A fourth variant
+ * has the tips of all the other variants, on the same two boards without
+ * a number. Returns the samples.
  */
 function linesPage(env) {
   const open = M.fromAscii(snake(6));
@@ -1055,7 +1065,7 @@ function linesPage(env) {
     solution: art.lines,
   });
   const variants = [
-    ["lines", [ROW_TIP, { ...LINE_TIP_OPEN, when: "open" }, { ...LINE_TIP_BLOCKED, when: "blocked" }, AREA_TIP]],
+    ["lines", [EARLY_LOOP_TIP, ROW_TIP, { ...LINE_TIP_OPEN, when: "open" }, { ...LINE_TIP_BLOCKED, when: "blocked" }, AREA_TIP]],
     ["one-line", [{ ...LINE_TIP_OPEN, when: "open" }, { ...LINE_TIP_BLOCKED, when: "blocked" }]],
     ["any-part", [AREA_TIP]],
     ["others", OTHER_TIPS],

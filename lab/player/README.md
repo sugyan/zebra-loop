@@ -128,6 +128,11 @@ tips of walls only, line counts and lakes do) brings the same loop with an
 area of three by three cells painted as under the hint of a count of
 colours: 4 dark and 5 light cells, 3 lines leaving it from light cells and
 1 from a dark one, 「例：濃いマス4個・薄いマス5個の範囲では、外へ出る線は薄いマスからのほうが2本多い」.
+The tip of line counts on any part of the board names a row or column
+between two numbered grid lines as a part worth trying, in other words than
+those of the tip of a row: it brings the area and not the row. The tip of the
+base rule that every variant has first (「輪を早く閉じすぎてはいけません。…」 /
+"Never close a loop early: …") brings no figure.
 The words are those of the tips, not of a list of tips: a samples file
 gives a tip no id.
 A tip with a condition brings its figure where it shows. The marks ● and ○
