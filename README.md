@@ -29,15 +29,15 @@ was chosen. The engine and the player are being built on it.
 
 ```bash
 cargo fmt --all --check
-cargo clippy --workspace --all-targets -- -D warnings
 cargo clippy --workspace --all-targets --all-features -- -D warnings
-cargo test --workspace
+cargo clippy -p zebra-loop-core -p zebra-loop-sampler \
+  -p zebra-loop-solver -p zebra-loop-generator --all-targets -- -D warnings
 cargo test --workspace --all-features
 ```
 
-The second run of clippy and of the tests covers the code behind the `serde`
-features. Without `--workspace`, cargo works on the crates of the product only and
-leaves the lab out.
+The second run of clippy is for the libraries without their features: in a build of
+the whole workspace the crates built on them turn the features on. Without
+`--workspace`, cargo works on the crates of the product only and leaves the lab out.
 
 In the browser the crates run as 32-bit WebAssembly. `wasm-pack` 0.14 makes the package,
 and a script runs it in Node and compares it with the native code:

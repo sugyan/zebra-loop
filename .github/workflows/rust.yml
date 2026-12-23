@@ -22,12 +22,14 @@ jobs:
       - name: Format check
         run: cargo fmt --all --check
       - name: Clippy
-        run: cargo clippy --workspace --all-targets -- -D warnings
-      - name: Clippy (all features)
         run: cargo clippy --workspace --all-targets --all-features -- -D warnings
+      # The crates built on the libraries turn their features on, so a build of the
+      # whole workspace never sees the libraries without them.
+      - name: Clippy (libraries without features)
+        run: >-
+          cargo clippy -p zebra-loop-core -p zebra-loop-sampler -p zebra-loop-solver
+          -p zebra-loop-generator --all-targets -- -D warnings
       - name: Run tests
-        run: cargo test --workspace
-      - name: Run tests (all features)
         run: cargo test --workspace --all-features
 
   # The oldest Rust that the manifests promise to build with.

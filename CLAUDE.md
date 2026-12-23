@@ -45,14 +45,16 @@ component.
 
 ```bash
 cargo fmt --all --check
-cargo clippy --workspace --all-targets -- -D warnings
 cargo clippy --workspace --all-targets --all-features -- -D warnings
-cargo test --workspace
+cargo clippy -p zebra-loop-core -p zebra-loop-sampler \
+  -p zebra-loop-solver -p zebra-loop-generator --all-targets -- -D warnings
 cargo test --workspace --all-features
 ```
 
-The second run of clippy and of the tests covers the code behind the `serde`
-features.
+The second run of clippy is for the libraries without their features: in a
+build of the whole workspace the crates built on them turn the features on.
+The README's part on development has the checks of the WebAssembly build,
+which CI runs as well.
 
 In each package under `packages/`: `npm run lint`, `npm run format:check`,
 `npm run typecheck`, `npm test`.
