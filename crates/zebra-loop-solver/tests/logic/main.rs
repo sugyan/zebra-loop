@@ -10,7 +10,7 @@
 //! - `examples`: hand-built positions, one or more per technique.
 //! - `row_count`: the number of lines in a row against every loop of small boards.
 //! - `hint`: hints on the way to a solution and off it.
-//! - `sentences`: every number of a reason is in the sentence about it.
+//! - `sentences`: every place and number of a reason is in the sentence about it.
 //! - `what_if`: the marks that the reason of a what-if keeps lead to its conflict.
 //! - `lab`: the marks reached against those of the research code.
 //! - `json`: the serde forms.

@@ -508,7 +508,9 @@ cargo test -p zebra-loop-solver --release --test 'frontier_*' --test logic -- --
   `lab-pins` write the files.
 - `hint.rs`: hints from boards between the givens and the solution lead to it; wrong
   marks are found, all of them and no others; what does not belong together is refused.
-- `sentences.rs`: every number of a reason is in the sentence that `describe` makes of it.
+- `sentences.rs`: every place and every number of a reason is in the sentence that
+  `describe` makes of it, in the right words; whole sentences for every branch of the
+  wording.
 - `json.rs`: the serde forms, with the feature, and that those shown below are right.
 - `analysis_hooks.rs` and `bottleneck.rs`, with the feature `analysis-hooks`: with no
   technique switched off the trace is the normal one, switching off more never adds a

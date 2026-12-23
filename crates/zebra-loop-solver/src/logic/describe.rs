@@ -219,13 +219,7 @@ fn area_colours(grid: Grid, area: &Area, cells: [usize; 2], at: [Crossings; 2]) 
         )
     };
     let [at_dark, at_light] = at;
-    let so_far = |at: Crossings| {
-        format!(
-            "{} and {}",
-            count_of(at.drawn, "line"),
-            count_of(at.open, "open side")
-        )
-    };
+    let so_far = |at: Crossings| lines_and_open_sides(at.drawn, at.open);
     let decided: Vec<String> = [(at_dark, "dark"), (at_light, "light")]
         .into_iter()
         .filter_map(|(at, colour)| {
@@ -251,11 +245,13 @@ fn conflict_clause(puzzle: &Puzzle, conflict: &Conflict) -> String {
     let cell = |id| cell_name(puzzle.grid(), id);
     match conflict {
         Conflict::TooManyLines { cell: id, lines } => format!("{} has {lines} lines", cell(*id)),
-        Conflict::TooFewSides { cell: id, left } => format!(
-            "{} has only {} left for its two lines",
-            cell(*id),
-            count_of(*left, "side")
-        ),
+        Conflict::TooFewSides { cell: id, left } => {
+            let left = match left {
+                0 => "no side".to_string(),
+                _ => format!("only {}", count_of(*left, "side")),
+            };
+            format!("{} has {left} left for its two lines", cell(*id))
+        }
         Conflict::CountExceeded { line, count, drawn } => format!(
             "there {} on the {}, which has the count {count}",
             are(*drawn, "line"),
@@ -266,12 +262,15 @@ fn conflict_clause(puzzle: &Puzzle, conflict: &Conflict) -> String {
             count,
             drawn,
             open,
-        } => format!(
-            "the {} has the count {count}, but only {} and {}",
-            line_name(*line),
-            count_of(*drawn, "line"),
-            count_of(*open, "open side")
-        ),
+        } => {
+            let there = match (drawn, open) {
+                (0, 1..) => format!("no line yet and only {}", count_of(*open, "open side")),
+                (0, 0) => lines_and_open_sides(0, 0),
+                _ => format!("only {}", lines_and_open_sides(*drawn, *open)),
+            };
+            let line = line_name(*line);
+            format!("the {line} has the count {count}, but {there}")
+        }
         Conflict::EarlyLoop { cells } => format!(
             "a loop of {} cells through {} is closed and misses the other {}",
             cells.len(),
@@ -338,15 +337,31 @@ fn open_sides(count: usize, whose: &str, case: Case) -> String {
     }
 }
 
+/// "2 lines and 1 open side", "no line yet and 2 open sides", "1 line and no open side
+/// left".
+fn lines_and_open_sides(drawn: usize, open: usize) -> String {
+    let lines = match (drawn, open) {
+        (0, 0) => "no line".to_string(),
+        (0, _) => "no line yet".to_string(),
+        _ => count_of(drawn, "line"),
+    };
+    match open {
+        0 => format!("{lines} and no open side left"),
+        _ => format!("{lines} and {}", count_of(open, "open side")),
+    }
+}
+
 /// The lines so far and the open sides in some place, and what they come to.
 fn tally(drawn: usize, open: usize, case: Case, place: &str) -> String {
-    let so_far = format!("There {} {place}", are(drawn, "line"));
-    match case {
-        Case::Reached => format!("{so_far} already, so {}.", open_sides(open, "the", case)),
-        Case::NeedsAll => format!(
-            "{so_far} so far and {} left, so {}.",
-            count_of(open, "open side"),
-            open_sides(open, "the", case)
-        ),
-    }
+    let lines = are(drawn, "line");
+    let left = count_of(open, "open side");
+    let so_far = match (case, drawn) {
+        (Case::Reached, _) => format!("There {lines} {place} already"),
+        (Case::NeedsAll, 0) => {
+            let verb = if open == 1 { "is" } else { "are" };
+            format!("There is no line {place} yet, and {left} {verb} left")
+        }
+        (Case::NeedsAll, _) => format!("There {lines} {place} so far and {left} left"),
+    };
+    format!("{so_far}, so {}.", open_sides(open, "the", case))
 }

@@ -1,8 +1,10 @@
-//! The sentences of `describe` have every number of the reason they are about.
+//! The sentences of `describe` have every place and every number of the reason they are
+//! about, in the right words.
 
-use zebra_loop_core::{CellId, Line, Puzzle, SideId};
+use zebra_loop_core::{CellId, Line, Mark, Puzzle, SideId};
 use zebra_loop_solver::logic::{
-    Area, Boundary, Conflict, LADDER, Reason, Step, describe, next_step, trace,
+    Area, Boundary, Case, Colour, Conflict, Consequence, Crossings, Half, LADDER, Reason, Step,
+    Technique, describe, next_step, trace,
 };
 
 use crate::examples::{
@@ -12,70 +14,116 @@ use crate::examples::{
 use crate::picture::read;
 use crate::support::all_cases;
 
-/// What a sentence has to name.
+/// What a sentence has to say, as words that follow each other in it.
 struct Facts<'a> {
     puzzle: &'a Puzzle,
-    /// Numbers and names of cells.
-    words: Vec<String>,
+    phrases: Vec<String>,
+}
+
+/// "1 line", "2 lines".
+fn several(count: usize, what: &str) -> String {
+    match count {
+        1 => format!("1 {what}"),
+        _ => format!("{count} {what}s"),
+    }
 }
 
 impl Facts<'_> {
-    fn numbers(&mut self, numbers: &[usize]) {
-        self.words.extend(numbers.iter().map(usize::to_string));
+    fn say(&mut self, phrase: impl Into<String>) {
+        self.phrases.push(phrase.into());
     }
 
-    fn cells(&mut self, cells: &[CellId]) {
+    fn name(&self, cell: CellId) -> String {
         let n = self.puzzle.n();
-        let name = |cell: &CellId| format!("r{}c{}", cell / n + 1, cell % n + 1);
-        self.words.extend(cells.iter().map(name));
+        format!("r{}c{}", cell / n + 1, cell % n + 1)
     }
 
     fn side(&mut self, side: SideId) {
         let (a, b) = self.puzzle.grid().side_cells(side);
-        self.cells(&[a, b]);
+        self.say(format!("between {} and {}", self.name(a), self.name(b)));
     }
 
-    fn line(&mut self, line: Line) {
-        self.words.push(
-            if line.vertical {
-                "vertical"
-            } else {
-                "horizontal"
-            }
-            .into(),
-        );
-        self.numbers(&[line.index, line.index + 1]);
+    /// A loop through so many cells and the cells that it misses.
+    fn misses(&mut self, cells: usize) {
+        self.say(format!("a loop of {}", several(cells, "cell")));
+        self.say(format!("the other {}", self.puzzle.n_open() - cells));
+    }
+
+    /// The lines and the open sides that decide something, `place` between them.
+    fn tally(&mut self, drawn: usize, open: usize, case: Case, place: &str) {
+        let lines = match (drawn, case) {
+            (0, Case::NeedsAll) => format!("is no line {place} yet"),
+            (1, _) => format!("is 1 line {place}"),
+            _ => format!("are {drawn} lines {place}"),
+        };
+        self.say(format!("There {lines}"));
+        self.say(match (case, open) {
+            (Case::Reached, 1) => "the open side is a cross".to_string(),
+            (Case::Reached, _) => format!("the {open} open sides are crosses"),
+            (Case::NeedsAll, 1) => "the open side is a line".to_string(),
+            (Case::NeedsAll, _) => format!("the {open} open sides are lines"),
+        });
+    }
+
+    fn dark_and_light(&mut self, dark: usize, light: usize) {
+        self.say(format!("has {dark} dark and {light} light cells"));
     }
 }
 
-/// Every number of a reason. Lists of cells are given by their length.
+/// "vertical grid line between columns 1 and 2".
+fn named(line: Line) -> String {
+    let (kind, along) = if line.vertical {
+        ("vertical", "columns")
+    } else {
+        ("horizontal", "rows")
+    };
+    let index = line.index;
+    format!("{kind} grid line between {along} {index} and {}", index + 1)
+}
+
+/// Lines and open sides that are counted together.
+fn counted(drawn: usize, open: usize) -> String {
+    let lines = match (drawn, open) {
+        (0, 0) => "no line".to_string(),
+        (0, _) => "no line yet".to_string(),
+        _ => several(drawn, "line"),
+    };
+    let open = match open {
+        0 => "no open side left".to_string(),
+        _ => several(open, "open side"),
+    };
+    format!("{lines} and {open}")
+}
+
+/// Every place and every number of a reason in the words around it. Lists of cells
+/// are given by their length.
 fn facts(puzzle: &Puzzle, step: &Step) -> Vec<String> {
     let mut facts = Facts {
         puzzle,
-        words: Vec::new(),
+        phrases: Vec::new(),
     };
-    let missed = |cells: usize| puzzle.n_open() - cells;
     match &step.reason {
-        Reason::FullCell { cell } | Reason::TwoOpenSides { cell } => facts.cells(&[*cell]),
-        Reason::NoEarlyLoop { side, ends, chain } => {
-            facts.side(*side);
-            facts.cells(ends);
-            facts.numbers(&[chain.len(), missed(chain.len())]);
+        Reason::FullCell { cell } => facts.say(format!("{} has its two", facts.name(*cell))),
+        Reason::TwoOpenSides { cell } => {
+            facts.say(format!("leave {} on two sides", facts.name(*cell)));
+        }
+        Reason::NoEarlyLoop { ends, chain, .. } => {
+            let [a, b] = ends.map(|cell| facts.name(cell));
+            facts.say(format!("{a} and {b} are the ends"));
+            facts.misses(chain.len());
         }
         Reason::LineCount {
             line,
             count,
             drawn,
             open,
-            ..
+            case,
         } => {
-            facts.line(*line);
-            facts.numbers(&[*count, *drawn]);
-            if *open > 1 {
-                facts.numbers(&[*open]);
-            }
+            facts.say(format!("The {} has the count {count}", named(*line)));
+            facts.tally(*drawn, *open, *case, "on it");
         }
         Reason::RowCount {
+            column,
             index,
             cells,
             before,
@@ -83,18 +131,26 @@ fn facts(puzzle: &Puzzle, step: &Step) -> Vec<String> {
             joins,
             drawn,
             open,
-            ..
+            case,
         } => {
-            facts.numbers(&[index + 1, *cells, *joins, *drawn]);
-            if *open > 1 {
-                facts.numbers(&[*open]);
+            let (name, beside) = if *column {
+                ("column", ["on its left", "on its right"])
+            } else {
+                ("row", ["above it", "below it"])
+            };
+            let cells = several(*cells, "open cell");
+            facts.say(format!("The {cells} in {name} {}", index + 1));
+            for (boundary, beside) in [before, after].into_iter().zip(beside) {
+                facts.say(match boundary {
+                    Boundary::Frame => format!("never crosses the frame {beside}"),
+                    Boundary::Crossed(count) => {
+                        let times = several(*count, "time");
+                        format!("crosses the grid line {beside} {times}")
+                    }
+                });
             }
-            for boundary in [before, after] {
-                match boundary {
-                    Boundary::Frame => facts.words.push("frame".into()),
-                    Boundary::Crossed(times) => facts.numbers(&[*times]),
-                }
-            }
+            facts.say(format!("{} inside the {name}", several(*joins, "line")));
+            facts.tally(*drawn, *open, *case, "there");
         }
         Reason::WaysThrough {
             cell,
@@ -102,31 +158,49 @@ fn facts(puzzle: &Puzzle, step: &Step) -> Vec<String> {
             ends,
             chain,
         } => {
+            let [a, b] = ends.map(|cell| facts.name(cell));
+            let cell = facts.name(*cell);
+            facts.say(format!("open sides of {cell} lead to {a} and {b}"));
+            facts.misses(chain.len() + 1);
             facts.side(*side);
-            facts.cells(&[*cell, ends[0], ends[1]]);
-            facts.numbers(&[chain.len() + 1, missed(chain.len() + 1)]);
         }
         Reason::TwoWaysIn { sides, part } => {
+            facts.say(format!(
+                "The part of the board with {}",
+                facts.name(part[0])
+            ));
+            facts.say(format!("has {}", several(part.len(), "cell")));
+            facts.say(format!("the other {}", puzzle.n_open() - part.len()));
             facts.side(sides[0]);
             facts.side(sides[1]);
-            facts.cells(&part[..1]);
-            facts.numbers(&[part.len(), missed(part.len())]);
         }
         Reason::LineColours {
             line,
             count,
+            half,
             dark,
             light,
+            colour,
             need,
             drawn,
             open,
-            ..
+            case,
         } => {
-            facts.line(*line);
-            facts.numbers(&[*count, *dark, *light, *need, *drawn]);
-            if *open > 1 {
-                facts.numbers(&[*open]);
-            }
+            let half = match (line.vertical, half) {
+                (true, Half::Before) => "left of",
+                (true, Half::After) => "right of",
+                (false, Half::Before) => "above",
+                (false, Half::After) => "below",
+            };
+            facts.say(format!("The part of the board {half} the {}", named(*line)));
+            facts.dark_and_light(*dark, *light);
+            facts.say(format!("so {need} of the {count} crossings"));
+            let colour = match colour {
+                Colour::Dark => "dark",
+                Colour::Light => "light",
+            };
+            facts.say(format!("at the {colour} cells there"));
+            facts.tally(*drawn, *open, *case, "at them");
         }
         Reason::AreaColours {
             area,
@@ -142,36 +216,77 @@ fn facts(puzzle: &Puzzle, step: &Step) -> Vec<String> {
                     left,
                     bottom,
                     right,
-                } => facts.cells(&[top * n + left, bottom * n + right]),
-                Area::Cells(cells) => facts.cells(&cells[..1]),
+                } => {
+                    let first = facts.name(top * n + left);
+                    let last = facts.name(bottom * n + right);
+                    facts.say(format!("The rectangle from {first} to {last}"));
+                }
+                Area::Cells(cells) => {
+                    facts.say(format!(
+                        "The part of the board with {}",
+                        facts.name(cells[0])
+                    ));
+                }
             }
-            facts.numbers(&[*dark, *light]);
-            for at in [at_dark, at_light] {
-                facts.numbers(&[at.need, at.drawn, at.open]);
-            }
+            facts.dark_and_light(*dark, *light);
+            facts.say(match (dark.checked_sub(*light), light.checked_sub(*dark)) {
+                (Some(0), _) => "as many lines leave it at dark cells as at light ones".to_string(),
+                (Some(more), _) => {
+                    let twice = 2 * more;
+                    format!("{twice} more lines leave it at dark cells than at light ones")
+                }
+                (None, more) => {
+                    let twice = 2 * more.unwrap();
+                    format!("{twice} more lines leave it at light cells than at dark ones")
+                }
+            });
+            facts.say(format!(
+                "With {} at its dark cells",
+                counted(at_dark.drawn, at_dark.open)
+            ));
+            facts.say(format!(
+                "{} at its light ones",
+                counted(at_light.drawn, at_light.open)
+            ));
+            facts.say(format!(
+                "takes {} at dark cells and {} at light ones",
+                several(at_dark.need, "line"),
+                at_light.need
+            ));
         }
         Reason::WhatIf {
             side,
+            assumed,
             rounds,
             conflict,
-            ..
         } => {
+            facts.say(match assumed {
+                Mark::Line => "Suppose there is a line between",
+                _ => "Suppose there is a cross between",
+            });
             facts.side(*side);
-            if !rounds.is_empty() {
-                facts.numbers(&[rounds.len()]);
-            }
+            facts.say(match rounds.len() {
+                0 => "Then at once".to_string(),
+                len => format!("after {} of easy steps", several(len, "round")),
+            });
             for round in rounds {
-                facts.numbers(&[round.len()]);
+                facts.say(round.len().to_string());
             }
             match conflict {
-                Conflict::TooManyLines { cell, lines: count }
-                | Conflict::TooFewSides { cell, left: count } => {
-                    facts.cells(&[*cell]);
-                    facts.numbers(&[*count]);
+                Conflict::TooManyLines { cell, lines } => {
+                    facts.say(format!("{} has {lines} lines", facts.name(*cell)));
+                }
+                Conflict::TooFewSides { cell, left } => {
+                    let left = match left {
+                        0 => "no side".to_string(),
+                        _ => format!("only {}", several(*left, "side")),
+                    };
+                    facts.say(format!("{} has {left} left", facts.name(*cell)));
                 }
                 Conflict::CountExceeded { line, count, drawn } => {
-                    facts.line(*line);
-                    facts.numbers(&[*count, *drawn]);
+                    let lines = several(*drawn, "line");
+                    let line = named(*line);
+                    facts.say(format!("{lines} on the {line} which has the count {count}"));
                 }
                 Conflict::CountOutOfReach {
                     line,
@@ -179,33 +294,39 @@ fn facts(puzzle: &Puzzle, step: &Step) -> Vec<String> {
                     drawn,
                     open,
                 } => {
-                    facts.line(*line);
-                    facts.numbers(&[*count, *drawn, *open]);
+                    facts.say(format!("the {} has the count {count} but", named(*line)));
+                    facts.say(match drawn {
+                        0 => counted(0, *open).replace("yet and", "yet and only"),
+                        _ => format!("only {}", counted(*drawn, *open)),
+                    });
                 }
                 Conflict::EarlyLoop { cells } => {
-                    facts.cells(&cells[..1]);
-                    facts.numbers(&[cells.len(), missed(cells.len())]);
+                    facts.misses(cells.len());
+                    facts.say(format!("through {} is closed", facts.name(cells[0])));
                 }
             }
         }
     }
-    facts.words
+    facts.phrases
+}
+
+fn words(text: &str) -> Vec<&str> {
+    let words = text.split(|c: char| !c.is_ascii_alphanumeric());
+    words.filter(|word| !word.is_empty()).collect()
 }
 
 /// Checks one sentence and returns it.
 fn check(puzzle: &Puzzle, step: &Step) -> String {
     let sentence = describe(step, puzzle);
-    let mut words: Vec<&str> = sentence
-        .split(|c: char| !c.is_ascii_alphanumeric())
-        .collect();
+    let said = words(&sentence);
     for fact in facts(puzzle, step) {
+        let fact = words(&fact);
         assert!(
-            words.contains(&&fact[..]),
-            "{fact} of {step:?} in: {sentence}"
+            said.windows(fact.len()).any(|said| said == fact),
+            "{fact:?} of {step:?} in: {sentence}"
         );
     }
-    words.retain(|word| !word.is_empty());
-    assert!(words.len() >= 8, "{sentence}");
+    assert!(said.len() >= 8, "{sentence}");
     assert!(sentence.ends_with('.') && !sentence.contains("  ") && !sentence.contains(".."));
     sentence
 }
@@ -247,7 +368,7 @@ fn one_sentence_of_each_technique() {
             ROW_COUNT,
             "The 6 open cells in row 3 have two lines each, and the loop crosses the grid line \
              above it 2 times and crosses the grid line below it 2 times. So there are 4 lines \
-             inside the row. There are 0 lines there so far and 4 open sides left, so the 4 open \
+             inside the row. There is no line there yet, and 4 open sides are left, so the 4 open \
              sides are lines.",
         ),
         (
@@ -266,15 +387,15 @@ fn one_sentence_of_each_technique() {
             LINE_COLOURS,
             "The part of the board left of the vertical grid line between columns 2 and 3 has 4 \
              dark and 4 light cells. Every line joins a dark cell and a light one, so 1 of the 2 \
-             crossings of that grid line is at the light cells there. There are 0 lines at them \
-             so far and 1 open side left, so the open side is a line.",
+             crossings of that grid line is at the light cells there. There is no line at them \
+             yet, and 1 open side is left, so the open side is a line.",
         ),
         (
             AREA_COLOURS,
             "The rectangle from r4c1 to r6c2 has 3 dark and 3 light cells. Every line joins a \
              dark cell and a light one, so as many lines leave it at dark cells as at light ones, \
-             and at least one each, since the loop has to get in and out. With 0 lines and 3 open \
-             sides at its dark cells and 0 lines and 1 open side at its light ones, that takes 1 \
+             and at least one each, since the loop has to get in and out. With no line yet and 3 open \
+             sides at its dark cells and no line yet and 1 open side at its light ones, that takes 1 \
              line at dark cells and 1 at light ones, so the open side at the light cells is a \
              line.",
         ),
@@ -296,4 +417,329 @@ fn one_sentence_of_each_technique() {
         let step = next_step(&puzzle, &board).unwrap().unwrap();
         assert_eq!(check(&puzzle, &step), sentence);
     }
+}
+
+/// A board of six rows and columns with two black cells, so 34 open ones. The sentences
+/// say nothing else about it.
+fn board() -> Puzzle {
+    Puzzle::from_ids(6, &[14, 15], &[], &[None; 5], &[None; 5]).unwrap()
+}
+
+/// What is said about steps with these reasons, which need not be steps on any board.
+fn assert_sentences(cases: impl IntoIterator<Item = (Reason, &'static str)>) {
+    let puzzle = board();
+    for (reason, sentence) in cases {
+        // Of the reasons below only the sentence of a full cell looks at the marks, and
+        // none at the technique.
+        let step = Step {
+            technique: Technique::FullCell,
+            marks: vec![(0, Mark::Cross)],
+            reason,
+        };
+        assert_eq!(check(&puzzle, &step), sentence);
+    }
+}
+
+fn vertical(index: usize) -> Line {
+    Line {
+        vertical: true,
+        index,
+    }
+}
+
+fn horizontal(index: usize) -> Line {
+    Line {
+        vertical: false,
+        index,
+    }
+}
+
+#[test]
+fn a_row_or_column_has_two_sides() {
+    let row_count = |column, index, before, after| Reason::RowCount {
+        column,
+        index,
+        cells: 5,
+        before,
+        after,
+        joins: 2,
+        drawn: 2,
+        open: 1,
+        case: Case::Reached,
+    };
+    let (two, four) = (Boundary::Crossed(2), Boundary::Crossed(4));
+    assert_sentences([
+        (
+            row_count(true, 1, two, four),
+            "The 5 open cells in column 2 have two lines each, and the loop crosses the grid line \
+             on its left 2 times and crosses the grid line on its right 4 times. So there are 2 \
+             lines inside the column. There are 2 lines there already, so the open side is a \
+             cross.",
+        ),
+        (
+            row_count(false, 2, two, four),
+            "The 5 open cells in row 3 have two lines each, and the loop crosses the grid line \
+             above it 2 times and crosses the grid line below it 4 times. So there are 2 lines \
+             inside the row. There are 2 lines there already, so the open side is a cross.",
+        ),
+        (
+            row_count(true, 0, Boundary::Frame, two),
+            "The 5 open cells in column 1 have two lines each, and the loop never crosses the \
+             frame on its left and crosses the grid line on its right 2 times. So there are 2 \
+             lines inside the column. There are 2 lines there already, so the open side is a \
+             cross.",
+        ),
+        (
+            Reason::RowCount {
+                column: false,
+                index: 5,
+                cells: 1,
+                before: Boundary::Crossed(1),
+                after: Boundary::Frame,
+                joins: 1,
+                drawn: 0,
+                open: 1,
+                case: Case::NeedsAll,
+            },
+            "The 1 open cell in row 6 has two lines each, and the loop crosses the grid line above \
+             it 1 time and never crosses the frame below it. So there is 1 line inside the row. \
+             There is no line there yet, and 1 open side is left, so the open side is a line.",
+        ),
+    ]);
+}
+
+#[test]
+fn a_grid_line_has_two_halves() {
+    let line_colours = |line, half, colour| Reason::LineColours {
+        line,
+        count: 4,
+        half,
+        dark: 5,
+        light: 6,
+        colour,
+        need: if colour == Colour::Dark { 1 } else { 3 },
+        drawn: 1,
+        open: 2,
+        case: match colour {
+            Colour::Dark => Case::Reached,
+            Colour::Light => Case::NeedsAll,
+        },
+    };
+    assert_sentences([
+        (
+            line_colours(vertical(2), Half::Before, Colour::Dark),
+            "The part of the board left of the vertical grid line between columns 2 and 3 has 5 \
+             dark and 6 light cells. Every line joins a dark cell and a light one, so 1 of the 4 \
+             crossings of that grid line is at the dark cells there. There is 1 line at them \
+             already, so the 2 open sides are crosses.",
+        ),
+        (
+            line_colours(vertical(4), Half::After, Colour::Light),
+            "The part of the board right of the vertical grid line between columns 4 and 5 has 5 \
+             dark and 6 light cells. Every line joins a dark cell and a light one, so 3 of the 4 \
+             crossings of that grid line are at the light cells there. There is 1 line at them so \
+             far and 2 open sides left, so the 2 open sides are lines.",
+        ),
+        (
+            line_colours(horizontal(2), Half::Before, Colour::Light),
+            "The part of the board above the horizontal grid line between rows 2 and 3 has 5 dark \
+             and 6 light cells. Every line joins a dark cell and a light one, so 3 of the 4 \
+             crossings of that grid line are at the light cells there. There is 1 line at them so \
+             far and 2 open sides left, so the 2 open sides are lines.",
+        ),
+        (
+            line_colours(horizontal(4), Half::After, Colour::Dark),
+            "The part of the board below the horizontal grid line between rows 4 and 5 has 5 dark \
+             and 6 light cells. Every line joins a dark cell and a light one, so 1 of the 4 \
+             crossings of that grid line is at the dark cells there. There is 1 line at them \
+             already, so the 2 open sides are crosses.",
+        ),
+    ]);
+}
+
+#[test]
+fn an_area_has_more_cells_of_one_colour() {
+    let rectangle = || Area::Rectangle {
+        top: 0,
+        left: 1,
+        bottom: 2,
+        right: 3,
+    };
+    let at = |need, drawn, open, case| Crossings {
+        need,
+        drawn,
+        open,
+        case,
+    };
+    let (reached, needs_all) = (Some(Case::Reached), Some(Case::NeedsAll));
+    assert_sentences([
+        (
+            Reason::AreaColours {
+                area: rectangle(),
+                dark: 5,
+                light: 3,
+                at_dark: at(4, 1, 3, needs_all),
+                at_light: at(0, 0, 2, reached),
+            },
+            "The rectangle from r1c2 to r3c4 has 5 dark and 3 light cells. Every line joins a dark \
+             cell and a light one, so 4 more lines leave it at dark cells than at light ones. With \
+             1 line and 3 open sides at its dark cells and no line yet and 2 open sides at its \
+             light ones, that takes 4 lines at dark cells and 0 at light ones, so the 3 open sides \
+             at the dark cells are lines and the 2 open sides at the light cells are crosses.",
+        ),
+        (
+            Reason::AreaColours {
+                area: rectangle(),
+                dark: 3,
+                light: 4,
+                at_dark: at(1, 1, 0, None),
+                at_light: at(3, 2, 1, needs_all),
+            },
+            "The rectangle from r1c2 to r3c4 has 3 dark and 4 light cells. Every line joins a dark \
+             cell and a light one, so 2 more lines leave it at light cells than at dark ones. With \
+             1 line and no open side left at its dark cells and 2 lines and 1 open side at its \
+             light ones, that takes 1 line at dark cells and 3 at light ones, so the open side at \
+             the light cells is a line.",
+        ),
+        // A line is drawn, so the loop gets in and out anyway.
+        (
+            Reason::AreaColours {
+                area: Area::Cells(vec![4, 5, 10, 11]),
+                dark: 2,
+                light: 2,
+                at_dark: at(1, 1, 1, reached),
+                at_light: at(1, 0, 1, needs_all),
+            },
+            "The part of the board with r1c5 has 2 dark and 2 light cells. Every line joins a dark \
+             cell and a light one, so as many lines leave it at dark cells as at light ones. With \
+             1 line and 1 open side at its dark cells and no line yet and 1 open side at its light \
+             ones, that takes 1 line at dark cells and 1 at light ones, so the open side at the \
+             dark cells is a cross and the open side at the light cells is a line.",
+        ),
+        (
+            Reason::AreaColours {
+                area: rectangle(),
+                dark: 3,
+                light: 4,
+                at_dark: at(0, 0, 0, None),
+                at_light: at(2, 0, 2, needs_all),
+            },
+            "The rectangle from r1c2 to r3c4 has 3 dark and 4 light cells. Every line joins a dark \
+             cell and a light one, so 2 more lines leave it at light cells than at dark ones. With \
+             no line and no open side left at its dark cells and no line yet and 2 open sides at \
+             its light ones, that takes 0 lines at dark cells and 2 at light ones, so the 2 open \
+             sides at the light cells are lines.",
+        ),
+    ]);
+}
+
+#[test]
+fn every_kind_of_conflict_after_some_rounds() {
+    // Rounds with so many marks.
+    let what_if = |assumed, marks: &[usize], conflict| Reason::WhatIf {
+        side: 0,
+        assumed,
+        rounds: marks
+            .iter()
+            .map(|&marks| {
+                let consequence = |side| Consequence {
+                    side,
+                    mark: Mark::Cross,
+                    technique: Technique::FullCell,
+                };
+                (1..=marks).map(consequence).collect()
+            })
+            .collect(),
+        conflict,
+    };
+    let out_of_reach = |drawn, open| Conflict::CountOutOfReach {
+        line: horizontal(3),
+        count: 4,
+        drawn,
+        open,
+    };
+    assert_sentences([
+        (
+            what_if(
+                Mark::Line,
+                &[],
+                Conflict::TooManyLines { cell: 7, lines: 3 },
+            ),
+            "Suppose there is a line between r1c1 and r1c2. Then, at once, r2c2 has 3 lines. So \
+             there is a cross.",
+        ),
+        (
+            what_if(
+                Mark::Cross,
+                &[1],
+                Conflict::TooFewSides { cell: 7, left: 1 },
+            ),
+            "Suppose there is a cross between r1c1 and r1c2. Then, after 1 round of easy steps, of \
+             which 1 mark matters, r2c2 has only 1 side left for its two lines. So there is a line.",
+        ),
+        (
+            what_if(
+                Mark::Cross,
+                &[2],
+                Conflict::TooFewSides { cell: 7, left: 0 },
+            ),
+            "Suppose there is a cross between r1c1 and r1c2. Then, after 1 round of easy steps, of \
+             which 2 marks matter, r2c2 has no side left for its two lines. So there is a line.",
+        ),
+        (
+            what_if(
+                Mark::Line,
+                &[3, 1],
+                Conflict::CountExceeded {
+                    line: vertical(3),
+                    count: 2,
+                    drawn: 4,
+                },
+            ),
+            "Suppose there is a line between r1c1 and r1c2. Then, after 2 rounds of easy steps, of \
+             which 3 and 1 marks matter, there are 4 lines on the vertical grid line between \
+             columns 3 and 4, which has the count 2. So there is a cross.",
+        ),
+        (
+            what_if(Mark::Line, &[1, 2, 3, 1], out_of_reach(1, 2)),
+            "Suppose there is a line between r1c1 and r1c2. Then, after 4 rounds of easy steps, of \
+             which 1, 2, 3 and 1 marks matter, the horizontal grid line between rows 3 and 4 has \
+             the count 4, but only 1 line and 2 open sides. So there is a cross.",
+        ),
+        (
+            what_if(Mark::Line, &[], out_of_reach(2, 1)),
+            "Suppose there is a line between r1c1 and r1c2. Then, at once, the horizontal grid line \
+             between rows 3 and 4 has the count 4, but only 2 lines and 1 open side. So there is a \
+             cross.",
+        ),
+        (
+            what_if(Mark::Line, &[], out_of_reach(3, 0)),
+            "Suppose there is a line between r1c1 and r1c2. Then, at once, the horizontal grid line \
+             between rows 3 and 4 has the count 4, but only 3 lines and no open side left. So \
+             there is a cross.",
+        ),
+        (
+            what_if(Mark::Line, &[], out_of_reach(0, 2)),
+            "Suppose there is a line between r1c1 and r1c2. Then, at once, the horizontal grid line \
+             between rows 3 and 4 has the count 4, but no line yet and only 2 open sides. So there is \
+             a cross.",
+        ),
+        (
+            what_if(Mark::Line, &[], out_of_reach(0, 0)),
+            "Suppose there is a line between r1c1 and r1c2. Then, at once, the horizontal grid line \
+             between rows 3 and 4 has the count 4, but no line and no open side left. So there is \
+             a cross.",
+        ),
+        (
+            what_if(
+                Mark::Line,
+                &[],
+                Conflict::EarlyLoop {
+                    cells: vec![1, 2, 8, 7],
+                },
+            ),
+            "Suppose there is a line between r1c1 and r1c2. Then, at once, a loop of 4 cells through \
+             r1c2 is closed and misses the other 30. So there is a cross.",
+        ),
+    ]);
 }

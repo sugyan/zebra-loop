@@ -78,7 +78,7 @@ $ zebra-loop solve puzzle.txt --logic
  4. [two-open-sides] The loop can leave r5c1 on two sides only, so both are lines.
  5. [two-open-sides] The loop can leave r5c5 on two sides only, so both are lines.
  6. [ways-through] Two of the three open sides of r4c2 lead to r4c1 and r5c2, the ends of a chain of lines. Taking both would close a loop of 4 cells and miss the other 20, so there is a line between r3c2 and r4c2.
- 7. [line-colours] The part of the board left of the vertical grid line between columns 2 and 3 has 5 dark and 5 light cells. Every line joins a dark cell and a light one, so 1 of the 2 crossings of that grid line is at the dark cells there. There are 0 lines at them so far and 1 open side left, so the open side is a line.
+ 7. [line-colours] The part of the board left of the vertical grid line between columns 2 and 3 has 5 dark and 5 light cells. Every line joins a dark cell and a light one, so 1 of the 2 crossings of that grid line is at the dark cells there. There is no line at them yet, and 1 open side is left, so the open side is a line.
  8. [line-colours] The part of the board above the horizontal grid line between rows 1 and 2 has 3 dark and 2 light cells. Every line joins a dark cell and a light one, so 3 of the 4 crossings of that grid line are at the dark cells there. There are 2 lines at them so far and 1 open side left, so the open side is a line.
  9. [full-cell] r2c3 has its two lines, so its open side is a cross.
 10. [ways-through] Two of the three open sides of r2c4 lead to r1c4 and r2c5, the ends of a chain of lines. Taking both would close a loop of 4 cells and miss the other 20, so there is a line between r2c4 and r3c4.
@@ -121,7 +121,7 @@ $ zebra-loop solve puzzle.txt --logic --format compact
  4. [two-open-sides] The loop can leave r5c1 on two sides only, so both are lines.
  5. [two-open-sides] The loop can leave r5c5 on two sides only, so both are lines.
  6. [ways-through] Two of the three open sides of r4c2 lead to r4c1 and r5c2, the ends of a chain of lines. Taking both would close a loop of 4 cells and miss the other 20, so there is a line between r3c2 and r4c2.
- 7. [line-colours] The part of the board left of the vertical grid line between columns 2 and 3 has 5 dark and 5 light cells. Every line joins a dark cell and a light one, so 1 of the 2 crossings of that grid line is at the dark cells there. There are 0 lines at them so far and 1 open side left, so the open side is a line.
+ 7. [line-colours] The part of the board left of the vertical grid line between columns 2 and 3 has 5 dark and 5 light cells. Every line joins a dark cell and a light one, so 1 of the 2 crossings of that grid line is at the dark cells there. There is no line at them yet, and 1 open side is left, so the open side is a line.
  8. [line-colours] The part of the board above the horizontal grid line between rows 1 and 2 has 3 dark and 2 light cells. Every line joins a dark cell and a light one, so 3 of the 4 crossings of that grid line are at the dark cells there. There are 2 lines at them so far and 1 open side left, so the open side is a line.
  9. [full-cell] r2c3 has its two lines, so its open side is a cross.
 10. [ways-through] Two of the three open sides of r2c4 lead to r1c4 and r2c5, the ends of a chain of lines. Taking both would close a loop of 4 cells and miss the other 20, so there is a line between r2c4 and r3c4.
