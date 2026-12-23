@@ -47,7 +47,7 @@ import { PuzzleApp } from "zebra-loop-player";
 | `onGenerated(n, seed, difficulty)` | Called with what the player asked for in the form once the puzzle is there, the seed as a decimal string. The puzzle itself may have another difficulty, which the player shows. Not for `initialRequest`. |
 | `onCleared()`                      | Called when the player leaves the puzzle.                                                                                                                                                                  |
 
-The form offers the sizes in `PUZZLE_SIZES` and the difficulties in `DIFFICULTIES`. Without a typed seed it takes one from `engine.randomSeed()`; `parseSeed` reads a seed as the form does. If the engine fails, also in `randomSeed()`, the form says so in the language of the player and shows the message of the error under that. The focus goes to the board when a puzzle appears, so that the keys work at once, and back to the form when the puzzle is left.
+The form offers the sizes in `PUZZLE_SIZES` and the difficulties in `DIFFICULTIES`. Without a typed seed it takes one from `engine.randomSeed()`; `parseSeed` reads a seed as the form does. If the engine fails, also in `randomSeed()`, the form says so in the language of the player and shows the message of the error under that. When a puzzle has been in the making for a second, the button gives way to Cancel, which gives the form back as it was: the signal that the engine got aborts, its answer is dropped if it still comes, and the host hears nothing. The same happens when the app is taken off the page. The focus goes to the board when a puzzle appears, so that the keys work at once, and back to the form when the puzzle is left.
 
 With a `storage`, which is anything with `getItem`, `setItem` and `removeItem`, a game survives a reload: the marks are written after every change, under a key made from `encodePuzzle(puzzle)`, and are on the board again when the same puzzle comes back. The entry goes away when the board is empty, and when the player leaves the puzzle with "New puzzle", so that the same puzzle then starts clean. The history of Undo and the uses of Check and Hint are not kept; the switch for the automatic crosses is. A storage that throws, or that holds something else under the key, is one that keeps nothing. To read `window.sessionStorage` can throw as well, where the browser blocks it: that is for the host to catch.
 
@@ -235,6 +235,7 @@ interface ZebraLoopEngine {
     n: number,
     seed: bigint,
     difficulty?: Difficulty,
+    options?: { signal?: AbortSignal },
   ): Promise<GenerateResult>; // { puzzle, solution, difficulty }
   requestHint(
     puzzle: Puzzle,
@@ -245,7 +246,7 @@ interface ZebraLoopEngine {
 }
 ```
 
-`difficulty` in the result is the one that the puzzle has. A seed is any 64-bit number, which a `number` cannot hold and `JSON.stringify` does not take: an engine that sends JSON should send it as a decimal string. `requestHint` gets the solution with the board, so that an engine can tell a wrong mark without solving the puzzle again. Its answer is a `Hint` as [`next_hint` of `zebra-loop-wasm`](../../crates/zebra-loop-wasm/README.md#next_hint) gives it, or `null` from an engine that has no hints.
+`difficulty` in the result is the one that the puzzle has. A seed is any 64-bit number, which a `number` cannot hold and `JSON.stringify` does not take: an engine that sends JSON should send it as a decimal string. `signal` aborts when nobody waits for the puzzle any more, for an engine that can stop its work; it then rejects with an `AbortError`, as `fetch` does. An engine that cannot stop may ignore it. `requestHint` gets the solution with the board, so that an engine can tell a wrong mark without solving the puzzle again. Its answer is a `Hint` as [`next_hint` of `zebra-loop-wasm`](../../crates/zebra-loop-wasm/README.md#next_hint) gives it, or `null` from an engine that has no hints.
 
 The types of a hint are written by hand, in [`src/engine/hint.ts`](src/engine/hint.ts). `npm run typecheck` and `npm test` first turn the golden file of the Rust side, `crates/zebra-loop-wasm/tests/data/wire.json`, into a TypeScript module that has to satisfy them. So a field that changes on one side only does not pass the type check.
 

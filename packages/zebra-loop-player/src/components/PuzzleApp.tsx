@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { flushSync } from "react-dom";
 import type { GenerateResult, ZebraLoopEngine } from "../engine/types";
 import { TEXTS, browserLang, type Lang } from "../i18n";
 import {
@@ -70,6 +71,9 @@ export interface PuzzleAppProps {
   onCleared?: () => void;
 }
 
+/** How long a puzzle is in the making before the form offers Cancel, in ms. */
+const CANCEL_AFTER_MS = 1000;
+
 /** What went wrong with the last request. */
 type Failure =
   | { kind: "seed" }
@@ -115,7 +119,10 @@ export function PuzzleApp({
   );
   const [game, setGame] = useState<Game | null>(null);
   const [failure, setFailure] = useState<Failure | null>(null);
-  const [lastSeed, setLastSeed] = useState(initialRequest?.seed.toString());
+  // The request that has taken so long that it can be cancelled.
+  const [slow, setSlow] = useState<Pending | null>(null);
+  // The seed of the last request that came to an end, which may be a failure.
+  const [lastSeed, setLastSeed] = useState<string>();
   const [showHowToPlay, setShowHowToPlay] = useState(false);
   // A preference of the player, which is kept while no puzzle is on the screen.
   const [autoCrosses, setAutoCrosses] = useState(() =>
@@ -132,6 +139,7 @@ export function PuzzleApp({
   const [seedText, setSeedText] = useState(filled?.seed?.toString() ?? "");
   const id = useId();
   const appRef = useRef<HTMLDivElement>(null);
+  const generateRef = useRef<HTMLButtonElement>(null);
   // Whether the focus has yet to follow from the form to the player, or back.
   const focusDueRef = useRef(false);
   // Whether the puzzle came by itself. Nobody is at the keys then, and a ring
@@ -143,16 +151,22 @@ export function PuzzleApp({
     hostRef.current = { onGenerated, storage };
   }, [onGenerated, storage]);
 
-  // The one place that generates, for the initial request and for the form. An
-  // answer that comes after the app is gone is dropped, and the host does not
-  // hear of it.
+  // The one place that generates, for the initial request and for the form. When
+  // the request is cancelled or the app is gone, the engine is told, an answer
+  // that comes all the same is dropped, and the host does not hear of it.
   useEffect(() => {
     if (!pending) return;
     let dropped = false;
+    let ended = false;
     const { n, seed, difficulty, asked } = pending;
+    const controller = new AbortController();
+    const timer = setTimeout(() => setSlow(pending), CANCEL_AFTER_MS);
     const generate = async () => {
       try {
-        const result = await engine.generatePuzzle(n, seed, difficulty);
+        const { signal } = controller;
+        const result = await engine.generatePuzzle(n, seed, difficulty, {
+          signal,
+        });
         if (dropped) return;
         focusDueRef.current = true;
         quietRef.current = asked === undefined;
@@ -165,11 +179,15 @@ export function PuzzleApp({
         if (dropped) return;
         setFailure(engineFailure(error));
       }
+      ended = true;
+      setLastSeed(seed.toString());
       setPending(null);
     };
     void generate();
     return () => {
       dropped = true;
+      clearTimeout(timer);
+      if (!ended) controller.abort();
     };
   }, [engine, pending]);
 
@@ -190,6 +208,13 @@ export function PuzzleApp({
     target?.focus({ preventScroll: true });
   }, [game, showHowToPlay]);
 
+  const cancel = () => {
+    // The effect above aborts the request once it is no longer pending. Cancel
+    // goes away with it, and the focus moves on to the button that comes back.
+    flushSync(() => setPending(null));
+    generateRef.current?.focus({ preventScroll: true });
+  };
+
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (pending) return;
@@ -205,7 +230,6 @@ export function PuzzleApp({
       return;
     }
     setFailure(null);
-    setLastSeed(seed.toString());
     setPending({ n: size, seed, difficulty, asked: difficulty });
   };
 
@@ -220,6 +244,7 @@ export function PuzzleApp({
     callHost(onCleared);
   };
 
+  const cancellable = pending !== null && slow === pending;
   const field =
     "min-h-10 rounded-md border border-gray-400 bg-white placeholder:text-gray-500 dark:border-slate-600 dark:bg-slate-800 dark:placeholder:text-slate-400";
   const seedErrorId = `${id}-seed-error`;
@@ -314,15 +339,35 @@ export function PuzzleApp({
                 failure?.kind === "seed" ? seedErrorId : undefined
               }
             />
-            <button
-              type="submit"
-              disabled={pending !== null}
-              className="col-span-2 mt-1 min-h-11 cursor-pointer touch-manipulation rounded-md border border-blue-700 bg-blue-700 px-4 font-semibold text-white enabled:hover:bg-blue-800 dark:border-blue-500 dark:bg-blue-600 dark:enabled:hover:bg-blue-700 disabled:cursor-progress disabled:opacity-60"
-            >
-              {pending ? texts.generating : texts.generate}
-            </button>
+            {/* Two buttons, and not one that changes: a press on Cancel would
+                submit the form if the button became Generate under it. */}
+            {cancellable ? (
+              <button
+                key="cancel"
+                type="button"
+                onClick={cancel}
+                className="col-span-2 mt-1 min-h-11 cursor-pointer touch-manipulation rounded-md border border-gray-400 bg-white px-4 font-semibold hover:bg-gray-200 dark:border-slate-600 dark:bg-slate-800 dark:hover:bg-slate-700"
+              >
+                {texts.cancel}
+              </button>
+            ) : (
+              <button
+                key="generate"
+                ref={generateRef}
+                type="submit"
+                disabled={pending !== null}
+                className="col-span-2 mt-1 min-h-11 cursor-pointer touch-manipulation rounded-md border border-blue-700 bg-blue-700 px-4 font-semibold text-white enabled:hover:bg-blue-800 dark:border-blue-500 dark:bg-blue-600 dark:enabled:hover:bg-blue-700 disabled:cursor-progress disabled:opacity-60"
+              >
+                {pending ? texts.generating : texts.generate}
+              </button>
+            )}
           </form>
           <div className="mt-3 flex w-full max-w-xs flex-col gap-1 text-sm">
+            {cancellable && (
+              <p role="status" className="text-center">
+                {texts.generating}
+              </p>
+            )}
             {failure && (
               <p
                 role="alert"

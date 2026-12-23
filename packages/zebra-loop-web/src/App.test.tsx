@@ -54,7 +54,9 @@ describe("the puzzle in the URL", () => {
   it("is asked for at once, and the URL stays as it is", async () => {
     const generate = vi.spyOn(FixtureEngine.prototype, "generatePuzzle");
     open("?n=8&seed=18446744073709551615&difficulty=Hard");
-    expect(generate.mock.calls).toEqual([[8, 18446744073709551615n, "hard"]]);
+    expect(generate.mock.calls).toEqual([
+      [8, 18446744073709551615n, "hard", expect.anything()],
+    ]);
     await wait();
     expect(cells()).toBe(64);
     expect(search()).toBe("?n=8&seed=18446744073709551615&difficulty=Hard");
@@ -63,7 +65,9 @@ describe("the puzzle in the URL", () => {
   it("may have no difficulty", () => {
     const generate = vi.spyOn(FixtureEngine.prototype, "generatePuzzle");
     open("?n=10&seed=1");
-    expect(generate.mock.calls).toEqual([[10, 1n, undefined]]);
+    expect(generate.mock.calls).toEqual([
+      [10, 1n, undefined, expect.anything()],
+    ]);
     expect(notice()).toBeUndefined();
   });
 

@@ -1,7 +1,15 @@
 // @vitest-environment happy-dom
 import { StrictMode, act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 import type { GenerateResult, ZebraLoopEngine } from "../engine/types";
 import { easy8, tutorial6 } from "../fixtures";
 import type { Lang } from "../i18n";
@@ -21,12 +29,20 @@ function engineOf() {
     resolve: (result: GenerateResult) => void;
     reject: (error: unknown) => void;
   }[] = [];
-  const generatePuzzle = vi.fn<ZebraLoopEngine["generatePuzzle"]>(
-    () =>
-      new Promise((resolve, reject) => {
-        answers.push({ resolve, reject });
-      }),
-  );
+  const asked: Parameters<ZebraLoopEngine["generatePuzzle"]>[] = [];
+  const signals: AbortSignal[] = [];
+  const generatePuzzle: ZebraLoopEngine["generatePuzzle"] = (
+    n,
+    seed,
+    difficulty,
+    options,
+  ) => {
+    asked.push([n, seed, difficulty]);
+    signals.push(options!.signal!);
+    return new Promise((resolve, reject) => {
+      answers.push({ resolve, reject });
+    });
+  };
   const engine: ZebraLoopEngine = {
     generatePuzzle,
     requestHint: () => Promise.resolve(null),
@@ -34,8 +50,9 @@ function engineOf() {
   };
   return {
     engine,
-    /** What it was asked for, a list per puzzle. */
-    asked: generatePuzzle.mock.calls,
+    /** What it was asked for, a list per puzzle, and the signals it got. */
+    asked,
+    signals,
     /** Answers the latest request that is open. */
     answer: (result: Partial<GenerateResult> = {}) =>
       act(async () =>
@@ -268,6 +285,124 @@ describe("while the engine works", () => {
     unmount();
     await answer();
     expect(onGenerated).not.toHaveBeenCalled();
+  });
+});
+
+describe("a puzzle that is long in the making", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    onTestFinished(() => void vi.useRealTimers());
+  });
+  const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms));
+
+  it("can be cancelled after a second, and not before", async () => {
+    const { engine, signals, answer } = engineOf();
+    open(engine);
+    press("Generate");
+    wait(999);
+    expect(button("Cancel")).toBeUndefined();
+    expect(button("Generating…").disabled).toBe(true);
+    wait(1);
+    expect(button("Cancel").disabled).toBe(false);
+    // It stands in the place of the button that waits, and a line says why.
+    expect(button("Generating…")).toBeUndefined();
+    expect(container.querySelectorAll("form button")).toHaveLength(1);
+    expect(container.querySelector("[role=status]")!.textContent).toBe(
+      "Generating…",
+    );
+    await answer();
+    expect(boardSize()).toBe(6);
+    expect(signals[0].aborted).toBe(false);
+    // The next one begins its own second.
+    press("New puzzle");
+    press("Generate");
+    expect(button("Cancel")).toBeUndefined();
+    wait(1000);
+    expect(button("Cancel")).toBeDefined();
+  });
+
+  it("gives the form back as it was, and Generate works at once", async () => {
+    const { engine, asked, signals, answer } = engineOf();
+    const onGenerated = vi.fn();
+    const onCleared = vi.fn();
+    open(engine, { onGenerated, onCleared });
+    fill("Seed", "5");
+    press("Generate");
+    await answer();
+    press("New puzzle");
+    onGenerated.mockClear();
+    onCleared.mockClear();
+    fill("Size", "10");
+    fill("Difficulty", "master");
+    fill("Seed", "7");
+    const before = container.innerHTML;
+    press("Generate");
+    wait(1000);
+    expect(signals[1].aborted).toBe(false);
+    press("Cancel");
+    expect(signals[1].aborted).toBe(true);
+    // The seed of the puzzle before included: that of this one was never used.
+    expect(container.innerHTML).toBe(before);
+    expect(text()).toContain("Last seed: 5");
+    expect(document.activeElement).toBe(button("Generate"));
+    press("Generate");
+    expect(signals[2].aborted).toBe(false);
+    expect(asked.slice(1)).toEqual([
+      [10, 7n, "master"],
+      [10, 7n, "master"],
+    ]);
+    expect(onGenerated).not.toHaveBeenCalled();
+    expect(onCleared).not.toHaveBeenCalled();
+    await answer({ ...easy8 });
+    expect(boardSize()).toBe(8);
+    expect(onGenerated).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(["an answer", "the error of the abort"])(
+    "drops %s that still comes after Cancel",
+    async (kind) => {
+      const { engine, answer, fail } = engineOf();
+      const onGenerated = vi.fn();
+      open(engine, { onGenerated });
+      press("Generate");
+      wait(1000);
+      press("Cancel");
+      const before = container.innerHTML;
+      if (kind === "an answer") await answer();
+      else await fail(new DOMException("aborted", "AbortError"));
+      expect(container.innerHTML).toBe(before);
+      expect(alert()).toBeNull();
+      expect(onGenerated).not.toHaveBeenCalled();
+    },
+  );
+
+  it("can be cancelled when it is the initial request, and Enter sends nothing", () => {
+    const { engine, asked, signals } = engineOf();
+    open(engine, { initialRequest: { n: 8, seed: 7n, difficulty: "hard" } });
+    wait(1000);
+    const event = new Event("submit", { bubbles: true, cancelable: true });
+    act(() => void container.querySelector("form")!.dispatchEvent(event));
+    // Without this the browser would load the page anew.
+    expect(event.defaultPrevented).toBe(true);
+    expect(asked).toHaveLength(1);
+    press("Cancel");
+    expect(signals[0].aborted).toBe(true);
+    expect(form()).toEqual({ size: "8", difficulty: "hard", seed: "7" });
+    expect(alert()).toBeNull();
+  });
+
+  it("is given up when the app goes away, and only then", async () => {
+    const { engine, signals, answer } = engineOf();
+    open(engine);
+    press("Generate");
+    await answer();
+    unmount();
+    expect(signals[0].aborted).toBe(false);
+    open(engine);
+    press("Generate");
+    unmount();
+    expect(signals[1].aborted).toBe(true);
+    expect(vi.getTimerCount()).toBe(0);
   });
 });
 

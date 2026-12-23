@@ -34,7 +34,11 @@ export type { Derived, Tally, TallyState } from "./utils/derive";
 
 // The interface of the engine that a host provides. This package ships no
 // implementation.
-export type { GenerateResult, ZebraLoopEngine } from "./engine/types";
+export type {
+  GenerateOptions,
+  GenerateResult,
+  ZebraLoopEngine,
+} from "./engine/types";
 
 // What an engine answers when it is asked for a hint, in the wire format of the
 // logic solver, and the techniques of that solver in their order.
