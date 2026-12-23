@@ -153,6 +153,20 @@ function stepPicture(
         sides: places.filter((side) => !isDrawn(side)),
       };
     }
+    case "area-colours": {
+      // The lines that leave the area, at cells of either colour.
+      const inside = new Set(place.framed);
+      return {
+        ...picture,
+        crossings: board.lines.filter((side) => {
+          const [first, second] = grid.sideCells(side);
+          return (
+            inside.has(first) !== inside.has(second) &&
+            isPassable(puzzle, board, grid, side)
+          );
+        }),
+      };
+    }
     case "what-if": {
       const { rounds, conflict } = reason;
       // The side stays lit under its mark, so that it is seen to be the place

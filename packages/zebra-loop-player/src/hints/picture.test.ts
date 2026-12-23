@@ -214,6 +214,47 @@ describe("the picture of", () => {
     expect(picturesFor("area-colours", 1).place.framed).toEqual(part);
   });
 
+  it("area-colours has the lines that leave the area, at cells of both colours", () => {
+    // The left half of the first two rows, with a black cell on each side of
+    // its edge.
+    const puzzle = puzzleOf(4, { black: [5, 8] });
+    const grid = new Grid(4);
+    const out = [grid.vSide(0, 1), grid.hSide(1, 0)];
+    const inner = grid.hSide(0, 0);
+    const beyond = grid.vSide(1, 2);
+    const crossings = { need: 1, drawn: 1, open: 1, case: "reached" } as const;
+    const hint: Hint = {
+      kind: "step",
+      technique: "area-colours",
+      marks: [[grid.vSide(2, 2), "cross"]],
+      reason: {
+        kind: "area-colours",
+        area: { rectangle: { top: 0, left: 0, bottom: 1, right: 1 } },
+        dark: 1,
+        light: 2,
+        at_dark: crossings,
+        at_light: crossings,
+      },
+    };
+    const lit = (lines: number[], crosses: number[] = [], on = puzzle) =>
+      hintPicture(hint, on, { lines, crosses }).crossings;
+    const open = puzzleOf(4);
+    expect(lit([inner, beyond, ...out], [], open)).toEqual(out);
+    expect(lit([out[0]], [out[1]], open)).toEqual([out[0]]);
+    expect(lit([], [], open)).toEqual([]);
+    // Nothing goes into the black cell under the area.
+    expect(lit([inner, ...out])).toEqual([out[0]]);
+    // The ones of the golden file, which counts them.
+    for (const { hint, puzzle, board } of wireSteps("area-colours")) {
+      const { reason } = hint;
+      if (reason.kind !== "area-colours") throw hint;
+      expect(hintPicture(hint, puzzle, board).crossings).toHaveLength(
+        reason.at_dark.drawn + reason.at_light.drawn,
+      );
+      expect(stepPlace(reason, puzzle).crossings).toBeUndefined();
+    }
+  });
+
   it("area-colours has the black cells inside its frame, but gives them no tint", () => {
     const area = { rectangle: { top: 1, left: 0, bottom: 2, right: 1 } };
     const crossings = { need: 1, drawn: 0, open: 1, case: null };
