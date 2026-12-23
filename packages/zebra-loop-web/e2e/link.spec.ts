@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import {
+  TEXTS,
   boardOf,
   generate,
   nativePuzzles,
@@ -13,18 +14,21 @@ const [native] = nativePuzzles;
 test("a link of another version opens the puzzle of this one, and says so", async ({
   page,
 }) => {
-  const link = searchOf({ ...native, version: native.version + 1 });
-  await page.goto(link);
+  await page.goto(searchOf({ ...native, version: native.version + 1 }));
   const notice = page.getByText(
     "The generator has changed since this link was made, so this may be a different puzzle.",
   );
   await expect(notice).toBeVisible();
   expect(await puzzleOn(page)).toEqual(native.puzzle);
-  expect(search(page)).toBe(link);
-  await page.getByRole("button", { name: "Close" }).click();
+  // The URL is for the puzzle that is shown, so that a reload says nothing.
+  expect(search(page)).toBe(searchOf(native));
+  await page.getByRole("button", { name: TEXTS.en.close }).click();
   await expect(notice).toHaveCount(0);
   await expect(boardOf(page)).toBeVisible();
-  expect(search(page)).toBe(searchOf(native));
+  await page.reload();
+  await expect(boardOf(page)).toBeVisible();
+  expect(await puzzleOn(page)).toEqual(native.puzzle);
+  await expect(notice).toHaveCount(0);
 });
 
 test("a link with a wrong value opens the form with what is right", async ({

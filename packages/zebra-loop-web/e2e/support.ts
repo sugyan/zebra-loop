@@ -8,7 +8,11 @@ import type {
   Solution,
 } from "zebra-loop-player";
 import { Grid } from "../../zebra-loop-player/src/grid";
+import { TEXTS } from "../../zebra-loop-player/src/i18n";
 import { decodePuzzle } from "../../zebra-loop-player/src/utils/encoding";
+
+/** What the player says, for the tests that look for it. */
+export { TEXTS };
 
 /** A puzzle that the generator makes, with what it is asked for. */
 export interface Generated extends GenerateResult {

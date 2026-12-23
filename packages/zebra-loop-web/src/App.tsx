@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
 import {
   PuzzleApp,
   type Difficulty,
@@ -51,9 +57,12 @@ export interface AppEngine extends ZebraLoopEngine {
 /** What there is to say about the link that the page was opened with. */
 type LinkNotice =
   /** It speaks of a puzzle, but names none. */
-  | { kind: "noPuzzle" }
-  /** It is from another version of the generator than this one. */
-  | { kind: "otherVersion"; version: number };
+  | "noPuzzle"
+  /**
+   * Its puzzle is on the screen, but it is from another version of the
+   * generator than this one.
+   */
+  | "otherVersion";
 
 /**
  * The storage of this tab, which a reload leaves as it is. To read it throws
@@ -79,7 +88,7 @@ function App({ engine }: { engine: AppEngine }) {
     !link.request &&
       (link.invalid.length > 0 ||
         Object.values(link.parts).some((part) => part !== undefined))
-      ? { kind: "noPuzzle" }
+      ? "noPuzzle"
       : null,
   );
   const [noticeHeight, setNoticeHeight] = useState(0);
@@ -96,19 +105,41 @@ function App({ engine }: { engine: AppEngine }) {
     if (link.invalid.length > 0) dropFromUrl(link.invalid);
   }, [link]);
 
-  useEffect(() => {
-    if (!link.request || link.version === null) return;
-    let gone = false;
-    engine.generatorVersion().then(
-      (version) => {
-        if (gone || String(version) === link.version) return;
-        setNotice({ kind: "otherVersion", version });
+  // The engine as the app gets it. A puzzle that it has made for a request that
+  // is still wanted comes on the screen, be it that of the link, of which
+  // `onGenerated` does not tell, or one of the form.
+  const appEngine = useMemo<ZebraLoopEngine>(() => {
+    const onShown = async (
+      n: number,
+      seed: bigint,
+      difficulty?: Difficulty,
+    ) => {
+      const turn = ++turnRef.current;
+      setNotice(null);
+      const { request } = link;
+      if (
+        link.version === null ||
+        request?.n !== n ||
+        request.seed !== seed ||
+        request.difficulty !== difficulty
+      ) {
+        return;
+      }
+      const version = await engine.generatorVersion().catch(() => null);
+      if (version === null || turn !== turnRef.current) return;
+      if (String(version) === link.version) return;
+      setNotice("otherVersion");
+      // From now on the URL is for the puzzle that is shown.
+      putVersionInUrl(version);
+    };
+    return {
+      generatePuzzle: async (n, seed, difficulty, options) => {
+        const made = await engine.generatePuzzle(n, seed, difficulty, options);
+        if (!options?.signal?.aborted) void onShown(n, seed, difficulty);
+        return made;
       },
-      // The puzzle has failed as well then, and the app says so.
-      () => {},
-    );
-    return () => {
-      gone = true;
+      requestHint: (...asked) => engine.requestHint(...asked),
+      randomSeed: () => engine.randomSeed(),
     };
   }, [engine, link]);
 
@@ -117,9 +148,8 @@ function App({ engine }: { engine: AppEngine }) {
     seed: string,
     difficulty: Difficulty,
   ) => {
-    setNotice(null);
     putPuzzleInUrl(n, seed, difficulty);
-    const turn = ++turnRef.current;
+    const turn = turnRef.current;
     const version = await engine.generatorVersion().catch(() => null);
     if (version !== null && turn === turnRef.current) putVersionInUrl(version);
   };
@@ -164,22 +194,18 @@ function App({ engine }: { engine: AppEngine }) {
             <p
               role="status"
               className={
-                notice.kind === "noPuzzle"
+                notice === "noPuzzle"
                   ? "px-3 py-1 text-center text-sm [word-break:auto-phrase]"
                   : "py-1 pl-3 text-xs [word-break:auto-phrase]"
               }
             >
-              {texts[notice.kind]}
+              {texts[notice]}
             </p>
-            {notice.kind === "otherVersion" && (
+            {notice === "otherVersion" && (
               <button
                 type="button"
                 aria-label={texts.close}
-                onClick={() => {
-                  setNotice(null);
-                  // From now on the link is for the puzzle that is shown.
-                  putVersionInUrl(notice.version);
-                }}
+                onClick={() => setNotice(null)}
                 className="size-10 shrink-0 cursor-pointer touch-manipulation text-xl"
               >
                 <span aria-hidden="true">×</span>
@@ -188,7 +214,7 @@ function App({ engine }: { engine: AppEngine }) {
           </Notice>
         )}
         <PuzzleApp
-          engine={engine}
+          engine={appEngine}
           initialRequest={link.request}
           initialForm={link.parts}
           storage={storage}

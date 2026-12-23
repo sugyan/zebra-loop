@@ -62,6 +62,22 @@ const press = (name: string) =>
       .find((button) => button.textContent === name)!
       .click(),
   );
+/** Changes a field of the form: the size, the difficulty or the seed. */
+function fill(index: number, value: string) {
+  const field = container.querySelectorAll<
+    HTMLSelectElement | HTMLInputElement
+  >("form select, form input")[index];
+  // React hears of a value only if it is set behind its back.
+  const { set } = Object.getOwnPropertyDescriptor(
+    Object.getPrototypeOf(field),
+    "value",
+  )!;
+  act(() => {
+    set!.call(field, value);
+    const type = field.localName === "select" ? "change" : "input";
+    field.dispatchEvent(new Event(type, { bubbles: true }));
+  });
+}
 /** Lets the engine finish. */
 const wait = () =>
   act(() => new Promise<void>((resolve) => setTimeout(resolve)));
@@ -185,8 +201,8 @@ describe("the version of the generator in the URL", () => {
       expect(notice()).toMatch(NOTE);
       expect(height()).toContain("--notice-height: 48px");
       rect.mockRestore();
-      // A reload says it again.
-      expect(search()).toBe(url);
+      // The URL is for the puzzle that is shown, so that a reload says nothing.
+      expect(search()).toBe(`${link}&v=2`);
       press("日本語");
       expect(notice()).toMatch(/^リンクの作成後に問題の作り方が変わった/);
       act(() =>
@@ -202,6 +218,7 @@ describe("the version of the generator in the URL", () => {
   it("goes with the puzzle, and so does the notice", async () => {
     open(`${link}&v=1`);
     await wait();
+    expect(notice()).toMatch(NOTE);
     press("New puzzle");
     expect(notice()).toBeUndefined();
     expect(search()).toBe("");
@@ -209,6 +226,79 @@ describe("the version of the generator in the URL", () => {
     await wait();
     expect(notice()).toBeUndefined();
     expect(search()).toBe("?n=8&seed=5&difficulty=hard&v=2");
+  });
+
+  it("is spoken of once the puzzle of the link is there, also after Cancel", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    // An engine that cannot stop its work, so that its answer comes too late.
+    let late: () => void = () => {};
+    engine.generatePuzzle.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          late = () =>
+            resolve({ ...PUZZLES.get(8)!, difficulty: "hard" as const });
+        }),
+    );
+    open(`${link}&v=1`);
+    await act(async () => vi.advanceTimersByTime(1000));
+    vi.useRealTimers();
+    press("Cancel");
+    await act(async () => late());
+    await wait();
+    // There is no puzzle that the line could be about.
+    expect(cells()).toBe(0);
+    expect(notice()).toBeUndefined();
+    expect(search()).toBe(`${link}&v=1`);
+    press("Generate");
+    await wait();
+    expect(cells()).toBe(64);
+    expect(notice()).toMatch(NOTE);
+    expect(search()).toBe(`${link}&v=2`);
+  });
+
+  it("is spoken of when the puzzle of the link comes after a failure", async () => {
+    engine.generatePuzzle.mockRejectedValueOnce(new Error("offline"));
+    engine.generatorVersion.mockRejectedValueOnce(new Error("offline"));
+    open(`${link}&v=1`);
+    await wait();
+    expect(text()).toContain("offline");
+    expect(notice()).toBeUndefined();
+    engine.generatorVersion.mockReset().mockResolvedValue(2);
+    press("Generate");
+    await wait();
+    expect(cells()).toBe(64);
+    expect(notice()).toMatch(NOTE);
+    expect(search()).toBe(`${link}&v=2`);
+  });
+
+  it.each([
+    ["size", 0, "10", `n=10&seed=1&difficulty=hard`],
+    ["difficulty", 1, "expert", `n=8&seed=1&difficulty=expert`],
+    ["seed", 2, "2", `n=8&seed=2&difficulty=hard`],
+  ])(
+    "says nothing of a puzzle with another %s than that of the link",
+    async (_, field, value, asked) => {
+      engine.generatePuzzle.mockRejectedValueOnce(new Error("offline"));
+      open(`${link}&v=1`);
+      await wait();
+      fill(field, value);
+      press("Generate");
+      await wait();
+      expect(cells()).toBeGreaterThan(0);
+      expect(notice()).toBeUndefined();
+      expect(search()).toBe(`?${asked}&v=2`);
+    },
+  );
+
+  it("says nothing of a puzzle whose link had no difficulty, once one is chosen", async () => {
+    engine.generatePuzzle.mockRejectedValueOnce(new Error("offline"));
+    open("?n=8&seed=1&v=1");
+    await wait();
+    press("Generate");
+    await wait();
+    expect(cells()).toBe(64);
+    expect(notice()).toBeUndefined();
+    expect(search()).toBe("?n=8&seed=1&difficulty=easy&v=2");
   });
 
   it("is not that of the puzzle before, nor of one that is gone", async () => {
@@ -225,6 +315,20 @@ describe("the version of the generator in the URL", () => {
     expect(search()).toBe("?n=6&seed=5&difficulty=easy");
     press("New puzzle");
     await act(async () => answer(2));
+    expect(search()).toBe("");
+  });
+
+  it("says nothing of a puzzle of the link that is gone before it is known", async () => {
+    let answer: (version: number) => void = () => {};
+    engine.generatorVersion.mockImplementation(
+      () => new Promise((resolve) => (answer = resolve)),
+    );
+    open(`${link}&v=1`);
+    await wait();
+    expect(cells()).toBe(64);
+    press("New puzzle");
+    await act(async () => answer(2));
+    expect(notice()).toBeUndefined();
     expect(search()).toBe("");
   });
 
