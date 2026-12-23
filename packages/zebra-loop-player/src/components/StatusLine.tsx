@@ -39,11 +39,16 @@ export function StatusLine({
   const coarse = useCoarsePointer();
   const help = coarse ? texts.helpTouch : texts.help;
   const { completed } = state;
+  const brokenCounts = derived.tallies.filter(
+    ({ state }) => state === "broken",
+  );
   const rules = [
     derived.crowded && texts.ruleCrowded,
     derived.early && texts.ruleEarly,
-    derived.tallies.some((tally) => tally.state === "broken") &&
-      texts.ruleNumber,
+    brokenCounts.some(({ drawn, count }) => drawn > count) &&
+      texts.ruleNumberOver,
+    brokenCounts.some(({ drawn, count }) => drawn <= count) &&
+      texts.ruleNumberShort,
   ].filter((rule) => rule !== false);
 
   let said: ReactNode = rules.length > 0 ? null : help;
@@ -56,9 +61,14 @@ export function StatusLine({
       </strong>
     );
   } else if (notice === "check") {
-    const { size } = state.wrong;
+    const wrong = [...state.wrong];
+    const lines = wrong.filter((side) => state.marks[side] === "line").length;
     said =
-      size > 0 ? <strong>{texts.checkSome(size)}</strong> : texts.checkNone;
+      wrong.length > 0 ? (
+        <strong>{texts.checkSome(lines, wrong.length - lines)}</strong>
+      ) : (
+        texts.checkNone
+      );
   } else if (notice === "reset") {
     said = texts.resetDone;
   } else if (notice === "noHint") {
@@ -78,20 +88,22 @@ export function StatusLine({
     ({ drawn, state }) => drawn > 0 && state !== "met",
   );
   const join = (sentences: string[]) => sentences.join(texts.sentenceGap);
+  const numberRules = [texts.ruleNumberOver, texts.ruleNumberShort];
   const allRules = [
     texts.ruleBroken,
     texts.ruleCrowded,
     texts.ruleEarly,
-    texts.ruleNumber,
+    ...numberRules,
   ];
+  const everySide = state.marks.length;
   // What can stand there: a text, and what is red under it.
   const longest: [said: ReactNode, red?: string][] = [
     [help],
     [texts.resetDone],
     [texts.checkNone],
     [texts.noHint],
-    [<strong>{texts.checkSome(state.marks.length)}</strong>],
-    [<strong>{texts.loopBroken}</strong>, texts.ruleNumber],
+    [<strong>{texts.checkSome(everySide, everySide)}</strong>],
+    [<strong>{texts.loopBroken}</strong>, join(numberRules)],
     [null, join(allRules)],
   ];
   return (

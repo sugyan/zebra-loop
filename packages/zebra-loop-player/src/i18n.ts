@@ -66,7 +66,8 @@ export interface Texts {
   leaveConfirm: string;
   cancel: string;
   checkNone: string;
-  checkSome: (marks: number) => string;
+  /** How many lines and how many crosses on the board are wrong. */
+  checkSome: (lines: number, crosses: number) => string;
   /** The engine has no hint, or fails. */
   noHint: string;
   /** The buttons of a hint: on to its reason, set its marks, erase mistakes. */
@@ -76,11 +77,16 @@ export interface Texts {
   /** The loop is closed, and is not the solution. */
   loopBroken: string;
 
-  /** What is red, and which rule it breaks. */
+  /**
+   * What is red, and which rule it breaks. A number is broken when its grid
+   * line is crossed too often (`Over`), or can no longer be crossed often
+   * enough (`Short`).
+   */
   ruleBroken: string;
   ruleCrowded: string;
   ruleEarly: string;
-  ruleNumber: string;
+  ruleNumberOver: string;
+  ruleNumberShort: string;
   /** What stands between two sentences, and between a name and its text. */
   sentenceGap: string;
   nameGap: string;
@@ -236,21 +242,29 @@ export const TEXTS: Record<Lang, Texts> = {
     leaveConfirm: "New puzzle",
     cancel: "Cancel",
     checkNone: "Nothing on the board is wrong so far.",
-    checkSome: (marks) =>
-      marks === 1
-        ? "1 mark on the board is wrong: a dashed line, or an × in a dashed ring."
-        : `${marks} marks on the board are wrong: dashed lines, or × marks in dashed rings.`,
+    checkSome: (lines, crosses) => {
+      const count = (many: number, one: string, more: string) =>
+        many === 0 ? [] : [`${many} ${many === 1 ? one : more}`];
+      const what = [
+        ...count(lines, "line", "lines"),
+        ...count(crosses, "×", "× marks"),
+      ].join(" and ");
+      return lines + crosses === 1
+        ? `${what} on the board is wrong. A dashed ring marks it.`
+        : `${what} on the board are wrong. Dashed rings mark them.`;
+    },
     noHint: "There is no hint for this board.",
     showWhy: "Show why",
     apply: "Apply",
     takeOff: "Remove",
     loopBroken: "The loop is closed, but it breaks a rule (shown in red).",
 
-    ruleBroken: "What is red breaks a rule.",
-    ruleCrowded: "A cell has more than two lines.",
+    ruleBroken: "Red shows a broken rule.",
+    ruleCrowded: "A cell, tinted red, has more than two lines.",
     ruleEarly: "A loop closes before every cell is visited.",
-    ruleNumber:
-      "A grid line is crossed too often, or can no longer be crossed often enough.",
+    ruleNumberOver: "A grid line is crossed more often than its number says.",
+    ruleNumberShort:
+      "A grid line can no longer be crossed as often as its number says.",
     sentenceGap: " ",
     nameGap: ": ",
 
@@ -261,7 +275,7 @@ export const TEXTS: Record<Lang, Texts> = {
     contents: "Contents",
     rules: {
       title: "Rules",
-      loop: "Draw one closed loop that passes through every cell exactly once. The line runs from the centre of a cell to the centre of a neighbouring cell: up, down, left or right.",
+      loop: "Draw one closed loop that passes through every cell exactly once; black cells, where a board has them, are left out. The line runs from the centre of a cell to the centre of a neighbouring cell: up, down, left or right.",
       wall: "The loop cannot cross a wall (thick line).",
       count:
         "A number outside the grid tells how many times the loop crosses that grid line, counted along the whole line from one edge of the board to the other.",
@@ -296,13 +310,13 @@ export const TEXTS: Record<Lang, Texts> = {
         "Two of the four crossings are drawn. The number turns grey when all of them are drawn.",
       red: "Red",
       redText:
-        "A rule is broken: a cell has more than two lines, a loop closes before every cell is visited, or a number can no longer be met. A wall or a black cell that is in the way of your line flashes red.",
+        "Red shows a broken rule: a cell that has more than two lines (the cell is tinted, and its lines are red), a loop that closes before every cell is visited, or a number that can no longer be met. A wall or a black cell that is in the way of your line flashes red.",
       undoText: "One step back or forward. A whole drag is one step.",
       resetText: "Takes all lines and × marks away. Undo brings them back.",
       checkText:
-        "Compares your lines and × marks with the solution. A line that is not in it is shown dashed, and an × where the loop runs gets a dashed ring. What you have not marked yet is not judged.",
+        "Compares your lines and × marks with the solution. A dashed ring marks what is wrong: a line that is not in the solution, which is drawn dashed too, or an × where the loop runs. What you have not marked yet is not judged.",
       hintText:
-        "Shows the easiest step that can be worked out from the board as it is. First it only shows where to look. “Show why”, or “Hint” once more, gives the reason with the marks that follow, and “Apply” sets them. If a line or an × on the board is wrong, the hint says so instead. The small number on “Check” and on “Hint” counts how often you have used them in this puzzle.",
+        "Shows the easiest step that can be worked out from the board as it is. First it only shows where to look. “Show why”, or “Hint” once more, gives the reason with the marks that follow, and “Apply” sets them. If a line or an × on the board is wrong, the hint says so instead. The name of the technique at the top of a hint opens its explanation under “Techniques”. The small number on “Check” and on “Hint” counts how often you have used them in this puzzle.",
       keys: "Keyboard",
       keysText:
         "The board can be played by key too. Click it first, or go to it with Tab. While you use the keys, four corners mark the cell you are in.",
@@ -361,7 +375,7 @@ export const TEXTS: Record<Lang, Texts> = {
     newPuzzle: "新しい問題",
     nextPuzzle: "次の問題",
     board: (n) => `盤面（${n}×${n}）`,
-    tallyNote: "「2/4」は、4回のうち2回横切ったという意味です。",
+    tallyNote: "「2/4」のような表示は、4回のうち2回横切ったという意味です。",
 
     size: "サイズ",
     difficulty: "難易度",
@@ -408,8 +422,11 @@ export const TEXTS: Record<Lang, Texts> = {
     leaveConfirm: "新しい問題へ",
     cancel: "キャンセル",
     checkNone: "いまのところ、まちがいはありません。",
-    checkSome: (marks) =>
-      `まちがっている線や×が${marks}か所あります。線は点線、×は点線の丸で示しています。`,
+    checkSome: (lines, crosses) =>
+      `まちがっている${[
+        ...(lines === 0 ? [] : [`線が${lines}本`]),
+        ...(crosses === 0 ? [] : [`×が${crosses}か所`]),
+      ].join("、")}あります。点線の丸で囲んであります。`,
     noHint: "この盤面に出せるヒントはありません。",
     showWhy: "理由を見る",
     apply: "書き込む",
@@ -418,10 +435,10 @@ export const TEXTS: Record<Lang, Texts> = {
       "輪はできていますが、ルールに合わないところがあります（赤で表示）。",
 
     ruleBroken: "赤いところはルールに合っていません。",
-    ruleCrowded: "1つのマスに線が3本以上入っています。",
+    ruleCrowded: "赤いマスに線が3本以上入っています。",
     ruleEarly: "すべてのマスを通る前に輪が閉じています。",
-    ruleNumber:
-      "格子線を横切る回数が数字を超えているか、もう数字に届かなくなっています。",
+    ruleNumberOver: "格子線を横切る回数が数字を超えています。",
+    ruleNumberShort: "横切れる場所が足りず、数字に届かない格子線があります。",
     sentenceGap: "",
     nameGap: "：",
 
@@ -432,7 +449,7 @@ export const TEXTS: Record<Lang, Texts> = {
     contents: "目次",
     rules: {
       title: "ルール",
-      loop: "すべてのマスをちょうど1回ずつ通る、1本の輪を描きます。線はマスの中心から、上下左右のとなりのマスの中心へ進みます。",
+      loop: "すべてのマスをちょうど1回ずつ通る、1本の輪を描きます（黒マスのある盤面では、黒マスだけは通りません）。線はマスの中心から、上下左右のとなりのマスの中心へ進みます。",
       wall: "壁（太線）は越えられません。",
       count:
         "盤面の外の数字は、その位置にある格子線（盤面の端から端まで続くマスの境目の線）を輪が横切る回数です。",
@@ -466,14 +483,14 @@ export const TEXTS: Record<Lang, Texts> = {
         "4回のうち、いま2回分の線が引いてあるという意味です。回数がそろうと、数字が薄くなります。",
       red: "赤い表示",
       redText:
-        "ルールに合っていないところです。線が3本以上入ったマス、すべてのマスを通る前に閉じた輪、もう回数を合わせられない数字が赤くなります。線の行く手をふさぐ壁や黒マスも、一瞬赤く光ります。",
+        "ルールに合っていないところです。線が3本以上入ったマス（マスとその線が赤くなります）、すべてのマスを通る前に閉じた輪、もう回数を合わせられない数字が赤くなります。線の行く手をふさぐ壁や黒マスも、一瞬赤く光ります。",
       undoText:
         "1手ずつ戻したり、やり直したりします。ひと続きになぞった線は、まとめて1手です。",
       resetText: "線と×をすべて消します。「元に戻す」を押すと戻ります。",
       checkText:
-        "いまある線と×を解答と比べます。解答にない線は点線になり、輪が通るはずの辺につけた×は点線の丸で囲まれます。まだ何もかいていない辺のことは教えません。",
+        "いまある線と×を解答と比べます。まちがっているものは、点線の丸で囲まれます。解答にない線（線そのものも点線になります）と、輪が通るはずの辺につけた×です。まだ何もかいていない辺のことは教えません。",
       hintText:
-        "いまの盤面から理屈で決まる次の一手のうち、いちばんやさしいものを教えます。はじめは、見る場所だけを示します。「理由を見る」か、もう一度「ヒント」を押すと、理由と、そこから決まる線や×を示し、「書き込む」でそれを盤面に書き込めます。まちがった線や×があるときは、代わりにそれを知らせます。「チェック」と「ヒント」のボタンについている小さな数字は、この問題で使った回数です。",
+        "いまの盤面から理屈で決まる次の一手のうち、いちばんやさしいものを教えます。はじめは、見る場所だけを示します。「理由を見る」か、もう一度「ヒント」を押すと、理由と、そこから決まる線や×を示し、「書き込む」でそれを盤面に書き込めます。まちがった線や×があるときは、代わりにそれを知らせます。ヒントの上にある手筋の名前を押すと、「手筋」にあるその説明が開きます。「チェック」と「ヒント」のボタンについている小さな数字は、この問題で使った回数です。",
       keys: "キーボード",
       keysText:
         "キーボードだけでも遊べます。先に盤面をクリックするか、Tab キーで盤面に移ってください。キーで操作しているあいだは、いまいるマスの四隅に印が出ます。",

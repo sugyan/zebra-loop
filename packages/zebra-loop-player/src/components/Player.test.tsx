@@ -697,7 +697,7 @@ describe("a completed puzzle", () => {
     expect(solved()).toBe(false);
     expect(status()).toEqual([
       "The loop is closed, but it breaks a rule (shown in red).",
-      "A grid line is crossed too often, or can no longer be crossed often enough.",
+      "A grid line can no longer be crossed as often as its number says.",
     ]);
   });
 });
@@ -995,7 +995,7 @@ describe("the controls", () => {
     expect([dashed(), ringed()]).toEqual([[], []]);
     press("Check");
     expect(status()[0]).toBe(
-      "2 marks on the board are wrong: dashed lines, or × marks in dashed rings.",
+      "1 line and 1 × on the board are wrong. Dashed rings mark them.",
     );
     expect([dashed(), ringed()]).toEqual([[v(0, 1)], [h(1, 3)]]);
     tap(v(0, 1));
@@ -1010,7 +1010,7 @@ describe("the controls", () => {
     drag([1, 2]);
     press("Check");
     expect(status()[0]).toBe(
-      "1 mark on the board is wrong: a dashed line, or an × in a dashed ring.",
+      "1 line on the board is wrong. A dashed ring marks it.",
     );
   });
 
@@ -1923,27 +1923,28 @@ describe("the status line", () => {
     });
     expect(status()).toEqual([HELP, ""]);
     drag([1, 2, 6, 5, 1]);
-    const lead = "What is red breaks a rule.";
+    const lead = "Red shows a broken rule.";
     const early = "A loop closes before every cell is visited.";
     expect(status()[1]).toBe(`${lead} ${early}`);
     drag([6, 10]);
-    const crowded = "A cell has more than two lines.";
+    const crowded = "A cell, tinted red, has more than two lines.";
     expect(status()[1]).toBe(`${lead} ${crowded} ${early}`);
     drag([12, 13]);
     // It stands in the place of the help.
-    expect(status()).toEqual([
-      "",
-      `${lead} ${crowded} ${early} A grid line is crossed too often, or can no longer be crossed often enough.`,
-    ]);
-    // The board keeps room for it from the start.
+    const over = "A grid line is crossed more often than its number says.";
+    expect(status()).toEqual(["", `${lead} ${crowded} ${early} ${over}`]);
+    // The board keeps room from the start for all that can be red at once: a
+    // grid line that can no longer be crossed often enough too.
     const room = [
       ...container.querySelectorAll("[data-slot=notes] .invisible"),
     ].map((state) => state.children[1].textContent);
-    expect(room).toContain(status()[1]);
+    expect(room).toContain(
+      `${status()[1]} A grid line can no longer be crossed as often as its number says.`,
+    );
     // Under what Check says as well.
     press("Check");
-    expect(status()[0]).toMatch(/dashed/);
-    expect(status()[1]).toMatch(/^What is red breaks a rule/);
+    expect(status()[0]).toMatch(/wrong\. Dashed rings? marks? /);
+    expect(status()[1]).toMatch(/^Red shows a broken rule/);
   });
 
   it("has the room for everything that it can say, hidden from readers", () => {
@@ -2098,7 +2099,7 @@ describe("the language", () => {
     tap(0, 6);
     press("チェック");
     expect(status()).toEqual([
-      "まちがっている線や×が1か所あります。線は点線、×は点線の丸で示しています。",
+      "まちがっている×が1か所あります。点線の丸で囲んであります。",
       "",
     ]);
     drag([1, 2, 8, 7, 1], 6);
