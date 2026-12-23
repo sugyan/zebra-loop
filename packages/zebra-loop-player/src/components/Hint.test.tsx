@@ -131,7 +131,7 @@ const marksOnBoard = () => ({
   lines: sides(".zebra-segment"),
   crosses: sides("[data-layer=marks] .zebra-cross:not(.zebra-auto)"),
 });
-const ghosts = () => sides("[data-layer=ghosts] [data-side]");
+const ghosts = () => sides("[data-layer=ghosts] path[data-side]");
 const used = () => {
   const id = button("Hint").getAttribute("aria-describedby");
   return id && document.getElementById(id)!.textContent;

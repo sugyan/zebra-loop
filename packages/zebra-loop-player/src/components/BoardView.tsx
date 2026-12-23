@@ -131,8 +131,8 @@ export function BoardView(props: BoardViewProps) {
  *
  * The top left corner of the board is the origin of the drawing, and a cell is
  * 100 units wide. The layers are groups with a `data-layer`, from the bottom:
- * `background`, `shading`, `lit-cells`, `grid`, `black`, `walls`, `lit`, `marks`,
- * `ghosts`, `labels`, `refused`, `cursor`. Cells have a `data-cell`, walls, lines and crosses a `data-side`,
+ * `background`, `shading`, `lit-cells`, `grid`, `black`, `frame`, `lit`, `walls`,
+ * `marks`, `ghosts`, `labels`, `refused`, `cursor`. Cells have a `data-cell`, walls, lines and crosses a `data-side`,
  * grid lines and their counts a `data-line` (`v1` for the vertical line 1, `h1`
  * for the horizontal one) and, with `derived`, a `data-state`.
  */
@@ -300,16 +300,7 @@ export function BoardDrawing({
           />
         ))}
       </g>
-      <g data-layer="walls">
-        {puzzle.walls.map((side) => (
-          <line
-            key={side}
-            data-side={side}
-            className="zebra-wall"
-            strokeWidth={WALL_W}
-            {...wallEnds(grid, side)}
-          />
-        ))}
+      <g data-layer="frame">
         <rect
           className="zebra-frame"
           width={size}
@@ -325,6 +316,17 @@ export function BoardDrawing({
         ))}
       </g>
       <LitPlaces grid={grid} highlight={highlight} />
+      <g data-layer="walls">
+        {puzzle.walls.map((side) => (
+          <line
+            key={side}
+            data-side={side}
+            className="zebra-wall"
+            strokeWidth={WALL_W}
+            {...wallEnds(grid, side)}
+          />
+        ))}
+      </g>
       <g data-layer="marks">
         {!loop &&
           derived?.autoCrosses.map((side) => (

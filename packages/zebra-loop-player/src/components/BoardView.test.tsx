@@ -666,23 +666,36 @@ describe("what a hint lights up", () => {
         { side: 5, mark: "cross" },
       ],
     });
-    const ghosts = all(svg, "[data-layer=ghosts] .zebra-ghost").map((ghost) => [
-      Number(ghost.getAttribute("data-side")),
-      ghost.getAttribute("data-mark"),
-      ghost.textContent,
-      ghost.querySelector("[data-assumed]") !== null,
+    const ghosts = all(svg, "[data-layer=ghosts] path[data-side]");
+    // The lines first, so that they lie under the crosses.
+    expect(
+      ghosts.map((ghost) => [
+        Number(ghost.getAttribute("data-side")),
+        ghost.getAttribute("data-mark"),
+      ]),
+    ).toEqual([
+      [0, "line"],
+      [3, "cross"],
+      [5, "cross"],
     ]);
-    // The lines first, so that no line covers a label.
-    expect(ghosts).toEqual([
-      [0, "line", "?", true],
-      [3, "cross", "1", false],
-      [5, "cross", "", false],
+    // Each has a hollow, and the labels are over all of them.
+    const parts = [...svg.querySelector("[data-layer=ghosts]")!.children];
+    const labels = parts.filter((part) => part.matches(".zebra-ghost-label"));
+    expect(parts.slice(-2)).toEqual(labels);
+    expect(parts.filter((part) => part.matches(".zebra-hollow"))).toHaveLength(
+      3,
+    );
+    expect(
+      labels.map((label) => [
+        Number(label.getAttribute("data-side")),
+        label.textContent,
+        label.hasAttribute("data-assumed"),
+      ]),
+    ).toEqual([
+      [3, "1", false],
+      [0, "?", true],
     ]);
     expect(all(svg, ".zebra-segment, .zebra-cross")).toEqual([]);
-    const strokes = all(svg, "[data-side='0'] path");
-    expect(strokes.map((stroke) => stroke.getAttribute("d"))).toEqual([
-      "M50 50L150 50",
-      "M50 50L150 50",
-    ]);
+    expect(ghosts[0].getAttribute("d")).toBe("M50 50L150 50");
   });
 });

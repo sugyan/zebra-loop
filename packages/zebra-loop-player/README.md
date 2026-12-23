@@ -51,7 +51,7 @@ The form offers the sizes in `PUZZLE_SIZES` and the difficulties in `DIFFICULTIE
 
 With a `storage`, which is anything with `getItem`, `setItem` and `removeItem`, a game survives a reload: the marks are written after every change, under a key made from `encodePuzzle(puzzle)`, and are on the board again when the same puzzle comes back. The entry goes away when the board is empty, and when the player leaves the puzzle with "New puzzle", so that the same puzzle then starts clean. The history of Undo and the uses of Check and Hint are not kept; the switch for the automatic crosses is. A storage that throws, or that holds something else under the key, is one that keeps nothing. To read `window.sessionStorage` can throw as well, where the browser blocks it: that is for the host to catch.
 
-`<HowToPlayModal lang? onClose>` is the window with the rules and the controls, for a host that shows it on its own. It is open for as long as it is rendered.
+`<HowToPlayModal lang? onClose>` is the window with the rules, the controls and the techniques that the hints name, for a host that shows it on its own. It is open for as long as it is rendered.
 
 ### The player
 

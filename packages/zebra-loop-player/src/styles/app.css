@@ -396,12 +396,12 @@
     fill: var(--_zebra-count);
   }
 
-  .zebra-ghost {
+  .zebra-ghosts {
     stroke: var(--_zebra-hint);
     stroke-linecap: round;
   }
 
-  .zebra-ghost-hollow {
+  .zebra-hollow {
     stroke: var(--_zebra-hint-fill);
   }
 

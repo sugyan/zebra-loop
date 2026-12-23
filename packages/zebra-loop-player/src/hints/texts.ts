@@ -138,6 +138,11 @@ export interface HintTexts {
   reveal: (side: string, mark: StepMark) => string;
   solvedName: string;
   solved: string;
+
+  /** How to play: the section on the techniques, and what it says of each. */
+  techniquesTitle: string;
+  techniquesIntro: string;
+  lessons: Record<Technique, string>;
 }
 
 // ----- English -----
@@ -462,6 +467,34 @@ const en: HintTexts = {
     `None of the techniques leads any further on this board. Here is one mark of the solution instead: ${markEn(mark)} ${side}.`,
   solvedName: "Solved",
   solved: "The loop is complete.",
+
+  techniquesTitle: "Techniques",
+  techniquesIntro:
+    "These are the steps that the hints name. A puzzle can be solved with the techniques of its difficulty and of those before it: an easy one needs only the first four. What is yellow in a picture is what a hint would light up, and the hollow marks are what follows.",
+  lessons: {
+    "full-cell":
+      "The loop passes through every cell just once. So a cell that has two lines is finished, and each of its other sides gets an ×. The switch “Auto ×” does this for you.",
+    "two-open-sides":
+      "The frame, a wall, a black cell or an × blocks the way. A cell from which the loop can only go two ways must use both of them, so both are lines. The corners are a good place to start.",
+    "no-early-loop":
+      "Never close a loop early: when the two ends of one chain of lines are neighbours, the side between them gets an ×, unless that line completes the whole loop.",
+    "line-count":
+      "A grid line that has been crossed as often as its number says is crossed nowhere else: every other place on it gets an ×. When the places still open on it are exactly as many as the crossings it still needs, the loop crosses at every one of them. A place with a wall on it, or beside a black cell, is not open.",
+    "row-count":
+      "The lines that join the cells of a row (or column) are as many as its cells other than the black ones, less half the sum of the numbers of the two grid lines beside it. Both need a number; the frame counts as 0. With that number you can count the places in the row as you do on a grid line.",
+    "ways-through":
+      "Look for a cell without a line that has three open sides. If two of them lead to the two ends of one chain of lines, the loop cannot take both, since that would close it early. So the third side is a line.",
+    "two-ways-in":
+      "When only two sides join a part of the board to the rest, the loop has to go in through one and come out through the other, so both are lines. Look for parts that walls, black cells and × marks have almost cut off.",
+    "line-colours":
+      "The loop alternates between the dark and the light cells of the checkerboard. Take all the cells on one side of a grid line with a number. If they are as many dark as light, the loop crosses that grid line as often from the dark ones as from the light ones; one cell more of a colour means two more crossings from that colour. Once the crossings from one colour are all drawn, every other place at a cell of that colour gets an ×.",
+    "area-colours":
+      "The same count works for any part of the board. If a part has one more dark cell than light ones, two more lines leave it from dark cells than from light ones; with two more it is four, and so on. Try a small block most of whose outline is already decided, or a row between two grid lines with numbers.",
+    "what-if":
+      "Suppose that a side is a line, or that it has an ×, and fill in what follows from it with the easy techniques. If that soon breaks a rule, the opposite is true. Try it on a side that decides much around it.",
+    "deep-what-if":
+      "The same as “What if?”, but a rule is broken only after you have filled in what follows three or four times over. It is the last resort where nothing else helps, and only master puzzles need it.",
+  },
 };
 
 // ----- Japanese -----
@@ -730,6 +763,34 @@ const ja: HintTexts = {
     `この盤面では、どの手筋を使っても先へ進めません。代わりに、解答の${markJa(mark)}を1つだけお見せします（${side}）。`,
   solvedName: "完成",
   solved: "輪は完成しています。",
+
+  techniquesTitle: "手筋",
+  techniquesIntro:
+    "ヒントに出てくる手筋です。どの問題も、その難易度までの手筋だけで解けます。「やさしい」なら、はじめの4つで足ります。図の黄色いところはヒントで光るところで、中の抜けた線や×が、そこから決まるものです。",
+  lessons: {
+    "full-cell":
+      "輪はどのマスも1回しか通りません。線が2本入ったマスはもう完成なので、残りの辺はすべて×になります。「×を自動でつける」をオンにしておくと、この×は自動でつきます。",
+    "two-open-sides":
+      "外枠・壁・黒マス・×のある方向へは進めません。進める方向が2つしか残っていないマスは、その2つとも線になります。まずは四隅を見てみましょう。",
+    "no-early-loop":
+      "輪を早く閉じすぎてはいけません。ひとつながりの線の両端がとなり合っているとき、そのあいだの辺は×です（その1本で輪全体が完成する場合を除きます）。",
+    "line-count":
+      "数字と同じ回数だけ横切った格子線は、もうほかの場所では横切れません。残りの場所はすべて×です。逆に、まだ横切れる場所の数が、足りない回数とちょうど同じなら、輪はその全部で横切ります。壁のある場所や、黒マスに接する場所は横切れないので、場所の数には入れません。",
+    "row-count":
+      "行（または列）の中でマスどうしをつなぐ線の本数は、その行の黒マス以外のマスの数から、両側の格子線の数字の合計の半分を引いた数です。両側とも数字が必要ですが、外枠は0と数えます。本数がわかれば、格子線の数字と同じように、行の中の場所を数えられます。",
+    "ways-through":
+      "まだ線がなく、通れる辺が3本あるマスを探します。そのうち2本がひとつながりの線の両端につながっていたら、その両方を通ることはできません。輪が早く閉じてしまうからです。だから、残りの1本は必ず線になります。",
+    "two-ways-in":
+      "盤面のある部分が残りの部分と2本の辺でしかつながっていないとき、輪は片方から入ってもう片方から出るしかないので、その2本は線になります。壁・黒マス・×でほとんど囲まれた部分を探してみましょう。",
+    "line-colours":
+      "輪は、市松模様の濃いマスと薄いマスを交互に通ります。そこで、数字のある格子線の片側にあるマスを全部数えます。濃いマスと薄いマスが同数なら、輪がその格子線を横切る回数は、濃いマスからと薄いマスからで同じです。どちらかの色が1個多ければ、その色のマスからの回数が2回多くなります。片方の色からの回数がそろったら、その色のマスから横切れる残りの場所はすべて×です。",
+    "area-colours":
+      "同じ数え方は、盤面のどんな範囲にも使えます。範囲の中に濃いマスが薄いマスより1個多ければ、外へ出る線は濃いマスからのほうが2本多く、2個多ければ4本多くなります。輪郭のほとんどがすでに決まっている小さなブロックや、数字のある2本の格子線にはさまれた行で試してみましょう。",
+    "what-if":
+      "ある辺を線（または×）だと仮定して、やさしい手筋で決まるところをうめていきます。すぐにルールに反するところが出たら、その辺は仮定の逆です。まわりがたくさん決まりそうな辺で試してみましょう。",
+    "deep-what-if":
+      "考え方は「仮定」と同じですが、決まるところをうめることを3回か4回くり返して、やっとルールに反するところが出ます。ほかの手筋では進めないときの最後の手段で、必要になるのは「マスター」の問題だけです。",
+  },
 };
 
 /** The texts of the hints by language. */

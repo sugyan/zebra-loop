@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import type { Grid } from "../grid";
 import { outlineOf, type GhostMark, type Highlight } from "../hints/picture";
 import {
@@ -96,7 +97,7 @@ export function LitPlaces({ grid, highlight }: LayerProps) {
         <g key={side} data-side={side} className="zebra-lit-side">
           <line strokeWidth={PLACE_W} {...alongSide(grid, side)} />
           <line
-            className="zebra-ghost-hollow"
+            className="zebra-hollow"
             strokeWidth={PLACE_W * HOLLOW}
             {...alongSide(grid, side)}
           />
@@ -119,15 +120,51 @@ export function Ghosts({ grid, highlight }: LayerProps) {
   if (ghosts.length === 0 && chain.length === 0) return null;
   const ends =
     chain[0] === chain.at(-1) ? [] : [chain[0], chain[chain.length - 1]];
-  // The crosses and the labels stand on the lines.
-  const ordered = [...ghosts].sort(
-    (a, b) => Number(a.mark === "cross") - Number(b.mark === "cross"),
+  // The hollows come after all the edges, so that lines that meet are open to
+  // each other. The crosses stand on the lines, and the labels on both.
+  const layers = (["line", "cross"] as const).map((mark) =>
+    ghosts.filter((ghost) => ghost.mark === mark),
   );
   return (
-    <g data-layer="ghosts">
-      {ordered.map((ghost) => (
-        <Ghost key={ghost.side} grid={grid} {...ghost} />
+    <g data-layer="ghosts" className="zebra-ghosts">
+      {layers.map((layer, i) => (
+        <Fragment key={i}>
+          {layer.map((ghost) => (
+            <path
+              key={ghost.side}
+              data-side={ghost.side}
+              data-mark={ghost.mark}
+              strokeWidth={widthOf(ghost)}
+              d={ghostPath(grid, ghost)}
+            />
+          ))}
+          {layer.map((ghost) => (
+            <path
+              key={ghost.side}
+              className="zebra-hollow"
+              strokeWidth={widthOf(ghost) * HOLLOW}
+              d={ghostPath(grid, ghost)}
+            />
+          ))}
+        </Fragment>
       ))}
+      {ghosts.map(({ side, label }) => {
+        if (label === undefined) return null;
+        const [x, y] = sideCentre(grid, side);
+        return (
+          <g
+            key={side}
+            data-side={side}
+            data-assumed={label === "?" ? "" : undefined}
+            className="zebra-ghost-label"
+          >
+            <circle strokeWidth={LABEL_W} cx={x} cy={y} r={LABEL_R} />
+            <text x={x} y={y} dy="0.36em" fontSize={LABEL_FONT}>
+              {label}
+            </text>
+          </g>
+        );
+      })}
       {ends.map((cell) => {
         const [cx, cy] = cellCentre(grid, cell);
         return (
@@ -146,31 +183,19 @@ export function Ghosts({ grid, highlight }: LayerProps) {
   );
 }
 
-function Ghost({ grid, side, mark, label }: GhostMark & { grid: Grid }) {
+const widthOf = ({ mark }: GhostMark) =>
+  mark === "line" ? GHOST_W : GHOST_CROSS_W;
+
+function ghostPath(grid: Grid, { side, mark, label }: GhostMark): string {
+  if (mark === "line") {
+    const { x1, y1, x2, y2 } = lineEnds(grid, side);
+    return `M${x1} ${y1}L${x2} ${y2}`;
+  }
   const [x, y] = sideCentre(grid, side);
-  const width = mark === "line" ? GHOST_W : GHOST_CROSS_W;
   const r = label === undefined ? GHOST_CROSS_R : LABELLED_CROSS_R;
-  const { x1, y1, x2, y2 } = lineEnds(grid, side);
-  const d =
-    mark === "line"
-      ? `M${x1} ${y1}L${x2} ${y2}`
-      : `M${x - r} ${y - r}L${x + r} ${y + r}M${x - r} ${y + r}L${x + r} ${y - r}`;
   return (
-    <g data-side={side} data-mark={mark} className="zebra-ghost">
-      <path strokeWidth={width} d={d} />
-      <path className="zebra-ghost-hollow" strokeWidth={width * HOLLOW} d={d} />
-      {label !== undefined && (
-        <g
-          className="zebra-ghost-label"
-          data-assumed={label === "?" ? "" : undefined}
-        >
-          <circle strokeWidth={LABEL_W} cx={x} cy={y} r={LABEL_R} />
-          <text x={x} y={y} dy="0.36em" fontSize={LABEL_FONT}>
-            {label}
-          </text>
-        </g>
-      )}
-    </g>
+    `M${x - r} ${y - r}L${x + r} ${y + r}` +
+    `M${x - r} ${y + r}L${x + r} ${y - r}`
   );
 }
 

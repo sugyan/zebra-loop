@@ -3,6 +3,8 @@ import { StrictMode, act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { black8, tutorial6 } from "../fixtures";
+import { LADDER } from "../engine/hint";
+import { HINT_TEXTS } from "../hints/texts";
 import { TEXTS, type Lang } from "../i18n";
 import { HowToPlayModal } from "./HowToPlayModal";
 
@@ -46,16 +48,23 @@ function press(down: Element, up: Element) {
 describe.each<Lang>(["en", "ja"])("the window in %s", (lang) => {
   const texts = TEXTS[lang];
 
-  it("has a section for the rules and one for the controls, with all their texts", () => {
+  it("has a section for the rules, one for the controls and one for the techniques, with all their texts", () => {
     render(<HowToPlayModal lang={lang} onClose={() => {}} />);
     expect(dialog().lang).toBe(lang);
     const titles = [...container.querySelectorAll("section > h3")].map(
       (title) => title.textContent,
     );
-    expect(titles).toEqual([texts.rules.title, texts.controls.title]);
+    const { techniquesTitle, techniquesIntro, lessons } = HINT_TEXTS[lang];
+    expect(titles).toEqual([
+      texts.rules.title,
+      texts.controls.title,
+      techniquesTitle,
+    ]);
     for (const text of [
       ...Object.values(texts.rules),
       ...Object.values(texts.controls),
+      techniquesIntro,
+      ...Object.values(lessons),
     ]) {
       expect(container.textContent).toContain(text);
     }
@@ -81,18 +90,17 @@ describe.each<Lang>(["en", "ja"])("the window in %s", (lang) => {
 describe("the pictures", () => {
   it("are a puzzle, its solution, and a solved board with black cells", () => {
     render(<HowToPlayModal lang="en" onClose={() => {}} />);
-    const boards = [...container.querySelectorAll(".zebra-board")].map(
-      (board) => ({
-        walls: board.querySelectorAll(".zebra-wall").length,
-        counts: [...board.querySelectorAll(".zebra-count")].map((count) =>
-          Number(count.textContent),
-        ),
-        black: board.querySelectorAll(".zebra-black").length,
-        lines: [...board.querySelectorAll(".zebra-segment")].map((line) =>
-          Number(line.getAttribute("data-side")),
-        ),
-      }),
-    );
+    const rules = container.querySelector("section")!;
+    const boards = [...rules.querySelectorAll(".zebra-board")].map((board) => ({
+      walls: board.querySelectorAll(".zebra-wall").length,
+      counts: [...board.querySelectorAll(".zebra-count")].map((count) =>
+        Number(count.textContent),
+      ),
+      black: board.querySelectorAll(".zebra-black").length,
+      lines: [...board.querySelectorAll(".zebra-segment")].map((line) =>
+        Number(line.getAttribute("data-side")),
+      ),
+    }));
     // The captions speak of one wall, of five numbers and of the only 4 and
     // the only 6 among them.
     const first = { walls: 1, counts: [2, 2, 4, 6, 2], black: 0 };
@@ -109,13 +117,65 @@ describe("the pictures", () => {
   });
 });
 
+describe.each<Lang>(["en", "ja"])("the techniques in %s", (lang) => {
+  /** Opens the window on a screen that is as large as a query says, or not. */
+  function open(wide: boolean) {
+    const matchMedia = vi
+      .spyOn(window, "matchMedia")
+      .mockReturnValue({ matches: wide } as MediaQueryList);
+    onTestFinished(() => matchMedia.mockRestore());
+    render(<HowToPlayModal lang={lang} onClose={() => {}} />);
+    return [...container.querySelectorAll("[data-technique]")];
+  }
+
+  it("come in the order of the ladder, under their difficulties", () => {
+    const parts = open(true);
+    const { names } = HINT_TEXTS[lang];
+    expect(
+      parts.map((part) => ({
+        technique: part.getAttribute("data-technique"),
+        name: part.querySelector("h5, summary")!.textContent,
+        difficulty: part.parentElement!.querySelector("h4")!.textContent,
+      })),
+    ).toEqual(
+      LADDER.map(({ technique, difficulty }) => ({
+        technique,
+        name: names[technique],
+        difficulty: TEXTS[lang].difficulties[difficulty],
+      })),
+    );
+  });
+
+  it("have a picture each, with a hint and what it says", () => {
+    for (const part of open(true)) {
+      const technique = part.getAttribute("data-technique")!;
+      expect(part.querySelectorAll(".zebra-board"), technique).toHaveLength(1);
+      expect(
+        part.querySelectorAll("[data-layer=ghosts] path[data-side]").length,
+        technique,
+      ).toBeGreaterThan(0);
+      const caption = part.querySelector("figcaption")!.textContent;
+      expect(caption.length, technique).toBeGreaterThan(20);
+    }
+  });
+
+  it("are folded on a phone but for the easy ones", () => {
+    const folded = (parts: Element[]) =>
+      parts.filter((part) => part instanceof HTMLDetailsElement && !part.open);
+    const parts = open(false);
+    expect(folded(parts)).toEqual(parts.slice(4));
+    act(() => root.unmount());
+    expect(folded(open(true))).toEqual([]);
+  });
+});
+
 describe("the window", () => {
   it("opens with the focus on its content, which the keys then scroll", () => {
     render(<HowToPlayModal lang="en" onClose={() => {}} />);
     expect(dialog().open).toBe(true);
     const content = document.activeElement!;
     expect(dialog().contains(content)).toBe(true);
-    expect(content.querySelectorAll("section")).toHaveLength(2);
+    expect(content.querySelectorAll("section")).toHaveLength(3);
     const name = document.getElementById(
       dialog().getAttribute("aria-labelledby")!,
     );
