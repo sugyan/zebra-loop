@@ -364,6 +364,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "zebra-loop-analysis"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "zebra-loop-core",
+ "zebra-loop-generator",
+ "zebra-loop-sampler",
+ "zebra-loop-solver",
+]
+
+[[package]]
 name = "zebra-loop-cli"
 version = "0.1.0"
 dependencies = [

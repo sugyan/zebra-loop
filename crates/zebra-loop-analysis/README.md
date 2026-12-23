@@ -1,0 +1,84 @@
+# zebra-loop-analysis
+
+Development-only tools that measure what the [generator](../zebra-loop-generator/README.md)
+and the logic solver of [`zebra-loop-solver`](../zebra-loop-solver/README.md) do. They are
+there to answer questions like "how often do we get a master puzzle on a 6×6 board?" or
+"what happens to expert puzzles without `what-if`?", and to choose the numbers that the
+generator works with.
+
+## Subcommands
+
+```bash
+cargo run --release -p zebra-loop-analysis -- <subcommand> [args]
+```
+
+About many puzzles of one size, for the seeds 0, 1, 2 and so on:
+
+- `batch-difficulty -n <N> [--seeds <K>] [--terrain <T>]`: puzzles with no difficulty asked
+  for: their ratings, what is left of their clues, the steps of each technique.
+- `target-yield -n <N> --difficulty <LEVEL> [--samples <K>] [--max-attempts <M>] [--terrain <T>]`:
+  how often the generator reaches the difficulty exactly, and in how many attempts.
+- `technique-necessity -n <N> --difficulty <LEVEL> --disable <T1,T2,...> [--samples <K>] [--max-attempts <M>] [--terrain <T>]`:
+  what becomes of puzzles of a difficulty when these techniques are switched off: how many
+  used one of them, and how many take a harder technique then or are not solved at all.
+- `texture-scan -n <N> --difficulty <LEVEL> [--samples <K>] [--top <K>] [--markdown] [--reference <SEED>] [--max-attempts <M>] [--terrain <T>]`:
+  how the hardest steps are spread over each puzzle, with the grindiest and the smoothest
+  puzzles.
+
+About single puzzles, as `generate` makes them:
+
+- `explain -n <N> --seed <SEED> [--difficulty <LEVEL>] [--disable <T1,T2,...>] [--terrain <T>]`:
+  the puzzle, every step of its trace in a sentence, and its numbers.
+- `texture -n <N> --seed <SEED> [--difficulty <LEVEL>] [--terrain <T>]`: its texture in full.
+- `bottleneck -n <N> [--difficulty <LEVEL>] [--terrain <T>] <SEED>...`: its bottleneck
+  count, round by round.
+
+About the choices of the generator. `<SIZES>` is a list like `6,8,10`, and there is a row
+for every difficulty:
+
+- `terrains -n <N> --difficulty <LEVEL> [--seeds <K>]`: open boards, scattered cells and
+  rocks of up to a sixth of the board next to each other.
+- `cost -n <SIZES> [--seeds <K>]`: attempts, times and memory of a call.
+- `spread -n <SIZES> [--seeds <K>]`: how much the puzzles of one difficulty differ.
+- `bands -n <SIZES> [--seeds <K>] [--filter band,steps,rounds]`: what it costs to keep only
+  puzzles with some number of bottlenecks.
+
+And most of it at once:
+
+- `report [-n <SIZES>] [--samples <K>] [--large-samples <K>] [--max-attempts <M>]`: runs the
+  suite and prints the tables in Markdown. Progress goes to standard error.
+
+A technique is named by its id, as in `LADDER`. A terrain is `auto` (the default), `open`,
+`scattered-4` or `rocks-6`. The same arguments print the same bytes, except for the times
+that `terrains`, `cost` and `bands` measure. `--help` lists the options with their defaults.
+
+## Example
+
+What becomes of expert puzzles without the short what-ifs? One line for each seed, and then:
+
+```bash
+cargo run --release -p zebra-loop-analysis -- technique-necessity \
+  -n 8 --difficulty expert --samples 200 --disable what-if
+```
+
+```text
+=== Summary (n=8, target=expert, terrain=auto, samples=200, disable=[what-if]) ===
+  missed the difficulty: 0
+  puzzles tested:        200
+  used a disabled one:   130
+  still solved, same:    70
+  still solved, easier:  0
+  still solved, harder:  130
+  became unsolvable:     0
+```
+
+A puzzle that uses `what-if` always turns into a master puzzle: `deep-what-if`, which may
+take more rounds, stands in for it.
+
+## Tests
+
+The metrics are tested on traces and counts made by hand, with one, several or no bursts of
+hard steps; techniques switched off on puzzles of every difficulty. The rounds themselves
+are tested in `zebra-loop-solver`, on boards of two independent halves and against a second
+implementation. `tests/commands.rs` runs the program: every command twice, for the same
+bytes, and what it says to arguments that make no sense.
