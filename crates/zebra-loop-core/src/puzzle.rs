@@ -19,7 +19,7 @@ use crate::ids::{self, IdError};
     derive(serde::Serialize, serde::Deserialize),
     serde(
         into = "crate::serde_forms::PuzzleForm",
-        try_from = "crate::serde_forms::PuzzleForm"
+        try_from = "crate::serde_forms::Object<crate::serde_forms::PuzzleForm>"
     )
 )]
 pub struct Puzzle {

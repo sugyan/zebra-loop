@@ -19,7 +19,7 @@ use crate::puzzle::Puzzle;
     derive(serde::Serialize, serde::Deserialize),
     serde(
         into = "crate::serde_forms::SolutionForm",
-        try_from = "crate::serde_forms::SolutionForm"
+        try_from = "crate::serde_forms::Object<crate::serde_forms::SolutionForm>"
     )
 )]
 pub struct Solution {

@@ -134,7 +134,11 @@ impl Board {
 /// cross. This is the serde form of a [`Board`], which only makes sense together
 /// with its puzzle; see [`Board::marks`] and [`Board::from_marks`].
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(
+    feature = "serde",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(from = "crate::serde_forms::Object<crate::serde_forms::MarksForm>")
+)]
 pub struct Marks {
     /// The sides marked with [`Mark::Line`], ascending when a board gives them.
     pub lines: Vec<SideId>,

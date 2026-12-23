@@ -202,6 +202,48 @@ fn unknown_fields_are_ignored_and_missing_ones_refused() {
     assert_only_missing_fields_are_noticed::<Line>(json!({"vertical": true, "index": 3}));
 }
 
+/// One value has one form: an array with the fields by position is not read, and
+/// neither is anything else that is no object. The error says what is.
+#[test]
+fn only_an_object_is_read() {
+    fn error<T: serde::de::DeserializeOwned>(text: &str) -> String {
+        let error = |result: serde_json::Result<T>| result.err().unwrap().to_string();
+        let message = error(serde_json::from_str(text));
+        // The same as a part of a value that has been read already, without the place.
+        let value = serde_json::from_str(text).unwrap();
+        assert!(message.starts_with(&error(serde_json::from_value(value))));
+        message
+    }
+    let puzzle = "a puzzle: an object with `n`, `black`, `walls`, `vertical` and `horizontal`";
+    let solution = "a solution: an object with `n` and `lines`";
+    let marks = "the marks of a board: an object with `lines` and `crosses`";
+    let line = "a grid line: an object with `vertical` and `index`";
+    for (message, expected) in [
+        (error::<Puzzle>("[2,[],[],[null],[null]]"), puzzle),
+        (error::<Solution>("[2,[0,1,2,3]]"), solution),
+        (error::<Marks>("[[],[]]"), marks),
+        (error::<Line>("[true,3]"), line),
+    ] {
+        let start = format!("invalid type: sequence, expected {expected} at line 1 ");
+        assert!(message.starts_with(&start), "{message}");
+    }
+    for (text, found) in [
+        ("null", "null"),
+        ("5", "integer `5`"),
+        (r#""z1""#, r#"string "z1""#),
+    ] {
+        for (message, expected) in [
+            (error::<Puzzle>(text), puzzle),
+            (error::<Solution>(text), solution),
+            (error::<Marks>(text), marks),
+            (error::<Line>(text), line),
+        ] {
+            let start = format!("invalid type: {found}, expected {expected} at line 1 ");
+            assert!(message.starts_with(&start), "{message}");
+        }
+    }
+}
+
 // ----- vectors of the compact form -----
 
 fn vectors_file() -> PathBuf {

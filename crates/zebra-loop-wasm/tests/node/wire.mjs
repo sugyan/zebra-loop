@@ -74,6 +74,15 @@ const refused = [
   [() => wasm.next_hint("{", solution, board), "wrong puzzle: "],
   [() => wasm.next_hint(puzzle, puzzle, board), "wrong solution: "],
   [() => wasm.next_hint(puzzle, solution, "[]"), "wrong board: "],
+  // The fields by position.
+  [
+    () => wasm.rate_puzzle(JSON.stringify(Object.values(hint.puzzle))),
+    "wrong puzzle: invalid type: sequence, expected a puzzle: ",
+  ],
+  [
+    () => wasm.next_hint(puzzle, solution, "[[],[]]"),
+    "wrong board: invalid type: sequence, expected the marks of a board: ",
+  ],
   [
     () => wasm.next_hint(puzzle, solution, '{"lines":[999],"crosses":[]}'),
     "wrong board: side 999 ",

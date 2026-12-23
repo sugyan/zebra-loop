@@ -156,6 +156,11 @@ mod tests {
             ),
             ("{\"puzzle\": {}}", "missing field `n`"),
             ("{}", "missing field `n`"),
+            (
+                "{\"puzzle\": [2,[],[],[null],[null]]}",
+                "invalid type: sequence, expected a puzzle: \
+                 an object with `n`, `black`, `walls`, `vertical` and `horizontal`",
+            ),
             ("{", "EOF while parsing an object at line 1 column 1"),
         ] {
             assert_eq!(error(text), message, "{text}");

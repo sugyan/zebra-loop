@@ -271,7 +271,16 @@ fn text_that_is_not_the_wire_form_is_an_error() {
         "wrong board: missing field `crosses` at line 1 column 24"
     );
     assert!(board(r#"{"lines":[-1],"crosses":[]}"#).starts_with("wrong board: invalid value"));
-    assert!(puzzle("null").starts_with("wrong puzzle: invalid type: null"));
+    assert!(puzzle("null").starts_with(
+        "wrong puzzle: invalid type: null, \
+         expected a puzzle: an object with `n`, `black`, `walls`, `vertical` and `horizontal`"
+    ));
+
+    // The fields by position. A puzzle has one form.
+    let sequence = |argument: &str| format!("wrong {argument}: invalid type: sequence, expected");
+    assert!(puzzle("[4,[],[],[2,null,2],[null,null,2]]").starts_with(&sequence("puzzle")));
+    assert!(solution("[2,[0,1,2,3]]").starts_with(&sequence("solution")));
+    assert!(board("[[],[]]").starts_with(&sequence("board")));
 
     // JSON of the right shape that is no puzzle, and no loop.
     let sized = |n: usize, vertical: &str| {
