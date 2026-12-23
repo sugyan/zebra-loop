@@ -95,7 +95,7 @@ The arrow keys and X work while the board has the focus. They are left to the br
 
 Undo, Redo and Reset change the board only. Reset asks first, although Undo can take it back. Every action is one step of the history, a whole stroke and Reset included. Check draws the marks that the solution does not have dashed and says how many there are. Check and Hint show how many times they were used in the current play, which Undo and Reset do not take back. A completed board takes no input until Undo or Reset opens it.
 
-The board itself shows, without looking at the solution: how many of the lines that a count asks for are drawn (`2/4`), what breaks a rule in red (a cell with more than two lines, a loop that closes too early, a count that can no longer be met), and lighter crosses on the remaining sides of a cell that has its two lines. These automatic crosses are no marks of the player and can be switched off.
+The board itself shows, without looking at the solution: how many of the lines that a count asks for are drawn (`2/4`), what breaks a rule in red (a cell with more than two lines, a loop that closes too early, a count that can no longer be met), and fainter crosses on the remaining sides of a cell that has its two lines. These automatic crosses are no marks of the player and can be switched off.
 
 Nothing moves while one plays: the board and the status line keep room for the most they can show.
 

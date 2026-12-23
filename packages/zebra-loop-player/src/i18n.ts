@@ -190,7 +190,7 @@ export const TEXTS: Record<Lang, Texts> = {
 
     autoCrosses: "Auto ×",
     autoCrossesNote:
-      "The light × marks are automatic: they go on the remaining sides of a cell that has two lines.",
+      "The faint × marks are automatic: they go on the remaining sides of a cell that has two lines.",
 
     undo: "Undo",
     redo: "Redo",
@@ -253,10 +253,10 @@ export const TEXTS: Record<Lang, Texts> = {
         "Tap (click) a side, the border between two cells, to note that the loop does not cross it. Tap again to take the × away. With a mouse, a right-click puts an × in place of a line too.",
       autoCross: "Automatic ×",
       autoCrossText:
-        "Once a cell has two lines, its remaining sides get a light ×. The switch “Auto ×” turns this off and on.",
+        "Once a cell has two lines, its remaining sides get a faint ×. The switch “Auto ×” turns this off and on.",
       tally: "2/4 beside the board",
       tallyText:
-        "Two of the four crossings are drawn. The number turns pale when all of them are.",
+        "Two of the four crossings are drawn. The number fades when all of them are.",
       red: "Red",
       redText:
         "A rule is broken: a cell has more than two lines, a loop closes before every cell is visited, or a number can no longer be met. A wall or a black cell that is in the way of your line flashes red.",

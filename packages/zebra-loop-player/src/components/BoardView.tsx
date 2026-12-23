@@ -487,7 +487,7 @@ function Cursor({
 interface CrossProps {
   grid: Grid;
   side: number;
-  /** An automatic cross: smaller and lighter than one of the player. */
+  /** An automatic cross: smaller and fainter than one of the player. */
   automatic?: boolean;
   /** A dashed ring round the cross says that it is wrong. */
   wrong?: boolean;

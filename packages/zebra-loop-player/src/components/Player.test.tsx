@@ -1195,7 +1195,7 @@ describe("the switch for the automatic crosses", () => {
       document.getElementById(
         find("[role=switch]").getAttribute("aria-describedby")!,
       )!;
-    expect(note().textContent).toMatch(/^The light × marks are automatic/);
+    expect(note().textContent).toMatch(/^The faint × marks are automatic/);
     const shown = () => !note().classList.contains("invisible");
     expect(shown()).toBe(true);
     flip();
