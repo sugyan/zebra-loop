@@ -1,6 +1,6 @@
-//! Drawing a board that is not solved yet.
+//! Drawing a board that is not solved yet, and naming its sides.
 
-use zebra_loop_core::{Board, Dir, Mark, Puzzle};
+use zebra_loop_core::{Board, Dir, Grid, Mark, Puzzle, SideId};
 
 /// The glyph of an open cell by the directions of its lines: the bit
 /// `Dir::index` is set for a line in that direction.
@@ -51,9 +51,19 @@ pub fn board_art(puzzle: &Puzzle, board: &Board) -> String {
     rows.join("\n")
 }
 
+/// A side by its two cells, as the sentences of the solver name them.
+pub fn side_name(grid: Grid, side: SideId) -> String {
+    let (a, b) = grid.side_cells(side);
+    let cell = |id| {
+        let (r, c) = grid.cell_rc(id);
+        format!("r{}c{}", r + 1, c + 1)
+    };
+    format!("between {} and {}", cell(a), cell(b))
+}
+
 #[cfg(test)]
 mod tests {
-    use zebra_loop_core::{Marks, SideId};
+    use zebra_loop_core::Marks;
 
     use super::*;
 
@@ -145,5 +155,12 @@ mod tests {
         let last_cells: String = rows[20].chars().skip(37).collect();
         assert_eq!(last_cells, "╶   ╴ |");
         assert!(rows[11].starts_with("10 +") && rows[11].ends_with("+ x +"));
+    }
+
+    #[test]
+    fn a_side_is_named_by_its_cells() {
+        let grid = Grid::new(4);
+        assert_eq!(side_name(grid, grid.v_side(1, 2)), "between r2c3 and r2c4");
+        assert_eq!(side_name(grid, grid.h_side(2, 0)), "between r3c1 and r4c1");
     }
 }

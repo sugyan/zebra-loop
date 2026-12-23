@@ -2,6 +2,7 @@
 //! standard error.
 
 mod generate;
+mod hint;
 mod rate;
 mod solve;
 
@@ -15,6 +16,7 @@ use zebra_loop_solver::logic::{Outcome, Step, Trace, describe};
 use crate::error::CliError;
 
 pub use generate::generate;
+pub use hint::hint;
 pub use rate::rate;
 pub use solve::solve;
 

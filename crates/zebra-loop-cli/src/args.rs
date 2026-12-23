@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
-use zebra_loop_core::Difficulty;
+use zebra_loop_core::{Difficulty, SideId};
 use zebra_loop_generator::{GenerateError, SIZES, Terrain};
 
 /// How many nodes the exact search visits if `--limit` does not say otherwise.
@@ -25,6 +25,8 @@ pub enum Command {
     Solve(SolveArgs),
     /// Rate a puzzle by the techniques it takes
     Rate(RateArgs),
+    /// Give a hint for a puzzle with some marks on it
+    Hint(HintArgs),
 }
 
 #[derive(Args)]
@@ -78,6 +80,24 @@ pub struct RateArgs {
     pub file: Option<PathBuf>,
 
     /// How to print the rating
+    #[arg(long, value_enum, default_value_t = TextFormat::Text)]
+    pub format: TextFormat,
+}
+
+#[derive(Args)]
+pub struct HintArgs {
+    /// Puzzle file (reads standard input if omitted)
+    pub file: Option<PathBuf>,
+
+    /// Ids of the sides marked with a line, separated by commas
+    #[arg(long, value_name = "SIDES", value_delimiter = ',')]
+    pub lines: Vec<SideId>,
+
+    /// Ids of the sides marked with a cross, separated by commas
+    #[arg(long, value_name = "SIDES", value_delimiter = ',')]
+    pub crosses: Vec<SideId>,
+
+    /// How to print the hint
     #[arg(long, value_enum, default_value_t = TextFormat::Text)]
     pub format: TextFormat,
 }

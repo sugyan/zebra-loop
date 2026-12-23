@@ -1,4 +1,4 @@
-//! The `zebra-loop` command: generates, solves and rates puzzles.
+//! The `zebra-loop` command: generates, solves and rates puzzles, and gives hints.
 
 mod args;
 mod commands;
@@ -21,6 +21,7 @@ fn main() -> ExitCode {
         Command::Generate(args) => commands::generate(args, &mut out),
         Command::Solve(args) => commands::solve(args, &mut out),
         Command::Rate(args) => commands::rate(args, &mut out),
+        Command::Hint(args) => commands::hint(args, &mut out),
     };
     // What was printed before an error comes before its message.
     let flushed = out.flush().map_err(CliError::Write);

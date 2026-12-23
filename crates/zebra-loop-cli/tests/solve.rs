@@ -92,6 +92,8 @@ fn whatever_generate_prints_can_be_read() {
                 let rated = run(&["rate"], &printed).ok();
                 let difficulty = trace(&puzzle).difficulty.unwrap();
                 assert!(rated.starts_with(&format!("difficulty: {difficulty} (")));
+                let hint = run(&["hint"], &printed).ok();
+                assert!(hint.starts_with("[two-open-sides] "), "{hint}");
             }
         }
     }
@@ -302,7 +304,7 @@ fn input_that_is_no_puzzle_is_refused() {
             "EOF while parsing an object at line 1 column 7",
         ),
     ] {
-        for command in ["solve", "rate"] {
+        for command in ["solve", "rate", "hint"] {
             run(&[command], text).fails(1, &format!("failed to parse puzzle: {reason}"));
         }
     }
@@ -316,7 +318,7 @@ fn input_that_is_no_puzzle_is_refused() {
 
 #[test]
 fn input_that_cannot_be_read_is_an_error() {
-    for command in ["solve", "rate"] {
+    for command in ["solve", "rate", "hint"] {
         let missing = run(&[command, "missing.txt"], PUZZLE);
         assert_eq!((missing.code, &missing.stdout[..]), (1, ""));
         let start = "error: cannot read missing.txt: ";

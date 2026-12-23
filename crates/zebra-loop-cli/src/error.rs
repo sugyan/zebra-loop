@@ -4,7 +4,7 @@ use std::fmt;
 use std::io;
 use std::path::PathBuf;
 
-use zebra_loop_core::{ArtError, CompactError};
+use zebra_loop_core::{ArtError, CompactError, MarkError};
 use zebra_loop_generator::GenerateError;
 use zebra_loop_solver::exact::{NotUnique, OutOfNodes};
 
@@ -18,6 +18,8 @@ pub enum CliError {
     Parse(ParseError),
     /// The generator has no puzzle.
     Generate(GenerateError),
+    /// The marks do not fit the puzzle.
+    Mark(MarkError),
     /// The output cannot be written.
     Write(io::Error),
     /// The puzzle has no solution, or more than one.
@@ -43,7 +45,11 @@ impl CliError {
     /// The exit code of the program.
     pub fn exit_code(&self) -> u8 {
         match self {
-            Self::Read(..) | Self::Parse(_) | Self::Generate(_) | Self::Write(_) => 1,
+            Self::Read(..)
+            | Self::Parse(_)
+            | Self::Generate(_)
+            | Self::Mark(_)
+            | Self::Write(_) => 1,
             Self::NotUnique(NotUnique::NoSolution) => 3,
             Self::NotUnique(NotUnique::SeveralSolutions) => 4,
             Self::OutOfNodes(_) => 5,
@@ -59,6 +65,7 @@ impl fmt::Display for CliError {
             Self::Read(None, error) => write!(f, "cannot read standard input: {error}"),
             Self::Parse(error) => write!(f, "failed to parse puzzle: {error}"),
             Self::Generate(error) => error.fmt(f),
+            Self::Mark(error) => error.fmt(f),
             Self::Write(error) => write!(f, "cannot write the output: {error}"),
             Self::NotUnique(error) => error.fmt(f),
             Self::OutOfNodes(error) => {
