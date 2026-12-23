@@ -156,7 +156,7 @@ describe("the puzzle in the URL", () => {
 
 describe("the version of the generator in the URL", () => {
   const link = "?n=8&seed=1&difficulty=hard";
-  const NOTE = /^The puzzle generator has changed since this link was made/;
+  const NOTE = /^The generator has changed since this link was made/;
   /** The height that the notice takes from the player. */
   const height = () =>
     container.querySelector<HTMLElement>(":scope > div")!.style.cssText;

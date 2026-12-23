@@ -31,7 +31,7 @@ const TEXTS: Record<
     language: "Language",
     noPuzzle: "This link does not lead to a puzzle.",
     otherVersion:
-      "The puzzle generator has changed since this link was made, so this may not be the puzzle that was shared.",
+      "The generator has changed since this link was made, so this may not be the puzzle that was shared.",
     close: "Close",
   },
   ja: {
