@@ -22,7 +22,7 @@ println!("{}", found.puzzle);
 | `generate(n, seed, difficulty, &params)` | A puzzle of size `n` in `SIZES` (4 to 12). Without a difficulty, whatever the first board gives under the whole ladder. |
 | `Generated` | The puzzle, its solution, its difficulty, whether that is the one asked for (`exact`), and how many boards were tried. |
 | `Params` | The terrain (`Auto`), the most attempts (100) and a [band](#how-even-a-difficulty-is) (none), with their defaults. |
-| `Terrain` | Which cells are black: `Auto`, `Open`, `Scattered(k)` or `Rocks(k)`. |
+| `Terrain` | Which cells are black: `Auto`, `Open`, `Scattered(k)` or `Rocks(k)`. `FromStr` reads what `Display` writes: `auto`, `open`, `scattered-4`, `rocks-6`. |
 | `GenerateError` | A size, a number of attempts or a terrain that gives no puzzle. |
 | `full_clues`, `thin` | Two steps of the method, for programs that measure it. |
 | `bottlenecks`, `proposed_band` | How hard a puzzle is inside its difficulty, in [steps, not in rounds](#how-even-a-difficulty-is). |

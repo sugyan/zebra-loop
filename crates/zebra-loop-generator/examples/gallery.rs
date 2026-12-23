@@ -14,7 +14,7 @@
 use std::error::Error;
 
 use zebra_loop_core::{Board, Difficulty, Puzzle, Solution};
-use zebra_loop_generator::{Params, Terrain, generate};
+use zebra_loop_generator::{Params, generate};
 use zebra_loop_solver::logic::{LADDER, Technique, all_steps, trace};
 
 /// A step of a trace that takes a technique of the puzzle's own difficulty.
@@ -57,16 +57,6 @@ fn way_through(puzzle: &Puzzle) -> Way {
     }
 }
 
-fn terrain(name: &str) -> Option<Terrain> {
-    match name.split_once('-') {
-        None if name == "auto" => Some(Terrain::Auto),
-        None if name == "open" => Some(Terrain::Open),
-        Some(("scattered", k)) => k.parse().ok().map(Terrain::Scattered),
-        Some(("rocks", k)) => k.parse().ok().map(Terrain::Rocks),
-        _ => None,
-    }
-}
-
 /// The puzzle on the left, the solution in it on the right.
 fn side_by_side(puzzle: &Puzzle, solution: &Solution) -> String {
     let (left, right) = (puzzle.to_string(), solution.over(puzzle).to_string());
@@ -85,7 +75,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let (n, first, count): (usize, u64, u64) = (n.parse()?, first.parse()?, count.parse()?);
     let difficulty: Difficulty = difficulty.parse()?;
     let params = Params {
-        terrain: terrain(name).ok_or("expected auto, open, scattered-K or rocks-K")?,
+        terrain: name.parse()?,
         ..Params::default()
     };
     for seed in first..first.saturating_add(count) {

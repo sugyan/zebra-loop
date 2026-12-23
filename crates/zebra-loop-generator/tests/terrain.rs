@@ -3,7 +3,7 @@
 mod common;
 
 use zebra_loop_core::{Dir, Grid, Rng64};
-use zebra_loop_generator::{SIZES, Terrain};
+use zebra_loop_generator::{SIZES, Terrain, TerrainError};
 
 /// The number of groups of black cells that touch along a side.
 fn groups(n: usize, black: &[bool]) -> usize {
@@ -117,4 +117,48 @@ fn names() {
     .map(|terrain| terrain.to_string());
     assert_eq!(names, ["auto", "open", "scattered-4", "rocks-12"]);
     assert_eq!(format!("{:<6}|", Terrain::Open), "open  |");
+}
+
+#[test]
+fn a_name_is_read_as_it_is_printed() {
+    let numbers = [0, 1, 4, 10, 144, usize::MAX];
+    let counted = numbers.map(|k| [Terrain::Scattered(k), Terrain::Rocks(k)]);
+    let all = [Terrain::Auto, Terrain::Open]
+        .into_iter()
+        .chain(counted.into_iter().flatten());
+    for terrain in all {
+        assert_eq!(terrain.to_string().parse(), Ok(terrain));
+    }
+    let wrong = [
+        "",
+        "-",
+        "Auto",
+        " auto",
+        "auto-",
+        "auto-4",
+        "open-1",
+        "open ",
+        "scattered",
+        "scattered-",
+        "scattered4",
+        "scattered-x",
+        "scattered--4",
+        "scattered-+4",
+        "scattered-04",
+        "scattered-4 ",
+        "scattered-4.0",
+        "scattered-4-4",
+        "scattered-18446744073709551616",
+        "rocks",
+        "rocks- 6",
+        "rock-6",
+        "6",
+    ];
+    for text in wrong {
+        assert_eq!(text.parse::<Terrain>(), Err(TerrainError), "{text:?}");
+    }
+    assert_eq!(
+        TerrainError.to_string(),
+        "expected a terrain: `auto`, `open`, `scattered-K` or `rocks-K` with a number K"
+    );
 }

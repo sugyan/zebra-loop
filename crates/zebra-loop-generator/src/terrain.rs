@@ -1,6 +1,7 @@
 //! The black cells of a board.
 
 use std::fmt;
+use std::str::FromStr;
 
 use zebra_loop_core::{CellId, Dir, Grid, Rng64};
 use zebra_loop_sampler::{Field, LoopTable, sample_black};
@@ -182,7 +183,7 @@ impl Terrain {
 }
 
 impl fmt::Display for Terrain {
-    /// `auto`, `open`, `scattered-4` or `rocks-6`.
+    /// `auto`, `open`, `scattered-4` or `rocks-6`, which `FromStr` reads back.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Terrain::Auto => f.pad("auto"),
@@ -192,6 +193,40 @@ impl fmt::Display for Terrain {
         }
     }
 }
+
+impl FromStr for Terrain {
+    type Err = TerrainError;
+
+    /// Reads what `Display` writes, and nothing else: `scattered-04` is no terrain.
+    /// Whether the number fits a board is not looked at.
+    fn from_str(s: &str) -> Result<Terrain, TerrainError> {
+        let terrain = match s.split_once('-') {
+            None if s == "auto" => Some(Terrain::Auto),
+            None if s == "open" => Some(Terrain::Open),
+            Some(("scattered", k)) => k.parse().ok().map(Terrain::Scattered),
+            Some(("rocks", k)) => k.parse().ok().map(Terrain::Rocks),
+            _ => None,
+        };
+        terrain
+            .filter(|terrain| terrain.to_string() == s)
+            .ok_or(TerrainError)
+    }
+}
+
+/// The text is not the name of a [`Terrain`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TerrainError;
+
+impl fmt::Display for TerrainError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "expected a terrain: `auto`, `open`, `scattered-K` or `rocks-K` with a number K"
+        )
+    }
+}
+
+impl std::error::Error for TerrainError {}
 
 /// `k` black cells in clusters, see [`Terrain::Rocks`].
 fn grow_rocks(grid: Grid, k: usize, rng: &mut Rng64) -> Vec<bool> {
