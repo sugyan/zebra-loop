@@ -1041,6 +1041,25 @@ describe("the controls", () => {
     expect(status()[0]).toBe(HELP);
   });
 
+  it("ask for a hint in the middle of a stroke, which is on the board then", async () => {
+    const onAction = vi.fn();
+    const requestHint = vi.fn(async () => {
+      return { kind: "reveal", side: v(3, 0), mark: "line" } as const;
+    });
+    open(comb4, { onAction, engine: { ...engine, requestHint } });
+    pointer("down", centre(4, 0));
+    pointer("move", centre(4, 1));
+    await act(async () => button("Hint").click());
+    expect(onAction.mock.calls).toEqual([[{ type: "STROKE", cells: [0, 1] }]]);
+    expect(requestHint.mock.calls).toEqual([
+      [comb4.puzzle, comb4.solution, { lines: [v(0, 0)], crosses: [] }],
+    ]);
+    // The stroke that has ended is no change of the board.
+    expect(find("[data-slot=hint]")).not.toBeNull();
+    pointer("move", centre(4, 5));
+    expect(find("[data-slot=hint]")).toBeNull();
+  });
+
   it("have the links of the host in the header", () => {
     const [onNewPuzzle, onShowHowToPlay] = [vi.fn(), vi.fn()];
     open(comb4, { onNewPuzzle, onShowHowToPlay });
