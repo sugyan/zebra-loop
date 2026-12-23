@@ -283,7 +283,9 @@ export function PuzzleApp({
   };
 
   /** Asks for a puzzle like the one on the screen, which is solved. */
-  const goOn = ({ puzzle, difficulty }: Game) => {
+  const goOn = ({ puzzle, difficulty: has, missed }: Game) => {
+    // What was asked for, where the puzzle is of another difficulty.
+    const difficulty = missed ?? has;
     // The form asks for the same, for when it takes over.
     if (PUZZLE_SIZES.some((n) => n === puzzle.n)) setSize(puzzle.n);
     setDifficulty(difficulty);

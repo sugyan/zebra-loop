@@ -732,7 +732,10 @@ describe("the next puzzle", () => {
   const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms));
   const solved = () => container.querySelector("[data-solved]") !== null;
   /** Opens the app with a puzzle that is solved. */
-  async function openSolved(props: Partial<PuzzleAppProps> = {}) {
+  async function openSolved(
+    props: Partial<PuzzleAppProps> = {},
+    result: Partial<GenerateResult> = { difficulty: "hard" },
+  ) {
     const made = engineOf();
     const { items, storage } = storageOf({
       [`zebra-loop:board:${encodePuzzle(tutorial6.puzzle)}`]: JSON.stringify({
@@ -742,10 +745,18 @@ describe("the next puzzle", () => {
     });
     const initialRequest = { n: 6, seed: 5n };
     open(made.engine, { storage, initialRequest, ...props });
-    await made.answer({ difficulty: "hard" });
+    await made.answer(result);
     expect(solved()).toBe(true);
     return { ...made, items };
   }
+
+  it("asks again for the difficulty that the one before has missed", async () => {
+    const initialRequest = { n: 6, seed: 5n, difficulty: "master" } as const;
+    const missed = { difficulty: "hard", exact: false } as const;
+    const { asked } = await openSolved({ initialRequest }, missed);
+    press("Next puzzle");
+    expect(asked[1]).toEqual([6, 99n, "master"]);
+  });
 
   it("has the size and the difficulty of the one before, and a new seed", async () => {
     const onGenerated = vi.fn();
