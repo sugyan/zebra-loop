@@ -153,7 +153,7 @@ export function HintPanel({
       }}
       className="zebra-hint flex w-full max-w-md flex-col self-start rounded-md border border-amber-500 bg-amber-50 text-gray-900 dark:border-amber-600 dark:bg-slate-800 dark:text-slate-100"
     >
-      <div className="flex items-center gap-1 py-0.5 pr-0.5 pl-3">
+      <div className="flex items-center gap-1 pt-1.5 pr-1 pb-0.5 pl-3">
         <h2 className="min-w-0 flex-1 text-sm leading-tight font-bold text-amber-900 dark:text-amber-200">
           {onAbout ? (
             <button

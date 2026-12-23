@@ -27,7 +27,9 @@ interface StatusLineProps {
  * It has the room for the longest of these from the start, so that the board
  * above it keeps its size and nothing under it moves. Only what Check says of a
  * board with something red can need more, and then what is under it moves.
- * "Solved!" has that room for itself and what is beside it.
+ * "Solved!" has that room for itself and what is beside it. It is mostly not
+ * full, so what comes next may be a little nearer than the gap that there is
+ * otherwise: on a small phone that height is the board's.
  */
 export function StatusLine({
   state,
@@ -107,7 +109,7 @@ export function StatusLine({
     [null, join(allRules)],
   ];
   return (
-    <div className="grid w-full max-w-md text-center text-sm leading-snug *:[grid-area:1/1] zebra-beside:text-left">
+    <div className="-mb-0.5 grid w-full max-w-md text-center text-sm leading-snug *:[grid-area:1/1] zebra-beside:text-left">
       {longest.map(([said, red], i) => (
         <div key={i} className="invisible" aria-hidden="true">
           <p>{said}</p>

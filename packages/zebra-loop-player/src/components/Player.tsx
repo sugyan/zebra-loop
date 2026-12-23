@@ -576,10 +576,11 @@ function PuzzleSession({
             />
             {/* The notes keep their room behind a hint. It stands under the
                 buttons and grows down, so that they and the board stay where
-                they are. `useRestHeight` measures the notes without it. */}
+                they are. `useRestHeight` measures the notes without it, and
+                the space over them, a margin, with the buttons. */}
             <div
               data-slot="notes"
-              className="grid w-full justify-items-center *:[grid-area:1/1]"
+              className="mt-1 grid w-full justify-items-center *:[grid-area:1/1]"
             >
               <div
                 className={`flex w-full justify-center self-start ${words ? "invisible" : ""}`}

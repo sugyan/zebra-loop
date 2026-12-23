@@ -131,6 +131,17 @@ const measure = (page: Page) =>
         )
         .map(({ name }) => name),
       partsOverlap: overlaps(parts),
+      // From the buttons to what stands under them: the notes, or a hint.
+      underButtons: (() => {
+        const notes = document.querySelector("[data-slot=notes]")!;
+        const buttons = all("[data-slot=controls] button").filter(
+          ({ element }) => !notes.contains(element),
+        );
+        const last = Math.max(...buttons.map(({ box }) => box.bottom));
+        return [...notes.children].map(
+          (part) => part.getBoundingClientRect().top - last,
+        );
+      })(),
       smallTargets: all("button, label")
         .filter(({ box }) => box.width < 39.95 || box.height < 39.95)
         .map(({ name, box }) => `${name} ${box.width}x${box.height}`),
@@ -247,6 +258,9 @@ async function check(
   expect.soft(seen.numbersOutside, say("numbers cut off")).toEqual([]);
   expect.soft(seen.partsOverlap, say("parts that overlap")).toEqual([]);
   expect.soft(seen.smallTargets, say("small targets")).toEqual([]);
+  for (const space of seen.underButtons) {
+    expect.soft(space, say("space under the buttons")).toBeCloseTo(8, 1);
+  }
   return seen;
 }
 
