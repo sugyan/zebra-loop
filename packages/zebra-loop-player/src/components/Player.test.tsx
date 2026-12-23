@@ -1952,6 +1952,85 @@ describe("the status line", () => {
     expect(status()[1]).toMatch(/^Red shows a broken rule/);
   });
 
+  describe.each([
+    {
+      lang: "en",
+      lead: "Red shows a broken rule. ",
+      crowded: "The cell tinted red has too many lines.",
+      twoCrowded: "The cells tinted red have too many lines.",
+      over: "2 red grid lines are crossed too often.",
+      short: "2 red grid lines have too few places left for their numbers.",
+      gap: " ",
+      wrong:
+        "24 lines and 24 × marks on the board are wrong. Dashed rings mark them.",
+      closed: "The loop is closed, but it breaks a rule (shown in red).",
+    },
+    {
+      lang: "ja",
+      lead: "赤はルール違反の印です。",
+      crowded: "赤いマスの線が多すぎます（2本までです）。",
+      twoCrowded: "赤いマスの線が多すぎます（2本までです）。",
+      over: "数字より多く横切っている格子線があります。",
+      short: "場所が足りず、数字に届かない格子線があります。",
+      gap: "",
+      wrong:
+        "まちがっている線が24本、×が24か所あります。点線の丸で囲んであります。",
+      closed:
+        "輪はできていますが、ルールに合わないところがあります（赤で表示）。",
+    },
+  ] as const)("in $lang", ({ lang, lead, over, short, ...texts }) => {
+    /** The loop of `comb4` with some of its numbers. */
+    const numbered = (counts: Partial<Puzzle>) =>
+      open({ ...comb4, puzzle: puzzleOf(4, counts) }, { lang });
+
+    it("says that a cell has too many lines, be they three or four", () => {
+      open(comb4, { lang });
+      drag([1, 5, 9]);
+      drag([4, 5]);
+      expect(status()[1]).toBe(lead + texts.crowded);
+      drag([5, 6]);
+      expect(status()[1]).toBe(lead + texts.crowded);
+    });
+
+    it("says that several cells have too many lines", () => {
+      open(comb4, { lang });
+      drag([1, 5, 9]);
+      drag([4, 5, 6, 7]);
+      drag([2, 6]);
+      expect(status()[1]).toBe(lead + texts.twoCrowded);
+    });
+
+    it("counts the grid lines that are crossed too often", () => {
+      numbered({ vertical: [2, null, 2] });
+      for (const row of [0, 4, 8]) {
+        drag([row, row + 1]);
+        drag([row + 2, row + 3]);
+      }
+      expect(status()[1]).toBe(lead + over);
+    });
+
+    it("counts the grid lines that can no longer reach their number", () => {
+      numbered({ horizontal: [4, 4, null] });
+      tap(h(0, 0));
+      tap(h(1, 3));
+      expect(status()[1]).toBe(lead + short);
+    });
+
+    it("keeps the room for the longest that it can say", () => {
+      numbered({ vertical: [2, null, 2] });
+      const room = [
+        ...container.querySelectorAll("[data-slot=notes] .invisible"),
+      ].map((state) => [...state.children].map((text) => text.textContent));
+      const said = room.map(([first]) => first);
+      // Of Check, with as many of both marks as the board has sides.
+      expect(said).toContain(texts.wrong);
+      // A closed loop breaks no other rule than that of the numbers.
+      expect(room[said.indexOf(texts.closed)]?.[1]).toBe(
+        over + texts.gap + short,
+      );
+    });
+  });
+
   it("has the room for everything that it can say, hidden from readers", () => {
     open(comb4);
     const hidden = () =>
