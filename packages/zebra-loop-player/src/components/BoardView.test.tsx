@@ -767,6 +767,7 @@ describe("what a hint lights up", () => {
       "zebra-lit-chain",
       "zebra-lit-end",
       "zebra-lit-end",
+      "zebra-lit-inside",
       "zebra-lit",
     ]);
     // The band is paler inside, between two rims.

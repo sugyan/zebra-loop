@@ -177,6 +177,7 @@ export function LitPlaces({ grid, highlight }: LayerProps) {
       })}
       {broken && chain.length > 0 && (
         <path
+          data-broken={red}
           className="zebra-lit-inside"
           strokeWidth={CHAIN_W - 2 * CHAIN_RIM}
           d={chainPath}
