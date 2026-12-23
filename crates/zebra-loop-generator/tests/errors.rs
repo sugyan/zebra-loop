@@ -64,6 +64,12 @@ fn a_crowded_board_may_have_no_loop() {
         let none = error(12, &params(terrain, 3));
         assert_eq!(none, GenerateError::NoLoop { n: 12, terrain });
     }
+    // Whether others would find a board is not tried after a first attempt that does not.
+    let terrain = Terrain::Scattered(18);
+    for max_attempts in [1, 100] {
+        let none = generate(6, 12, None, &params(terrain, max_attempts)).unwrap_err();
+        assert_eq!(none, GenerateError::NoLoop { n: 6, terrain });
+    }
     let none = GenerateError::NoLoop {
         n: 12,
         terrain: Terrain::Rocks(70),

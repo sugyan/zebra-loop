@@ -23,7 +23,11 @@ pub const SIZES: RangeInclusive<usize> = 4..=12;
 pub struct Params {
     /// The black cells.
     pub terrain: Terrain,
-    /// How many boards to try at most until one gives the difficulty asked for.
+    /// How many boards to try at most until one gives the difficulty asked for. There
+    /// are fewer if the terrain is so crowded that no set of black cells with a loop is
+    /// found for one of them: that attempt is the last one. On such a terrain nearly all
+    /// the time of a call goes into looking for black cells, so a small number is wise;
+    /// the README has what an attempt costs.
     pub max_attempts: u32,
     /// If given, a puzzle is only taken if its number of [`bottlenecks`] is in this
     /// range; one outside counts as a failed attempt, like one of a lower difficulty.
@@ -56,7 +60,9 @@ pub struct Generated {
     /// Whether that is the difficulty that was asked for. Always true when none
     /// was asked for.
     pub exact: bool,
-    /// How many boards were tried.
+    /// How many attempts were made: up to the one that gave this puzzle if it is what
+    /// was asked for. If not, [`Params::max_attempts`], or fewer if one of them, which is
+    /// counted too, ended the call without a board.
     pub attempts: u32,
 }
 
@@ -69,6 +75,12 @@ pub struct Generated {
 /// puzzle that came up, the first of them if there are several; if it is easier than
 /// `difficulty`, `exact` is false. Without a `difficulty` the whole ladder is used
 /// and a puzzle of any difficulty will do.
+///
+/// An attempt whose terrain leaves no loop, however often its black cells are drawn,
+/// ends the call: further ones would cost as much again. The result is then the most
+/// difficult puzzle of the attempts before it, as when the attempts run out. If it is
+/// the first attempt, there is none, and the call returns [`GenerateError::NoLoop`]. The
+/// terrains that [`Terrain::Auto`] chooses from are nowhere near that crowded.
 ///
 /// The same arguments give the same result on every platform, for as long as
 /// [`GENERATOR_VERSION`](crate::GENERATOR_VERSION) stays the same.
@@ -89,9 +101,15 @@ pub fn generate(
             .is_none_or(|band| bottlenecks(puzzle).is_some_and(|number| band.contains(&number)))
     };
     let mut best: Option<Generated> = None;
+    let mut made = 0;
     for attempts in 1..=params.max_attempts {
+        made = attempts;
         let seed = sub_seed(seed, u64::from(attempts - 1));
-        let (puzzle, solution) = attempt(n, seed, cap, params.terrain)?;
+        let (puzzle, solution) = match attempt(n, seed, cap, params.terrain) {
+            Ok(board) => board,
+            Err(_) if best.is_some() => break,
+            Err(error) => return Err(error),
+        };
         let reached = rating(&puzzle).expect("thinning keeps a puzzle solvable");
         let exact = difficulty.is_none_or(|wanted| reached == wanted);
         let found = Generated {
@@ -110,7 +128,7 @@ pub fn generate(
     }
     let best = best.ok_or(GenerateError::NoAttempts)?;
     Ok(Generated {
-        attempts: params.max_attempts,
+        attempts: made,
         ..best
     })
 }

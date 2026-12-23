@@ -6,7 +6,7 @@ mod common;
 
 use common::{generated, params, terrains};
 use zebra_loop_core::{Difficulty, Line, Puzzle, Rng64, SideId, Solution, sub_seed};
-use zebra_loop_generator::{Generated, Params, Terrain, bottlenecks};
+use zebra_loop_generator::{Generated, Params, Terrain, bottlenecks, generate};
 use zebra_loop_sampler::{Field, LoopTable, count_loops, sample_black, sample_solution};
 use zebra_loop_solver::logic::trace;
 
@@ -47,12 +47,12 @@ fn rocks(n: usize, k: usize, rng: &mut Rng64) -> Vec<bool> {
     black
 }
 
-fn candidate(terrain: Terrain, n: usize, rng: &mut Rng64) -> Vec<bool> {
+fn candidate(terrain: Terrain, n: usize, rng: &mut Rng64) -> Option<Vec<bool>> {
     match terrain {
         Terrain::Auto => panic!("the terrain has been chosen"),
-        Terrain::Open => sample_black(n, n % 2, rng).unwrap(),
-        Terrain::Scattered(k) => sample_black(n, k, rng).unwrap(),
-        Terrain::Rocks(k) => rocks(n, k, rng),
+        Terrain::Open => sample_black(n, n % 2, rng),
+        Terrain::Scattered(k) => sample_black(n, k, rng),
+        Terrain::Rocks(k) => Some(rocks(n, k, rng)),
     }
 }
 
@@ -99,10 +99,25 @@ fn thinned(solution: &Solution, cap: Difficulty, rng: &mut Rng64) -> Puzzle {
     puzzle(&walls, &lines)
 }
 
-/// All attempts up to the one that ends the call, and what the call returns.
-fn expected(n: usize, seed: u64, target: Option<Difficulty>, params: &Params) -> Generated {
+/// The first of up to 10,000 sets of black cells that leaves a loop. None if there is no
+/// such set among them, or if the sampler finds no set at all.
+fn board(n: usize, terrain: Terrain, rng: &mut Rng64) -> Option<Field> {
+    for _ in 0..10_000 {
+        let field = Field::with_black(n, candidate(terrain, n, rng)?);
+        if count_loops(&field) > 0 {
+            return Some(field);
+        }
+    }
+    None
+}
+
+/// All attempts up to the one that ends the call, and what the call returns. `None` if
+/// the first of them finds no board with a loop.
+fn expected(n: usize, seed: u64, target: Option<Difficulty>, params: &Params) -> Option<Generated> {
     let mut all: Vec<Generated> = Vec::new();
+    let mut made = 0;
     for attempt in 0..params.max_attempts {
+        made += 1;
         let mut rng = Rng64::new(sub_seed(seed, attempt.into()));
         let terrain = match params.terrain {
             Terrain::Auto => {
@@ -114,10 +129,9 @@ fn expected(n: usize, seed: u64, target: Option<Difficulty>, params: &Params) ->
             }
             terrain => terrain,
         };
-        let field = std::iter::repeat_with(|| candidate(terrain, n, &mut rng))
-            .map(|black| Field::with_black(n, black))
-            .find(|field| count_loops(field) > 0)
-            .unwrap();
+        let Some(field) = board(n, terrain, &mut rng) else {
+            break;
+        };
         let solution = LoopTable::new(&field).sample(&mut rng).unwrap();
         let puzzle = thinned(&solution, target.unwrap_or(Difficulty::Master), &mut rng);
         let trace = trace(&puzzle);
@@ -134,7 +148,7 @@ fn expected(n: usize, seed: u64, target: Option<Difficulty>, params: &Params) ->
             attempts: attempt + 1,
         };
         if exact && banded {
-            return found;
+            return Some(found);
         }
         all.push(found);
     }
@@ -142,10 +156,10 @@ fn expected(n: usize, seed: u64, target: Option<Difficulty>, params: &Params) ->
     let first = all
         .into_iter()
         .find(|found| Some(found.difficulty) == highest);
-    Generated {
-        attempts: params.max_attempts,
-        ..first.unwrap()
-    }
+    first.map(|first| Generated {
+        attempts: made,
+        ..first
+    })
 }
 
 #[test]
@@ -163,7 +177,8 @@ fn every_call_does_what_the_method_says() {
                     let params = params(terrain, 4);
                     let found = generated(n, seed, target, &params);
                     let expected = expected(n, seed, target, &params);
-                    assert_eq!(found, expected, "{n} {seed} {target:?} {terrain}");
+                    let context = format!("{n} {seed} {target:?} {terrain}");
+                    assert_eq!(Some(&found), expected.as_ref(), "{context}");
                     later += usize::from(found.exact && found.attempts > 1);
                     missed += usize::from(!found.exact);
                     missed_late += usize::from(!found.exact && found.difficulty > Difficulty::Easy);
@@ -185,13 +200,45 @@ fn every_call_does_what_the_method_says_on_larger_boards() {
                 let target = Some(difficulty);
                 let params = params(terrain, 3);
                 assert_eq!(
-                    generated(n, 5, target, &params),
+                    Some(generated(n, 5, target, &params)),
                     expected(n, 5, target, &params),
                     "{n} {difficulty} {terrain}"
                 );
             }
         }
     }
+}
+
+/// On crowded boards it takes hundreds of sets of black cells to find one with a loop.
+#[test]
+fn a_crowded_board_takes_many_sets_of_black_cells() {
+    let terrain = Terrain::Rocks(28);
+    let params = params(terrain, 1);
+    let mut most = 0;
+    for seed in 0..12 {
+        let found = generated(12, seed, None, &params);
+        assert_eq!(Some(found), expected(12, seed, None, &params), "{seed}");
+        let mut rng = Rng64::new(sub_seed(seed, 0));
+        let fields = std::iter::repeat_with(|| candidate(terrain, 12, &mut rng).unwrap());
+        let mut loops = fields.map(|black| count_loops(&Field::with_black(12, black)));
+        most = most.max(1 + loops.position(|loops| loops > 0).unwrap());
+    }
+    assert!(most > 1000, "{most}");
+}
+
+/// An attempt that finds no board with a loop is the last one of its call.
+#[test]
+fn every_call_on_crowded_boards_does_what_the_method_says() {
+    let target = Some(Difficulty::Hard);
+    let params = params(Terrain::Scattered(20), 100);
+    let (mut failed, mut ended) = (0, 0);
+    for seed in 0..20 {
+        let found = generate(6, seed, target, &params).ok();
+        assert_eq!(found, expected(6, seed, target, &params), "{seed}");
+        failed += usize::from(found.is_none());
+        ended += usize::from(found.is_some_and(|found| !found.exact && found.attempts < 100));
+    }
+    assert!(failed > 2 && ended > 2, "{failed} {ended}");
 }
 
 #[test]
@@ -205,7 +252,8 @@ fn a_band_rejects_puzzles_outside_it() {
         };
         let target = Some(Difficulty::Hard);
         let found = generated(8, seed, target, &banded);
-        assert_eq!(found, expected(8, seed, target, &banded), "{seed}");
+        let expected = expected(8, seed, target, &banded);
+        assert_eq!(Some(&found), expected.as_ref(), "{seed}");
         moved += usize::from(found.puzzle != generated(8, seed, target, &free).puzzle);
         missed +=
             usize::from(found.exact && !(2..=3).contains(&bottlenecks(&found.puzzle).unwrap()));

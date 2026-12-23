@@ -60,7 +60,9 @@ z1.5.AAgAAA.AAQAAAA.AIABgAA
 
 The difficulty goes to standard error, so a file or a pipe gets the puzzle alone. If no
 attempt of the generator gives the difficulty asked for, the note says so, and the puzzle
-is the hardest one that was found. That is no error:
+is the hardest one that was found. There are up to 100 attempts. On a crowded terrain one
+of them may find no board with a loop; it is the last one then, and an error if it is the
+first. A puzzle that is easier than asked for is no error:
 
 ```console
 $ zebra-loop generate -n 4 --seed 1 --difficulty master --format compact

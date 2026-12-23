@@ -175,6 +175,40 @@ fn attempts_are_counted_and_limited() {
     assert!(used.len() > 5 && missed > 100, "{used:?} {missed}");
 }
 
+/// On a 6×6 board with 18 scattered black cells about one attempt in thirteen finds no
+/// board with a loop. It ends the call, which returns the best puzzle so far, as one with
+/// so few attempts would have done.
+#[test]
+fn an_attempt_without_a_loop_keeps_the_puzzle_that_was_found() {
+    let terrain = Terrain::Scattered(18);
+    let target = Some(Difficulty::Hard);
+    for seed in 0..10 {
+        let one = generated(6, seed, target, &params(terrain, 1));
+        check(6, target, terrain, &one);
+        assert_eq!((one.exact, one.attempts), (false, 1));
+        let many = generated(6, seed, target, &params(terrain, 100));
+        check(6, target, terrain, &many);
+        assert!(!many.exact && (2..100).contains(&many.attempts), "{seed}");
+        // The attempt that failed is counted, and nothing comes after it.
+        let before = params(terrain, many.attempts - 1);
+        let before = generated(6, seed, target, &before);
+        assert_eq!(before.attempts, many.attempts - 1);
+        assert_eq!(
+            Generated {
+                attempts: many.attempts,
+                ..before
+            },
+            many
+        );
+        // Easy puzzles need no second attempt.
+        let easy = Some(Difficulty::Easy);
+        for max_attempts in [1, 100] {
+            let found = generated(6, seed, easy, &params(terrain, max_attempts));
+            assert_eq!((found.exact, found.attempts), (true, 1));
+        }
+    }
+}
+
 /// The default number of attempts is enough from 5×5 boards up, for expert and master
 /// puzzles from 6×6 boards up.
 #[test]

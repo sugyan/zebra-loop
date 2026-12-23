@@ -20,7 +20,7 @@ println!("{}", found.puzzle);
 | Item | Description |
 |---|---|
 | `generate(n, seed, difficulty, &params)` | A puzzle of size `n` in `SIZES` (4 to 12). Without a difficulty, whatever the first board gives under the whole ladder. |
-| `Generated` | The puzzle, its solution, its difficulty, whether that is the one asked for (`exact`), and how many boards were tried. |
+| `Generated` | The puzzle, its solution, its difficulty, whether that is the one asked for (`exact`), and how many attempts were made. |
 | `Params` | The terrain (`Auto`), the most attempts (100) and a [band](#how-even-a-difficulty-is) (none), with their defaults. |
 | `Terrain` | Which cells are black: `Auto`, `Open`, `Scattered(k)` or `Rocks(k)`. `FromStr` reads what `Display` writes: `auto`, `open`, `scattered-4`, `rocks-6`. |
 | `GenerateError` | A size, a number of attempts or a terrain that gives no puzzle. |
@@ -29,7 +29,9 @@ println!("{}", found.puzzle);
 | `GENERATOR_VERSION` | Goes up whenever a seed would give another puzzle. |
 
 A difficulty that no attempt gives is not an error: the hardest puzzle found comes back
-with `exact` false.
+with `exact` false. So it does if the terrain is so crowded that an attempt finds no board
+with a loop, which ends the call; only if the first attempt does, there is no puzzle to
+return, and the error is `NoLoop`.
 
 ## Method
 
@@ -46,7 +48,7 @@ attempt))` with attempts from 0, and does this:
    order. The walls go first so that the numbers carry the puzzle. The cap is the
    difficulty asked for, or the top of the ladder.
 5. **Rating.** If the puzzle turns out to be easier than asked for, the next attempt
-   starts, with a new board. After `max_attempts` the hardest puzzle is returned, the
+   starts, with a new board. After the last attempt the hardest puzzle is returned, the
    first one among equals.
 
 Why the result is what it is said to be:
@@ -470,9 +472,12 @@ its header says how to write it again.
 - `tests/promises.rs`: some 1200 puzzles of all sizes, terrains and difficulties. The exact
   solver finds the solution and no other, the rating is right, no clue can be spared, the
   black cells are those of the terrain, no wall touches a black cell. Results repeat,
-  seeds differ, and attempts are counted and limited.
-- `tests/golden.rs`: the pinned puzzles.
-- `tests/terrain.rs`: numbers and shapes of black cells, and the weights of `Auto`.
+  seeds differ, attempts are counted and limited, and one without a loop keeps the puzzle
+  that was found before it. The proposed bands are written down once more.
+- `tests/golden.rs`: the pinned puzzles. Every entry of every list of `Auto` is the terrain
+  of one of them at least.
+- `tests/terrain.rs`: numbers and shapes of black cells, the lists of `Auto` written down
+  once more, and its weights; the names of the terrains.
 - `tests/errors.rs`: every error.
 - `tests/serde.rs`: the serde forms, with the feature.
 

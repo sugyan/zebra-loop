@@ -21,8 +21,10 @@ pub enum GenerateError {
         /// The number of black cells asked for.
         black: usize,
     },
-    /// Of the many sets of black cells that were drawn for one board, none left a
-    /// loop possible. The board is too crowded for this terrain.
+    /// None of the sets of black cells that were drawn for the first board leaves a loop
+    /// possible: the board is too crowded for this terrain. It can take long to find that
+    /// out, half a minute on a 12×12 board with 34 scattered cells. If a later attempt
+    /// finds no board, this is no error: the call returns the best puzzle of those before.
     NoLoop {
         /// The board size.
         n: usize,
