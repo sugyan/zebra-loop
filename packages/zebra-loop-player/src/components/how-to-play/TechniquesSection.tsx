@@ -8,6 +8,7 @@ import type { Lang, Texts } from "../../i18n";
 import { DIFFICULTIES } from "../../types";
 import { derive } from "../../utils/derive";
 import { marksOf } from "../../utils/marks";
+import { ignoreHeldKey } from "../../utils/press";
 import { BoardView } from "../BoardView";
 import { TextLines } from "../TextLines";
 import { SectionTitle } from "./SectionTitle";
@@ -77,6 +78,8 @@ export function TechniquesSection({
                   open={open || technique === wanted}
                 >
                   <summary
+                    // A name in the list gives it the focus while Enter is down.
+                    onKeyDown={ignoreHeldKey}
                     className={`${lessonTitle} cursor-pointer touch-manipulation py-2.5`}
                   >
                     {techniqueName(technique, lang)}

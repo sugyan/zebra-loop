@@ -15,8 +15,9 @@ export function isDoubleClick({ detail }: MouseEvent): boolean {
 }
 
 /**
- * Keeps a key that is held down from pressing a button again and again, as Enter
- * does in a browser. Space presses it once, when it is let go.
+ * Keeps a key that is held down from pressing a button again and again, or the
+ * title of a part that is folded, as Enter does in a browser. Space presses it
+ * once, when it is let go.
  */
 export function ignoreHeldKey(event: KeyboardEvent): void {
   if (event.repeat && event.key === "Enter") event.preventDefault();

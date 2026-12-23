@@ -211,6 +211,42 @@ test("the keys go to a section, and on from there", async ({ page }) => {
     .toBeGreaterThan(before);
 });
 
+test("a key that is held down on a name in the list unfolds its lesson once", async ({
+  page,
+  hasTouch,
+}) => {
+  await page.goto("/");
+  await buttonOf(page, TEXTS.en.howToPlay).press("Enter");
+  const content = contentOf(page);
+  const name = techniqueName("two-ways-in", "en");
+  const lesson = content.locator("[data-technique=two-ways-in]");
+  const title = lesson.locator("summary");
+  const text = lesson.getByText(HINT_TEXTS.en.lessons["two-ways-in"][0]);
+  // The lessons are unfolded from the start where there is room.
+  if (!hasTouch) await title.click();
+  await expect(text).toBeHidden();
+
+  await content.getByRole("link", { name, exact: true }).focus();
+  await page.keyboard.down("Enter");
+  await expect(title).toBeFocused();
+  await expect(text).toBeVisible();
+  // The browser repeats the key, which goes to the title now.
+  for (let i = 0; i < 3; i++) {
+    await page.keyboard.down("Enter");
+    await expect(text).toBeVisible();
+  }
+  await page.keyboard.up("Enter");
+  await expect(text).toBeVisible();
+
+  // Each press of its own folds the lesson or unfolds it.
+  await page.keyboard.press("Enter");
+  await expect(text).toBeHidden();
+  await page.keyboard.press("Space");
+  await expect(text).toBeVisible();
+  await (hasTouch ? title.tap() : title.click());
+  await expect(text).toBeHidden();
+});
+
 test("the part about the keyboard is folded under a finger", async ({
   page,
   hasTouch,
