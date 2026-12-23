@@ -279,7 +279,7 @@ const brokenEn = (broken: Broken): string => {
         `${broken.line} would be crossed ${times(broken.drawn)}` +
         (broken.before === 0
           ? ""
-          : `, ${broken.before} of them drawn already`) +
+          : `, ${broken.before} of them drawn already (${broken.before === 1 ? "it glows" : "they glow"} in the picture)`) +
         ", which is too often"
       );
     case "count-out-of-reach": {
@@ -690,7 +690,7 @@ const brokenJa = (broken: Broken): string => {
         `${broken.line}を、` +
         (broken.before === 0
           ? ""
-          : `もう引いてある${broken.before}回と合わせて`) +
+          : `もう引いてある${broken.before}回（図で光っている線）と合わせて`) +
         `${broken.drawn}回横切ることになり、数字より多くなってしまいます`
       );
     case "count-out-of-reach": {

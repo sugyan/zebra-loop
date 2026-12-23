@@ -390,10 +390,10 @@ describe("the rounds of a what-if", () => {
   it("end with the lines that are drawn already, where a count is exceeded", () => {
     const [en, ja] = say([]);
     expect(en[1]).toBe(
-      "At once a rule is broken, where the picture is red: the grid line with the 2 between columns 2 and 3 would be crossed 3 times, 2 of them drawn already, which is too often.",
+      "At once a rule is broken, where the picture is red: the grid line with the 2 between columns 2 and 3 would be crossed 3 times, 2 of them drawn already (they glow in the picture), which is too often.",
     );
     expect(ja[1]).toBe(
-      "すると、それだけで赤いところでルールに反します。数字2の格子線（2列目と3列目の間）を、もう引いてある2回と合わせて3回横切ることになり、数字より多くなってしまいます。",
+      "すると、それだけで赤いところでルールに反します。数字2の格子線（2列目と3列目の間）を、もう引いてある2回（図で光っている線）と合わせて3回横切ることになり、数字より多くなってしまいます。",
     );
   });
 });
@@ -581,11 +581,11 @@ describe("the words of a hint", () => {
     ]);
     expect(wordsFor("what-if", 2, "en")).toEqual([
       "Look at the side marked “?”, in row 3 between columns 5 and 6. Suppose there were a line across it, and fill in what follows: a rule is soon broken.",
-      "Suppose there were a line across the side marked “?”, in row 3 between columns 5 and 6. Then the numbered marks would follow:\n① 2 × marks by “Full cell”.\n② 2 lines by “Two open sides”.\nIn the end a rule is broken, where the picture is red: the grid line with the 4 between columns 5 and 6 would be crossed 5 times, 2 of them drawn already, which is too often.\nSo the side marked “?” gets an ×.",
+      "Suppose there were a line across the side marked “?”, in row 3 between columns 5 and 6. Then the numbered marks would follow:\n① 2 × marks by “Full cell”.\n② 2 lines by “Two open sides”.\nIn the end a rule is broken, where the picture is red: the grid line with the 4 between columns 5 and 6 would be crossed 5 times, 2 of them drawn already (they glow in the picture), which is too often.\nSo the side marked “?” gets an ×.",
     ]);
     expect(wordsFor("what-if", 2, "ja")).toEqual([
       "「?」の辺（3行目の5列目と6列目の間）を見てください。ここが線だと仮定して、決まるところを順にうめていきます。すると、すぐにルールに反するところが出ます。",
-      "「?」の辺（3行目の5列目と6列目の間）が線だと仮定します。すると、番号の順に次のように決まります。\n① 「線が2本のマス」で×が2か所。\n② 「通れる辺が2本だけ」で線が2本。\nその結果、赤いところでルールに反します。数字4の格子線（5列目と6列目の間）を、もう引いてある2回と合わせて5回横切ることになり、数字より多くなってしまいます。\nだから、「?」の辺は×です。",
+      "「?」の辺（3行目の5列目と6列目の間）が線だと仮定します。すると、番号の順に次のように決まります。\n① 「線が2本のマス」で×が2か所。\n② 「通れる辺が2本だけ」で線が2本。\nその結果、赤いところでルールに反します。数字4の格子線（5列目と6列目の間）を、もう引いてある2回（図で光っている線）と合わせて5回横切ることになり、数字より多くなってしまいます。\nだから、「?」の辺は×です。",
     ]);
     expect(wordsFor("what-if", 3, "en")).toEqual([
       "Look at the side marked “?”, in row 3 between columns 2 and 3. Suppose there were a line across it, and fill in what follows: a rule is soon broken.",
