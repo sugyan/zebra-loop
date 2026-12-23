@@ -25,7 +25,7 @@ println!("{}", found.puzzle);
 | `Terrain` | Which cells are black: `Auto`, `Open`, `Scattered(k)` or `Rocks(k)`. |
 | `GenerateError` | A size, a number of attempts or a terrain that gives no puzzle. |
 | `full_clues`, `thin` | Two steps of the method, for programs that measure it. |
-| `bottlenecks`, `proposed_band` | How hard a puzzle is inside its difficulty. |
+| `bottlenecks`, `proposed_band` | How hard a puzzle is inside its difficulty, in [steps, not in rounds](#how-even-a-difficulty-is). |
 | `GENERATOR_VERSION` | Goes up whenever a seed would give another puzzle. |
 
 A difficulty that no attempt gives is not an error: the hardest puzzle found comes back
@@ -339,6 +339,12 @@ A trace of the logic solver always takes the easiest technique that has a step. 
 of the puzzle's own difficulty is a *bottleneck*: nothing easier was left anywhere.
 `bottlenecks` counts them, and the table also has how many *places* on the board had a
 step of that technique at that moment. (For an easy puzzle every step is one.)
+
+The solver has another function of that name, `BottleneckProfile::bottlenecks`, with its
+feature `analysis-hooks`. It counts *rounds*: all steps that are there at the same time
+are one. So its number is never more than that of the generator and often less: the hard
+7×7 puzzle of seed 613 has 4 bottlenecks here and 1 there. The band of `Params`, the bands
+of `proposed_band` and everything below are about steps.
 
 `cargo run --release -p zebra-loop-analysis -- spread -n 6,8,10,12 --seeds 300`
 

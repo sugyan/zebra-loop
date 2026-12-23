@@ -100,6 +100,20 @@ fn the_rounds_are_those_of_the_definition() {
     assert!(differ > 5, "{differ}");
 }
 
+/// A hard puzzle whose trace has four hard steps, all of which are there at once.
+/// The generator's `bottlenecks` counts the steps; its tests have the same puzzle.
+#[test]
+fn steps_that_are_there_at_once_are_one_round() {
+    let compact = "z1.7.AAAAAAgAAA.AAAAAAAAAAAEAAA.GMYwEIMAxgA";
+    let puzzle = Puzzle::from_compact(compact).unwrap();
+    let trace = trace(&puzzle);
+    assert_eq!(trace.difficulty, Some(Difficulty::Hard));
+    let hard = |step: &&Step| step.technique.difficulty() == Difficulty::Hard;
+    assert_eq!(trace.steps.iter().filter(hard).count(), 4);
+    let profile = compute_bottlenecks(&puzzle, Sweep::AtOnce).unwrap();
+    assert_eq!((profile.bottlenecks(), profile.total_top_steps()), (1, 4));
+}
+
 #[test]
 fn the_numbers_of_a_profile_come_from_its_rounds() {
     let round = |width, cascade| BottleneckRound { width, cascade };

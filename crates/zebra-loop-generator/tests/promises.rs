@@ -234,6 +234,15 @@ fn bottlenecks_are_the_steps_of_the_own_difficulty() {
             assert!(steps > 0);
         }
     }
+    // The four are there at once: one round in the solver's profile, whose tests have the
+    // same puzzle.
+    let hard = generated(7, 613, Some(Difficulty::Hard), &Params::default()).puzzle;
+    assert_eq!(
+        hard.to_compact(),
+        "z1.7.AAAAAAgAAA.AAAAAAAAAAAEAAA.GMYwEIMAxgA"
+    );
+    assert_eq!(bottlenecks(&hard), Some(4));
+
     let stuck = Puzzle::from_ids(6, &[], &[], &[None; 5], &[None; 5]).unwrap();
     assert_eq!(bottlenecks(&stuck), None);
 }

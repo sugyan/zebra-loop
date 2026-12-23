@@ -27,6 +27,8 @@ pub struct Params {
     pub max_attempts: u32,
     /// If given, a puzzle is only taken if its number of [`bottlenecks`] is in this
     /// range; one outside counts as a failed attempt, like one of a lower difficulty.
+    /// These are the steps of its own difficulty in its trace, not the rounds that the
+    /// solver's `BottleneckProfile` calls by the same name.
     pub band: Option<RangeInclusive<usize>>,
 }
 

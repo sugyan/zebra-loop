@@ -11,6 +11,12 @@ use zebra_loop_solver::logic::trace;
 /// the ladder does not solve the puzzle.
 ///
 /// For an easy puzzle these are all its steps.
+///
+/// This is the number that the `band` of [`Params`](crate::Params) is about. It is not
+/// that of `BottleneckProfile::bottlenecks` in the crate `zebra-loop-solver`, which is
+/// there with the feature `analysis-hooks`: that one counts rounds, in each of which all
+/// steps that are there at the same time are taken at once. So it is never more than
+/// this one, and often less: four such steps, all of them there at once, are one round.
 pub fn bottlenecks(puzzle: &Puzzle) -> Option<usize> {
     let trace = trace(puzzle);
     let difficulty = trace.difficulty?;
@@ -25,7 +31,8 @@ pub fn bottlenecks(puzzle: &Puzzle) -> Option<usize> {
 
 /// A band of [`bottlenecks`] that keeps the puzzles of one size and difficulty
 /// closer together, for the `band` of [`Params`](crate::Params): its upper end is
-/// twice its lower one. The README has the numbers behind it.
+/// twice its lower one. It is about the steps that [`bottlenecks`] counts, not about the
+/// solver's rounds. The README has the numbers behind it.
 ///
 /// `None` where no band is proposed: for easy puzzles, whose bottlenecks are all
 /// their steps and differ little; and for boards smaller than 6×6, which rarely have

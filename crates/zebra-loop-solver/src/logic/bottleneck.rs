@@ -61,6 +61,12 @@ pub struct BottleneckProfile {
 
 impl BottleneckProfile {
     /// The bottleneck count: the number of rounds.
+    ///
+    /// `bottlenecks(&puzzle)` of the crate `zebra-loop-generator` is another number: it
+    /// counts the steps of the top techniques in the trace of the puzzle, one by one,
+    /// where all of them that are there at once are one round here. So it is never less
+    /// than this one, and often more. The band of that crate's parameters is about those
+    /// steps, not about these rounds.
     pub fn bottlenecks(&self) -> usize {
         self.rounds.len()
     }
