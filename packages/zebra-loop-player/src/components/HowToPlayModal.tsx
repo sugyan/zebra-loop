@@ -36,15 +36,15 @@ export function HowToPlayModal({
       className="max-w-xl"
       onClose={onClose}
     >
-      <div className="flex max-h-[85dvh] flex-col rounded-lg bg-white text-gray-900">
-        <header className="flex items-center justify-between border-b border-gray-300 py-2 pr-2 pl-5">
+      <div className="flex max-h-[85dvh] flex-col rounded-lg bg-white text-gray-900 dark:bg-slate-800 dark:text-slate-100">
+        <header className="flex items-center justify-between border-b border-gray-300 py-2 pr-2 pl-5 dark:border-slate-600">
           <h2 id={titleId} className="text-lg font-bold">
             {texts.howToPlay}
           </h2>
           <button
             type="button"
             onClick={(event) => closeDialog(event)}
-            className="size-10 cursor-pointer touch-manipulation rounded-md text-2xl leading-none text-gray-600 hover:bg-gray-200"
+            className="size-10 cursor-pointer touch-manipulation rounded-md text-2xl leading-none text-gray-600 hover:bg-gray-200 dark:text-slate-300 dark:hover:bg-slate-700"
             aria-label={texts.close}
           >
             &times;
@@ -56,7 +56,7 @@ export function HowToPlayModal({
           role="region"
           aria-labelledby={titleId}
           tabIndex={0}
-          className="flex flex-col gap-6 overflow-y-auto overscroll-contain rounded-b-lg px-5 py-4 text-sm leading-relaxed focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-600"
+          className="flex flex-col gap-6 overflow-y-auto overscroll-contain rounded-b-lg px-5 py-4 text-sm leading-relaxed focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-600 dark:focus-visible:outline-blue-400"
         >
           {SECTIONS.map((Section, i) => (
             <Section key={i} texts={texts} />
@@ -64,7 +64,7 @@ export function HowToPlayModal({
           <button
             type="button"
             onClick={(event) => closeDialog(event)}
-            className="min-h-10 w-full shrink-0 cursor-pointer touch-manipulation rounded-md border border-gray-400 bg-white px-4 font-medium hover:bg-gray-200"
+            className="min-h-10 w-full shrink-0 cursor-pointer touch-manipulation rounded-md border border-gray-400 bg-white px-4 font-medium hover:bg-gray-200 dark:border-slate-500 dark:bg-slate-800 dark:hover:bg-slate-700"
           >
             {texts.gotIt}
           </button>

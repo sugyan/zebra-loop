@@ -57,7 +57,7 @@ function Picture({ puzzle, loop, caption, label, small }: PictureProps) {
       className={`flex w-full flex-col items-center gap-1 ${small ? "max-w-52" : "max-w-64"}`}
     >
       <BoardView puzzle={puzzle} loop={loop} label={label} />
-      <figcaption className="text-center text-xs leading-snug text-gray-600">
+      <figcaption className="text-center text-xs leading-snug text-gray-600 dark:text-slate-400">
         {caption}
       </figcaption>
     </figure>

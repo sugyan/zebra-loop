@@ -33,7 +33,7 @@ export function ZebraLoopTools({
         {/* Forced colours paint every background in one colour, but for the
             colours of the system. */}
         <span
-          className="flex h-6 w-10 shrink-0 items-center rounded-full bg-gray-300 p-0.5 forced-colors:border forced-colors:p-px forced-colors:peer-checked:bg-[Highlight] forced-colors:*:bg-[ButtonText] forced-colors:peer-checked:*:bg-[HighlightText] peer-checked:bg-blue-600 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blue-600 *:transition-transform peer-checked:*:translate-x-4 motion-reduce:*:transition-none"
+          className="flex h-6 w-10 shrink-0 items-center rounded-full bg-gray-300 p-0.5 dark:bg-slate-600 forced-colors:border forced-colors:p-px forced-colors:peer-checked:bg-[Highlight] forced-colors:*:bg-[ButtonText] forced-colors:peer-checked:*:bg-[HighlightText] peer-checked:bg-blue-600 dark:peer-checked:bg-blue-500 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blue-600 dark:peer-focus-visible:outline-blue-400 *:transition-transform peer-checked:*:translate-x-4 motion-reduce:*:transition-none"
           aria-hidden="true"
         >
           <span className="size-5 rounded-full bg-white shadow-sm" />
@@ -45,7 +45,7 @@ export function ZebraLoopTools({
           switch, it goes under it. */}
       <p
         id={noteId}
-        className={`min-w-0 flex-1 basis-32 text-xs leading-tight text-gray-600 ${autoCrosses ? "" : "invisible"}`}
+        className={`min-w-0 flex-1 basis-32 text-xs leading-tight text-gray-600 dark:text-slate-400 ${autoCrosses ? "" : "invisible"}`}
       >
         {texts.autoCrossesNote}
       </p>

@@ -227,16 +227,72 @@ A host without Tailwind needs the plain stylesheet, which is not in the reposito
 
 The board fills the width it is given, up to a maximum. In `<Player>` it is also limited by the height of the window, so that the board and its controls are on the screen together, but it does not get narrower than 280 px for that. In a low and wide window, such as a phone on its side, the board stands on the left and everything else in a column beside it. A host that has something above the player sets `--zebra-player-max-height` to what is left of the window, for example `calc(100svh - 60px)`.
 
-These limits and all colours of the board are CSS variables, listed in [`src/styles/app.css`](src/styles/app.css). Set them on `:root` or on an element around the board:
+These limits are CSS variables, listed in [`src/styles/app.css`](src/styles/app.css). Set them on `:root` or on an element around the player:
 
 ```css
-.my-board {
+.my-player {
   --zebra-board-max-width: 480px;
-  --zebra-line: #b4236a;
 }
 ```
 
-The player has a light look only.
+### Light and dark
+
+The player has a light look and a dark one: the board, the controls, the form and the windows. It is dark wherever the `dark` variant of Tailwind is on. That is where the operating system is dark, unless the CSS of the host says otherwise.
+
+A host that switches by a class says so once, next to the import of the styles. The player is then dark inside an element with the class `dark`, which can be `<html>` or any other element around the player, whatever the operating system says:
+
+```css
+@import "zebra-loop-player/styles.css";
+@custom-variant dark (&:where(.dark, .dark *));
+```
+
+A host that is always light says that the variant is never on:
+
+```css
+@import "zebra-loop-player/styles.css";
+@custom-variant dark (@media not all);
+```
+
+Such a line is for the whole style sheet, the `dark:` utilities of the host included. The plain stylesheet of `npm run build:css` is built without one: it is dark where the operating system is, and no class switches it.
+
+The player paints a background for the board, the fields and the windows, but none for itself, and its texts are light in the dark look. So the page around it has to be dark when the player is, and a host with a page that is always light needs the line for that.
+
+Each colour of the board is a CSS variable as well:
+
+| Variable               | Light                     | Dark                      | What it paints                                                                        |
+| ---------------------- | ------------------------- | ------------------------- | ------------------------------------------------------------------------------------- |
+| `--zebra-background`   | `#ffffff`                 | `#1d293d`                 | The board under its cells                                                             |
+| `--zebra-dark`         | `rgb(90 99 120 / 0.18)`   | `rgb(148 163 184 / 0.06)` | The dark cells of the checkerboard, over the background                               |
+| `--zebra-light`        | `rgb(90 99 120 / 0.03)`   | `rgb(148 163 184 / 0.27)` | The light cells                                                                       |
+| `--zebra-black`        | `#252a34`                 | `#04060b`                 | The black cells                                                                       |
+| `--zebra-black-edge`   | `transparent`             | `#3a475d`                 | A line inside the border of a black cell                                              |
+| `--zebra-grid`         | `#d6d9e0`                 | `#4b5870`                 | The grid lines                                                                        |
+| `--zebra-grid-counted` | `#a4abb8`                 | `#7a889f`                 | The grid lines with a number                                                          |
+| `--zebra-frame`        | `#252a34`                 | `#dbe3ee`                 | The frame, the walls, and the ticks at the numbers                                    |
+| `--zebra-count`        | `#20242c`                 | `#e8edf5`                 | The numbers with their tallies, and the dashed ring round a wrong cross               |
+| `--zebra-count-met`    | `#a9b0bc`                 | `#617089`                 | A number that is met                                                                  |
+| `--zebra-tally`        | `#596270`                 | `#a7b3c4`                 | A tally in none of the states that have a colour of their own; no tally is at present |
+| `--zebra-line`         | `#2160d4`                 | `#5ea2ff`                 | The lines, and the ring of the focus                                                  |
+| `--zebra-line-solved`  | `#16864a`                 | `#3ecf7a`                 | The loop of a solved puzzle                                                           |
+| `--zebra-cross`        | `#4a5361`                 | `#c3ccd9`                 | The crosses of the player                                                             |
+| `--zebra-cross-auto`   | `#858d9b`                 | `#8f9cb1`                 | The automatic crosses                                                                 |
+| `--zebra-warning`      | `#d42f1e`                 | `#ff645a`                 | What breaks a rule, and what refuses a stroke                                         |
+| `--zebra-cursor`       | `#a3189b`                 | `#ee82f5`                 | The cursor of the keys                                                                |
+| `--zebra-casing`       | `rgb(255 255 255 / 0.85)` | `rgb(15 23 43 / 0.85)`    | The rim round lines and crosses                                                       |
+
+A host changes one by setting it on `:root` or on any element around the board. That is for both looks. For another value in the dark look, it sets the variable again under the condition that it switches by:
+
+```css
+.my-board {
+  --zebra-line: #b4236a;
+}
+
+/* Or in @media (prefers-color-scheme: dark), for a host that follows the
+   operating system. */
+.dark .my-board {
+  --zebra-line: #ff8fc0;
+}
+```
 
 ## Development
 

@@ -83,7 +83,7 @@ export function ModalDialog({
           closeDialog(event);
         }
       }}
-      className={`zebra-dialog m-auto w-full bg-transparent p-4 backdrop:bg-black/50 ${className}`}
+      className={`zebra-dialog m-auto w-full bg-transparent p-4 backdrop:bg-black/50 dark:backdrop:bg-black/60 ${className}`}
     >
       {children}
     </dialog>

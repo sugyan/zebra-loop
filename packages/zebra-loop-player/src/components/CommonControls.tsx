@@ -88,8 +88,8 @@ function HintIcon() {
 
 const buttonBase =
   "flex h-14 min-w-15 flex-col items-center justify-center gap-0.5 rounded-md border px-1.5 text-xs whitespace-nowrap cursor-pointer touch-manipulation select-none disabled:cursor-not-allowed disabled:opacity-50";
-const plainButton = `${buttonBase} border-gray-400 bg-white text-gray-700 enabled:hover:bg-gray-200`;
-const assistButton = `${buttonBase} border-amber-500 bg-amber-50 font-semibold text-amber-900 enabled:hover:bg-amber-100`;
+const plainButton = `${buttonBase} border-gray-400 bg-white text-gray-700 enabled:hover:bg-gray-200 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:enabled:hover:bg-slate-700`;
+const assistButton = `${buttonBase} border-amber-500 bg-amber-50 font-semibold text-amber-900 enabled:hover:bg-amber-100 dark:border-amber-600 dark:bg-amber-900/30 dark:text-amber-100 dark:enabled:hover:bg-amber-900/50`;
 
 /**
  * Check or Hint, with how many times it was used in this play.
@@ -129,7 +129,7 @@ function AssistButton({
       {used > 0 && (
         <>
           <span
-            className="pointer-events-none absolute -top-2 -right-2 flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-600 px-1 text-[11px] font-bold text-white tabular-nums"
+            className="pointer-events-none absolute -top-2 -right-2 flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-700 px-1 text-[11px] font-bold text-white tabular-nums dark:bg-amber-500 dark:text-slate-900"
             aria-hidden="true"
           >
             {used}

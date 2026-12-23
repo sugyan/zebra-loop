@@ -35,7 +35,7 @@ export function ConfirmDialog({
       className="max-w-sm"
       onClose={(answer) => (answer === "confirm" ? onConfirm() : onCancel())}
     >
-      <div className="rounded-lg bg-white p-6 text-gray-900">
+      <div className="rounded-lg bg-white p-6 text-gray-900 dark:bg-slate-800 dark:text-slate-100">
         <h2 id={titleId} className="mb-2 text-lg font-semibold">
           {title}
         </h2>
@@ -45,7 +45,7 @@ export function ConfirmDialog({
             ref={cancelRef}
             type="button"
             onClick={(event) => closeDialog(event)}
-            className={`${button} border-gray-400 bg-white hover:bg-gray-200`}
+            className={`${button} border-gray-400 bg-white hover:bg-gray-200 dark:border-slate-500 dark:bg-slate-800 dark:hover:bg-slate-700`}
           >
             {TEXTS[lang].cancel}
           </button>

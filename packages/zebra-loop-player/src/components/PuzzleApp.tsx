@@ -214,13 +214,14 @@ export function PuzzleApp({
     callHost(onCleared);
   };
 
-  const field = "min-h-10 rounded-md border border-gray-400 bg-white";
+  const field =
+    "min-h-10 rounded-md border border-gray-400 bg-white placeholder:text-gray-500 dark:border-slate-600 dark:bg-slate-800 dark:placeholder:text-slate-400";
   const seedErrorId = `${id}-seed-error`;
   return (
     <div
       ref={appRef}
       lang={lang}
-      className="zebra-app flex w-full flex-col items-center"
+      className="zebra-app flex w-full flex-col items-center dark:text-slate-100"
     >
       {game ? (
         <>
@@ -241,7 +242,7 @@ export function PuzzleApp({
             onShowHowToPlay={() => setShowHowToPlay(true)}
           />
           {lastSeed !== undefined && (
-            <p className="mt-3 text-xs text-gray-600">
+            <p className="mt-3 text-xs text-gray-600 dark:text-slate-400">
               {texts.seedOf(lastSeed)}
             </p>
           )}
@@ -252,7 +253,7 @@ export function PuzzleApp({
           <button
             type="button"
             onClick={() => setShowHowToPlay(true)}
-            className="mt-1 min-h-10 cursor-pointer px-2 text-sm text-blue-700 underline hover:text-blue-900"
+            className="mt-1 min-h-10 cursor-pointer px-2 text-sm text-blue-700 underline hover:text-blue-900 dark:text-blue-400 dark:hover:text-blue-300"
           >
             {texts.howToPlay}
           </button>
@@ -309,26 +310,30 @@ export function PuzzleApp({
             <button
               type="submit"
               disabled={pending !== null}
-              className="col-span-2 mt-1 min-h-11 cursor-pointer touch-manipulation rounded-md border border-blue-700 bg-blue-700 px-4 font-semibold text-white enabled:hover:bg-blue-800 disabled:cursor-progress disabled:opacity-60"
+              className="col-span-2 mt-1 min-h-11 cursor-pointer touch-manipulation rounded-md border border-blue-700 bg-blue-700 px-4 font-semibold text-white enabled:hover:bg-blue-800 dark:border-blue-500 dark:bg-blue-600 dark:enabled:hover:bg-blue-700 disabled:cursor-progress disabled:opacity-60"
             >
               {pending ? texts.generating : texts.generate}
             </button>
           </form>
           <div className="mt-3 flex w-full max-w-xs flex-col gap-1 text-sm">
             {failure && (
-              <p role="alert" id={seedErrorId} className="text-red-700">
+              <p
+                role="alert"
+                id={seedErrorId}
+                className="text-red-700 dark:text-red-400"
+              >
                 {failure.kind === "seed"
                   ? texts.seedInvalid
                   : texts.generateFailed}
               </p>
             )}
             {failure?.kind === "engine" && failure.message !== "" && (
-              <p className="text-xs wrap-anywhere text-gray-600">
+              <p className="text-xs wrap-anywhere text-gray-600 dark:text-slate-400">
                 {failure.message}
               </p>
             )}
             {lastSeed !== undefined && !pending && (
-              <p className="text-xs text-gray-600">
+              <p className="text-xs text-gray-600 dark:text-slate-400">
                 {texts.lastSeed(lastSeed)}
               </p>
             )}

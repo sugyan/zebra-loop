@@ -354,7 +354,7 @@ function PuzzleSession({
       <div
         ref={rootRef}
         lang={lang}
-        className="zebra-player w-full"
+        className="zebra-player w-full dark:text-slate-100"
         onKeyDown={onKeyDown}
       >
         <div ref={layoutRef} className="zebra-layout">
@@ -366,7 +366,7 @@ function PuzzleSession({
               {texts.title}
             </h1>
             {difficulty && (
-              <span className="rounded-sm bg-gray-200 px-2 py-0.5 text-xs">
+              <span className="rounded-sm bg-gray-200 px-2 py-0.5 text-xs dark:bg-slate-700">
                 {texts.difficulties[difficulty]}
               </span>
             )}
@@ -374,10 +374,10 @@ function PuzzleSession({
               <button
                 type="button"
                 onClick={onShowHowToPlay}
-                className="group -mx-1.5 flex size-10 cursor-pointer touch-manipulation items-center justify-center text-sm font-bold text-gray-600"
+                className="group -mx-1.5 flex size-10 cursor-pointer touch-manipulation items-center justify-center text-sm font-bold text-gray-600 dark:text-slate-300"
                 aria-label={texts.howToPlay}
               >
-                <span className="flex size-7 items-center justify-center rounded-full border border-gray-400 group-hover:bg-gray-200">
+                <span className="flex size-7 items-center justify-center rounded-full border border-gray-400 group-hover:bg-gray-200 dark:border-slate-500 dark:group-hover:bg-slate-700">
                   ?
                 </span>
               </button>
@@ -389,7 +389,7 @@ function PuzzleSession({
                   if (hasMarks && !state.completed) ask("leave");
                   else onNewPuzzle();
                 }}
-                className="ml-auto min-h-10 min-w-10 cursor-pointer touch-manipulation text-sm text-blue-700 underline hover:text-blue-900"
+                className="ml-auto min-h-10 min-w-10 cursor-pointer touch-manipulation text-sm text-blue-700 underline hover:text-blue-900 dark:text-blue-400 dark:hover:text-blue-300"
               >
                 {texts.newPuzzle}
               </button>
@@ -430,7 +430,9 @@ function PuzzleSession({
               )}
             </div>
             {hasCounts && (
-              <p className="text-xs text-gray-600">{texts.tallyNote}</p>
+              <p className="text-xs text-gray-600 dark:text-slate-400">
+                {texts.tallyNote}
+              </p>
             )}
             <StatusLine
               state={state}
@@ -443,7 +445,7 @@ function PuzzleSession({
               onAutoCrossesChange={onAutoCrossesChange}
               texts={texts}
             />
-            <hr className="mb-1 w-full max-w-md border-gray-300" />
+            <hr className="mb-1 w-full max-w-md border-gray-300 dark:border-slate-700" />
             <CommonControls
               canUndo={canUndo}
               onUndo={() => control({ type: "UNDO" })}

@@ -140,6 +140,22 @@ it("has every colour of the board in both looks, and paints with no other", () =
   expect(rest.match(/#[0-9a-f]{3,8}\b|(rgb|hsl|oklch)\(/gi)).toBeNull();
 });
 
+it("has the values that the README gives", () => {
+  const readme = readFileSync(
+    new URL("../../README.md", import.meta.url),
+    "utf8",
+  );
+  const rows = [
+    ...readme.matchAll(/^\| `--zebra-([\w-]+)` +\| `(.+?)` +\| `(.+?)` +\|/gm),
+  ].map(([, ...row]) => row);
+  const byName = (a: string[], b: string[]) => (a[0] < b[0] ? -1 : 1);
+  expect(rows.sort(byName)).toEqual(
+    [...values.light]
+      .map(([name, value]) => [name, value, values.dark.get(name)!])
+      .sort(byName),
+  );
+});
+
 describe.each(LOOKS)("in the %s look", (look) => {
   it("has numbers that can be read", () => {
     expect(

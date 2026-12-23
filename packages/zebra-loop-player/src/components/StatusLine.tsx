@@ -52,7 +52,11 @@ export function StatusLine({ state, derived, notice, texts }: StatusLineProps) {
   } else if (notice === "noHint") {
     said = texts.noHint;
   } else if (derived.closed && rules.length > 0) {
-    said = <strong className="text-red-700">{texts.loopBroken}</strong>;
+    said = (
+      <strong className="text-red-700 dark:text-red-400">
+        {texts.loopBroken}
+      </strong>
+    );
     lead = [];
   }
 
@@ -72,7 +76,7 @@ export function StatusLine({ state, derived, notice, texts }: StatusLineProps) {
         {said}
       </Room>
       <Room
-        className="text-xs leading-tight text-red-700"
+        className="text-xs leading-tight text-red-700 dark:text-red-400"
         longest={[
           join([
             texts.ruleBroken,
