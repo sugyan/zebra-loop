@@ -430,6 +430,8 @@ for (const [name, line] of [
   test(`a line ${name} leaves the board and the controls in the window`, async ({
     page,
   }, { project }) => {
+    // It draws a whole loop in every window, which takes a slow machine a while.
+    test.setTimeout(120_000);
     const made = await generate(10, "144", "hard");
     let link = searchOf({ ...made, version: made.version + 1 });
     if (name === "about another difficulty") {

@@ -135,11 +135,17 @@ export const boardOf = (page: Page | FrameLocator) =>
 /** The panel of an open hint. */
 export const hintOf = (page: Page | FrameLocator) =>
   page.locator("[data-slot=hint]");
-/** A button by its whole name. */
+/**
+ * A button by its whole name. The button of an open hint takes no press for a
+ * moment after it has turned into another one, and is found only after that.
+ */
 export const buttonOf = (
   page: Page | FrameLocator | Locator,
   name: string,
-): Locator => page.getByRole("button", { name, exact: true });
+): Locator =>
+  page
+    .getByRole("button", { name, exact: true })
+    .locator("xpath=self::*[not(@data-settling)]");
 export const headerOf = (page: Page) => page.locator("[data-slot=header]");
 export const search = (page: Page) => new URL(page.url()).search;
 

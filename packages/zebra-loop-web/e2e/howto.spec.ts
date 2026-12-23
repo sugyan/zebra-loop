@@ -157,6 +157,9 @@ test("a hint leads to the lesson of its technique, and is still there after it",
     for (const stage of ["place", "whole"]) {
       if (stage === "whole") await press(buttonOf(panel, texts.showWhy));
       await expect(panel).toHaveAttribute("data-stage", stage);
+      // The button that has just turned into another one takes a moment to
+      // take a press, and says so for that long.
+      await expect(panel.locator("[data-settling]")).toHaveCount(0);
       const told = await panel.innerHTML();
       const address = search(page);
       expect((await about.boundingBox())!.height).toBeGreaterThanOrEqual(39.95);
