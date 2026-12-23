@@ -18,20 +18,29 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
-# One build at a time, in the order of the pushes: a run that is behind must not
-# put the branch back to an older build.
+# One run at a time, and no run is stopped halfway. Of the runs that wait, GitHub
+# keeps only the newest: when pushes come faster than builds, the commits in between
+# get no build of their own. The order of the runs does not protect the branch, since
+# an older run can be started again: `publish-player-dist.sh` never moves it back.
 concurrency:
   group: player-dist
   cancel-in-progress: false
 
 jobs:
-  publish:
+  # What comes from the npm registry runs here, with a token that can only read.
+  build:
+    # A run that is started by hand can be on any branch.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - name: Checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
       - name: Set up Node
         uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
         with:
@@ -54,17 +63,48 @@ jobs:
       - name: Player test
         working-directory: packages/zebra-loop-player
         run: npm run test
-      - name: Build the plain stylesheet
-        working-directory: packages/zebra-loop-player
-        run: npm run build:css
       - name: Put the package together
-        run: |
-          DIST_DIR="$(scripts/build-player-dist.sh "$RUNNER_TEMP/player-dist")"
-          echo "DIST_DIR=$DIST_DIR" >> "$GITHUB_ENV"
+        run: scripts/build-player-dist.sh "$RUNNER_TEMP/player-dist"
         env:
           REPOSITORY_URL: ${{ github.server_url }}/${{ github.repository }}
+      # An artifact does not keep the modes of its files; an archive in it does.
+      - name: Pack the tree
+        run: tar -cf "$RUNNER_TEMP/player-dist.tar" -C "$RUNNER_TEMP/player-dist" .
+      - name: Upload the tree
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: player-dist
+          path: ${{ runner.temp }}/player-dist.tar
+          if-no-files-found: error
+          retention-days: 1
+
+  # The only job that can write to the repository. It runs nothing but git and the
+  # script of the commit.
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      # With the history, by which the script knows an older build from a newer one.
+      - name: Checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Download the tree
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: player-dist
+          path: ${{ runner.temp }}/artifact
+      - name: Unpack the tree
+        run: |
+          mkdir "$RUNNER_TEMP/player-dist"
+          tar -xf "$RUNNER_TEMP/artifact/player-dist.tar" -C "$RUNNER_TEMP/player-dist"
       - name: Publish the branch and its tag
-        run: scripts/publish-player-dist.sh "$DIST_DIR" "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+        run: >-
+          scripts/publish-player-dist.sh "$RUNNER_TEMP/player-dist"
+          "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPOSITORY_URL: ${{ github.server_url }}/${{ github.repository }}
