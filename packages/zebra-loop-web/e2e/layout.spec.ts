@@ -103,6 +103,7 @@ const measure = (page: Page) =>
         bottom: board.bottom + scrollY,
       },
       lastControl: Math.max(...controls.map(({ box }) => box.bottom)) + scrollY,
+      leftmost: Math.min(...controls.map(({ box }) => box.left)),
       rightmost: Math.max(...controls.map(({ box }) => box.right)),
       countFont: fontOf(".zebra-count"),
       tallyFont: fontOf(".zebra-tally"),
@@ -161,6 +162,9 @@ async function check(
     .soft(seen.rightmost, say("rightmost control"))
     .toBeLessThanOrEqual(width);
   if (isLow(window)) {
+    expect
+      .soft(seen.leftmost, say("controls beside the board"))
+      .toBeGreaterThan(board.right);
     // As high as the window allows; the page scrolls to the rest.
     expect
       .soft(board.bottom - board.top, say("height of the board"))
