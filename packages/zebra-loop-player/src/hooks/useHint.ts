@@ -75,7 +75,7 @@ export function useHint({
       } catch {
         // To the player that is the same as no hint.
       }
-      const shown: HintStage & Asked = isHint(answer, puzzle, board)
+      const shown: HintStage & Asked = isHint(answer, puzzle, solution, board)
         ? {
             ...asking,
             stage: answer.kind === "step" ? "place" : "whole",

@@ -121,7 +121,9 @@ Hint asks the engine for the cheapest next step from the board as it is, and sho
 
 - If marks on the board contradict the solution, the hint says how many, shows them dashed as Check does, and offers to take them off, also in one step. It gives nothing else away.
 - If no technique has a step, which happens only in puzzles that the techniques do not solve, it says so and offers one mark of the solution.
-- If the engine answers with `null` or anything else that the player cannot show, or fails, one line says that there is no hint.
+- If the engine answers with `null`, or fails, one line says that there is no hint.
+
+An answer is checked before it is shown, and one that does not pass is no hint either. It has to be complete, with a technique of the [ladder](src/engine/hint.ts), with places that are on the board, and with the numbers that the puzzle has at its grid lines. The marks that it offers have to be those of the solution, on sides without a mark; those that it calls mistakes have to contradict the solution; and a board that it calls solved has to be so. The player does not follow the deduction, nor count again what its reason says of the board.
 
 The hint stands where the notes are, between the board and the controls. If it needs more room than they have, the board gets smaller, down to its smallest size, and then the text of the hint scrolls. It goes away when the board changes, when Check is pressed, and when the switch for the automatic crosses is turned. An answer that comes for a board that has changed meanwhile is dropped.
 

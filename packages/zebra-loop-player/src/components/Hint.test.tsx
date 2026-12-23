@@ -328,10 +328,79 @@ describe("a revealed mark", () => {
   });
 });
 
+/** Answers with a mistake in each, some of which look like a hint. */
+const ODD_ANSWERS: Record<string, unknown> = (() => {
+  const step = (reason: { kind: string } & object, marks = [[3, "line"]]) => ({
+    kind: "step",
+    technique: reason.kind,
+    marks,
+    reason,
+  });
+  const fullCell = (cell: number) => ({ kind: "full-cell", cell });
+  const whatIf = (parts: object) => ({
+    kind: "what-if",
+    side: 3,
+    assumed: "cross",
+    rounds: [],
+    conflict: { kind: "too-many-lines", cell: 0, lines: 3 },
+    ...parts,
+  });
+  const crossings = { need: 1, drawn: 0, open: 1, case: null };
+  return {
+    "a side below 0": { kind: "reveal", side: -1, mark: "line" },
+    "a mark of another kind": { kind: "reveal", side: 3, mark: "dot" },
+    "a step with such a mark": step(fullCell(0), [[3, "dot"]]),
+    "an unknown technique": { ...step(fullCell(0)), technique: "xyz" },
+    "a cell off the board": step(fullCell(999)),
+    "a cell below 0": step(fullCell(-7)),
+    "a round off the board": step(
+      whatIf({
+        rounds: [[{ side: 999, mark: "line", technique: "full-cell" }]],
+      }),
+    ),
+    "a round without a side": step(whatIf({ rounds: [[{ mark: "line" }]] })),
+    "a part with a cell missing": step({
+      kind: "two-ways-in",
+      sides: [1, 2],
+      part: [null, 5],
+    } as { kind: string }),
+    "a chain with a cell missing": step({
+      kind: "no-early-loop",
+      side: 3,
+      ends: [1, 2],
+      chain: [undefined, 3],
+    } as { kind: string }),
+    "an area that is no list": step({
+      kind: "area-colours",
+      area: { cells: "abc" },
+      dark: 1,
+      light: 1,
+      at_dark: { ...crossings, case: "needs-all" },
+      at_light: crossings,
+    } as { kind: string }),
+    "a mistake where nothing is": { kind: "mistakes", sides: [7] },
+    "a board that is not solved": { kind: "solved" },
+    "a grid line off the board": step(
+      whatIf({
+        conflict: {
+          kind: "count-exceeded",
+          line: { vertical: true, index: 99 },
+          count: 2,
+          drawn: 3,
+        },
+      }),
+    ),
+    "a text": "hello",
+    "a number": 5,
+    "a list": [],
+    nothing: undefined,
+  };
+})();
+
 describe("an engine without a hint", () => {
   const step = given("line-count");
 
-  it.each([
+  it.each<[string, () => unknown]>([
     ["answers null", () => Promise.resolve(null)],
     ["fails", () => Promise.reject(new Error("no engine"))],
     [
@@ -358,6 +427,13 @@ describe("an engine without a hint", () => {
       "has a mark off the board",
       () => Promise.resolve({ ...step.hint, marks: [[400, "line"]] }),
     ],
+    ...Object.entries(ODD_ANSWERS).map(
+      ([name, answer]) =>
+        [`answers with ${name}`, () => Promise.resolve(answer)] satisfies [
+          string,
+          () => unknown,
+        ],
+    ),
   ])("gets one line, and the game goes on: it %s", async (_, answer) => {
     open(step);
     requestHint.mockImplementation(

@@ -68,7 +68,14 @@ describe.each(LADDER.map(({ technique }) => technique))(
 
     it("is a step of that technique", () => {
       expect(step.technique).toBe(technique);
-      expect(isHint({ kind: "step", ...step }, puzzle, board)).toBe(true);
+      const { n } = puzzle;
+      eachLoop(example, (loop) => {
+        if (!meetsCounts(puzzle, loop)) return;
+        const solution = { n, lines: [...loop] };
+        expect(isHint({ kind: "step", ...step }, puzzle, solution, board)).toBe(
+          true,
+        );
+      });
     });
 
     it("can be solved, and its marks hold in every solution", () => {
