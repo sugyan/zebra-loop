@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test";
 import {
+  TEXTS,
   boardOf,
+  buttonOf,
   centresOf,
   dragFinger,
   dragMouse,
@@ -67,3 +69,29 @@ for (const n of [6, 8, 10]) {
     expect(errors).toEqual([]);
   });
 }
+
+test("a solved puzzle leads to the next one, of the same size and difficulty", async ({
+  page,
+  hasTouch,
+}) => {
+  const errors = errorsOf(page);
+  const game = await generate(8, "77", "hard");
+  await page.goto(searchOf(game));
+  await expect(boardOf(page)).toBeVisible();
+  const drag = hasTouch ? dragFinger : dragMouse;
+  await drag(page, strokesOf(centresOf(game.solution), 7));
+  await buttonOf(page, TEXTS.en.nextPuzzle).click();
+
+  await expect(boardOf(page)).not.toHaveAttribute("data-solved");
+  await expect(boardOf(page)).toBeFocused();
+  await expect(boardOf(page).locator(".zebra-segment")).toHaveCount(0);
+  const params = new URLSearchParams(search(page));
+  expect([params.get("n"), params.get("difficulty")]).toEqual(["8", "hard"]);
+  const seed = params.get("seed")!;
+  expect(seed).not.toBe(game.seed);
+  await expect(page.getByText(TEXTS.en.seedOf(seed))).toBeVisible();
+  // The link is that of the puzzle on the screen.
+  const next = await generate(8, seed, "hard");
+  expect(await puzzleOn(page)).toEqual(next.puzzle);
+  expect(errors).toEqual([]);
+});

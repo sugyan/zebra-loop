@@ -89,10 +89,52 @@ function HintIcon() {
   );
 }
 
+function NextIcon() {
+  return (
+    <Icon>
+      <path d="M5 12h14" />
+      <path d="m13 6 6 6-6 6" />
+    </Icon>
+  );
+}
+
 const buttonBase =
   "flex h-14 min-w-15 flex-col items-center justify-center gap-0.5 rounded-md border px-1.5 text-xs whitespace-nowrap cursor-pointer touch-manipulation select-none disabled:cursor-not-allowed disabled:opacity-50";
 const plainButton = `${buttonBase} border-gray-400 bg-white text-gray-700 enabled:hover:bg-gray-200 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:enabled:hover:bg-slate-700`;
 const assistButton = `${buttonBase} border-amber-500 bg-amber-50 font-semibold text-amber-900 enabled:hover:bg-amber-100 dark:border-amber-600 dark:bg-amber-900/30 dark:text-amber-100 dark:enabled:hover:bg-amber-900/50`;
+
+/**
+ * The way on from a solved puzzle, as large as the buttons of the bar. While the
+ * next puzzle is in the making it says so and takes no press.
+ */
+export function NextPuzzleButton({
+  onClick,
+  pending,
+  texts,
+}: {
+  onClick: () => void;
+  pending: boolean;
+  texts: Texts;
+}) {
+  return (
+    <button
+      type="button"
+      className={`${buttonBase} min-w-24 border-blue-700 bg-blue-700 font-semibold text-white hover:bg-blue-800 dark:border-blue-500 dark:bg-blue-600 dark:hover:bg-blue-700 aria-disabled:cursor-progress aria-disabled:opacity-60`}
+      onClick={(event) => {
+        if (!pending && !isDoubleClick(event)) onClick();
+      }}
+      onKeyDown={ignoreHeldKey}
+      // It is not disabled, which would take the focus from it.
+      aria-busy={pending}
+      aria-disabled={pending || undefined}
+    >
+      <span className={pending ? "zebra-busy" : undefined}>
+        <NextIcon />
+      </span>
+      {pending ? texts.generating : texts.nextPuzzle}
+    </button>
+  );
+}
 
 /**
  * Check or Hint, with how many times it was used in this play.

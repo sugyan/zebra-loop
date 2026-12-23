@@ -398,6 +398,7 @@ for (const [n, seed, difficulty] of [
       await resize(page, first);
       await drawLast(page, puzzle);
       await expect(boardOf(page)).toHaveAttribute("data-solved");
+      await expect(buttonOf(page, TEXTS[lang].nextPuzzle)).toBeVisible();
       await checkAll("solved");
       await page.evaluate(() => sessionStorage.clear());
     }

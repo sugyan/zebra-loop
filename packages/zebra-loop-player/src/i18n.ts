@@ -16,6 +16,8 @@ export interface Texts {
   title: string;
   howToPlay: string;
   newPuzzle: string;
+  /** The button beside "Solved!". */
+  nextPuzzle: string;
   /** The accessible name of the board. */
   board: (n: number) => string;
   /** How to read the tally of a count. */
@@ -181,6 +183,7 @@ export const TEXTS: Record<Lang, Texts> = {
     title: "Zebra Loop",
     howToPlay: "How to play",
     newPuzzle: "New puzzle",
+    nextPuzzle: "Next puzzle",
     board: (n) => `Board, ${n}×${n}`,
     tallyNote: "A number like 2/4 means: 2 of its 4 crossings are drawn.",
 
@@ -348,6 +351,7 @@ export const TEXTS: Record<Lang, Texts> = {
     title: "Zebra Loop",
     howToPlay: "遊び方",
     newPuzzle: "新しい問題",
+    nextPuzzle: "次の問題",
     board: (n) => `盤面（${n}×${n}）`,
     tallyNote:
       "「2/4」のような数字は、4回のうち2回横切っているという意味です。",

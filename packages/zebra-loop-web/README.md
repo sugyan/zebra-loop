@@ -81,7 +81,7 @@ The files have to come from a server: a page that is opened as a `file:` can loa
 
 The tests in [`e2e/`](e2e) open the production build in Chromium, with the real worker and the real WebAssembly package. `npm run e2e` makes the build and serves it on port 4173. There are two projects, a desktop window of 1280×800 with a mouse and a phone of 360×640 with a finger; `npm run e2e -- --project phone` runs one of them.
 
-- `play.spec.ts`: the browser makes the puzzles that the native code makes, for those of the [golden file](../../crates/zebra-loop-wasm/README.md#wire-format) that have a size on offer; a game of each size from its link to the solved puzzle, a reload, and back to the form.
+- `play.spec.ts`: the browser makes the puzzles that the native code makes, for those of the [golden file](../../crates/zebra-loop-wasm/README.md#wire-format) that have a size on offer; a game of each size from its link to the solved puzzle, a reload, and back to the form; and from a solved puzzle to the next one.
 - `form.spec.ts`: seeds and difficulties in the form.
 - `hint.spec.ts`: a hint from its place to its marks on the board, games that the hints alone solve, a mistake, hints after Cancel and after a reload, and the picture of a hint in the dark look.
 - `loading.spec.ts`: Cancel while the package loads and while a puzzle is being computed, and what happens when the package or the worker does not load.

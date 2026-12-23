@@ -1,4 +1,11 @@
-import { useEffect, useId, useRef, useState, type SyntheticEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type SyntheticEvent,
+} from "react";
 import { flushSync } from "react-dom";
 import type { GenerateResult, ZebraLoopEngine } from "../engine/types";
 import { TEXTS, browserLang, type Lang } from "../i18n";
@@ -7,6 +14,7 @@ import {
   PUZZLE_SIZES,
   type Board,
   type Difficulty,
+  type Puzzle,
 } from "../types";
 import { callHost } from "../utils/host";
 import { parseSeed } from "../utils/seed";
@@ -63,11 +71,15 @@ export interface PuzzleAppProps {
   showTitle?: boolean;
   /**
    * Called with what the player asked for once the puzzle is generated, so
-   * that the host can record it. It is not called for `initialRequest`, which
-   * the host knows.
+   * that the host can record it: in the form, or with "Next puzzle", which asks
+   * for the size and the difficulty of the puzzle before. It is not called for
+   * `initialRequest`, which the host knows.
    */
   onGenerated?: (n: number, seed: string, difficulty: Difficulty) => void;
-  /** Called when the player leaves a puzzle. */
+  /**
+   * Called when the player leaves a puzzle for the form. After "Next puzzle"
+   * that is only where the next one does not come within a second.
+   */
   onCleared?: () => void;
 }
 
@@ -89,10 +101,14 @@ function engineFailure(error: unknown): Failure {
 interface Pending extends PuzzleRequest {
   /** What to tell the host when it is done; not for the initial request. */
   asked?: Difficulty;
+  /** The solved puzzle that is on the screen until this one is there. */
+  after?: Puzzle;
 }
 
 /** The puzzle on the screen, with the marks that were kept for it. */
 interface Game extends GenerateResult {
+  /** Tells it from the one before, which may be the same puzzle. */
+  number: number;
   board?: Board;
   /** The difficulty that was asked for, if the puzzle has another one. */
   missed?: Difficulty;
@@ -142,27 +158,50 @@ export function PuzzleApp({
   const id = useId();
   const appRef = useRef<HTMLDivElement>(null);
   const generateRef = useRef<HTMLButtonElement>(null);
+  const gamesRef = useRef(0);
   // Whether the focus has yet to follow from the form to the player, or back.
   const focusDueRef = useRef(false);
   // Whether the puzzle came by itself. Nobody is at the keys then, and a ring
   // round the board would only puzzle.
   const quietRef = useRef(false);
 
-  const hostRef = useRef({ onGenerated, storage });
+  const hostRef = useRef({ onGenerated, onCleared, storage });
   useEffect(() => {
-    hostRef.current = { onGenerated, storage };
-  }, [onGenerated, storage]);
+    hostRef.current = { onGenerated, onCleared, storage };
+  }, [onGenerated, onCleared, storage]);
 
-  // The one place that generates, for the initial request and for the form. When
+  // Gives the screen back to the form.
+  const leave = useCallback((puzzle: Puzzle) => {
+    // The player has left the marks for good, also where the next puzzle turns
+    // out to be the same.
+    forgetBoard(hostRef.current.storage, puzzle);
+    focusDueRef.current = true;
+    setGame(null);
+    // The next puzzle is a new one unless the player types this seed again.
+    setSeedText("");
+    callHost(hostRef.current.onCleared);
+  }, []);
+
+  // The one place that generates, for the initial request, for the form and for
+  // "Next puzzle". That leaves the solved puzzle on the screen, since the next one
+  // mostly comes at once. When it does not, or fails, the form is there for it. When
   // the request is cancelled or the app is gone, the engine is told, an answer
   // that comes all the same is dropped, and the host does not hear of it.
   useEffect(() => {
     if (!pending) return;
     let dropped = false;
     let ended = false;
-    const { n, seed, difficulty, asked } = pending;
+    const { n, seed, difficulty, asked, after } = pending;
     const controller = new AbortController();
-    const timer = setTimeout(() => setSlow(pending), CANCEL_AFTER_MS);
+    let left = after === undefined;
+    const toForm = () => {
+      if (after && !left) leave(after);
+      left = true;
+    };
+    const timer = setTimeout(() => {
+      setSlow(pending);
+      toForm();
+    }, CANCEL_AFTER_MS);
     const generate = async () => {
       try {
         const { signal } = controller;
@@ -172,14 +211,16 @@ export function PuzzleApp({
         if (dropped) return;
         focusDueRef.current = true;
         quietRef.current = asked === undefined;
+        if (after && !left) forgetBoard(hostRef.current.storage, after);
         const board = keptBoard(hostRef.current.storage, result.puzzle);
         const missed = result.exact === false ? difficulty : undefined;
-        setGame({ ...result, board, missed });
+        setGame({ ...result, number: ++gamesRef.current, board, missed });
         if (asked) {
           callHost(hostRef.current.onGenerated, n, seed.toString(), asked);
         }
       } catch (error) {
         if (dropped) return;
+        toForm();
         setFailure(engineFailure(error));
       }
       ended = true;
@@ -192,7 +233,7 @@ export function PuzzleApp({
       clearTimeout(timer);
       if (!ended) controller.abort();
     };
-  }, [engine, pending]);
+  }, [engine, pending, leave]);
 
   // What had the focus goes away with the form or the player, and the keys of
   // the board work only while the player has it. How to play keeps the focus
@@ -237,15 +278,20 @@ export function PuzzleApp({
     setPending({ n: size, seed, difficulty, asked: difficulty });
   };
 
-  const leave = () => {
-    // The player has left the marks for good, also where the next puzzle turns
-    // out to be the same.
-    if (game) forgetBoard(storage, game.puzzle);
-    focusDueRef.current = true;
-    setGame(null);
-    // The next puzzle is a new one unless the player types this seed again.
-    setSeedText("");
-    callHost(onCleared);
+  /** Asks for a puzzle like the one on the screen, which is solved. */
+  const goOn = ({ puzzle, difficulty }: Game) => {
+    // The form asks for the same, for when it takes over.
+    if (PUZZLE_SIZES.some((n) => n === puzzle.n)) setSize(puzzle.n);
+    setDifficulty(difficulty);
+    setFailure(null);
+    try {
+      const seed = engine.randomSeed();
+      const { n } = puzzle;
+      setPending({ n, seed, difficulty, asked: difficulty, after: puzzle });
+    } catch (error) {
+      leave(puzzle);
+      setFailure(engineFailure(error));
+    }
   };
 
   const cancellable = pending !== null && slow === pending;
@@ -260,6 +306,7 @@ export function PuzzleApp({
     >
       {game ? (
         <Player
+          key={game.number}
           puzzle={game.puzzle}
           solution={game.solution}
           initialBoard={game.board}
@@ -273,7 +320,12 @@ export function PuzzleApp({
             setAutoCrosses(on);
             keepAutoCrosses(storage, on);
           }}
-          onNewPuzzle={leave}
+          onNewPuzzle={() => {
+            setPending(null);
+            leave(game.puzzle);
+          }}
+          onNextPuzzle={() => goOn(game)}
+          nextPuzzlePending={pending !== null}
           onShowHowToPlay={() => setShowHowToPlay(true)}
           notice={
             game.missed && (

@@ -29,7 +29,7 @@ import { boardOf } from "../utils/marks";
 import { countsText, spokenText, type KeyOutcome } from "../utils/speech";
 import { strokeMarks } from "../utils/stroke";
 import { BoardDrawing } from "./BoardView";
-import { CommonControls } from "./CommonControls";
+import { CommonControls, NextPuzzleButton } from "./CommonControls";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { HintPanel } from "./HintPanel";
 import { StatusLine, type Notice } from "./StatusLine";
@@ -81,6 +81,16 @@ export interface PlayerProps {
    * not completed, the player is asked first.
    */
   onNewPuzzle?: () => void;
+  /**
+   * Shows a "Next puzzle" button that calls it, beside "Solved!". The host then
+   * passes another puzzle.
+   */
+  onNextPuzzle?: () => void;
+  /**
+   * Whether that puzzle is still in the making: the button says so and takes no
+   * press.
+   */
+  nextPuzzlePending?: boolean;
   /**
    * A line of the host about the puzzle, above the header. The board makes room
    * for it, and where the player has a column beside the board, it is in there.
@@ -179,6 +189,8 @@ function PuzzleSession({
   lang = browserLang(),
   showTitle = true,
   onNewPuzzle,
+  onNextPuzzle,
+  nextPuzzlePending = false,
   notice: hostNotice,
   footer,
   onShowHowToPlay,
@@ -559,6 +571,15 @@ function PuzzleSession({
                   state={state}
                   derived={derived}
                   notice={asked?.stage === "none" ? "noHint" : notice}
+                  next={
+                    onNextPuzzle && (
+                      <NextPuzzleButton
+                        onClick={onNextPuzzle}
+                        pending={nextPuzzlePending}
+                        texts={texts}
+                      />
+                    )
+                  }
                   texts={texts}
                 />
               </div>

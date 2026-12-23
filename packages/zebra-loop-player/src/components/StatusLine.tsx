@@ -13,6 +13,8 @@ interface StatusLineProps {
   state: GameState;
   derived: Derived;
   notice: Notice;
+  /** What stands beside "Solved!". */
+  next: ReactNode;
   texts: Texts;
 }
 
@@ -25,9 +27,15 @@ interface StatusLineProps {
  * It has the room for the longest of these from the start, so that the board
  * above it keeps its size and nothing under it moves. Only what Check says of a
  * board with something red can need more, and then what is under it moves.
- * "Solved!" has that room for itself.
+ * "Solved!" has that room for itself and what is beside it.
  */
-export function StatusLine({ state, derived, notice, texts }: StatusLineProps) {
+export function StatusLine({
+  state,
+  derived,
+  notice,
+  next,
+  texts,
+}: StatusLineProps) {
   const coarse = useCoarsePointer();
   const help = coarse ? texts.helpTouch : texts.help;
   const { completed } = state;
@@ -102,7 +110,10 @@ export function StatusLine({ state, derived, notice, texts }: StatusLineProps) {
             : undefined
         }
       >
-        <p role="status">{said}</p>
+        <p role="status" className={completed && next ? "mr-4" : undefined}>
+          {said}
+        </p>
+        {completed && next}
         <p role="status" className={`${small} text-red-700 dark:text-red-400`}>
           {rules.length > 0 && join([...lead, ...rules])}
         </p>

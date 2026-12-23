@@ -1968,6 +1968,50 @@ describe("the status line", () => {
   });
 });
 
+describe("the way on from a solved puzzle", () => {
+  const solve = () => drag(tour(comb4.solution));
+
+  it("is a button beside the word that it is solved, if the host has one", () => {
+    open(comb4);
+    solve();
+    expect(buttons()).not.toContain("Next puzzle");
+    press("Undo");
+    const onNextPuzzle = vi.fn();
+    open(comb4, { onNextPuzzle });
+    expect(buttons()).not.toContain("Next puzzle");
+    const said = find("[role=status]");
+    const board = find<SVGSVGElement>(".zebra-playable");
+    board.focus();
+    solve();
+    // The region that says it is the one that was there, and has nothing else.
+    expect(find("[role=status]")).toBe(said);
+    expect(said.textContent).toBe("Solved!");
+    expect(said.nextElementSibling).toBe(button("Next puzzle"));
+    expect(document.activeElement).toBe(board);
+    expect(onNextPuzzle).not.toHaveBeenCalled();
+    press("Next puzzle");
+    expect(onNextPuzzle).toHaveBeenCalledTimes(1);
+    press("Undo");
+    expect(buttons()).not.toContain("Next puzzle");
+    open(comb4, { onNextPuzzle, lang: "ja" });
+    press("やり直す");
+    expect(buttons()).toContain("次の問題");
+  });
+
+  it("takes no press while the next puzzle is in the making, and keeps the focus", () => {
+    const onNextPuzzle = vi.fn();
+    open(comb4, { onNextPuzzle });
+    solve();
+    button("Next puzzle").focus();
+    open(comb4, { onNextPuzzle, nextPuzzlePending: true });
+    const waiting = button("Generating…");
+    expect(document.activeElement).toBe(waiting);
+    expect(waiting.getAttribute("aria-disabled")).toBe("true");
+    press("Generating…");
+    expect(onNextPuzzle).not.toHaveBeenCalled();
+  });
+});
+
 describe("the note about the tallies", () => {
   const note = () => find("[data-slot=tally-note]")?.textContent ?? null;
   const counted = (count: number): Fixture => ({

@@ -723,6 +723,128 @@ describe("a generated puzzle", () => {
   });
 });
 
+describe("the next puzzle", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    onTestFinished(() => void vi.useRealTimers());
+  });
+  const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms));
+  const solved = () => container.querySelector("[data-solved]") !== null;
+  /** Opens the app with a puzzle that is solved. */
+  async function openSolved(props: Partial<PuzzleAppProps> = {}) {
+    const made = engineOf();
+    const { items, storage } = storageOf({
+      [`zebra-loop:board:${encodePuzzle(tutorial6.puzzle)}`]: JSON.stringify({
+        lines: tutorial6.solution.lines,
+        crosses: [],
+      }),
+    });
+    const initialRequest = { n: 6, seed: 5n };
+    open(made.engine, { storage, initialRequest, ...props });
+    await made.answer({ difficulty: "hard" });
+    expect(solved()).toBe(true);
+    return { ...made, items };
+  }
+
+  it("has the size and the difficulty of the one before, and a new seed", async () => {
+    const onGenerated = vi.fn();
+    const onCleared = vi.fn();
+    const { asked, answer, items } = await openSolved({
+      onGenerated,
+      onCleared,
+    });
+    press("Next puzzle");
+    expect(asked[1]).toEqual([6, 99n, "hard"]);
+    // The solved one stays until it is there, and says that it is on its way.
+    expect(solved()).toBe(true);
+    expect(button("Generating…").getAttribute("aria-busy")).toBe("true");
+    press("Generating…");
+    expect(asked).toHaveLength(2);
+    // The engine may make the same puzzle again. It starts clean all the same.
+    await answer({ difficulty: "hard" });
+    expect(boardSize()).toBe(6);
+    expect(solved()).toBe(false);
+    expect(container.querySelectorAll(".zebra-segment")).toHaveLength(0);
+    expect(items.size).toBe(0);
+    expect(text()).toContain("Seed: 99");
+    expect(document.activeElement).toBe(
+      container.querySelector(".zebra-playable"),
+    );
+    expect(onGenerated.mock.calls).toEqual([[6, "99", "hard"]]);
+    expect(onCleared).not.toHaveBeenCalled();
+    // The form follows.
+    press("New puzzle");
+    expect(form()).toEqual({ size: "6", difficulty: "hard", seed: "" });
+  });
+
+  it("leaves the screen to the form when it takes long, with Cancel", async () => {
+    const onGenerated = vi.fn();
+    const onCleared = vi.fn();
+    const { signals, answer, items } = await openSolved({
+      onGenerated,
+      onCleared,
+    });
+    press("Next puzzle");
+    wait(999);
+    expect(solved()).toBe(true);
+    wait(1);
+    expect(boardSize()).toBe(0);
+    expect(button("Cancel")).toBeDefined();
+    expect(items.size).toBe(0);
+    expect(onCleared).toHaveBeenCalledTimes(1);
+    press("Cancel");
+    expect(signals[1].aborted).toBe(true);
+    expect(form()).toEqual({ size: "6", difficulty: "hard", seed: "" });
+    press("Generate");
+    wait(1000);
+    await answer({ ...easy8 });
+    expect(boardSize()).toBe(8);
+    expect(onGenerated.mock.calls).toEqual([[6, "99", "hard"]]);
+    expect(onCleared).toHaveBeenCalledTimes(1);
+  });
+
+  it("comes also when it takes long", async () => {
+    const { answer } = await openSolved();
+    press("Next puzzle");
+    wait(1000);
+    await answer({ ...easy8 });
+    expect(boardSize()).toBe(8);
+  });
+
+  it("is reported in the form when it fails", async () => {
+    const onCleared = vi.fn();
+    const { fail } = await openSolved({ onCleared });
+    press("Next puzzle");
+    await fail(new Error("no memory"));
+    expect(boardSize()).toBe(0);
+    expect(alert()).toMatch(/^The puzzle could not be generated/);
+    expect(text()).toContain("no memory");
+    expect(text()).toContain("Last seed: 99");
+    expect(onCleared).toHaveBeenCalledTimes(1);
+    expect(button("Generate").disabled).toBe(false);
+    unmount();
+
+    const again = await openSolved({ onCleared });
+    again.engine.randomSeed = () => {
+      throw new Error("no luck");
+    };
+    press("Next puzzle");
+    expect(boardSize()).toBe(0);
+    expect(alert()).toMatch(/^The puzzle could not be generated/);
+    expect(text()).toContain("no luck");
+  });
+
+  it("is given up for the form", async () => {
+    const { signals, answer } = await openSolved();
+    press("Next puzzle");
+    press("New puzzle");
+    expect(signals[1].aborted).toBe(true);
+    expect(button("Generate").disabled).toBe(false);
+    await answer();
+    expect(boardSize()).toBe(0);
+  });
+});
+
 describe("initialRequest", () => {
   const request = { n: 8, seed: 7n, difficulty: "hard" } as const;
 
