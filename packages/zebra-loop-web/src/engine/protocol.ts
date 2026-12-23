@@ -20,8 +20,12 @@ export type Request = Call & { id: number };
  * package returned or the message of the error that it threw. Or, once and to
  * no call, that the package could not be loaded: the worker is of no use then
  * and answers nothing.
+ *
+ * `trapped` is set where the package did not throw an error of its own but
+ * broke off in the middle of its work. Its memory may be in any state then, and
+ * nothing that this worker answers later is to be trusted.
  */
 export type Reply =
   | { id: number; result: string }
-  | { id: number; error: string }
+  | { id: number; error: string; trapped?: boolean }
   | { loadError: string };

@@ -18,11 +18,24 @@ interface Waiting {
 }
 
 /**
+ * How long a hint may take, in ms. It is there in a moment on a slow phone too,
+ * and nothing on the page cancels it. A puzzle may take longer, and has Cancel.
+ */
+const HINT_LIMIT_MS = 10_000;
+
+/** When a call ends without an answer. */
+interface Limits {
+  signal?: AbortSignal;
+  ms?: number;
+}
+
+/**
  * The engine that runs the Rust crates as WebAssembly, in a Web Worker, so that
  * the page stays alive while a puzzle is made.
  *
  * The worker starts with the engine. If it or the package cannot be loaded,
- * the calls that wait are rejected, and the next call tries again.
+ * the calls that wait are rejected, and the next call tries again. The same
+ * goes for a worker that leaves a hint without an answer.
  */
 export class WasmEngine implements ZebraLoopEngine {
   #worker: Worker | null = null;
@@ -47,19 +60,22 @@ export class WasmEngine implements ZebraLoopEngine {
   ): Promise<GenerateResult> {
     const text = await this.#ask(
       { kind: "generate", n, seed, difficulty },
-      signal,
+      { signal },
     );
     const { puzzle, solution, difficulty: has, exact } = JSON.parse(text);
     return { puzzle, solution, difficulty: has, exact };
   }
 
   async requestHint(puzzle: Puzzle, solution: Solution, board: Board) {
-    const text = await this.#ask({
-      kind: "hint",
-      puzzle: JSON.stringify(puzzle),
-      solution: JSON.stringify(solution),
-      board: JSON.stringify(board),
-    });
+    const text = await this.#ask(
+      {
+        kind: "hint",
+        puzzle: JSON.stringify(puzzle),
+        solution: JSON.stringify(solution),
+        board: JSON.stringify(board),
+      },
+      { ms: HINT_LIMIT_MS },
+    );
     return JSON.parse(text);
   }
 
@@ -73,18 +89,28 @@ export class WasmEngine implements ZebraLoopEngine {
   }
 
   /** Sends a call to the worker, and gives the text that the package returns. */
-  #ask(call: Call, signal?: AbortSignal): Promise<string> {
+  #ask(call: Call, { signal, ms }: Limits = {}): Promise<string> {
     if (signal?.aborted) return Promise.reject(abortError());
     return new Promise((resolve, reject) => {
       const id = ++this.#lastId;
       const abort = () => {
         this.#waiting.delete(id);
         reject(abortError());
-        this.#stop();
-        this.#start();
+        this.#restart();
       };
       signal?.addEventListener("abort", abort, { once: true });
-      const settled = () => signal?.removeEventListener("abort", abort);
+      const timer =
+        ms === undefined
+          ? undefined
+          : setTimeout(() => {
+              this.#fail(
+                `the puzzle generator gave no answer for ${ms / 1000} seconds`,
+              );
+            }, ms);
+      const settled = () => {
+        signal?.removeEventListener("abort", abort);
+        clearTimeout(timer);
+      };
       this.#waiting.set(id, {
         call,
         resolve: (result) => {
@@ -127,6 +153,12 @@ export class WasmEngine implements ZebraLoopEngine {
     for (const [id, { call }] of this.#waiting) this.#send(worker, id, call);
   }
 
+  /** Puts a new worker in the place of this one, for the calls that wait. */
+  #restart() {
+    this.#stop();
+    this.#start();
+  }
+
   #stop() {
     this.#worker?.terminate();
     this.#worker = null;
@@ -143,8 +175,12 @@ export class WasmEngine implements ZebraLoopEngine {
     }
     const waiting = this.#waiting.get(reply.id);
     this.#waiting.delete(reply.id);
-    if ("error" in reply) waiting?.reject(new Error(reply.error));
-    else waiting?.resolve(reply.result);
+    if ("result" in reply) {
+      waiting?.resolve(reply.result);
+      return;
+    }
+    waiting?.reject(new Error(reply.error));
+    if (reply.trapped) this.#restart();
   }
 
   /** Gives up on the worker, and on every call that waits for it. */

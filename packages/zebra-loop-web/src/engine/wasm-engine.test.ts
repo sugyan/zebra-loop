@@ -260,6 +260,105 @@ describe("a signal that aborts", () => {
   });
 });
 
+describe("a package that trapped", () => {
+  it("fails that call, and a new worker gets the calls that wait", async () => {
+    const engine = new WasmEngine();
+    const failed = engine.generatePuzzle(6, 1n);
+    const other = engine.generatePuzzle(6, 2n);
+    const old = current();
+    old.reply({ id: old.calls[0].id, error: "unreachable", trapped: true });
+    await expect(failed).rejects.toThrow(new Error("unreachable"));
+    expect(old.ended).toBe(true);
+    expect(workers).toHaveLength(2);
+    expect(current().calls).toEqual([old.calls[1]]);
+    // The old one had that call too, and its answer is not to be trusted.
+    old.make(old.calls[1], 9);
+    current().make(current().calls[0], 2);
+    expect(await other).toEqual(result(2));
+    await expectNobodyWaits(engine);
+  });
+
+  it("is not used again when nobody waits", async () => {
+    const engine = new WasmEngine();
+    const failed = engine.generatorVersion();
+    const old = current();
+    old.reply({ id: old.calls[0].id, error: "unreachable", trapped: true });
+    await expect(failed).rejects.toThrow("unreachable");
+    expect(old.ended).toBe(true);
+    const next = engine.generatorVersion();
+    expect(workers).toHaveLength(2);
+    current().reply({ id: current().calls[0].id, result: "1" });
+    expect(await next).toBe(1);
+  });
+});
+
+describe("a hint without an answer", () => {
+  const LIMIT = 10_000;
+  const askHint = (engine: WasmEngine) =>
+    engine.requestHint(
+      { n: 2, black: [], walls: [], vertical: [2], horizontal: [null] },
+      { n: 2, lines: [0, 1, 2, 3] },
+      { lines: [], crosses: [] },
+    );
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("is given up after ten seconds, with its worker and what else waits", async () => {
+    const engine = new WasmEngine();
+    const calls = [askHint(engine), engine.generatorVersion()];
+    const ends = Promise.allSettled(calls);
+    const old = current();
+    vi.advanceTimersByTime(LIMIT - 1);
+    expect(old.ended).toBe(false);
+    vi.advanceTimersByTime(1);
+    expect(old.ended).toBe(true);
+    const reason = new Error(
+      "the puzzle generator gave no answer for 10 seconds",
+    );
+    expect(await ends).toEqual([
+      { status: "rejected", reason },
+      { status: "rejected", reason },
+    ]);
+    // Nothing is tried again before somebody asks.
+    expect(workers).toHaveLength(1);
+    const next = askHint(engine);
+    expect(workers).toHaveLength(2);
+    expect(callsOf(current()).map(({ kind }) => kind)).toEqual(["hint"]);
+    current().reply({ id: current().calls[0].id, result: "null" });
+    expect(await next).toBeNull();
+  });
+
+  it("is one only until the answer or the error is there", async () => {
+    const engine = new WasmEngine();
+    const answered = askHint(engine);
+    const failed = askHint(engine);
+    current().reply({ id: current().calls[0].id, result: "null" });
+    current().reply({ id: current().calls[1].id, error: "no" });
+    expect(await answered).toBeNull();
+    await expect(failed).rejects.toThrow("no");
+    vi.advanceTimersByTime(2 * LIMIT);
+    expect(workers).toHaveLength(1);
+    expect(current().ended).toBe(false);
+  });
+
+  it("is nothing that a puzzle can be, which may take longer", async () => {
+    const engine = new WasmEngine();
+    const asked = engine.generatePuzzle(10, 1n, "master");
+    const version = engine.generatorVersion();
+    vi.advanceTimersByTime(100 * LIMIT);
+    expect(current().ended).toBe(false);
+    current().make(current().calls[0], 1);
+    current().reply({ id: current().calls[1].id, result: "1" });
+    expect(await asked).toEqual(result(1));
+    expect(await version).toBe(1);
+  });
+});
+
 describe("a worker that fails", () => {
   it.each<[string, (worker: FakeWorker) => void, string]>([
     [

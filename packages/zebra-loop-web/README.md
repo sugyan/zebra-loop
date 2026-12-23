@@ -29,6 +29,8 @@ Where the page may not write its URL or has no storage, as in a sandboxed frame,
 - **Messages.** The page sends a call with an id, and the worker answers with the id and the JSON text that the package returned, or the message of its error. [`protocol.ts`](src/engine/protocol.ts) has the types.
 - **Cancel.** A computation in WebAssembly stops only with its worker. When the signal of a call aborts, the engine ends the worker and starts another one, which gets the calls that are still waiting.
 - **Failure.** If the worker or the package does not load, every call that waits is rejected with the reason, and the next call tries again with a new worker. So a page that was offline for a moment needs no reload.
+- **No answer.** The page does not wait for a hint for ever: after ten seconds the engine gives up on the worker as if it had failed. There is no such limit for a puzzle, which may take longer and which the player can cancel.
+- **A trap.** Where the package does not return an error but breaks off in the middle of its work, that call is rejected, and a new worker takes over as after Cancel. The memory of the old one may be in any state.
 
 A document without an origin of its own, which is what `sandbox` without `allow-same-origin` makes of a frame, may not start a worker from a file. The engine then starts a stub in a `data:` URL that imports the file. For such a frame the server has to send `Access-Control-Allow-Origin: *` with the files, or the page itself does not load.
 

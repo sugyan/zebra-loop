@@ -38,6 +38,13 @@ const reply = (message: Reply) => self.postMessage(message);
 const messageOf = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
 
+/**
+ * Whether the package broke off in the middle of its work. A stack that ran
+ * over is a trap too, but has an error of another kind.
+ */
+const isTrap = (error: unknown) =>
+  error instanceof WebAssembly.RuntimeError || error instanceof RangeError;
+
 const loaded = load().then(
   () => true,
   (error) => {
@@ -52,6 +59,6 @@ self.onmessage = async ({ data }: MessageEvent<Request>) => {
   try {
     reply({ id, result: answer(data) });
   } catch (error) {
-    reply({ id, error: messageOf(error) });
+    reply({ id, error: messageOf(error), trapped: isTrap(error) });
   }
 };
