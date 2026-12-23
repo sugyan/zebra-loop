@@ -37,7 +37,8 @@ export function TechniquesSection({
 }) {
   const [open] = useState(() => window.matchMedia(WIDE).matches);
   const lessonId = (technique: Technique) => `${titleId}-${technique}`;
-  const { techniquesTitle, techniquesIntro } = HINT_TEXTS[lang];
+  const { techniquesTitle, techniquesIntro, techniquesPictures } =
+    HINT_TEXTS[lang];
   return (
     <section>
       <SectionTitle id={titleId}>{techniquesTitle}</SectionTitle>
@@ -48,6 +49,8 @@ export function TechniquesSection({
         lessonId={lessonId}
         onTechnique={onTechnique}
       />
+      {/* Under the list, so that on a phone the list begins in the window. */}
+      <p className="mt-3">{techniquesPictures}</p>
       {DIFFICULTIES.map((difficulty, i) => (
         <div key={difficulty} className="mt-4">
           <h4 className="mb-1.5 border-b border-gray-300 pb-0.5 text-xs font-bold text-gray-600 dark:border-slate-600 dark:text-slate-400">

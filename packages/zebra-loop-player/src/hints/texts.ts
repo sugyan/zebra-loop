@@ -161,11 +161,13 @@ export interface HintTexts {
 
   /**
    * How to play: the section on the techniques, the accessible name of the
-   * list of their names, and what it says of each, paragraph by paragraph.
+   * list of their names, how to read the pictures of the lessons, and what it
+   * says of each technique, paragraph by paragraph.
    */
   techniquesTitle: string;
   techniquesIntro: string;
   techniquesList: string;
+  techniquesPictures: string;
   lessons: Record<Technique, readonly string[]>;
 }
 
@@ -554,8 +556,10 @@ const en: HintTexts = {
 
   techniquesTitle: "Techniques",
   techniquesIntro:
-    "These are the steps that the hints name. A puzzle can be solved with the techniques of its difficulty and of those before it: an easy one needs only the first four. In the pictures, yellow tints, bands and glows show where a hint makes you look, and the lines and × marks with a dark outline are what follows.",
+    "These are the steps that the hints name. A puzzle can be solved with the techniques of its difficulty and of those before it: an easy one needs only the first four.",
   techniquesList: "The techniques by difficulty",
+  techniquesPictures:
+    "In the pictures, yellow tints, bands and glows show where a hint makes you look, and the lines and × marks with a dark outline are what follows.",
   lessons: {
     "full-cell": [
       "The loop passes through every cell just once. So a cell that has two lines is finished, and each of its other sides gets an ×. The switch “Auto ×” does this for you.",
@@ -919,8 +923,10 @@ const ja: HintTexts = {
 
   techniquesTitle: "手筋",
   techniquesIntro:
-    "ヒントに出てくる手筋です。どの問題も、その難易度までの手筋だけで解けます。「やさしい」なら、はじめの4つで足ります。図の黄色く光っているところがヒントで見る場所で、濃い色でふちどった線や×が、そこから決まるものです。",
+    "ヒントに出てくる手筋です。どの問題も、その難易度までの手筋だけで解けます。「やさしい」なら、はじめの4つで足ります。",
   techniquesList: "難易度ごとの手筋",
+  techniquesPictures:
+    "図の黄色く光っているところがヒントで見る場所で、濃い色でふちどった線や×が、そこから決まるものです。",
   lessons: {
     "full-cell": [
       "輪はどのマスも1回しか通りません。線が2本入ったマスはもう完成なので、残りの辺はすべて×になります。「×を自動でつける」をオンにしておくと、この×は自動でつきます。",

@@ -70,7 +70,8 @@ describe.each<Lang>(["en", "ja"])("the window in %s", (lang) => {
     const titles = [...container.querySelectorAll("section > h3")].map(
       (title) => title.textContent,
     );
-    const { techniquesTitle, techniquesIntro, lessons } = HINT_TEXTS[lang];
+    const { techniquesTitle, techniquesIntro, techniquesPictures, lessons } =
+      HINT_TEXTS[lang];
     expect(titles).toEqual([
       texts.rules.title,
       texts.controls.title,
@@ -80,6 +81,7 @@ describe.each<Lang>(["en", "ja"])("the window in %s", (lang) => {
       ...Object.values(texts.rules),
       ...Object.values(texts.controls),
       techniquesIntro,
+      techniquesPictures,
       ...Object.values(lessons).flat(),
     ]) {
       expect(container.textContent).toContain(text);
