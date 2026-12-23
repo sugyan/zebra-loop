@@ -2,7 +2,7 @@
 
 use zebra_loop_core::{Board, Mark, Marks, Puzzle};
 
-use super::ladder::{LADDER, Technique};
+use super::ladder::{LADDER, Technique, Toolbox};
 use super::step::{Outcome, Step, Trace};
 use super::techniques::steps_of;
 use crate::engine::{Contradiction, State};
@@ -23,12 +23,17 @@ pub fn trace(puzzle: &Puzzle) -> Trace {
 /// # Panics
 /// If `board` is not a board of `puzzle`: its size or its givens differ.
 pub fn trace_from(puzzle: &Puzzle, board: &Board) -> Trace {
+    trace_with(puzzle, board, Toolbox::ALL)
+}
+
+/// [`trace_from`] with the techniques of `toolbox`.
+pub(super) fn trace_with(puzzle: &Puzzle, board: &Board, toolbox: Toolbox) -> Trace {
     // The state is never propagated. It keeps the tallies and the chains that
     // the techniques read.
     let mut state = State::with_board(puzzle, board);
     let mut steps = Vec::new();
     let outcome = loop {
-        match first_step(&state) {
+        match first_step(&state, toolbox) {
             Err(Contradiction) => break Outcome::Contradiction,
             Ok(Some(step)) => {
                 for &(side, mark) in &step.marks {
@@ -55,7 +60,7 @@ pub fn trace_from(puzzle: &Puzzle, board: &Board) -> Trace {
 /// # Panics
 /// If `board` is not a board of `puzzle`: its size or its givens differ.
 pub fn next_step(puzzle: &Puzzle, board: &Board) -> Result<Option<Step>, Contradiction> {
-    first_step(&State::with_board(puzzle, board))
+    first_step(&State::with_board(puzzle, board), Toolbox::ALL)
 }
 
 /// Every step that `technique` has on `board`, in the canonical order of its
@@ -73,14 +78,14 @@ pub fn all_steps(
     technique: Technique,
 ) -> Result<Vec<Step>, Contradiction> {
     let state = State::with_board(puzzle, board);
-    let places = steps_of(technique, &state);
+    let places = steps_of(technique, &state, Toolbox::ALL);
     places.filter_map(Result::transpose).collect()
 }
 
-/// The first step of the first technique that has one.
-fn first_step(state: &State) -> Result<Option<Step>, Contradiction> {
-    for rung in &LADDER {
-        for step in steps_of(rung.technique, state) {
+/// The first step of the first technique of `toolbox` that has one.
+fn first_step(state: &State, toolbox: Toolbox) -> Result<Option<Step>, Contradiction> {
+    for rung in LADDER.iter().filter(|rung| toolbox.has(rung.technique)) {
+        for step in steps_of(rung.technique, state, toolbox) {
             if let Some(step) = step? {
                 return Ok(Some(step));
             }

@@ -92,6 +92,25 @@ const fn rung(technique: Technique, id: &'static str, difficulty: Difficulty) ->
     }
 }
 
+/// The techniques that a solver has at hand. It has all of them, unless the feature
+/// `analysis-hooks` takes some away.
+#[derive(Clone, Copy)]
+pub(super) struct Toolbox(u16);
+
+impl Toolbox {
+    pub(super) const ALL: Toolbox = Toolbox((1 << LADDER.len()) - 1);
+
+    #[cfg(feature = "analysis-hooks")]
+    pub(super) fn without(disabled: &[Technique]) -> Toolbox {
+        let taken = |tools, technique: &Technique| tools & !(1 << technique.position());
+        Toolbox(disabled.iter().fold(Toolbox::ALL.0, taken))
+    }
+
+    pub(super) fn has(self, technique: Technique) -> bool {
+        self.0 & (1 << technique.position()) != 0
+    }
+}
+
 impl Technique {
     /// The position in [`LADDER`], from 0.
     pub fn position(self) -> usize {

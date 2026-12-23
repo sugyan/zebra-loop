@@ -58,7 +58,7 @@ use super::{Found, chain_between, full_cell, line_count, no_early_loop, two_open
 use crate::engine::{
     Checkpoint, Contradiction, Outcome, Rules, State, propagate, propagate_rounds,
 };
-use crate::logic::ladder::Technique;
+use crate::logic::ladder::{Technique, Toolbox};
 use crate::logic::step::{Conflict, Consequence, Reason, Step};
 
 /// The most rounds in which `what-if` refutes a mark.
@@ -71,10 +71,12 @@ pub const MAX_DEEP_ROUNDS: usize = 4;
 const MARKS: [Mark; 2] = [Mark::Line, Mark::Cross];
 
 /// The numbers of rounds in which a mark is refuted that is a place of `technique`,
-/// one of the two of this module.
-fn rounds_of(technique: Technique) -> RangeInclusive<usize> {
+/// one of the two of this module. Without `what-if` in `toolbox`, `deep-what-if` has
+/// its places too.
+fn rounds_of(technique: Technique, toolbox: Toolbox) -> RangeInclusive<usize> {
     match technique {
-        Technique::DeepWhatIf => MAX_ROUNDS + 1..=MAX_DEEP_ROUNDS,
+        Technique::DeepWhatIf if toolbox.has(Technique::WhatIf) => MAX_ROUNDS + 1..=MAX_DEEP_ROUNDS,
+        Technique::DeepWhatIf => 0..=MAX_DEEP_ROUNDS,
         _ => 0..=MAX_ROUNDS,
     }
 }
@@ -83,8 +85,12 @@ fn rounds_of(technique: Technique) -> RangeInclusive<usize> {
 /// side, `Line` before `Cross`. If both marks of a side are refuted, no solution
 /// agrees with the board, and the second one is a contradiction. It is one for
 /// `deep-what-if` as well if fewer rounds than its own refute one of them or both.
-pub(super) fn steps(state: &State, technique: Technique) -> impl Iterator<Item = Found> + '_ {
-    let allowed = rounds_of(technique);
+pub(super) fn steps(
+    state: &State,
+    technique: Technique,
+    toolbox: Toolbox,
+) -> impl Iterator<Item = Found> + '_ {
+    let allowed = rounds_of(technique, toolbox);
     let mut trial = state.clone();
     let mut open: Vec<(SideId, Mark)> = state
         .unknown_sides()
@@ -96,7 +102,7 @@ pub(super) fn steps(state: &State, technique: Technique) -> impl Iterator<Item =
     allowed.clone().flat_map(move |limit| {
         let mut found = Vec::new();
         open.retain(
-            |&(side, assumed)| match attempt(&mut trial, side, assumed, limit) {
+            |&(side, assumed)| match attempt(&mut trial, side, assumed, limit, toolbox) {
                 Trial::Refuted(rounds, conflict) => {
                     if std::mem::replace(&mut refuted[side], true) {
                         found.push(Err(Contradiction));
@@ -130,7 +136,7 @@ pub(super) fn steps(state: &State, technique: Technique) -> impl Iterator<Item =
 /// The state has to be where the rules `BASIC` and `JUNCTION` derive nothing, and
 /// it is again after every mark.
 pub(super) fn apply(state: &mut State, technique: Technique) -> Result<bool, Contradiction> {
-    let max_rounds = *rounds_of(technique).end() as u32;
+    let max_rounds = *rounds_of(technique, Toolbox::ALL).end() as u32;
     let mut progress = false;
     for side in 0..state.grid().n_sides() {
         for assumed in MARKS {
@@ -170,7 +176,13 @@ enum Trial {
 
 /// Puts `assumed` on `side`, goes on for `limit` rounds at most, and takes
 /// everything back.
-fn attempt(state: &mut State, side: SideId, assumed: Mark, limit: usize) -> Trial {
+fn attempt(
+    state: &mut State,
+    side: SideId,
+    assumed: Mark,
+    limit: usize,
+    toolbox: Toolbox,
+) -> Trial {
     let start = state.checkpoint();
     state.set(side, assumed);
     // The marks of every round, with the moment before it.
@@ -182,7 +194,7 @@ fn attempt(state: &mut State, side: SideId, assumed: Mark, limit: usize) -> Tria
         if rounds.len() == limit {
             break Trial::Unfinished;
         }
-        let round = round(state);
+        let round = round(state, toolbox);
         if round.is_empty() {
             break Trial::Nothing;
         }
@@ -196,15 +208,16 @@ fn attempt(state: &mut State, side: SideId, assumed: Mark, limit: usize) -> Tria
     end
 }
 
-/// Everything that the easy techniques mark on the board as it is, by ascending
-/// side. The board is not in conflict.
-fn round(state: &State) -> Vec<Consequence> {
+/// Everything that the easy techniques of `toolbox` mark on the board as it is, by
+/// ascending side. The board is not in conflict.
+fn round(state: &State, toolbox: Toolbox) -> Vec<Consequence> {
     let found = full_cell::steps(state)
         .chain(two_open_sides::steps(state))
         .chain(no_early_loop::steps(state))
         .chain(line_count::steps(state));
     let mut round: Vec<Consequence> = Vec::new();
-    for step in found.filter_map(|found| found.ok().flatten()) {
+    let steps = found.filter_map(|found| found.ok().flatten());
+    for step in steps.filter(|step| toolbox.has(step.technique)) {
         round.extend(step.marks.iter().map(|&(side, mark)| Consequence {
             side,
             mark,

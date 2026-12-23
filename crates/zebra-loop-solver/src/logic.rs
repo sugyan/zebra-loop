@@ -54,6 +54,8 @@
 //! What each technique derives is documented at the variants of [`Technique`],
 //! and what a step tells about it at those of [`Reason`].
 
+#[cfg(feature = "analysis-hooks")]
+pub mod analysis_hooks;
 mod bulk;
 mod cuts;
 mod describe;

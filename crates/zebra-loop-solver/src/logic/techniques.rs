@@ -26,7 +26,7 @@ pub use what_if::{MAX_DEEP_ROUNDS, MAX_ROUNDS};
 
 use zebra_loop_core::{CellId, Mark, SideId};
 
-use super::ladder::Technique;
+use super::ladder::{Technique, Toolbox};
 use super::step::{Case, Step};
 use crate::engine::{Contradiction, State};
 
@@ -35,9 +35,13 @@ type Found = Result<Option<Step>, Contradiction>;
 
 /// What `technique` finds at its places on the board of `state`, in canonical
 /// order.
+///
+/// The what-ifs depend on `toolbox`: their rounds take its easy techniques, and
+/// `deep-what-if` does what it leaves to `what-if` otherwise if that one is missing.
 pub(super) fn steps_of(
     technique: Technique,
     state: &State,
+    toolbox: Toolbox,
 ) -> Box<dyn Iterator<Item = Found> + '_> {
     match technique {
         Technique::FullCell => Box::new(full_cell::steps(state)),
@@ -49,7 +53,9 @@ pub(super) fn steps_of(
         Technique::TwoWaysIn => Box::new(two_ways_in::steps(state)),
         Technique::LineColours => Box::new(line_colours::steps(state)),
         Technique::AreaColours => Box::new(area_colours::steps(state)),
-        Technique::WhatIf | Technique::DeepWhatIf => Box::new(what_if::steps(state, technique)),
+        Technique::WhatIf | Technique::DeepWhatIf => {
+            Box::new(what_if::steps(state, technique, toolbox))
+        }
     }
 }
 

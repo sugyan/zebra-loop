@@ -14,7 +14,10 @@
 //! - `what_if`: the marks that the reason of a what-if keeps lead to its conflict.
 //! - `lab`: the marks reached against those of the research code.
 //! - `json`: the serde forms.
+//! - `analysis_hooks`: what the feature `analysis-hooks` adds.
 
+#[cfg(feature = "analysis-hooks")]
+mod analysis_hooks;
 #[path = "../common/mod.rs"]
 mod common;
 mod consistency;
