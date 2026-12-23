@@ -275,7 +275,7 @@ The message of an error goes to standard error and starts with `error:`.
 | Code | Meaning |
 |---|---|
 | 0 | Everything else, also a puzzle easier than asked for and marks that are wrong. |
-| 1 | The input cannot be read or is no puzzle, the marks do not fit it, the generator has no board with this terrain, or the output cannot be written. |
+| 1 | The input cannot be read or is no puzzle, the marks do not fit it, the generator has no board with this terrain, or the output cannot be written, whatever the puzzle is. |
 | 2 | The arguments are wrong. |
 | 3 | The puzzle has no solution. |
 | 4 | The puzzle has more than one solution. |

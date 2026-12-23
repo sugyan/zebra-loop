@@ -401,15 +401,31 @@ fn messages_that_cannot_be_written_leave_the_exit_code() {
 #[test]
 #[cfg(target_os = "linux")]
 fn output_that_cannot_be_written_is_an_error() {
-    let full = std::fs::File::create("/dev/full").unwrap();
-    let output = command(&["solve", "puzzle.txt"])
-        .stdout(full)
-        .output()
-        .unwrap();
-    let message = String::from_utf8(output.stderr).unwrap();
-    assert!(
-        message.starts_with("error: cannot write the output: "),
-        "{message}"
-    );
-    assert_eq!(output.status.code(), Some(1));
+    let beyond = beyond_techniques().to_string();
+    let without_solution = stuck_without_solution().to_string();
+    let two = two_solutions().to_string();
+    // The codes with which these runs end if the output can be written.
+    for (args, puzzle, code) in [
+        (&["solve"][..], PUZZLE, 0),
+        (&["solve", "--logic"], PUZZLE, 0),
+        (&["solve", "--logic"], &without_solution, 3),
+        (&["solve", "--logic", "--format", "json"], &two, 4),
+        (&["solve", "--logic", "--limit", "1"], &beyond, 5),
+        (&["solve", "--logic"], &beyond, 6),
+        (&["rate"], &beyond, 6),
+    ] {
+        assert_eq!(run(args, puzzle).code, code, "{args:?}");
+        let full = std::fs::File::create("/dev/full").unwrap();
+        let mut child = command(args).stdout(full).spawn().unwrap();
+        let mut stdin = child.stdin.take().unwrap();
+        stdin.write_all(puzzle.as_bytes()).unwrap();
+        drop(stdin);
+        let output = child.wait_with_output().unwrap();
+        let message = String::from_utf8(output.stderr).unwrap();
+        assert!(
+            message.starts_with("error: cannot write the output: ") && message.lines().count() == 1,
+            "{args:?}: {message}"
+        );
+        assert_eq!(output.status.code(), Some(1), "{args:?}");
+    }
 }

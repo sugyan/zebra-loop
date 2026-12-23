@@ -25,8 +25,14 @@ fn main() -> ExitCode {
         Command::Hint(args) => commands::hint(args, &mut out),
     };
     // What was printed before an error comes before its message.
-    let flushed = out.flush().map_err(CliError::Write);
-    match result.and(flushed) {
+    let result = match (result, out.flush()) {
+        (result, Ok(())) => result,
+        // The outcome of a puzzle can be an error too. It stands if the reader has gone, but
+        // who gets no output for another reason has to know.
+        (Err(outcome), Err(error)) if error.kind() == ErrorKind::BrokenPipe => Err(outcome),
+        (_, Err(error)) => Err(CliError::Write(error)),
+    };
+    match result {
         Ok(()) => ExitCode::SUCCESS,
         // The reader has seen enough, as `head` has after some lines.
         Err(CliError::Write(error)) if error.kind() == ErrorKind::BrokenPipe => ExitCode::SUCCESS,
