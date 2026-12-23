@@ -138,6 +138,23 @@ describe("a hint for another board", () => {
     expect(passes({ ...corner, technique: "deep-what-if" })).toBe(false);
   });
 
+  it("joins a part to the rest by more than two sides, or by one", () => {
+    const joined = (...sides: number[]) =>
+      passes(
+        step(
+          {
+            kind: "two-ways-in",
+            sides: sides as unknown as [number, number],
+            part: [0],
+          },
+          corner.marks,
+        ),
+      );
+    expect(joined(top, left)).toBe(true);
+    expect(joined(top)).toBe(false);
+    expect(joined(top, left, wrongLine)).toBe(false);
+  });
+
   it("is about a black cell", () => {
     expect(
       passes({ ...corner, reason: { ...corner.reason, cell: 5 } } as Hint),
