@@ -509,8 +509,8 @@ function PuzzleSession({
             <div aria-live="polite" aria-atomic="true" className="sr-only">
               {words && `${words.name}${texts.nameGap}${hintText}`}
             </div>
-            {/* The notes keep their room behind a hint, so that nothing under
-                them moves when it comes and goes. */}
+            {/* The notes keep their room behind a hint, so that what is under
+                them moves only for a hint that needs more. */}
             <div
               data-slot="notes"
               className="grid w-full justify-items-center *:[grid-area:1/1]"

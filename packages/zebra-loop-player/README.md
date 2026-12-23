@@ -114,7 +114,7 @@ Undo, Redo and Reset change the board only. Reset asks first, although Undo can 
 
 The board itself shows, without looking at the solution: how many of the lines that a count asks for are drawn (`2/4`), what breaks a rule in red (a cell with more than two lines, a loop that closes too early, a count that can no longer be met), and fainter crosses on the remaining sides of a cell that has its two lines. These automatic crosses are no marks of the player and can be switched off.
 
-Nothing moves while one plays: the board and the status line keep room for the most they can show. Only a long hint makes the board smaller while it is open.
+Nothing moves while one plays: the board and the status line keep room for the most they can show. Only an open hint can need more room than that. It then moves the controls under it down, and where the window has no room for them there, the board gets smaller.
 
 ### Hints
 
@@ -128,7 +128,7 @@ Another press of Hint while a hint is open does the same as "Show why", and coun
 
 An answer is checked before it is shown, and one that does not pass is no hint either. It has to be complete, with a technique of the [ladder](src/engine/hint.ts), with places that are on the board, and with the numbers that the puzzle has at its grid lines. The marks that it offers have to be those of the solution, on sides without a mark; those that it calls mistakes have to contradict the solution; and a board that it calls solved has to be so. The player does not follow the deduction, nor count again what its reason says of the board.
 
-The hint stands where the notes are, between the board and the controls. If it needs more room than they have, the board gets smaller, down to its smallest size, and then the text of the hint scrolls. It goes away when the board changes, when Check is pressed, and when the switch for the automatic crosses is turned. An answer that comes for a board that has changed meanwhile is dropped.
+The hint stands where the notes are, between the board and the controls. If it needs more room than they have, the controls under it move down. Where the window has no room for that, the board gets smaller, down to its smallest size, and then the text of the hint scrolls. It goes away when the board changes, when Check is pressed, and when the switch for the automatic crosses is turned. An answer that comes for a board that has changed meanwhile is dropped.
 
 The board that the engine gets is what the player sees: it has the automatic crosses among its `crosses` while they are on. Otherwise the first hints would only repeat them, and the numbers of a hint would not fit the board. An automatic cross that the solution contradicts stands beside a wrong line, and is left out; the wrong line is what the hint is about then.
 
