@@ -8,7 +8,21 @@ The package does not depend on how its engine works: it has the `ZebraLoopEngine
 
 ## Status
 
-Not published to npm. Inside this repository it is used as `"zebra-loop-player": "file:../zebra-loop-player"`, which is what [`zebra-loop-web`](../zebra-loop-web/README.md) does. The entry points are TypeScript sources, so the bundler of the host has to compile `.ts` and `.tsx` files from `node_modules`, and has to use one copy of React (`resolve.dedupe` in Vite).
+Not published to npm. Another project installs it from the `player-dist` branch of this repository, which has the package at its root and is built again with every change of the package:
+
+```bash
+npm install github:sugyan/zebra-loop#player-dist
+```
+
+The branch is replaced with each build, so pin a build by its tag instead, `player-dist-` and the first 8 characters of the commit of `main` that it was built from. A tag is never moved:
+
+```bash
+npm install github:sugyan/zebra-loop#player-dist-0123abcd
+```
+
+Inside this repository the package is used as `"zebra-loop-player": "file:../zebra-loop-player"`, which is what [`zebra-loop-web`](../zebra-loop-web/README.md) does.
+
+Either way the entry points are TypeScript sources, so the bundler of the host has to compile `.ts` and `.tsx` files from `node_modules`, and has to use one copy of React (`resolve.dedupe` in Vite).
 
 The types are these sources too, and `skipLibCheck` does not pass over them: the compiler options of the host apply. The package compiles under `strict`; with stricter options, such as `noUncheckedIndexedAccess` or `exactOptionalPropertyTypes`, a host gets errors inside of it. A built distribution with declaration files, which ends both limits, is still to come.
 
@@ -256,7 +270,7 @@ The types of a hint are written by hand, in [`src/engine/hint.ts`](src/engine/hi
 
 `./styles.css` is a Tailwind CSS v4 source file. The host runs Tailwind on it, for example with `@tailwindcss/vite`; the file itself tells Tailwind where the classes of this package are.
 
-A host without Tailwind needs the plain stylesheet, which is not in the repository and which the package does not export yet. For now, run `npm ci` and `npm run build:css` in this directory, copy the `dist/styles.css` that this writes into the host, import it there in place of `zebra-loop-player/styles.css`, and do so again after each update of the package. It holds the base styles of Tailwind as well, which reset the look of headings, buttons and lists on the whole page.
+A host without Tailwind imports the plain stylesheet in its place, `zebra-loop-player/plain.css`. The package of the `player-dist` branch has it; in this repository `npm run build:css` writes it to `dist/styles.css`. It holds the base styles of Tailwind as well, which reset the look of headings, buttons and lists on the whole page.
 
 The board fills the width it is given, up to a maximum. In `<Player>` it is also limited by the height of the window, so that the board and its controls are on the screen together, but it does not get narrower than 280 px for that. In a low and wide window, such as a phone on its side, the board stands on the left and everything else in a column beside it. A host that has something above the player sets `--zebra-player-max-height` to what is left of the window, for example `calc(100svh - 60px)`.
 
@@ -286,7 +300,7 @@ A host that is always light says that the variant is never on:
 @custom-variant dark (@media not all);
 ```
 
-Such a line is for the whole style sheet, the `dark:` utilities of the host included. The plain stylesheet of `npm run build:css` is built without one: it is dark where the operating system is, and no class switches it.
+Such a line is for the whole style sheet, the `dark:` utilities of the host included. The plain stylesheet is built without one: it is dark where the operating system is, and no class switches it.
 
 The player paints a background for the board, the fields and the windows, but none for itself, and its texts are light in the dark look. So the page around it has to be dark when the player is, and a host with a page that is always light needs the line for that.
 
