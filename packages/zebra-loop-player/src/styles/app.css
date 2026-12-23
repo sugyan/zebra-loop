@@ -201,7 +201,7 @@
 
   /* A hint takes the place of the notes. Where it needs more, the board gives
      way down to its smallest size, and then the text of the hint scrolls. In the
-     column beside the board it can only scroll. */
+     column beside the board it can only scroll, but its lines are short there. */
   .zebra-hint {
     max-height: max(
       8.5rem,
@@ -211,7 +211,7 @@
 
     @variant zebra-beside {
       max-height: max(
-        8.5rem,
+        11rem,
         var(--zebra-player-max-height) - var(--zebra-fixed-height, 20rem)
       );
     }
