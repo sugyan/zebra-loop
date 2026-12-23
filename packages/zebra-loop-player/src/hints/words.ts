@@ -1,5 +1,4 @@
 import {
-  LADDER,
   type Area,
   type Boundary,
   type Conflict,
@@ -217,15 +216,17 @@ export function sentenceText(
         sideName(puzzle, reason.side, texts),
         reason.assumed,
         reason.rounds.map((round) => gainsOf(round, puzzle, texts)),
-        brokenBy(reason.conflict, puzzle, nOpen, texts),
+        brokenBy(reason.conflict, puzzle, board, nOpen, texts),
       );
   }
 }
 
 /**
- * What a round gives, technique by technique in the order of the ladder. An
- * exact count comes with its grid line, the one that the side of a mark lies
- * on, and so once for each grid line.
+ * What a round gives, technique by technique. An exact count comes with its
+ * grid line, the one that the side of a mark lies on, and so once for each grid
+ * line. The order is that in which a reader meets the marks on the board, from
+ * the top and from the left; where a round has more than one entry, an entry
+ * with a single mark and no grid line says where that mark is.
  */
 function gainsOf(
   round: readonly Consequence[],
@@ -233,26 +234,37 @@ function gainsOf(
   texts: HintTexts,
 ): Gain[] {
   const grid = new Grid(puzzle.n);
-  const gains: Gain[] = [];
-  for (const { technique } of LADDER) {
-    for (const { side, mark, technique: by } of round) {
-      if (by !== technique) continue;
-      const line =
-        by === "line-count"
-          ? lineName(puzzle, lineOf(grid, side), texts)
-          : undefined;
-      let gain = gains.find(
-        (other) => other.technique === by && other.line === line,
-      );
-      if (!gain) {
-        gain = { technique: by, lines: 0, crosses: 0, line };
-        gains.push(gain);
-      }
-      if (mark === "line") gain.lines++;
-      else gain.crosses++;
+  /** Where a side is, in half cells from the top and from the left. */
+  const at = (side: number): [number, number] => {
+    const [r, c] = grid.sideRC(side);
+    return grid.isVSide(side) ? [2 * r + 1, 2 * c + 2] : [2 * r + 2, 2 * c + 1];
+  };
+  const inReadingOrder = (a: number, b: number) =>
+    at(a)[0] - at(b)[0] || at(a)[1] - at(b)[1];
+  const entries: (Gain & { sides: number[] })[] = [];
+  for (const { side, mark, technique } of round) {
+    const line =
+      technique === "line-count"
+        ? lineName(puzzle, lineOf(grid, side), texts)
+        : undefined;
+    let entry = entries.find(
+      (other) => other.technique === technique && other.line === line,
+    );
+    if (!entry) {
+      entry = { technique, lines: 0, crosses: 0, line, sides: [] };
+      entries.push(entry);
     }
+    if (mark === "line") entry.lines++;
+    else entry.crosses++;
+    entry.sides.push(side);
   }
-  return gains;
+  for (const entry of entries) entry.sides.sort(inReadingOrder);
+  entries.sort((a, b) => inReadingOrder(a.sides[0], b.sides[0]));
+  return entries.map(({ sides, ...gain }) =>
+    entries.length > 1 && sides.length === 1 && gain.line === undefined
+      ? { ...gain, place: sideName(puzzle, sides[0], texts) }
+      : gain,
+  );
 }
 
 /** The grid line that a side lies on. */
@@ -267,6 +279,7 @@ function lineOf(grid: Grid, side: number): Line {
 function brokenBy(
   conflict: Conflict,
   puzzle: Puzzle,
+  board: Board,
   nOpen: number,
   texts: HintTexts,
 ): Broken {
@@ -279,7 +292,15 @@ function brokenBy(
         cell: cellName(puzzle, conflict.cell, texts),
         left: conflict.left === 0 ? 0 : 1,
       };
-    case "count-exceeded":
+    case "count-exceeded": {
+      // The lines across it that the player has drawn: the others are tried.
+      const sides = new Grid(puzzle.n).lineSides(conflict.line);
+      return {
+        ...conflict,
+        line: lineName(puzzle, conflict.line, texts),
+        before: sides.filter((side) => board.lines.includes(side)).length,
+      };
+    }
     case "count-out-of-reach":
       return { ...conflict, line: lineName(puzzle, conflict.line, texts) };
     case "early-loop": {
@@ -305,23 +326,16 @@ function sideName(puzzle: Puzzle, side: number, texts: HintTexts): string {
 }
 
 /**
- * A grid line goes by its number, and by its place where it has none or where
- * another line at the same edge of the board has the same number.
+ * A grid line goes by its place, and by its number too if it has one: the same
+ * number can stand at both edges of the board, and more than once at one.
  */
 function lineName(puzzle: Puzzle, line: Line, texts: HintTexts): string {
   const { vertical, index } = line;
   const count = countOf(puzzle, line);
-  if (count === null) {
-    return vertical
-      ? texts.lineBetweenColumns(index)
-      : texts.lineBetweenRows(index);
-  }
-  const alike = (vertical ? puzzle.vertical : puzzle.horizontal).filter(
-    (other) => other === count,
-  );
-  return alike.length === 1
-    ? texts.lineWithCount(vertical, count)
-    : texts.lineWithCountAt(vertical, count, index);
+  if (count !== null) return texts.lineWithCountAt(vertical, count, index);
+  return vertical
+    ? texts.lineBetweenColumns(index)
+    : texts.lineBetweenRows(index);
 }
 
 function areaName(area: Area, texts: HintTexts): string {

@@ -37,13 +37,16 @@ export interface Gain {
   crosses: number;
   /** The grid line that an exact count is about, named. */
   line?: string;
+  /** Where its one mark is, where a round has more to tell apart. */
+  place?: string;
 }
 
 /** How a what-if ends. The places are named already. */
 export type Broken =
   | { kind: "too-many-lines"; cell: string; lines: number }
   | { kind: "too-few-sides"; cell: string; left: 0 | 1 }
-  | { kind: "count-exceeded"; line: string; drawn: number }
+  /** `before` of the `drawn` lines are on the board already. */
+  | { kind: "count-exceeded"; line: string; drawn: number; before: number }
   | {
       kind: "count-out-of-reach";
       line: string;
@@ -61,12 +64,11 @@ export interface HintTexts {
   sideInRow: (row: number, left: number) => string;
   sideInColumn: (column: number, upper: number) => string;
   /**
-   * A grid line by where it is, by its number, and by both if there is another
-   * number of the same value at the same edge of the board.
+   * A grid line by where it is, and with its number if it has one. The number
+   * alone would not do: the same one can stand at both edges of the board.
    */
   lineBetweenColumns: (left: number) => string;
   lineBetweenRows: (upper: number) => string;
-  lineWithCount: (vertical: boolean, count: number) => string;
   lineWithCountAt: (vertical: boolean, count: number, index: number) => string;
   row: (column: boolean, number: number) => string;
   rectangle: (
@@ -246,18 +248,22 @@ const wrongEn = (lines: number, crosses: number) => {
   );
 };
 
-/** How the crossings of a grid line split between the two colours. */
+/**
+ * How the crossings of a grid line are shared between the two colours, after
+ * a sentence that has named the crossings.
+ */
 const splitEn = (count: number, dark: number, light: number) => {
   const all = count === 2 ? "both" : `all ${count}`;
   if (light === 0) {
-    return `${all} crossings are at dark cells and none at light ones`;
+    return `${all} are at dark cells of this side and none at light ones`;
   }
   if (dark === 0) {
-    return `${all} crossings are at light cells and none at dark ones`;
+    return `${all} are at light cells of this side and none at dark ones`;
   }
-  const cells = (crossings: number, colour: string) =>
-    crossings === 1 ? `is at a ${colour} cell` : `are at ${colour} cells`;
-  return `${dark} of the ${count} crossings ${cells(dark, "dark")} and ${light} ${cells(light, "light")}`;
+  return (
+    `${dark} of the ${count} ${dark === 1 ? "is at a dark cell" : "are at dark cells"} of this side ` +
+    `and ${light} ${light === 1 ? "is at a light one" : "are at light ones"}`
+  );
 };
 
 const brokenEn = (broken: Broken): string => {
@@ -269,7 +275,13 @@ const brokenEn = (broken: Broken): string => {
         ? `the loop would have no way into the framed cell in ${broken.cell}`
         : `the loop would have only one way into the framed cell in ${broken.cell}, and could not leave it again`;
     case "count-exceeded":
-      return `${broken.line} would be crossed ${times(broken.drawn)}, which is too often`;
+      return (
+        `${broken.line} would be crossed ${times(broken.drawn)}` +
+        (broken.before === 0
+          ? ""
+          : `, ${broken.before} of them drawn already`) +
+        ", which is too often"
+      );
     case "count-out-of-reach": {
       const { line, drawn, open } = broken;
       const lines = drawn === 0 ? "no line" : `only ${many(drawn, "line")}`;
@@ -280,7 +292,7 @@ const brokenEn = (broken: Broken): string => {
       return `${line} would have ${lines} across it and ${places}, which is not enough`;
     }
     case "early-loop":
-      return `the lit loop of ${broken.cells} cells would be closed and miss the other ${broken.missed}`;
+      return `the loop through ${broken.cells} cells would be closed and miss the other ${broken.missed}`;
   }
 };
 
@@ -310,8 +322,6 @@ const en: HintTexts = {
     `the grid line between columns ${left} and ${left + 1}`,
   lineBetweenRows: (upper) =>
     `the grid line between rows ${upper} and ${upper + 1}`,
-  lineWithCount: (vertical, count) =>
-    `the grid line with the ${count} ${vertical ? "at the top" : "on the left"}`,
   lineWithCountAt: (vertical, count, index) =>
     `the grid line with the ${count} between ${vertical ? "columns" : "rows"} ${index} and ${index + 1}`,
   row: (column, number) => `${column ? "column" : "row"} ${number}`,
@@ -465,22 +475,24 @@ const en: HintTexts = {
       [colour === "dark" ? "light" : "dark"]: count - need,
     };
     const places = open === 1 ? "place" : "places";
+    // The picture has a halo on the crossings of the colour that are drawn.
+    const glow = `(${drawn === 1 ? "it glows" : "they glow"} in the picture)`;
     return (
       `There are ${dark} dark and ${light} light cells ${BESIDE_EN[half]} ${line}${black ? " (black cells do not count)" : ""}. ` +
-      "Every line between two of them joins a dark cell and a light one, so " +
+      "Every cell has two lines, and a line between two of these cells joins a dark cell and a light one. " +
       (surplus === 0
-        ? "with equal numbers the crossings split evenly"
-        : `${many(surplus, `${more} cell`)} more ${surplus === 1 ? "means" : "mean"} ${2 * surplus} more crossings at ${more} cells than at ${fewer} ones`) +
-      `. Seen from this side, ${splitEn(count, at.dark, at.light)}. ` +
+        ? "So with as many dark cells as light ones, the crossings are shared evenly"
+        : `So ${many(surplus, `${more} cell`)} more ${surplus === 1 ? "means" : "mean"} ${2 * surplus} more crossings at ${more} cells than at ${fewer} ones`) +
+      `: ${splitEn(count, at.dark, at.light)}. ` +
       (end === "reached"
         ? (need === 0
             ? "So "
-            : `${drawn === 1 ? `The one at a ${colour} cell is` : `The ${drawn} at ${colour} cells are`} drawn already, so `) +
+            : `${drawn === 1 ? `The one at a ${colour} cell is` : `The ${drawn} at ${colour} cells are`} drawn already ${glow}, so `) +
           `the ${open === 1 ? "" : `${open} `}${places} still open at ${open === 1 ? `a ${colour} cell gets` : `${colour} cells get`} an ×.`
         : `At ${colour} cells ` +
           (drawn === 0
             ? ""
-            : `${drawn} ${drawn === 1 ? "is" : "are"} drawn and ${need - drawn} ${need - drawn === 1 ? "is" : "are"} missing, and `) +
+            : `${drawn} ${drawn === 1 ? "is" : "are"} drawn ${glow} and ${need - drawn} ${need - drawn === 1 ? "is" : "are"} missing, and `) +
           `exactly ${open} ${places} ${open === 1 ? "is" : "are"} still open, so ${allOf(open)}.`)
     );
   },
@@ -491,9 +503,14 @@ const en: HintTexts = {
     const { dark: atDark, light: atLight } = leaving;
     // Without a line yet, no line at all would keep the numbers equal too.
     const once = surplus === 0 && atDark.drawn === 0 && atLight.drawn === 0;
-    const soFar = ({ drawn, open }: Leaving) =>
-      (drawn === 0 && open > 0 ? "no line yet" : orNo(drawn, "line")) +
-      ` and ${orNo(open, "open side")}` +
+    /** What crosses the frame at the cells of one colour, and what that can become. */
+    const soFar = ({ drawn, open }: Leaving, frame: string) =>
+      (drawn === 0
+        ? `no line crosses ${frame}${open > 0 ? " yet" : ""}`
+        : drawn === 1
+          ? `1 line crosses ${frame}`
+          : `${drawn} lines cross ${frame}`) +
+      ` and ${open === 0 ? "no side is" : open === 1 ? "1 side is" : `${open} sides are`} open` +
       // How many lines that can still become.
       (open === 0
         ? ""
@@ -517,6 +534,14 @@ const en: HintTexts = {
             : "are lines";
       return [`${which} ${what}`];
     });
+    // The picture has a halo on every line that crosses the frame.
+    const crossing = atDark.drawn + atLight.drawn;
+    const glow =
+      crossing === 0
+        ? ""
+        : crossing === 1
+          ? " The line that crosses its frame glows in the picture."
+          : " The lines that cross its frame glow in the picture.";
     return (
       `The framed area (${area}) has ${dark} dark and ${light} light cells${black ? " (black cells do not count)" : ""}. ` +
       "Lines inside it join a dark cell and a light one, so " +
@@ -526,21 +551,25 @@ const en: HintTexts = {
       (once
         ? ", and at least 1 of each, since the loop has to get in and out"
         : "") +
-      `. At dark cells its edge has ${soFar(atDark)}; at light cells ${soFar(atLight)}. ` +
-      `That leaves only one way: ${orNo(atDark.need, "line")} at dark cells and ${orNone(atLight.need)} at light ones. ` +
+      `.${glow} At dark cells ${soFar(atDark, "the frame")}; at light cells ${soFar(atLight, "it")}. ` +
+      (surplus === 0
+        ? `These numbers have to be equal, so each is ${atDark.need}. `
+        : `With ${2 * surplus} more at ${more} cells, that leaves only one way: ${orNo(atDark.need, "line")} at dark cells and ${orNone(atLight.need)} at light ones. `) +
       `So ${decided.join(", and ")}.`
     );
   },
 
   whatIf: (side, assumed, rounds, broken) => {
-    const gain = ({ technique, lines, crosses, line }: Gain) =>
-      `${marksEn(lines, crosses)} by “${NAMES_EN[technique]}”` +
+    const gain = ({ technique, lines, crosses, line, place }: Gain) =>
+      marksEn(lines, crosses) +
+      (place === undefined ? "" : ` ${place}`) +
+      ` by “${NAMES_EN[technique]}”` +
       (line === undefined ? "" : ` on ${line}`);
     return [
       `Suppose there were ${assumed === "line" ? "a line across" : "an × on"} the side marked “?”, ${side}.` +
         (rounds.length === 0 ? "" : " Then the numbered marks would follow:"),
       ...rounds.map((gains, i) => `${round(i)} ${gains.map(gain).join("; ")}.`),
-      `${rounds.length === 0 ? "At once" : "In the end"} ${brokenEn(broken)}.`,
+      `${rounds.length === 0 ? "At once" : "In the end"} a rule is broken, where the picture is red: ${brokenEn(broken)}.`,
       `So the side marked “?” ${assumed === "line" ? "gets an ×" : "is a line"}.`,
     ].join("\n");
   },
@@ -559,7 +588,7 @@ const en: HintTexts = {
     "These are the steps that the hints name. A puzzle can be solved with the techniques of its difficulty and of those before it: an easy one needs only the first four.",
   techniquesList: "The techniques by difficulty",
   techniquesPictures:
-    "In the pictures, yellow tints, bands and glows show where a hint makes you look, and the lines and × marks with a dark outline are what follows.",
+    "In the pictures, yellow tints, bands and glows show where a hint makes you look, and the yellow lines and yellow × marks are what follows.",
   lessons: {
     "full-cell": [
       "The loop passes through every cell just once. So a cell that has two lines is finished, and each of its other sides gets an ×. The switch “Auto ×” does this for you.",
@@ -598,7 +627,7 @@ const en: HintTexts = {
     ],
     "what-if": [
       "Suppose that a side is a line, or that it has an ×, and fill in what follows from it with the easy techniques. If that soon breaks a rule, the opposite is true. Try it on a side that decides much around it.",
-      "In the picture of such a hint, the thin dashed lines and the thin × marks are only a trial, and their numbers give the order in which they follow. “Apply” sets none of them: it sets the opposite of the mark with the “?”.",
+      "In the picture of such a hint, the marks with a number, dashed lines and thin × marks, are only a trial. The numbers give the order in which they follow, and only the marks that lead to the broken rule are shown. Red shows where the rule is broken in the end. “Apply” sets none of these marks: it sets the opposite of the mark with the “?”.",
     ],
     "deep-what-if": [
       "The same as “What if?”, but a rule is broken only after three or four rounds of filling in what follows. It is the last resort where nothing else helps, and only master puzzles need it.",
@@ -657,7 +686,13 @@ const brokenJa = (broken: Broken): string => {
         ? `枠で囲んだ${broken.cell}のマスは、通れる辺がなくなります`
         : `枠で囲んだ${broken.cell}のマスは、通れる辺が1本だけになり、輪が通り抜けられません`;
     case "count-exceeded":
-      return `${broken.line}を${broken.drawn}回横切ることになり、数字より多くなってしまいます`;
+      return (
+        `${broken.line}を、` +
+        (broken.before === 0
+          ? ""
+          : `もう引いてある${broken.before}回と合わせて`) +
+        `${broken.drawn}回横切ることになり、数字より多くなってしまいます`
+      );
     case "count-out-of-reach": {
       const { line, drawn, open } = broken;
       const left =
@@ -669,7 +704,7 @@ const brokenJa = (broken: Broken): string => {
       return `${line}は、${left}、数字に足りません`;
     }
     case "early-loop":
-      return `光っている${broken.cells}マスだけで輪が閉じてしまい、残りの${broken.missed}マスを通れません`;
+      return `赤で示した${broken.cells}マスだけで輪が閉じてしまい、残りの${broken.missed}マスを通れません`;
   }
 };
 
@@ -696,8 +731,6 @@ const ja: HintTexts = {
     `${column}列目の${upper}行目と${upper + 1}行目の間`,
   lineBetweenColumns: (left) => `${left}列目と${left + 1}列目の間の格子線`,
   lineBetweenRows: (upper) => `${upper}行目と${upper + 1}行目の間の格子線`,
-  lineWithCount: (vertical, count) =>
-    `${vertical ? "上側" : "左側"}の数字${count}の格子線`,
   lineWithCountAt: (vertical, count, index) => {
     const unit = vertical ? "列" : "行";
     return `数字${count}の格子線（${index}${unit}目と${index + 1}${unit}目の間）`;
@@ -726,9 +759,9 @@ const ja: HintTexts = {
     area: (area) =>
       `枠で囲んだ範囲（${area}）を見てください。濃いマスと薄いマスを数えてみましょう。`,
     side: (side, assumed, deep) =>
-      `「?」の辺（${side}）を見てください。ここが${markJa(assumed)}だと仮定して、決まるところをうめていきます。` +
+      `「?」の辺（${side}）を見てください。ここが${markJa(assumed)}だと仮定して、決まるところを順にうめていきます。` +
       (deep
-        ? "これを何度かくり返すと、ルールに反するところが出ます。"
+        ? "何段階か進むと、ルールに反するところが出ます。"
         : "すると、すぐにルールに反するところが出ます。"),
   },
 
@@ -835,21 +868,23 @@ const ja: HintTexts = {
     const more = COLOUR_JA[dark > light ? "dark" : "light"];
     const name = COLOUR_JA[colour];
     const at = colour === "dark" ? [need, count - need] : [count - need, need];
+    // The picture has a halo on the crossings of the colour that are drawn.
+    const glow = "（図で光っている線）";
     return (
       `${line}の${BESIDE_JA[half]}側には、濃いマスが${dark}個、薄いマスが${light}個あります${black ? "（黒マスは数えません）" : ""}。` +
-      "この中のマスどうしを結ぶ線は、濃いマスと薄いマスを1個ずつつなぎます。" +
+      "どのマスにも線は2本入り、この中のマスどうしを結ぶ線は、濃いマスと薄いマスを1個ずつつなぎます。" +
       (surplus === 0
-        ? "同じ数なので、濃いマスから横切る回数と、薄いマスから横切る回数も同じです。"
+        ? "濃いマスと薄いマスが同じ数なので、濃いマスから横切る回数と、薄いマスから横切る回数も同じです。"
         : `${more}マスが${surplus}個多いので、${more}マスから横切る回数のほうが${2 * surplus}回多くなります。`) +
       `つまり、${count}回のうち、濃いマスからが${at[0]}回、薄いマスからが${at[1]}回です。` +
       (end === "reached"
         ? (need === 0
             ? "だから、"
-            : `${name}マスからの${drawn}回はもう引いてあるので、`) +
+            : `${name}マスからの${drawn}回${glow}はもう引いてあるので、`) +
           `${name}マスから横切る残りの場所（${open}か所）は×です。`
         : (drawn === 0
             ? `${name}マスからまだ横切れる場所も`
-            : `${name}マスからは、いま${drawn}回横切っていて、あと${need - drawn}回必要です。${name}マスからまだ横切れる場所も`) +
+            : `${name}マスからは、いま${drawn}回横切っていて${glow}、あと${need - drawn}回必要です。${name}マスからまだ横切れる場所も`) +
           `ちょうど${open}か所なので、${placesJa(open)}。`)
     );
   },
@@ -859,18 +894,18 @@ const ja: HintTexts = {
     const more = COLOUR_JA[dark > light ? "dark" : "light"];
     const { dark: atDark, light: atLight } = leaving;
     const once = surplus === 0 && atDark.drawn === 0 && atLight.drawn === 0;
-    /** What the edge has at the cells of one colour, and how many lines that can become. */
+    /** What crosses the frame at the cells of one colour, and what that can become. */
     const soFar = (colour: Colour) => {
       const { drawn, open } = leaving[colour];
-      const side = `${COLOUR_JA[colour]}マス側は、`;
+      const from = `${COLOUR_JA[colour]}マスからは、`;
       if (open === 0) {
         return drawn === 0
-          ? `${side}線も未定の辺もありません。`
-          : `${side}線が${drawn}本で、未定の辺はありません。`;
+          ? `${from}枠を越える線も未定の辺もありません。`
+          : `${from}${drawn}本が枠を越えていて、未定の辺はありません。`;
       }
       return drawn === 0
-        ? `${side}線がまだなく、未定の辺が${open}本なので、多くても${open}本です。`
-        : `${side}線が${drawn}本、未定の辺が${open}本なので、` +
+        ? `${from}枠を越える線がまだなく、未定の辺が${open}本なので、多くても${open}本です。`
+        : `${from}いま${drawn}本が枠を越えていて、未定の辺が${open}本なので、` +
             (open === 1
               ? `${drawn}本か${drawn + 1}本です。`
               : `${drawn}〜${drawn + open}本です。`);
@@ -880,9 +915,14 @@ const ja: HintTexts = {
       return end === null
         ? []
         : [
-            `${COLOUR_JA[colour]}マス側の未定の辺は${end === "reached" ? "×" : "線"}`,
+            `${COLOUR_JA[colour]}マスの未定の辺は${end === "reached" ? "×" : "線"}`,
           ];
     });
+    // The picture has a halo on every line that crosses the frame.
+    const glow =
+      atDark.drawn + atLight.drawn === 0
+        ? ""
+        : "枠を越えている線は、図で光っています。";
     return (
       `枠で囲んだ範囲（${area}）には、濃いマスが${dark}個、薄いマスが${light}個あります${black ? "（黒マスは数えません）" : ""}。` +
       "中の線は濃いマスと薄いマスをつなぐので、" +
@@ -890,24 +930,26 @@ const ja: HintTexts = {
         ? "濃いマスから外へ出る線と薄いマスから外へ出る線は同じ本数です。"
         : `外へ出る線は、${more}マスからのほうが${2 * surplus}本多くなります。`) +
       (once ? "輪は必ず出入りするので、どちらも1本以上です。" : "") +
-      `いま、${soFar("dark")}${soFar("light")}` +
+      `${glow}${soFar("dark")}${soFar("light")}` +
       (surplus === 0
         ? `同じ本数になるのは、どちらも${atDark.need}本のときだけです。`
-        : `${more}マス側が${2 * surplus}本多くなるのは、濃いマス側が${atDark.need}本、薄いマス側が${atLight.need}本のときだけです。`) +
+        : `${more}マスからのほうが${2 * surplus}本多くなるのは、濃いマスからが${atDark.need}本、薄いマスからが${atLight.need}本のときだけです。`) +
       `だから、${decided.join("、")}です。`
     );
   },
 
   whatIf: (side, assumed, rounds, broken) => {
-    const gain = ({ technique, lines, crosses, line }: Gain) =>
-      `${line === undefined ? "" : `${line}の`}「${NAMES_JA[technique]}」で${marksJa(lines, crosses)}`;
+    const gain = ({ technique, lines, crosses, line, place }: Gain) =>
+      (line === undefined ? "" : `${line}の`) +
+      `「${NAMES_JA[technique]}」で${marksJa(lines, crosses)}` +
+      (place === undefined ? "" : `（${place}）`);
     return [
       `「?」の辺（${side}）が${markJa(assumed)}だと仮定します。` +
         (rounds.length === 0 ? "" : "すると、番号の順に次のように決まります。"),
       ...rounds.map(
         (gains, i) => `${round(i)} ${gains.map(gain).join("、")}。`,
       ),
-      `${rounds.length === 0 ? "すると、それだけで" : "その結果、"}${brokenJa(broken)}。`,
+      `${rounds.length === 0 ? "すると、それだけで" : "その結果、"}赤いところでルールに反します。${brokenJa(broken)}。`,
       `だから、「?」の辺は${markJa(assumed === "line" ? "cross" : "line")}です。`,
     ].join("\n");
   },
@@ -926,7 +968,7 @@ const ja: HintTexts = {
     "ヒントに出てくる手筋です。どの問題も、その難易度までの手筋だけで解けます。「やさしい」なら、はじめの4つで足ります。",
   techniquesList: "難易度ごとの手筋",
   techniquesPictures:
-    "図の黄色く光っているところがヒントで見る場所で、濃い色でふちどった線や×が、そこから決まるものです。",
+    "図の黄色く光っているところがヒントで見る場所で、黄色い線や×が、そこから決まるものです。",
   lessons: {
     "full-cell": [
       "輪はどのマスも1回しか通りません。線が2本入ったマスはもう完成なので、残りの辺はすべて×になります。「×を自動でつける」をオンにしておくと、この×は自動でつきます。",
@@ -965,7 +1007,7 @@ const ja: HintTexts = {
     ],
     "what-if": [
       "ある辺を線（または×）だと仮定して、やさしい手筋で決まるところをうめていきます。すぐにルールに反するところが出たら、その辺は仮定の逆です。まわりがたくさん決まりそうな辺で試してみましょう。",
-      "このヒントの図では、細い点線と細い×は、仮に置いてみたものです。番号は、決まっていく順番を表します。「書き込む」を押しても、これらは盤面に入りません。入るのは、「?」の辺の仮定の逆（線なら×、×なら線）だけです。",
+      "このヒントの図では、番号のついた点線と×は、仮に置いてみたものです。番号は決まっていく順番で、ルールに反するところへたどり着くのに必要なものだけを出しています。赤いところが、最後にルールに反する場所です。「書き込む」を押しても、これらは盤面に入りません。入るのは、「?」の辺の仮定の逆（線なら×、×なら線）だけです。",
     ],
     "deep-what-if": [
       "考え方は「仮定」と同じですが、決まるところをうめる作業を3〜4回くり返して、ようやくルールに反するところが出ます。ほかの手筋では進めないときの最後の手段で、必要になるのは「マスター」の問題だけです。",
