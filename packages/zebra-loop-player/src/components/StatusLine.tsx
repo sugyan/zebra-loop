@@ -69,6 +69,7 @@ export function StatusLine({ state, derived, notice, texts }: StatusLineProps) {
           help,
           texts.resetDone,
           texts.checkNone,
+          texts.noHint,
           <strong>{texts.checkSome(state.marks.length)}</strong>,
           <strong>{texts.loopBroken}</strong>,
         ]}

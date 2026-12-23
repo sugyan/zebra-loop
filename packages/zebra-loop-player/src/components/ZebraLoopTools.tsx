@@ -4,6 +4,8 @@ import type { Texts } from "../i18n";
 interface ZebraLoopToolsProps {
   autoCrosses: boolean;
   onAutoCrossesChange: (on: boolean) => void;
+  /** Whether the switch goes without its note, for the sake of a hint. */
+  brief: boolean;
   texts: Texts;
 }
 
@@ -16,6 +18,7 @@ interface ZebraLoopToolsProps {
 export function ZebraLoopTools({
   autoCrosses,
   onAutoCrossesChange,
+  brief,
   texts,
 }: ZebraLoopToolsProps) {
   const noteId = useId();
@@ -45,7 +48,7 @@ export function ZebraLoopTools({
           switch, it goes under it. */}
       <p
         id={noteId}
-        className={`min-w-0 flex-1 basis-32 text-xs leading-tight text-gray-600 dark:text-slate-400 ${autoCrosses ? "" : "invisible"}`}
+        className={`min-w-0 flex-1 basis-32 text-xs leading-tight text-gray-600 dark:text-slate-400 ${autoCrosses && !brief ? "" : "invisible"}`}
       >
         {texts.autoCrossesNote}
       </p>

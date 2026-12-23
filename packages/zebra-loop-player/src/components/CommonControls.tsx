@@ -20,6 +20,8 @@ interface CommonControlsProps {
   checksUsed: number;
   /** Presses of Hint in this play, whether or not a hint came back. */
   hintsUsed: number;
+  /** Whether a hint was asked for and is not there yet. */
+  hintPending: boolean;
   texts: Texts;
 }
 
@@ -105,6 +107,7 @@ function AssistButton({
   usedText,
   onClick,
   disabled,
+  busy = false,
 }: {
   label: string;
   icon: ReactNode;
@@ -112,6 +115,8 @@ function AssistButton({
   usedText: string;
   onClick: () => void;
   disabled: boolean;
+  /** Whether it is still at work, and takes no press. */
+  busy?: boolean;
 }) {
   const usedId = useId();
   return (
@@ -119,11 +124,14 @@ function AssistButton({
       <button
         type="button"
         className={assistButton}
-        onClick={onClick}
+        onClick={busy ? undefined : onClick}
         disabled={disabled}
+        // It is not disabled, which would take the focus from it.
+        aria-busy={busy}
+        aria-disabled={busy || undefined}
         aria-describedby={used > 0 ? usedId : undefined}
       >
-        {icon}
+        <span className={busy ? "zebra-busy" : undefined}>{icon}</span>
         {label}
       </button>
       {used > 0 && (
@@ -169,6 +177,7 @@ export function CommonControls({
   completed,
   checksUsed,
   hintsUsed,
+  hintPending,
   texts,
 }: CommonControlsProps) {
   return (
@@ -222,6 +231,7 @@ export function CommonControls({
               usedText={texts.used(hintsUsed)}
               onClick={onHint}
               disabled={completed}
+              busy={hintPending}
             />
           )}
         </div>

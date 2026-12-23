@@ -2,7 +2,7 @@
 
 React components for playing Zebra Loop puzzles, with a pluggable engine for generating puzzles and giving hints.
 
-`<Player>` lets one play a puzzle: draw the loop, set crosses, undo, and check the marks against the solution. `<PuzzleApp>` is the whole app around it, with a form that asks for a puzzle and a window that explains how to play. Both speak English and Japanese. Hints are still to come.
+`<Player>` lets one play a puzzle: draw the loop, set crosses, undo, check the marks against the solution, and ask for a hint. `<PuzzleApp>` is the whole app around it, with a form that asks for a puzzle and a window that explains how to play. Both speak English and Japanese.
 
 The package does not depend on how its engine works: it has the `ZebraLoopEngine` interface but no implementation, which each host provides.
 
@@ -62,7 +62,7 @@ With a `storage`, which is anything with `getItem`, `setItem` and `removeItem`, 
 | `puzzle`                  | The puzzle to play. A different puzzle or solution starts from scratch; an equal one that is passed again as a new object keeps the progress.                                                                                                                        |
 | `solution`                | Its solution, which tells when the puzzle is completed and what Check marks.                                                                                                                                                                                         |
 | `initialBoard`            | The marks that the game starts with, a `Board` that `onBoardChange` gave. Read once per puzzle. Marks that do not fit the puzzle are left out. There is nothing to undo at first, and a board that is complete is shown as completed without a call of `onComplete`. |
-| `engine`                  | The engine that gives the hints. There are none yet: Hint asks the engine, and says that no hint is available.                                                                                                                                                       |
+| `engine`                  | The engine that gives the hints, see [Hints](#hints).                                                                                                                                                                                                                |
 | `difficulty`              | The difficulty of the puzzle, to show in the header.                                                                                                                                                                                                                 |
 | `assist`                  | The help the player may ask for: `"hint"`, the default, for Check and Hint, `"check"` for Check only, `"none"` for neither. What is left out has no button.                                                                                                          |
 | `autoCrosses`             | Whether the switch for the automatic crosses is on, for a host that keeps it. By default the player keeps it, on at first and the same from puzzle to puzzle while the player is mounted.                                                                            |
@@ -99,7 +99,21 @@ Undo, Redo and Reset change the board only. Reset asks first, although Undo can 
 
 The board itself shows, without looking at the solution: how many of the lines that a count asks for are drawn (`2/4`), what breaks a rule in red (a cell with more than two lines, a loop that closes too early, a count that can no longer be met), and fainter crosses on the remaining sides of a cell that has its two lines. These automatic crosses are no marks of the player and can be switched off.
 
-Nothing moves while one plays: the board and the status line keep room for the most they can show.
+Nothing moves while one plays: the board and the status line keep room for the most they can show. Only a long hint makes the board smaller while it is open.
+
+### Hints
+
+Hint asks the engine for the cheapest next step from the board as it is, and shows it in two stages. First it names the technique and says where to look, and the board lights the place up. "Show why" then gives the reason with its numbers, and the board shows what it rests on and the marks that follow, as ghosts. "Apply" sets these marks in one step of the history. A player who only wants to know where to look closes the hint after the first stage.
+
+- If marks on the board contradict the solution, the hint says how many, shows them dashed as Check does, and offers to take them off, also in one step. It gives nothing else away.
+- If no technique has a step, which happens only in puzzles that the techniques do not solve, it says so and offers one mark of the solution.
+- If the engine answers with `null` or anything else that the player cannot show, or fails, one line says that there is no hint.
+
+The hint stands where the notes are, between the board and the controls. If it needs more room than they have, the board gets smaller, down to its smallest size, and then the text of the hint scrolls. It goes away when the board changes, when Check is pressed, and when the switch for the automatic crosses is turned. An answer that comes for a board that has changed meanwhile is dropped.
+
+The board that the engine gets is what the player sees: it has the automatic crosses among its `crosses` while they are on. Otherwise the first hints would only repeat them, and the numbers of a hint would not fit the board. An automatic cross that the solution contradicts stands beside a wrong line, and is left out; the wrong line is what the hint is about then.
+
+The names and sentences are made from the `reason` of a hint, in [`src/hints/texts.ts`](src/hints/texts.ts), and the pictures in [`src/hints/picture.ts`](src/hints/picture.ts).
 
 ### With a screen reader
 
@@ -231,7 +245,7 @@ interface ZebraLoopEngine {
 }
 ```
 
-`difficulty` in the result is the one that the puzzle has. A seed is any 64-bit number, which a `number` cannot hold and `JSON.stringify` does not take: an engine that sends JSON should send it as a decimal string. `requestHint` gets the solution with the board, so that an engine can tell a wrong mark without solving the puzzle again. Its answer is a `Hint` as [`next_hint` of `zebra-loop-wasm`](../../crates/zebra-loop-wasm/README.md#next_hint) gives it, or `null` from an engine that has no hints. The player does not show it yet.
+`difficulty` in the result is the one that the puzzle has. A seed is any 64-bit number, which a `number` cannot hold and `JSON.stringify` does not take: an engine that sends JSON should send it as a decimal string. `requestHint` gets the solution with the board, so that an engine can tell a wrong mark without solving the puzzle again. Its answer is a `Hint` as [`next_hint` of `zebra-loop-wasm`](../../crates/zebra-loop-wasm/README.md#next_hint) gives it, or `null` from an engine that has no hints.
 
 The types of a hint are written by hand, in [`src/engine/hint.ts`](src/engine/hint.ts). `npm run typecheck` and `npm test` first turn the golden file of the Rust side, `crates/zebra-loop-wasm/tests/data/wire.json`, into a TypeScript module that has to satisfy them. So a field that changes on one side only does not pass the type check.
 

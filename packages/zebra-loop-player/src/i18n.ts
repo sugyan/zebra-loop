@@ -60,7 +60,12 @@ export interface Texts {
   cancel: string;
   checkNone: string;
   checkSome: (marks: number) => string;
+  /** The engine has no hint, or fails. */
   noHint: string;
+  /** The buttons of a hint: on to its reason, set its marks, erase mistakes. */
+  showWhy: string;
+  apply: string;
+  takeOff: string;
   /** The loop is closed, and is not the solution. */
   loopBroken: string;
 
@@ -69,8 +74,9 @@ export interface Texts {
   ruleCrowded: string;
   ruleEarly: string;
   ruleNumber: string;
-  /** What stands between two sentences. */
+  /** What stands between two sentences, and between a name and its text. */
   sentenceGap: string;
+  nameGap: string;
 
   close: string;
   gotIt: string;
@@ -215,7 +221,10 @@ export const TEXTS: Record<Lang, Texts> = {
       marks === 1
         ? "1 mark on the board contradicts the solution (shown dashed)."
         : `${marks} marks on the board contradict the solution (shown dashed).`,
-    noHint: "No hint available yet.",
+    noHint: "There is no hint for this board.",
+    showWhy: "Show why",
+    apply: "Apply",
+    takeOff: "Take off",
     loopBroken: "The loop is closed, but it breaks a rule (shown in red).",
 
     ruleBroken: "What is red breaks a rule.",
@@ -223,6 +232,7 @@ export const TEXTS: Record<Lang, Texts> = {
     ruleEarly: "A loop closes before every cell is visited.",
     ruleNumber: "A number can no longer be met.",
     sentenceGap: " ",
+    nameGap: ": ",
 
     close: "Close",
     gotIt: "Got it",
@@ -264,7 +274,8 @@ export const TEXTS: Record<Lang, Texts> = {
       resetText: "Takes all lines and × marks away. Undo brings them back.",
       checkText:
         "Compares your lines and × marks with the solution. A line that is not in it is shown dashed, and an × where the loop runs gets a dashed ring. What you have not marked yet is not judged.",
-      hintText: "There are no hints yet.",
+      hintText:
+        "Finds the next step that can be worked out. First it only shows where to look. “Show why” gives the reason with the marks that follow, and “Apply” sets them. If a line or an × on the board is wrong, the hint says so instead.",
       keys: "Keyboard",
       keysText:
         "The board can be played by key too. Click it first, or go to it with Tab. While you use the keys, four corners mark the cell you are in.",
@@ -367,7 +378,10 @@ export const TEXTS: Record<Lang, Texts> = {
     checkNone: "いまある線と×に、解答と食い違うものはありません。",
     checkSome: (marks) =>
       `解答と食い違う線・×が ${marks} か所あります（点線で表示）。`,
-    noHint: "ヒントはまだ使えません。",
+    noHint: "この盤面に出せるヒントはありません。",
+    showWhy: "理由を見る",
+    apply: "書き込む",
+    takeOff: "消す",
     loopBroken:
       "輪はできていますが、ルールに合わないところがあります（赤で表示）。",
 
@@ -376,6 +390,7 @@ export const TEXTS: Record<Lang, Texts> = {
     ruleEarly: "すべてのマスを通る前に輪が閉じています。",
     ruleNumber: "数字に合わなくなっています。",
     sentenceGap: "",
+    nameGap: "：",
 
     close: "閉じる",
     gotIt: "わかりました",
@@ -418,7 +433,8 @@ export const TEXTS: Record<Lang, Texts> = {
       resetText: "線と×をすべて消します。「元に戻す」を押すと戻ります。",
       checkText:
         "いまある線と×を解答と比べます。解答にない線は点線になり、輪が通るはずの辺につけた×は点線の丸で囲まれます。まだ何もかいていない辺のことは教えません。",
-      hintText: "ヒントはまだ使えません。",
+      hintText:
+        "考えて進められる次の一手を教えます。はじめは、見る場所だけを示します。「理由を見る」を押すと、理由と、そこから決まる線や×を示し、「書き込む」でそれを盤面に書き込めます。まちがった線や×があるときは、代わりにそれを知らせます。",
       keys: "キーボード",
       keysText:
         "キーボードだけでも遊べます。先に盤面をクリックするか、Tab キーで盤面に移ってください。キーで操作しているあいだは、いまいるマスの四隅に印が出ます。",

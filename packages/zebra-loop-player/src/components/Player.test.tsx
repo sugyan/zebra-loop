@@ -736,7 +736,6 @@ describe("onAction", () => {
     open(comb4, { onAction: first });
     open(comb4, { onAction: fail, onComplete: fail, onHintRequest: fail });
     press("Hint");
-    expect(status()[0]).toBe("No hint available yet.");
     drag(tour(comb4.solution));
     expect(solved()).toBe(true);
     expect(first).not.toHaveBeenCalled();
@@ -1037,7 +1036,7 @@ describe("the controls", () => {
     expect(requestHint.mock.calls).toEqual([
       [comb4.puzzle, comb4.solution, { lines: [v(0, 0)], crosses: [v(2, 1)] }],
     ]);
-    expect(status()[0]).toBe("No hint available yet.");
+    expect(status()[0]).toBe("There is no hint for this board.");
     tap(v(2, 1));
     expect(status()[0]).toBe(HELP);
   });

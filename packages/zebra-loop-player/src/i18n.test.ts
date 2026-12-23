@@ -26,7 +26,7 @@ const ja = textsOf(TEXTS.ja);
 const SAME = ["title", "speech.crosses(1)", "speech.crosses(2)"];
 
 /** What stands between other texts, and is no word in every language. */
-const BETWEEN = ["sentenceGap", "speech.comma", "speech.and"];
+const BETWEEN = ["sentenceGap", "nameGap", "speech.comma", "speech.and"];
 
 describe("the texts", () => {
   it("are there in both languages", () => {

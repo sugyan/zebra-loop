@@ -125,6 +125,11 @@
     word-break: auto-phrase;
   }
 
+  /* The text of a hint has little room, and fills its lines. */
+  .zebra-hint:lang(ja) p {
+    word-break: normal;
+  }
+
   /* The controls that the browser draws, and the scroll bars. */
   :is(.zebra-app, .zebra-player, .zebra-dialog) {
     color-scheme: light;
@@ -191,6 +196,40 @@
       grid-area: 1 / 1 / span 2;
       /* The column beside it needs its room too. */
       width: calc(100cqw - 17rem);
+    }
+  }
+
+  /* A hint takes the place of the notes. Where it needs more, the board gives
+     way down to its smallest size, and then the text of the hint scrolls. In the
+     column beside the board it can only scroll. */
+  .zebra-hint {
+    max-height: max(
+      8.5rem,
+      var(--zebra-player-max-height) - var(--zebra-fixed-height, 20rem) -
+        min(100cqw, var(--zebra-board-min-width)) / var(--zebra-board-ratio)
+    );
+
+    @variant zebra-beside {
+      max-height: max(
+        8.5rem,
+        var(--zebra-player-max-height) - var(--zebra-fixed-height, 20rem)
+      );
+    }
+  }
+
+  /* The engine is mostly quick, and then nothing is to flicker. */
+  .zebra-busy {
+    animation: zebra-busy 1s 0.2s ease-in-out infinite;
+
+    @media (prefers-reduced-motion: reduce) {
+      animation: none;
+      opacity: 0.4;
+    }
+  }
+
+  @keyframes zebra-busy {
+    50% {
+      opacity: 0.2;
     }
   }
 

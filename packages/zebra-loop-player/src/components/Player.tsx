@@ -7,17 +7,22 @@ import {
   useReducer,
   useRef,
   useState,
+  type CSSProperties,
   type KeyboardEvent,
 } from "react";
 import type { ZebraLoopEngine } from "../engine/types";
 import { useBoardInput } from "../hooks/useBoardInput";
 import { useBoardKeys } from "../hooks/useBoardKeys";
+import { useHint } from "../hooks/useHint";
 import { useRestHeight } from "../hooks/useRestHeight";
+import { hintPicture, stepPlace } from "../hints/picture";
+import { hintWords } from "../hints/words";
 import { TEXTS, browserLang, type Lang } from "../i18n";
 import { createInitialState, gameReducer } from "../state/reducer";
 import type { GameAction } from "../state/types";
 import type { Board, Difficulty, Puzzle, Solution } from "../types";
 import { derive, isComplete } from "../utils/derive";
+import { layOut } from "../utils/geometry";
 import { callHost } from "../utils/host";
 import { boardOf } from "../utils/marks";
 import { countsText, spokenText, type KeyOutcome } from "../utils/speech";
@@ -25,6 +30,7 @@ import { strokeMarks } from "../utils/stroke";
 import { BoardDrawing } from "./BoardView";
 import { CommonControls } from "./CommonControls";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { HintPanel } from "./HintPanel";
 import { StatusLine, type Notice } from "./StatusLine";
 import { ZebraLoopTools } from "./ZebraLoopTools";
 
@@ -273,10 +279,35 @@ function PuzzleSession({
     [puzzle, marks, autoCrosses],
   );
   const drawing = marks !== state.marks;
-  // What Check found, without the marks that the stroke has just changed.
-  const wrong = new Set(
-    [...state.wrong].filter((side) => marks[side] === state.marks[side]),
-  );
+
+  const help = useHint({
+    engine,
+    puzzle,
+    solution,
+    marks,
+    autoCrosses,
+    crossedOut: derived.autoCrosses,
+  });
+  // A host can leave Hint out in the middle of a play, also with a hint open.
+  const asked = assist === "hint" ? help.current : null;
+  const whole = asked?.stage === "whole";
+  const hint = whole || asked?.stage === "place" ? asked.hint : null;
+  const words =
+    asked && hint ? hintWords(hint, puzzle, asked.board, lang) : null;
+  const hintText = words && (whole ? words.sentence : words.pointer);
+  const highlight = useMemo(() => {
+    if (!asked || !hint) return undefined;
+    return hint.kind === "step" && !whole
+      ? stepPlace(hint.reason, puzzle)
+      : hintPicture(hint, puzzle, asked.board);
+  }, [asked, hint, whole, puzzle]);
+
+  // What Check found, without the marks that the stroke has just changed, and
+  // the mistakes that a hint has found.
+  const wrong = new Set([
+    ...[...state.wrong].filter((side) => marks[side] === state.marks[side]),
+    ...(hint?.kind === "mistakes" ? hint.sides : []),
+  ]);
   const canUndo = state.history.length > 0 || drawing;
   const canRedo = state.undone.length > 0;
   const hasMarks = marks.some((mark) => mark !== "unknown");
@@ -285,6 +316,8 @@ function PuzzleSession({
   const control = (action: GameAction) => {
     input.settle();
     dispatch(action);
+    // The answer of Check stands where the hint is.
+    if (action.type === "CHECK") help.close();
   };
 
   const ask = (question: "reset" | "leave") => {
@@ -292,17 +325,32 @@ function PuzzleSession({
     setAsking(question);
   };
 
-  // There are no hints yet: the engine is asked, and its answer is not read.
-  // This is the one place that the hints will be built into.
-  const requestHint = async () => {
+  const requestHint = () => {
+    // The hint that is open is the one for this board. Another press asks for the
+    // rest of it.
+    if (hint) {
+      help.showWhole();
+      return;
+    }
     input.settle();
     setHintsUsed((count) => count + 1);
+    setNotice(null);
     callHost(hostRef.current.onHintRequest);
-    setNotice("noHint");
-    try {
-      await engine.requestHint(puzzle, solution, boardOf(marks));
-    } catch {
-      // The line above says all there is to say.
+    help.ask();
+  };
+
+  const applyHint = () => {
+    if (hint?.kind === "step") {
+      const marks = hint.marks.map(([side, mark]) => ({ side, mark }));
+      control({ type: "APPLY_HINT", marks });
+    } else if (hint?.kind === "reveal") {
+      const { side, mark } = hint;
+      control({ type: "APPLY_HINT", marks: [{ side, mark }] });
+    }
+  };
+  const eraseMistakes = () => {
+    if (hint?.kind === "mistakes") {
+      control({ type: "ERASE_MARKS", sides: [...hint.sides] });
     }
   };
 
@@ -334,6 +382,11 @@ function PuzzleSession({
     }
   };
 
+  const focusBoard = () =>
+    rootRef.current
+      ?.querySelector<SVGSVGElement>(".zebra-playable")
+      ?.focus({ preventScroll: true });
+
   // A button that is disabled by its own press loses the focus, and the keys
   // with it. The board takes both over.
   useLayoutEffect(() => {
@@ -345,14 +398,13 @@ function PuzzleSession({
       focused.disabled &&
       root?.contains(focused)
     ) {
-      root
-        .querySelector<SVGSVGElement>(".zebra-playable")
-        ?.focus({ preventScroll: true });
+      focusBoard();
     }
   });
 
   const hasCounts = derived.tallies.length > 0;
   const counts = countsText(puzzle, texts);
+  const drawn = layOut(puzzle);
   // The dialogs are siblings of the player and not inside it, so that the keys
   // pressed in them do not reach the board behind them.
   return (
@@ -363,7 +415,15 @@ function PuzzleSession({
         className="zebra-player w-full dark:text-slate-100"
         onKeyDown={onKeyDown}
       >
-        <div ref={layoutRef} className="zebra-layout">
+        <div
+          ref={layoutRef}
+          className="zebra-layout"
+          style={
+            {
+              "--zebra-board-ratio": drawn.width / drawn.height,
+            } as CSSProperties
+          }
+        >
           <header
             data-slot="header"
             className="flex w-full max-w-md flex-wrap items-center gap-x-2 whitespace-nowrap zebra-beside:gap-x-1"
@@ -410,6 +470,7 @@ function PuzzleSession({
             derived={derived}
             wrong={wrong}
             refused={input.refused}
+            highlight={highlight}
             label={texts.board(puzzle.n)}
             handlers={input.handlers}
             cursor={{ ...keys, describedBy: keysHelpId }}
@@ -437,18 +498,47 @@ function PuzzleSession({
                 </p>
               )}
             </div>
-            {hasCounts && (
-              <p className="text-xs text-gray-600 dark:text-slate-400">
-                {texts.tallyNote}
-              </p>
-            )}
-            <StatusLine
-              state={state}
-              derived={derived}
-              notice={notice}
-              texts={texts}
-            />
+            <div aria-live="polite" aria-atomic="true" className="sr-only">
+              {words && `${words.name}${texts.nameGap}${hintText}`}
+            </div>
+            {/* The notes keep their room behind a hint, so that nothing under
+                them moves when it comes and goes. */}
+            <div
+              data-slot="notes"
+              className="grid w-full justify-items-center *:[grid-area:1/1]"
+            >
+              <div
+                className={`flex w-full flex-col items-center gap-1 ${words ? "invisible" : ""}`}
+              >
+                {hasCounts && (
+                  <p className="text-xs text-gray-600 dark:text-slate-400">
+                    {texts.tallyNote}
+                  </p>
+                )}
+                <StatusLine
+                  state={state}
+                  derived={derived}
+                  notice={asked?.stage === "none" ? "noHint" : notice}
+                  texts={texts}
+                />
+              </div>
+              {hint && words && (
+                <HintPanel
+                  hint={hint}
+                  whole={whole}
+                  name={words.name}
+                  text={hintText ?? ""}
+                  onShowWhole={help.showWhole}
+                  onApply={applyHint}
+                  onErase={eraseMistakes}
+                  onClose={help.close}
+                  onFocusLost={focusBoard}
+                  texts={texts}
+                />
+              )}
+            </div>
             <ZebraLoopTools
+              brief={hint !== null}
               autoCrosses={autoCrosses}
               onAutoCrossesChange={onAutoCrossesChange}
               texts={texts}
@@ -468,6 +558,7 @@ function PuzzleSession({
               completed={state.completed}
               checksUsed={checksUsed}
               hintsUsed={hintsUsed}
+              hintPending={asked?.stage === "asking"}
               texts={texts}
             />
           </div>
