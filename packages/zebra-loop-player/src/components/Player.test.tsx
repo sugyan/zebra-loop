@@ -12,6 +12,7 @@ import {
   gameReducer,
   type GameAction,
 } from "../index";
+import { TEXTS } from "../i18n";
 import type { Puzzle } from "../types";
 import { comb4, otherLoop4, puzzleOf, tour, walled4 } from "../test-boards";
 import { Player, type PlayerProps } from "./Player";
@@ -41,6 +42,19 @@ it("shows the puzzle between its header and its controls, not the solution", () 
     0,
   );
   expect(controls.getAttribute("data-slot")).toBe("controls");
+});
+
+it("has the lines of the host at its top and at its end", () => {
+  const slots = () =>
+    [...find(".zebra-layout").children].map(
+      (part) => part.getAttribute("data-slot") ?? "board",
+    );
+  open(comb4);
+  expect(slots()).toEqual(["header", "board", "controls"]);
+  open(comb4, { notice: <p>from a list</p>, footer: <p>no. 7</p> });
+  expect(slots()).toEqual(["notice", "header", "board", "controls", "footer"]);
+  expect(find("[data-slot=notice]").textContent).toBe("from a list");
+  expect(find("[data-slot=footer]").textContent).toBe("no. 7");
 });
 
 let container: HTMLDivElement;
@@ -1249,19 +1263,26 @@ describe("the switch for the automatic crosses", () => {
     expect(onAutoCrossesChange.mock.calls).toEqual([[!before]]);
   });
 
-  it("says what the light crosses are while it is on", () => {
+  it("says what the light crosses are while there is one", () => {
     open(comb4);
     const note = () =>
       document.getElementById(
         find("[role=switch]").getAttribute("aria-describedby")!,
       )!;
     expect(note().textContent).toMatch(/^The faint × marks are automatic/);
+    // It keeps its room all the time.
     const shown = () => !note().classList.contains("invisible");
+    expect(shown()).toBe(false);
+    drag([4, 5]);
+    expect(shown()).toBe(false);
+    drag([5, 9]);
     expect(shown()).toBe(true);
     flip();
     expect(shown()).toBe(false);
     flip();
     expect(shown()).toBe(true);
+    press("Undo");
+    expect(shown()).toBe(false);
   });
 
   it("is no action, and its crosses are no marks", () => {
@@ -1908,10 +1929,16 @@ describe("the status line", () => {
     const crowded = "A cell has more than two lines.";
     expect(status()[1]).toBe(`${lead} ${crowded} ${early}`);
     drag([12, 13]);
+    // It stands in the place of the help.
     expect(status()).toEqual([
-      HELP,
+      "",
       `${lead} ${crowded} ${early} A grid line is crossed too often, or can no longer be crossed often enough.`,
     ]);
+    // The board keeps room for it from the start.
+    const room = [
+      ...container.querySelectorAll("[data-slot=notes] .invisible"),
+    ].map((state) => state.children[1].textContent);
+    expect(room).toContain(status()[1]);
     // Under what Check says as well.
     press("Check");
     expect(status()[0]).toMatch(/dashed/);
@@ -1920,34 +1947,67 @@ describe("the status line", () => {
 
   it("has the room for everything that it can say, hidden from readers", () => {
     open(comb4);
-    const hidden = [...container.querySelectorAll("[role=status]")].map(
-      (line) =>
-        [...line.parentElement!.querySelectorAll(".invisible")].map((text) => {
-          expect(text.getAttribute("aria-hidden")).toBe("true");
-          return text.textContent;
-        }),
-    );
+    const hidden = () =>
+      [...container.querySelectorAll("[data-slot=notes] .invisible")].flatMap(
+        (state) => {
+          expect(state.getAttribute("aria-hidden")).toBe("true");
+          return [...state.children].map((text) => text.textContent);
+        },
+      );
+    const before = hidden();
     press("Check");
-    expect(hidden[0]).toContain(status()[0]);
+    expect(before).toContain(status()[0]);
     drag([0, 1]);
     reset();
-    expect(hidden[0]).toContain(status()[0]);
-    expect(hidden[1]).toHaveLength(1);
+    expect(before).toContain(status()[0]);
+    expect(hidden()).toEqual(before);
+    const { tallyNote } = TEXTS.en;
+    expect(before).not.toContain(tallyNote);
+    open(easy8);
+    expect(hidden()).toContain(tallyNote);
   });
 });
 
 describe("the note about the tallies", () => {
-  it("is there where the puzzle has counts", () => {
-    const note = "A number like 2/4 means: 2 of its 4 crossings are drawn.";
-    open(easy8);
-    expect(container.textContent).toContain(note);
-    open(comb4);
-    expect(container.textContent).not.toContain(note);
-    open({
-      ...comb4,
-      puzzle: puzzleOf(4, { horizontal: [2, null, null] }),
-    });
-    expect(container.textContent).toContain(note);
+  const note = () => find("[data-slot=tally-note]")?.textContent ?? null;
+  const counted = (count: number): Fixture => ({
+    ...comb4,
+    puzzle: puzzleOf(4, { vertical: [count, null, null] }),
+  });
+
+  it("is there while a count shows a tally that is not met", () => {
+    open(counted(2));
+    expect(note()).toBeNull();
+    // Beside the grid line with the count, and then across it.
+    drag([1, 2]);
+    expect(note()).toBeNull();
+    drag([0, 1]);
+    expect(note()).toBe(TEXTS.en.tallyNote);
+    drag([4, 5]);
+    expect(find(".zebra-count").getAttribute("data-state")).toBe("met");
+    expect(note()).toBeNull();
+    drag([8, 9]);
+    expect(find(".zebra-count").getAttribute("data-state")).toBe("broken");
+    expect(note()).toBe(TEXTS.en.tallyNote);
+  });
+
+  it("is not there for a count that is broken without a line", () => {
+    open(counted(4));
+    tap(v(0, 0));
+    expect(find(".zebra-count").getAttribute("data-state")).toBe("broken");
+    expect(note()).toBeNull();
+  });
+
+  it("is not there on a solved board, and neither is that of the crosses", () => {
+    // A count that the solution does not have, so that it stays unmet.
+    open(counted(4));
+    drag(tour(comb4.solution));
+    expect(solved()).toBe(true);
+    expect(note()).toBeNull();
+    const crosses = document.getElementById(
+      find("[role=switch]").getAttribute("aria-describedby")!,
+    )!;
+    expect(crosses.classList.contains("invisible")).toBe(true);
   });
 });
 

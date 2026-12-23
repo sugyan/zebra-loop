@@ -4,26 +4,25 @@ import type { Texts } from "../i18n";
 interface ZebraLoopToolsProps {
   autoCrosses: boolean;
   onAutoCrossesChange: (on: boolean) => void;
-  /** Whether the switch goes without its note, for the sake of a hint. */
-  brief: boolean;
+  /** Whether an automatic cross is on the board, which its note explains. */
+  noted: boolean;
   texts: Texts;
 }
 
 /**
- * The tools that belong to this puzzle, right under its board: the switch for
- * the automatic crosses. The controls that any puzzle has are those of
- * `CommonControls`. In the column beside the board the tools come last, so that
- * Undo is on the screen even where the window is lowest.
+ * The tools that belong to this puzzle: the switch for the automatic crosses.
+ * The controls that any puzzle has are those of `CommonControls`. The tools come
+ * last, under the notes, since they are rarely used: an open hint may move them.
  */
 export function ZebraLoopTools({
   autoCrosses,
   onAutoCrossesChange,
-  brief,
+  noted,
   texts,
 }: ZebraLoopToolsProps) {
   const noteId = useId();
   return (
-    <div className="flex w-full max-w-md flex-wrap items-center gap-x-3 zebra-beside:order-last">
+    <div className="flex w-full max-w-md flex-wrap items-center gap-x-3">
       <label className="flex min-h-10 cursor-pointer touch-manipulation items-center gap-2 text-sm select-none">
         <input
           type="checkbox"
@@ -43,12 +42,12 @@ export function ZebraLoopTools({
         </span>
         {texts.autoCrosses}
       </label>
-      {/* It keeps its room while it does not show, so that nothing under it
-          moves when the switch is pressed. Where little is left beside the
+      {/* It keeps its room while it does not show, so that nothing moves and the
+          board keeps its size when the first cross comes. Where little is left beside the
           switch, it goes under it. */}
       <p
         id={noteId}
-        className={`min-w-0 flex-1 basis-32 text-xs leading-tight text-gray-600 dark:text-slate-400 ${autoCrosses && !brief ? "" : "invisible"}`}
+        className={`min-w-0 flex-1 basis-32 text-xs leading-tight text-gray-600 dark:text-slate-400 ${noted ? "" : "invisible"}`}
       >
         {texts.autoCrossesNote}
       </p>

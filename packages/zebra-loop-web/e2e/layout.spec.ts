@@ -34,6 +34,7 @@ const WINDOWS: Record<string, Window[]> = {
   desktop: [
     [1280, 800],
     [1366, 650],
+    [1440, 900],
     [1024, 768],
   ],
   phone: [
@@ -51,8 +52,10 @@ const WINDOWS: Record<string, Window[]> = {
   ],
 };
 
-/** A phone on its side: the board stands beside the controls, and it scrolls. */
+/** A phone on its side: it scrolls to what does not fit. */
 const isLow = ([width, height]: Window) => width > height && height < 600;
+/** The controls stand in a column beside the board. */
+const hasColumn = (window: Window) => isLow(window) || window[0] >= 1000;
 /** Too small for the whole player: the board keeps its least width there. */
 const isSmall = ([width]: Window) => width === 320;
 const isPhone = ([width]: Window) => width >= 360 && width <= 430;
@@ -131,10 +134,42 @@ const measure = (page: Page) =>
       smallTargets: all("button, label")
         .filter(({ box }) => box.width < 39.95 || box.height < 39.95)
         .map(({ name, box }) => `${name} ${box.width}x${box.height}`),
+      // An open hint is as high as it needs, and moves what is under it.
+      belowWindow: parts
+        .filter(
+          ({ element, box }) =>
+            box.bottom > innerHeight + 0.5 &&
+            !element.closest("[data-slot=footer]"),
+        )
+        .filter(({ element }) => {
+          const hint = document.querySelector("[data-slot=hint]");
+          const isAfter =
+            hint &&
+            hint.compareDocumentPosition(element) &
+              Node.DOCUMENT_POSITION_FOLLOWING;
+          return !isAfter || element.matches("[data-slot=hint] button");
+        })
+        .map(({ name }) => name),
       sideways: scrollWidth - clientWidth,
       pageHeight: scrollHeight,
     };
   });
+
+/** The board and the five buttons, each with its place on the page. */
+const placesOf = (page: Page) =>
+  page.evaluate(() =>
+    [
+      ...document.querySelectorAll(
+        ".zebra-playable, [data-slot=controls] button",
+      ),
+    ]
+      .filter((part) => !part.closest("[data-slot=notes]"))
+      .map((part) => {
+        const { left, top, width, height } = part.getBoundingClientRect();
+        const name = part.ariaLabel ?? part.textContent;
+        return [name, left + scrollX, top + scrollY, width, height].join(" ");
+      }),
+  );
 
 /** Gives the window a size, and the page the time to follow. */
 async function resize(page: Page, [width, height]: Window) {
@@ -176,10 +211,16 @@ async function check(
   expect
     .soft(seen.rightmost, say("rightmost control"))
     .toBeLessThanOrEqual(width);
-  if (isLow(window)) {
+  if (hasColumn(window)) {
     expect
       .soft(seen.leftmost, say("controls beside the board"))
       .toBeGreaterThan(board.right);
+  } else {
+    expect
+      .soft(seen.leftmost, say("controls under the board"))
+      .toBeLessThan(board.right);
+  }
+  if (isLow(window)) {
     // As high as the window allows; the page scrolls to the rest.
     expect
       .soft(board.bottom - board.top, say("height of the board"))
@@ -188,12 +229,13 @@ async function check(
       .soft(seen.lastControl, say("last control"))
       .toBeLessThanOrEqual(seen.pageHeight);
   } else if (!isSmall(window)) {
-    expect
-      .soft(seen.lastControl, say("last control"))
-      .toBeLessThanOrEqual(height + 0.5);
-    expect
-      .soft(board.bottom, say("board, bottom"))
-      .toBeLessThanOrEqual(height + 0.5);
+    expect.soft(seen.belowWindow, say("below the window")).toEqual([]);
+    // In the column a hint has a limit, and nothing leaves the window.
+    if (hasColumn(window) || (await hintOf(page).count()) === 0) {
+      expect
+        .soft(seen.lastControl, say("last control"))
+        .toBeLessThanOrEqual(height + 0.5);
+    }
   }
   if (isPhone(window)) {
     const { count, tally } = readable;
@@ -258,6 +300,18 @@ async function drawSome(page: Page, n: number) {
 /** All of the solution but its last line, for the widest tallies there are. */
 const drawMost = (page: Page, { solution }: Generated) =>
   dragMouse(page, [centresOf(solution).slice(0, -1)]);
+const drawLast = (page: Page, { solution }: Generated) =>
+  dragMouse(page, [centresOf(solution).slice(-2)]);
+
+/** How wide the board is when the page is too narrow for a column beside it. */
+async function widthInOneColumn(page: Page) {
+  const narrow = await page.addStyleTag({
+    content: ":has(> main) { max-width: 42rem !important }",
+  });
+  const { width } = (await boardOf(page).boundingBox())!;
+  await narrow.evaluate((style) => (style as Element).remove());
+  return width;
+}
 
 for (const [n, seed, difficulty] of [
   [6, "73", "hard"],
@@ -273,7 +327,7 @@ for (const [n, seed, difficulty] of [
     const puzzle = await generate(n, seed, difficulty);
     const lines = boardOf(page).locator(".zebra-segment");
     const [first] = WINDOWS[project.name];
-    for (const lang of ["en", "ja"]) {
+    for (const lang of ["en", "ja"] as const) {
       const about = `${n}×${n}, ${lang}`;
       const open = async () => {
         await page.setViewportSize({ width: first[0], height: first[1] });
@@ -282,13 +336,38 @@ for (const [n, seed, difficulty] of [
         await expect(lines).toHaveCount(0);
       };
 
+      // The notes come and go with what is on the board. That moves nothing.
+      const places = new Map<Window, string[]>();
+      const checkAll = async (state: string) => {
+        for (const window of WINDOWS[project.name]) {
+          const say = `${about}, ${state}`;
+          await check(page, window, say);
+          expect
+            .soft(await placesOf(page), `places at ${window.join("×")}, ${say}`)
+            .toEqual(places.get(window));
+        }
+      };
+
       await open();
+      for (const window of WINDOWS[project.name]) {
+        await resize(page, window);
+        places.set(window, await placesOf(page));
+        if (!hasColumn(window) || isLow(window)) continue;
+        const { width } = (await boardOf(page).boundingBox())!;
+        expect
+          .soft(width, `the board at ${window.join("×")}, ${about}`)
+          .toBeGreaterThanOrEqual(await widthInOneColumn(page));
+      }
+      await resize(page, first);
       await drawSome(page, n);
       const drawn = await lines.count();
       expect(drawn).toBeGreaterThan(10);
-      for (const window of WINDOWS[project.name]) {
-        const seen = await check(page, window, `${about}, some lines`);
-        if (!isLow(window)) continue;
+      await checkAll("some lines");
+      for (const window of WINDOWS[project.name].filter(isLow)) {
+        await resize(page, window);
+        const seen = await measure(page);
+        // Where everything fits there is no way to go.
+        if (seen.pageHeight <= window[1]) continue;
         // A finger beside the board scrolls the page, and one on it draws.
         const [width, height] = window;
         const { left, right } = seen.board;
@@ -315,9 +394,11 @@ for (const [n, seed, difficulty] of [
       await open();
       await drawMost(page, puzzle);
       await expect(lines).toHaveCount(puzzle.solution.lines.length - 1);
-      for (const window of WINDOWS[project.name]) {
-        await check(page, window, `${about}, all but one line`);
-      }
+      await checkAll("all but one line");
+      await resize(page, first);
+      await drawLast(page, puzzle);
+      await expect(boardOf(page)).toHaveAttribute("data-solved");
+      await checkAll("solved");
       await page.evaluate(() => sessionStorage.clear());
     }
     expect(errors).toEqual([]);
@@ -338,7 +419,7 @@ const missing = (made: Generated) => `
 /** The lines above the player: that of the page, and that of the app. */
 const LINES = {
   link: "main > div:not(.zebra-app) [role=status]",
-  difficulty: ".zebra-app > :not(.zebra-player) [role=status]",
+  difficulty: "[data-slot=notice] [role=status]",
 };
 
 for (const [name, line] of [
@@ -374,7 +455,8 @@ for (const [name, line] of [
 }
 
 /** Checks the panel of an open hint, in the window that the page has. */
-async function checkHint(panel: Locator, [width, height]: Window, say: string) {
+async function checkHint(panel: Locator, window: Window, say: string) {
+  const [width, height] = window;
   const seen = await panel.evaluate((element) => {
     const box = element.getBoundingClientRect();
     const [name, text] = ["h2", "p"].map((part) =>
@@ -424,7 +506,15 @@ async function checkHint(panel: Locator, [width, height]: Window, say: string) {
   });
   expect.soft(seen.left, `${say}: left`).toBeGreaterThanOrEqual(0);
   expect.soft(seen.right, `${say}: right`).toBeLessThanOrEqual(width);
-  expect.soft(seen.height, `${say}: height`).toBeLessThanOrEqual(height);
+  expect
+    .soft(seen.right - seen.left, `${say}: width`)
+    .toBeLessThanOrEqual(28 * 16);
+  if (hasColumn(window)) {
+    expect.soft(seen.height, `${say}: height`).toBeLessThanOrEqual(height);
+  } else {
+    // The page scrolls to the end of the text, and not the text in the panel.
+    expect.soft(seen.hidden, `${say}: a part is hidden`).toBe(false);
+  }
   expect.soft(seen.outside, `${say}: outside of the panel`).toEqual([]);
   expect.soft(seen.cut, `${say}: cut off`).toEqual([]);
   expect.soft(seen.rest, `${say}: the end of the text`).toBeLessThan(1);
@@ -436,9 +526,9 @@ async function checkHint(panel: Locator, [width, height]: Window, say: string) {
 }
 
 for (const lang of ["en", "ja"] as const) {
-  test(`the longest hints fit every window, ${lang}`, async ({ page }, {
-    project,
-  }) => {
+  test(`the longest hints fit every window and move nothing, ${lang}`, async ({
+    page,
+  }, { project }) => {
     test.setTimeout(120_000);
     const errors = errorsOf(page);
     const texts = TEXTS[lang];
@@ -460,24 +550,61 @@ for (const lang of ["en", "ja"] as const) {
       longest(hints),
       longest(hints.filter(({ hint }) => hint.technique === "deep-what-if")),
     ]) {
-      const [[width, height]] = WINDOWS[project.name];
+      const windows = WINDOWS[project.name];
+      const [[width, height]] = windows;
       await page.setViewportSize({ width, height });
       await openAt(page, game, board, `&lang=${lang}`);
-      await buttonOf(page, texts.hint).click();
       const panel = hintOf(page);
-      await expect(panel.locator("h2")).toHaveText(
-        techniqueName(hint.technique, lang),
-      );
-      for (const stage of ["place", "whole"]) {
-        await expect(panel).toHaveAttribute("data-stage", stage);
-        for (const window of WINDOWS[project.name]) {
-          const about = `${lang}, ${hint.technique}, ${stage}`;
-          await check(page, window, about, { count: 10, tally: 8 });
-          await checkHint(panel, window, `${window.join("×")}, ${about}`);
+      const places = new Map<Window, string[]>();
+      // To the pixel, and to the fraction of one.
+      const checkPlaces = async (window: Window, when: string) =>
+        expect
+          .soft(
+            await placesOf(page),
+            `${window.join("×")}, ${lang}, ${hint.technique}, ${when}`,
+          )
+          .toEqual(places.get(window));
+
+      for (const window of windows) {
+        await resize(page, window);
+        const before = await placesOf(page);
+        expect(before).toHaveLength(6);
+        places.set(window, before);
+        for (const end of [texts.close, texts.apply]) {
+          await buttonOf(page, texts.hint).click();
+          await expect(panel.locator("h2")).toHaveText(
+            techniqueName(hint.technique, lang),
+          );
+          for (const stage of ["place", "whole"]) {
+            await expect(panel).toHaveAttribute("data-stage", stage);
+            await checkPlaces(window, stage);
+            // Lines in Japanese break between phrases, as in all other texts.
+            await expect(panel.locator("p")).toHaveCSS(
+              "word-break",
+              lang === "ja" ? "auto-phrase" : "normal",
+            );
+            if (end === texts.close) {
+              const about = `${lang}, ${hint.technique}, ${stage}`;
+              await check(page, window, about);
+              await checkHint(panel, window, `${window.join("×")}, ${about}`);
+            }
+            if (stage === "place") {
+              await buttonOf(panel, texts.showWhy).click();
+            }
+          }
+          await buttonOf(panel, end).click();
+          await expect(panel).toHaveCount(0);
+          await checkPlaces(window, `after "${end}"`);
         }
-        if (stage === "place") {
-          await buttonOf(panel, texts.showWhy).click();
-        }
+        await buttonOf(page, texts.undo).click();
+      }
+
+      // The same when the window changes under an open hint.
+      await buttonOf(page, texts.hint).click();
+      await buttonOf(panel, texts.showWhy).click();
+      for (const window of windows) {
+        await resize(page, window);
+        await checkPlaces(window, "in a window that has changed");
       }
     }
     expect(errors).toEqual([]);

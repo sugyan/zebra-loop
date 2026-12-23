@@ -9,6 +9,7 @@ import {
   useState,
   type CSSProperties,
   type KeyboardEvent,
+  type ReactNode,
 } from "react";
 import type { ZebraLoopEngine } from "../engine/types";
 import { useBoardInput } from "../hooks/useBoardInput";
@@ -80,6 +81,17 @@ export interface PlayerProps {
    * not completed, the player is asked first.
    */
   onNewPuzzle?: () => void;
+  /**
+   * A line of the host about the puzzle, above the header. The board makes room
+   * for it, and where the player has a column beside the board, it is in there.
+   */
+  notice?: ReactNode;
+  /**
+   * A line of the host under everything else, such as where the puzzle comes
+   * from. Under the board it has no part in the height that the player fits into
+   * the window.
+   */
+  footer?: ReactNode;
   /** Shows a "?" button that calls it. */
   onShowHowToPlay?: () => void;
   /**
@@ -167,6 +179,8 @@ function PuzzleSession({
   lang = browserLang(),
   showTitle = true,
   onNewPuzzle,
+  notice: hostNotice,
+  footer,
   onShowHowToPlay,
   onComplete,
   onAction,
@@ -410,7 +424,6 @@ function PuzzleSession({
     }
   });
 
-  const hasCounts = derived.tallies.length > 0;
   const counts = countsText(puzzle, texts);
   const drawn = layOut(puzzle);
   // The dialogs are siblings of the player and not inside it, so that the keys
@@ -432,12 +445,17 @@ function PuzzleSession({
             } as CSSProperties
           }
         >
+          {hostNotice && (
+            <div data-slot="notice" className="w-full max-w-md">
+              {hostNotice}
+            </div>
+          )}
           <header
             data-slot="header"
-            className="flex w-full max-w-md flex-wrap items-center gap-x-2 whitespace-nowrap zebra-beside:gap-x-1"
+            className="flex w-full max-w-md flex-wrap items-center gap-x-2 whitespace-nowrap zebra-low:gap-x-1"
           >
             {showTitle && (
-              <h1 className="text-xl font-bold zebra-beside:text-base">
+              <h1 className="text-xl font-bold zebra-low:text-base">
                 {texts.title}
               </h1>
             )}
@@ -485,7 +503,8 @@ function PuzzleSession({
           />
           <div
             data-slot="controls"
-            className="flex w-full flex-col items-center gap-1"
+            // Above it is the count of the uses, at the corner of Check and Hint.
+            className="flex w-full flex-col items-center gap-1 pt-1.5"
           >
             <p id={keysHelpId} hidden>
               {texts.speech.help}
@@ -509,20 +528,33 @@ function PuzzleSession({
             <div aria-live="polite" aria-atomic="true" className="sr-only">
               {words && `${words.name}${texts.nameGap}${hintText}`}
             </div>
-            {/* The notes keep their room behind a hint, so that what is under
-                them moves only for a hint that needs more. */}
+            <CommonControls
+              canUndo={canUndo}
+              onUndo={() => control({ type: "UNDO" })}
+              canRedo={canRedo}
+              onRedo={() => control({ type: "REDO" })}
+              canReset={hasMarks}
+              onReset={() => ask("reset")}
+              onCheck={() => control({ type: "CHECK" })}
+              onHint={requestHint}
+              allowCheck={assist !== "none"}
+              allowHint={assist === "hint"}
+              completed={state.completed}
+              checksUsed={checksUsed}
+              hintsUsed={hintsUsed}
+              hintPending={asked?.stage === "asking"}
+              texts={texts}
+            />
+            {/* The notes keep their room behind a hint. It stands under the
+                buttons and grows down, so that they and the board stay where
+                they are. `useRestHeight` measures the notes without it. */}
             <div
               data-slot="notes"
               className="grid w-full justify-items-center *:[grid-area:1/1]"
             >
               <div
-                className={`flex w-full flex-col items-center gap-1 ${words ? "invisible" : ""}`}
+                className={`flex w-full justify-center self-start ${words ? "invisible" : ""}`}
               >
-                {hasCounts && (
-                  <p className="text-xs text-gray-600 dark:text-slate-400">
-                    {texts.tallyNote}
-                  </p>
-                )}
                 <StatusLine
                   state={state}
                   derived={derived}
@@ -546,30 +578,17 @@ function PuzzleSession({
               )}
             </div>
             <ZebraLoopTools
-              brief={hint !== null}
+              noted={derived.autoCrosses.length > 0 && !state.completed}
               autoCrosses={autoCrosses}
               onAutoCrossesChange={onAutoCrossesChange}
               texts={texts}
             />
-            <hr className="mb-1 w-full max-w-md border-gray-300 dark:border-slate-700" />
-            <CommonControls
-              canUndo={canUndo}
-              onUndo={() => control({ type: "UNDO" })}
-              canRedo={canRedo}
-              onRedo={() => control({ type: "REDO" })}
-              canReset={hasMarks}
-              onReset={() => ask("reset")}
-              onCheck={() => control({ type: "CHECK" })}
-              onHint={requestHint}
-              allowCheck={assist !== "none"}
-              allowHint={assist === "hint"}
-              completed={state.completed}
-              checksUsed={checksUsed}
-              hintsUsed={hintsUsed}
-              hintPending={asked?.stage === "asking"}
-              texts={texts}
-            />
           </div>
+          {footer && (
+            <div data-slot="footer" className="w-full max-w-md">
+              {footer}
+            </div>
+          )}
         </div>
       </div>
       {asking === "reset" && (

@@ -160,13 +160,13 @@ function AssistButton({
 }
 
 /**
- * The controls every puzzle has, whatever its rules, in one bar below the
- * puzzle's own tools: Undo, Redo and Reset on the left, which only change the
- * board, and Check and Hint on the right, which tell the player something
- * about the solution. A host may count those against a play (`onAction`
- * reports each check, `onHintRequest` each hint), so they look different from
- * the rest and show how many times they were used. A host can leave out Hint,
- * or both (`assist` on `<Player>`).
+ * The controls every puzzle has, whatever its rules, in one bar right under the
+ * board, or at the top of the column beside it: Undo, Redo and Reset on the left,
+ * which only change the board, and Check and Hint on the right, which tell the
+ * player something about the solution. A host may count those against a play
+ * (`onAction` reports each check, `onHintRequest` each hint), so they look
+ * different from the rest and show how many times they were used. A host can
+ * leave out Hint, or both (`assist` on `<Player>`).
  *
  * Nothing here knows the rules of the puzzle. The tools that belong to it are
  * those of `ZebraLoopTools`.

@@ -9,25 +9,37 @@ import { useRestHeight } from "./useRestHeight";
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
 ).IS_REACT_ACT_ENVIRONMENT = true;
 
-function Layout() {
+function Layout({ notice = false }) {
   const ref = useRef<HTMLDivElement>(null);
   useRestHeight(ref);
   return (
     <div ref={ref} className="layout">
+      {notice && <div data-slot="notice" />}
       <header />
       <svg className="zebra-board" />
-      <footer>
-        <div data-slot="notes" />
-      </footer>
+      <section>
+        <div data-slot="notes">
+          <p data-slot="help" />
+        </div>
+      </section>
+      <div data-slot="footer" />
     </div>
   );
 }
 
-it("holds what the parts beside the board take, as they change", () => {
-  const heights = { header: 40, board: 300.5, footer: 210.2, notes: 90 };
-  const observed: Element[] = [];
+it("holds what the parts beside the board take, whatever covers the notes", () => {
+  const heights = {
+    notice: 30,
+    header: 40,
+    board: 300.5,
+    section: 210.2,
+    notes: 90,
+    help: 90,
+    footer: 24,
+  };
+  let observed: Element[] = [];
   let change = () => {};
-  const disconnect = vi.fn();
+  const disconnect = vi.fn(() => (observed = []));
   vi.stubGlobal(
     "ResizeObserver",
     class {
@@ -41,13 +53,10 @@ it("holds what the parts beside the board take, as they change", () => {
   const rect = vi
     .spyOn(Element.prototype, "getBoundingClientRect")
     .mockImplementation(function (this: Element) {
-      const { header, board, footer } = heights;
-      const all = { ...heights, layout: header + board + footer };
       const name = this.classList.contains("zebra-board")
         ? "board"
-        : (this.getAttribute("data-slot") ??
-          (this.className || this.localName));
-      return new DOMRect(0, 0, 0, all[name as keyof typeof all]);
+        : (this.getAttribute("data-slot") ?? this.localName);
+      return new DOMRect(0, 0, 0, heights[name as keyof typeof heights]);
     });
   onTestFinished(() => {
     rect.mockRestore();
@@ -58,28 +67,50 @@ it("holds what the parts beside the board take, as they change", () => {
   const root = createRoot(container);
   act(() => root.render(<Layout />));
   const layout = container.querySelector<HTMLElement>(".layout")!;
-  const rest = () => layout.style.getPropertyValue("--zebra-rest-height");
-  const fixed = () => layout.style.getPropertyValue("--zebra-fixed-height");
-  expect(rest()).toBe("251px");
-  expect(fixed()).toBe("161px");
+  const heard = () =>
+    ["rest", "fixed"].map((name) =>
+      layout.style.getPropertyValue(`--zebra-${name}-height`),
+    );
+  // The footer may be below the window, but it is a part of the column.
+  expect(heard()).toEqual(["251px", "185px"]);
   // The size of the board is not heard of, since it follows from this.
-  expect(observed.map((element) => element.localName)).toEqual([
-    "header",
-    "footer",
-  ]);
+  const parts = () =>
+    observed.map((part) => part.getAttribute("data-slot") ?? part.localName);
+  expect(parts()).toEqual(["header", "section", "footer"]);
   heights.board = 200;
   change();
-  expect(rest()).toBe("251px");
-  heights.footer = 260;
+  expect(heard()).toEqual(["251px", "185px"]);
+  heights.header = 90;
   change();
-  expect(rest()).toBe("300px");
-  expect(fixed()).toBe("210px");
-  // What the notes take, or a hint in their place, is not fixed.
+  expect(heard()).toEqual(["301px", "235px"]);
+  // A hint over the notes makes their place higher, and them not.
   heights.notes += 50;
-  heights.footer += 50;
+  heights.section += 50;
   change();
-  expect(rest()).toBe("350px");
-  expect(fixed()).toBe("210px");
+  expect(heard()).toEqual(["301px", "235px"]);
+  heights.help += 50;
+  change();
+  expect(heard()).toEqual(["351px", "235px"]);
   act(() => root.unmount());
-  expect(disconnect).toHaveBeenCalledTimes(1);
+  expect(observed).toEqual([]);
+});
+
+it("hears of a part that comes later", async () => {
+  const observed: Element[] = [];
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe = (element: Element) => observed.push(element);
+      disconnect = () => observed.splice(0);
+    },
+  );
+  onTestFinished(() => {
+    vi.unstubAllGlobals();
+  });
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  act(() => root.render(<Layout />));
+  await act(async () => root.render(<Layout notice />));
+  expect(observed).toContain(container.querySelector("[data-slot=notice]"));
+  act(() => root.unmount());
 });

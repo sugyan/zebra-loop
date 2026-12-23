@@ -18,15 +18,19 @@ interface StatusLineProps {
 
 /**
  * What the player says about the board: how to draw, what a control has done,
- * that the puzzle is solved; and in a line of its own which rule is broken
- * where something is red.
+ * that the puzzle is solved. Where something is red it says which rule is broken,
+ * in the place of the help. Under that it says how to read the tally of a count,
+ * while the board shows one.
  *
- * It has the room for the longest that it can say from the start, so that
- * nothing under it moves when it says something else.
+ * It has the room for the longest of these from the start, so that the board
+ * above it keeps its size and nothing under it moves. Only what Check says of a
+ * board with something red can need more, and then what is under it moves.
+ * "Solved!" has that room for itself.
  */
 export function StatusLine({ state, derived, notice, texts }: StatusLineProps) {
   const coarse = useCoarsePointer();
   const help = coarse ? texts.helpTouch : texts.help;
+  const { completed } = state;
   const rules = [
     derived.crowded && texts.ruleCrowded,
     derived.early && texts.ruleEarly,
@@ -34,10 +38,10 @@ export function StatusLine({ state, derived, notice, texts }: StatusLineProps) {
       texts.ruleNumber,
   ].filter((rule) => rule !== false);
 
-  let said: ReactNode = help;
+  let said: ReactNode = rules.length > 0 ? null : help;
   // The line about a closed loop says itself that a rule is broken.
   let lead = [texts.ruleBroken];
-  if (state.completed) {
+  if (completed) {
     said = (
       <strong className="rounded-full bg-green-700 px-3 py-0.5 text-white">
         {texts.solved}
@@ -60,60 +64,63 @@ export function StatusLine({ state, derived, notice, texts }: StatusLineProps) {
     lead = [];
   }
 
+  const counted = derived.tallies.length > 0;
+  // Without a line across it a count stands alone, and also where it is broken.
+  const tallied = derived.tallies.some(
+    ({ drawn, state }) => drawn > 0 && state !== "met",
+  );
   const join = (sentences: string[]) => sentences.join(texts.sentenceGap);
+  const allRules = [
+    texts.ruleBroken,
+    texts.ruleCrowded,
+    texts.ruleEarly,
+    texts.ruleNumber,
+  ];
+  // What can stand there: a text, and what is red under it.
+  const longest: [said: ReactNode, red?: string][] = [
+    [help],
+    [texts.resetDone],
+    [texts.checkNone],
+    [texts.noHint],
+    [<strong>{texts.checkSome(state.marks.length)}</strong>],
+    [<strong>{texts.loopBroken}</strong>, texts.ruleNumber],
+    [null, join(allRules)],
+  ];
   return (
-    <div className="grid w-full max-w-md gap-y-0.5 text-center">
-      <Room
-        className="text-sm leading-snug"
-        longest={[
-          help,
-          texts.resetDone,
-          texts.checkNone,
-          texts.noHint,
-          <strong>{texts.checkSome(state.marks.length)}</strong>,
-          <strong>{texts.loopBroken}</strong>,
-        ]}
+    <div className="grid w-full max-w-md text-center text-sm leading-snug *:[grid-area:1/1] zebra-beside:text-left">
+      {longest.map(([said, red], i) => (
+        <div key={i} className="invisible" aria-hidden="true">
+          <p>{said}</p>
+          <p className={small}>{red}</p>
+          {counted && <p className={small}>{texts.tallyNote}</p>}
+        </div>
+      ))}
+      <div
+        className={
+          completed
+            ? "flex items-center justify-center zebra-beside:justify-start"
+            : undefined
+        }
       >
-        {said}
-      </Room>
-      <Room
-        className="text-xs leading-tight text-red-700 dark:text-red-400"
-        longest={[
-          join([
-            texts.ruleBroken,
-            texts.ruleCrowded,
-            texts.ruleEarly,
-            texts.ruleNumber,
-          ]),
-        ]}
-      >
-        {rules.length > 0 && join([...lead, ...rules])}
-      </Room>
+        <p role="status">{said}</p>
+        <p role="status" className={`${small} text-red-700 dark:text-red-400`}>
+          {rules.length > 0 && join([...lead, ...rules])}
+        </p>
+        {tallied && !completed && (
+          <p
+            data-slot="tally-note"
+            className={`${small} text-gray-600 dark:text-slate-400`}
+          >
+            {texts.tallyNote}
+          </p>
+        )}
+      </div>
     </div>
   );
 }
 
-/** Shows its children in the room of the largest of `longest`. */
-function Room({
-  className,
-  longest,
-  children,
-}: {
-  className: string;
-  longest: ReactNode[];
-  children: ReactNode;
-}) {
-  return (
-    <div className={`grid *:[grid-area:1/1] ${className}`}>
-      {longest.map((text, i) => (
-        <p key={i} className="invisible" aria-hidden="true">
-          {text}
-        </p>
-      ))}
-      <p role="status">{children}</p>
-    </div>
-  );
-}
+/** A line under the first one. An empty one takes no room. */
+const small = "text-xs leading-tight not-empty:pt-0.5";
 
 const COARSE = "(pointer: coarse)";
 

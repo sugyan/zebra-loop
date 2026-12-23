@@ -656,17 +656,32 @@ describe("an open hint", () => {
     open(step);
     const notes = find<HTMLElement>("[data-slot=notes]")!;
     const [lines] = notes.children;
-    const note = document.getElementById(
-      find("[role=switch]")!.getAttribute("aria-describedby")!,
-    )!;
-    expect([lines, note].map(isInvisible)).toEqual([false, false]);
-    expect(lines.textContent).toContain(TEXTS.en.tallyNote);
+    const said = lines.textContent;
+    expect(isInvisible(lines)).toBe(false);
     await press("Hint");
     expect([...notes.children]).toEqual([lines, panel()]);
-    expect([lines, note].map(isInvisible)).toEqual([true, true]);
-    expect(lines.textContent).toContain(TEXTS.en.tallyNote);
+    expect(isInvisible(lines)).toBe(true);
+    expect(lines.textContent).toBe(said);
     await press("Close");
-    expect([lines, note].map(isInvisible)).toEqual([false, false]);
+    expect(isInvisible(lines)).toBe(false);
+  });
+
+  it("stands under the buttons, with only the switch under it", async () => {
+    open(step);
+    await press("Hint");
+    const after = (one: Element) => (other: Element) =>
+      (one.compareDocumentPosition(other) &
+        Node.DOCUMENT_POSITION_FOLLOWING) !==
+      0;
+    const order = [
+      find(".zebra-playable")!,
+      ...["Undo", "Redo", "Reset", "Check", "Hint"].map(button),
+      panel()!,
+      find("[role=switch]")!,
+    ];
+    order.slice(1).forEach((part, i) => {
+      expect(after(order[i])(part), part.textContent!).toBe(true);
+    });
   });
 
   it("leaves the help in the place of the notes, and no answer of Check", async () => {

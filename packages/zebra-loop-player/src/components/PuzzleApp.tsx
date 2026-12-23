@@ -1,7 +1,6 @@
 import { useEffect, useId, useRef, useState, type SyntheticEvent } from "react";
 import { flushSync } from "react-dom";
 import type { GenerateResult, ZebraLoopEngine } from "../engine/types";
-import { useNoteHeight } from "../hooks/useNoteHeight";
 import { TEXTS, browserLang, type Lang } from "../i18n";
 import {
   DIFFICULTIES,
@@ -143,7 +142,6 @@ export function PuzzleApp({
   const id = useId();
   const appRef = useRef<HTMLDivElement>(null);
   const generateRef = useRef<HTMLButtonElement>(null);
-  const noteRef = useNoteHeight();
   // Whether the focus has yet to follow from the form to the player, or back.
   const focusDueRef = useRef(false);
   // Whether the puzzle came by itself. Nobody is at the keys then, and a ring
@@ -261,44 +259,43 @@ export function PuzzleApp({
       className="zebra-app flex w-full flex-col items-center dark:text-slate-100"
     >
       {game ? (
-        <>
-          {game.missed && (
-            // The space under it is a part of what is measured.
-            <div ref={noteRef} className="pb-1">
+        <Player
+          puzzle={game.puzzle}
+          solution={game.solution}
+          initialBoard={game.board}
+          onBoardChange={(board) => keepBoard(storage, game.puzzle, board)}
+          difficulty={game.difficulty}
+          engine={engine}
+          lang={lang}
+          showTitle={showTitle}
+          autoCrosses={autoCrosses}
+          onAutoCrossesChange={(on) => {
+            setAutoCrosses(on);
+            keepAutoCrosses(storage, on);
+          }}
+          onNewPuzzle={leave}
+          onShowHowToPlay={() => setShowHowToPlay(true)}
+          notice={
+            game.missed && (
               <p
                 role="status"
-                className="rounded-md bg-amber-100 px-3 py-1 text-center text-xs dark:bg-amber-900/30 dark:text-amber-100"
+                className="mb-1 rounded-md bg-amber-100 px-3 py-1 text-center text-xs dark:bg-amber-900/30 dark:text-amber-100"
               >
                 {texts.notExact(
                   texts.difficulties[game.missed].toLowerCase(),
                   texts.difficulties[game.difficulty].toLowerCase(),
                 )}
               </p>
-            </div>
-          )}
-          <Player
-            puzzle={game.puzzle}
-            solution={game.solution}
-            initialBoard={game.board}
-            onBoardChange={(board) => keepBoard(storage, game.puzzle, board)}
-            difficulty={game.difficulty}
-            engine={engine}
-            lang={lang}
-            showTitle={showTitle}
-            autoCrosses={autoCrosses}
-            onAutoCrossesChange={(on) => {
-              setAutoCrosses(on);
-              keepAutoCrosses(storage, on);
-            }}
-            onNewPuzzle={leave}
-            onShowHowToPlay={() => setShowHowToPlay(true)}
-          />
-          {lastSeed !== undefined && (
-            <p className="mt-3 text-xs text-gray-600 dark:text-slate-400">
-              {texts.seedOf(lastSeed)}
-            </p>
-          )}
-        </>
+            )
+          }
+          footer={
+            lastSeed !== undefined && (
+              <p className="pt-2 text-center text-xs text-gray-600 zebra-beside:text-left dark:text-slate-400">
+                {texts.seedOf(lastSeed)}
+              </p>
+            )
+          }
+        />
       ) : (
         <>
           {showTitle && <h1 className="text-2xl font-bold">{texts.title}</h1>}

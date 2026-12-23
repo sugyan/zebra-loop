@@ -9,10 +9,21 @@
 @source "../**/*.{ts,tsx}";
 
 /*
- * A window that is low and wide, such as a phone on its side: the player has
- * the board on the left and everything else in a column beside it.
+ * Where the player has the board on the left and everything else in a column
+ * beside it: where it is wide, and in a window that is low and not too narrow,
+ * such as a phone on its side. `zebra-low` is the second of these.
  */
 @custom-variant zebra-beside {
+  @container zebra-player (min-width: 56rem) {
+    @slot;
+  }
+  @media (max-height: 599px) {
+    @container zebra-player (min-width: 34rem) {
+      @slot;
+    }
+  }
+}
+@custom-variant zebra-low {
   @media (max-height: 599px) {
     @container zebra-player (min-width: 34rem) {
       @slot;
@@ -123,11 +134,6 @@
     word-break: auto-phrase;
   }
 
-  /* The text of a hint has little room, and fills its lines. */
-  .zebra-hint:lang(ja) p {
-    word-break: normal;
-  }
-
   /* The controls that the browser draws, and the scroll bars. */
   :is(.zebra-app, .zebra-player, .zebra-dialog) {
     color-scheme: light;
@@ -164,24 +170,51 @@
     align-items: center;
     gap: 0.25rem;
 
-    /* What a note of `<PuzzleApp>` above the player leaves of the height. */
-    --zebra-height: calc(
-      var(--zebra-player-max-height) - var(--zebra-note-height, 0px)
-    );
-    /* What the rest of the player leaves of that. */
+    /* What the rest of the player leaves of the height. An open hint is no part
+       of the rest, so that the board stays as it is. */
     --zebra-board-room: calc(
-      var(--zebra-height) - var(--zebra-rest-height, 20rem)
+      var(--zebra-player-max-height) - var(--zebra-rest-height, 20rem)
     );
 
     @variant zebra-beside {
       display: grid;
-      grid-template: auto 1fr / auto minmax(0, 28rem);
+      grid-template: repeat(4, auto) 1fr / auto minmax(0, 28rem);
       justify-content: center;
       align-items: start;
+      gap: 0 1.5rem;
+
+      --zebra-board-room: var(--zebra-player-max-height);
+      /* The least that the column gets, with the gap. */
+      --zebra-column-room: 23.5rem;
+    }
+
+    @variant zebra-low {
       column-gap: 1rem;
 
-      --zebra-board-room: var(--zebra-height);
+      --zebra-column-room: 17rem;
     }
+  }
+
+  .zebra-layout > [data-slot] {
+    @variant zebra-beside {
+      grid-column: 2;
+    }
+  }
+
+  .zebra-layout > [data-slot="notice"] {
+    grid-row: 1;
+  }
+
+  .zebra-layout > [data-slot="header"] {
+    grid-row: 2;
+  }
+
+  .zebra-layout > [data-slot="controls"] {
+    grid-row: 3;
+  }
+
+  .zebra-layout > [data-slot="footer"] {
+    grid-row: 4;
   }
 
   .zebra-layout > .zebra-board {
@@ -195,22 +228,16 @@
     );
 
     @variant zebra-beside {
-      grid-area: 1 / 1 / span 2;
-      /* The column beside it needs its room too. */
-      width: calc(100cqw - 17rem);
+      grid-area: 1 / 1 / span 5;
+      width: calc(100cqw - var(--zebra-column-room));
     }
   }
 
-  /* A hint takes the place of the notes. Where it needs more, the board gives
-     way down to its smallest size, and then the text of the hint scrolls. In the
-     column beside the board it can only scroll, but its lines are short there. */
+  /* A hint takes the place of the notes and grows down from there, under the
+     buttons. Under the board it is as high as its text, and the page scrolls to
+     what the window does not show. In the column beside the board it has the
+     rest of the height, and its text scrolls only where that is not enough. */
   .zebra-hint {
-    max-height: max(
-      7.5rem,
-      var(--zebra-player-max-height) - var(--zebra-fixed-height, 20rem) -
-        min(100cqw, var(--zebra-board-min-width)) / var(--zebra-board-ratio)
-    );
-
     @variant zebra-beside {
       max-height: max(
         11rem,

@@ -167,7 +167,7 @@ function App({ engine }: { engine: AppEngine }) {
 
   return (
     <div
-      className="mx-auto max-w-2xl px-2 [--zebra-player-max-height:calc(100svh-2.75rem-var(--notice-height))] [@media(max-height:599px)]:max-w-4xl"
+      className="mx-auto max-w-6xl px-2 [--zebra-player-max-height:calc(100svh-2.75rem-var(--notice-height))]"
       style={{ "--notice-height": `${noticeHeight}px` } as CSSProperties}
     >
       {/* The player gets what this leaves of the height of the window, but for
@@ -188,7 +188,7 @@ function App({ engine }: { engine: AppEngine }) {
           ))}
         </div>
       </header>
-      <main className="pb-4">
+      <main className="pb-1">
         {notice && (
           <Notice onHeight={setNoticeHeight}>
             <p

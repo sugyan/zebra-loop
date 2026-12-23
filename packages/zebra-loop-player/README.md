@@ -42,7 +42,7 @@ function App({ puzzle, solution }: { puzzle: Puzzle; solution: Solution }) {
 
 ### The whole app
 
-`<PuzzleApp>` needs only an engine. It has the form (size, difficulty and seed), the player, the seed under it, and How to play:
+`<PuzzleApp>` needs only an engine. It has the form (size, difficulty and seed), the player with the seed under it, and How to play:
 
 ```tsx
 import { PuzzleApp } from "zebra-loop-player";
@@ -85,6 +85,8 @@ With a `storage`, which is anything with `getItem`, `setItem` and `removeItem`, 
 | `showTitle`               | Whether the header has the name of the puzzle as its heading, an `<h1>`. By default it does. `false` is for a page that has a heading of its own; the rest of the header stays.                                                                                      |
 | `onShowHowToPlay()`       | Shows a "?" button in the header that calls it.                                                                                                                                                                                                                      |
 | `onNewPuzzle()`           | Shows a "New puzzle" link in the header that calls it. The player is asked first while the board has marks and is not completed.                                                                                                                                     |
+| `notice`                  | A line of the host about the puzzle, above the header. The board makes room for it.                                                                                                                                                                                  |
+| `footer`                  | A line of the host under everything else, such as where the puzzle comes from. Under the board it may be below the window.                                                                                                                                           |
 | `onComplete()`            | Called when the lines are the loop of the solution. Called again if the player undoes a step and completes the loop again.                                                                                                                                           |
 | `onAction(action)`        | Called with every `GameAction` just before the reducer applies it, also with those that change nothing.                                                                                                                                                              |
 | `onBoardChange(board)`    | Called with the marks, as a `Board`, after every action that changes them, and before `onComplete`.                                                                                                                                                                  |
@@ -114,7 +116,9 @@ Undo, Redo and Reset change the board only. Reset asks first, although Undo can 
 
 The board itself shows, without looking at the solution: how many of the lines that a count asks for are drawn (`2/4`), what breaks a rule in red (a cell with more than two lines, a loop that closes too early, a count that can no longer be met), and fainter crosses on the remaining sides of a cell that has its two lines. These automatic crosses are no marks of the player and can be switched off.
 
-Nothing moves while one plays: the board and the status line keep room for the most they can show. Only an open hint can need more room than that. It then moves the controls under it down, and where the window has no room for them there, the board gets smaller.
+Two notes explain what is on the board, each only while there is something to explain: how to read a tally such as `2/4`, while a count that is not met shows one, and what the faint crosses are, while there is one. A solved board has neither.
+
+The board and the buttons do not move while one plays, and do not change their size: under them, the line that says what is going on and the notes keep room for what they can show. Only an open hint, and what Check says of a board with something red, can need more room than that. They then move what is under them, which is the switch for the automatic crosses.
 
 ### Hints
 
@@ -130,7 +134,7 @@ Another press of Hint while a hint is open does the same as "Show why", and coun
 
 An answer is checked before it is shown, and one that does not pass is no hint either. It has to be complete, with a technique of the [ladder](src/engine/hint.ts), with places that are on the board, and with the numbers that the puzzle has at its grid lines. The marks that it offers have to be those of the solution, each on a side of its own without a mark, and where the reason names the one side that it decides (a what-if, an early loop, the ways through a cell), the mark is for that side and no other. A count of colours has to decide something. The marks that it calls mistakes have to contradict the solution, and a board that it calls solved has to be so. The player does not follow the deduction, nor count again what its reason says of the board.
 
-The hint stands where the notes are, between the board and the controls. If it needs more room than they have, the controls under it move down. Where the window has no room for that, the board gets smaller, down to its smallest size, and then the text of the hint scrolls. It goes away when the board changes, when Check is pressed, and when the switch for the automatic crosses is turned. An answer that comes for a board that has changed meanwhile is dropped.
+The hint stands where the notes are, right under the buttons, and grows down from there: neither the board nor a button moves when it opens, gives its reason or closes. In the column beside the board it has the rest of the height, and its text scrolls where that is not enough. Under the board it is as high as its text, and the page scrolls to what the window does not show. Its own buttons are at its top. It goes away when the board changes, when Check is pressed, and when the switch for the automatic crosses is turned. An answer that comes for a board that has changed meanwhile is dropped.
 
 The board that the engine gets is what the player sees: it has the automatic crosses among its `crosses` while they are on. Otherwise the first hints would only repeat them, and the numbers of a hint would not fit the board. An automatic cross that the solution contradicts stands beside a wrong line, and is left out; the wrong line is what the hint is about then.
 
@@ -279,9 +283,13 @@ The types of a hint are written by hand, in [`src/engine/hint.ts`](src/engine/hi
 
 A host without Tailwind imports the plain stylesheet in its place, `zebra-loop-player/plain.css`. The package of the `player-dist` branch has it; in this repository `npm run build:css` writes it to `dist/styles.css`. It holds the base styles of Tailwind as well, which reset the look of headings, buttons and lists on the whole page.
 
-The board fills the width it is given, up to a maximum. In `<Player>` it is also limited by the height of the window, so that the board and its controls are on the screen together, but it does not get narrower than 280 px for that. In a low and wide window, such as a phone on its side, the board stands on the left and everything else in a column beside it. A host that has something above the player sets `--zebra-player-max-height` to what is left of the window, for example `calc(100svh - 60px)`.
+The board fills the width it is given, up to a maximum. In `<Player>` it is also limited by the height of the window, so that the board and its controls are on the screen together, but it does not get narrower than 280 px for that. An open hint has no part in this.
 
-These limits are CSS variables, listed in [`src/styles/app.css`](src/styles/app.css). Set them on `:root` or on an element around the player:
+Where the player is at least 56rem wide, the board stands on the left, and everything else in a column of 22 to 28rem beside it: the header, the buttons, the notes or the hint, and the switch. In a low window, such as a phone on its side, 34rem are enough for that, and the column can be narrower. Everywhere else the same parts stand under each other, with the board under the header. With the board at its largest the two columns take about 70rem, so a host that wants them gives the player that much.
+
+A host that has something above the player sets `--zebra-player-max-height` to what is left of the window, for example `calc(100svh - 60px)`.
+
+`--zebra-player-max-height` and the limits of the board are CSS variables, listed in [`src/styles/app.css`](src/styles/app.css). Set them on `:root` or on an element around the player:
 
 ```css
 .my-player {

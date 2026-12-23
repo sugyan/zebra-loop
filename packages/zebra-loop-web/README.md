@@ -86,7 +86,7 @@ The tests in [`e2e/`](e2e) open the production build in Chromium, with the real 
 - `hint.spec.ts`: a hint from its place to its marks on the board, games that the hints alone solve, a mistake, hints after Cancel and after a reload, and the picture of a hint in the dark look.
 - `loading.spec.ts`: Cancel while the package loads and while a puzzle is being computed, and what happens when the package or the worker does not load.
 - `link.spec.ts`: links of another version and with wrong values, the language, How to play, and a sandboxed frame.
-- `layout.spec.ts`: the form, How to play, and the board with its numbers, its controls and the longest hints, at fourteen window sizes; and whether every text can be read in the dark look.
+- `layout.spec.ts`: the form, How to play, and the board with its numbers, its controls and the longest hints, at fifteen window sizes; that the board and the buttons keep their places from the empty board to the solved one and while a hint is open; and whether every text can be read in the dark look.
 - `base.spec.ts`: a sub-path and a relative base path.
 
 `@playwright/test` is pinned to one version, because each version wants its own build of Chromium. This installs it:

@@ -62,6 +62,17 @@ function engineOf() {
   };
 }
 
+/** A storage in memory, and what it holds. */
+function storageOf(entries: Record<string, string> = {}) {
+  const items = new Map(Object.entries(entries));
+  const storage: GameStorage = {
+    getItem: (key) => items.get(key) ?? null,
+    setItem: (key, value) => void items.set(key, value),
+    removeItem: (key) => void items.delete(key),
+  };
+  return { items, storage };
+}
+
 let container: HTMLDivElement;
 let root: Root | null = null;
 
@@ -564,7 +575,9 @@ describe("a generated puzzle", () => {
     expect(boardSize()).toBe(8);
     const header = container.querySelector("[data-slot=header]")!;
     expect(header.textContent).toBe("Zebra LoopMedium?New puzzle");
-    expect(text()).toContain("Seed: 99");
+    expect(container.querySelector("[data-slot=footer]")!.textContent).toBe(
+      "Seed: 99",
+    );
   });
 
   it.each<[Lang, string]>([
@@ -583,16 +596,10 @@ describe("a generated puzzle", () => {
       });
       await answer({ exact: false, difficulty: "hard" });
       const notes = () =>
-        [...container.querySelectorAll(".zebra-app > div > [role=status]")].map(
+        [...container.querySelectorAll("[data-slot=notice] [role=status]")].map(
           (element) => element.textContent,
         );
       expect(notes()).toEqual([note]);
-      const height = () =>
-        container
-          .querySelector<HTMLElement>(".zebra-app")!
-          .style.getPropertyValue("--zebra-note-height");
-      // The board makes room for it.
-      expect(height()).toMatch(/^\d+px$/);
       const header = container.querySelector("[data-slot=header]")!;
       expect(header.textContent).toContain(
         lang === "en" ? "Hard" : "むずかしい",
@@ -603,7 +610,6 @@ describe("a generated puzzle", () => {
       press(lang === "en" ? "Undo" : "元に戻す");
       press(lang === "en" ? "New puzzle" : "新しい問題");
       expect(notes()).toEqual([]);
-      expect(height()).toBe("");
       // The next one is what it should be.
       press(lang === "en" ? "Generate" : "問題を作る");
       await answer({ exact: true, difficulty: "master" });
@@ -810,15 +816,6 @@ describe("the storage", () => {
   const request = { n: 6, seed: 1n };
 
   /** A storage in memory, which can be looked into. */
-  function storageOf(entries: Record<string, string> = {}) {
-    const items = new Map(Object.entries(entries));
-    const storage: GameStorage = {
-      getItem: (key) => items.get(key) ?? null,
-      setItem: (key, value) => void items.set(key, value),
-      removeItem: (key) => void items.delete(key),
-    };
-    return { items, storage };
-  }
   /** Opens the app anew, as a reload does, with the puzzle on the screen. */
   async function reload(
     storage: GameStorage | undefined,
