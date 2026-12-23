@@ -706,6 +706,39 @@ describe("a generated puzzle", () => {
     expect(asked).toHaveLength(1);
   });
 
+  it("tells the host when it is solved, also a second time", async () => {
+    const onComplete = vi.fn();
+    const { engine, answer } = engineOf();
+    // All but the line to the right of the first cell, where the cursor starts.
+    const lines = tutorial6.solution.lines.filter((side) => side !== 0);
+    expect(lines).toHaveLength(tutorial6.solution.lines.length - 1);
+    const { storage } = storageOf({
+      [`zebra-loop:board:${encodePuzzle(tutorial6.puzzle)}`]: JSON.stringify({
+        lines,
+        crosses: [],
+      }),
+    });
+    open(engine, { initialRequest: { n: 6, seed: 5n }, storage, onComplete });
+    await answer();
+    expect(onComplete).not.toHaveBeenCalled();
+    const draw = () =>
+      act(() => {
+        container.querySelector(".zebra-playable")!.dispatchEvent(
+          new KeyboardEvent("keydown", {
+            key: "ArrowRight",
+            shiftKey: true,
+            bubbles: true,
+          }),
+        );
+      });
+    draw();
+    expect(text()).toContain("Solved!");
+    expect(onComplete).toHaveBeenCalledTimes(1);
+    press("Undo");
+    press("Redo");
+    expect(onComplete).toHaveBeenCalledTimes(2);
+  });
+
   it("stands even if the host fails to record it", async () => {
     const reported = vi.fn();
     vi.stubGlobal("reportError", reported);
