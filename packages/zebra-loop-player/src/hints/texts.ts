@@ -250,6 +250,10 @@ const wrongEn = (lines: number, crosses: number) => {
   );
 };
 
+/** "2 dark cells and 1 light one". */
+const coloursEn = (dark: number, light: number) =>
+  `${many(dark, "dark cell")} and ${light} light ${light === 1 ? "one" : "ones"}`;
+
 /**
  * How the crossings of a grid line are shared between the two colours, after
  * a sentence that has named the crossings.
@@ -481,11 +485,11 @@ const en: HintTexts = {
     // The picture has a halo on the crossings of the colour that are drawn.
     const glow = `(${drawn === 1 ? "it glows" : "they glow"} in the picture)`;
     return (
-      `There are ${dark} dark and ${light} light cells ${BESIDE_EN[half]} ${line}${black ? " (black cells do not count)" : ""}. ` +
+      `The side ${BESIDE_EN[half]} ${line} has ${coloursEn(dark, light)}${black ? " (black cells do not count)" : ""}. ` +
       "Every cell has two lines, and a line between two of these cells joins a dark cell and a light one. " +
       (surplus === 0
         ? "So with as many dark cells as light ones, the crossings are shared evenly"
-        : `So ${many(surplus, `${more} cell`)} more ${surplus === 1 ? "means" : "mean"} ${2 * surplus} more crossings at ${more} cells than at ${fewer} ones`) +
+        : `So ${surplus} more ${more} ${surplus === 1 ? "cell means" : "cells mean"} ${2 * surplus} more crossings at ${more} cells than at ${fewer} ones`) +
       `: ${splitEn(count, at.dark, at.light)}. ` +
       (end === "reached"
         ? (need === 0
@@ -546,7 +550,7 @@ const en: HintTexts = {
           ? " The line that crosses its frame glows in the picture."
           : " The lines that cross its frame glow in the picture.";
     return (
-      `The framed area (${area}) has ${dark} dark and ${light} light cells${black ? " (black cells do not count)" : ""}. ` +
+      `The framed area (${area}) has ${coloursEn(dark, light)}${black ? " (black cells do not count)" : ""}. ` +
       "Lines inside it join a dark cell and a light one, so " +
       (surplus === 0
         ? "as many lines leave it at dark cells as at light ones"

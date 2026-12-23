@@ -578,7 +578,7 @@ describe("the words of a hint", () => {
   it("say line-colours", () => {
     expect(wordsFor("line-colours", 0, "en")).toEqual([
       "Look at the grid line with the 2 between columns 3 and 4, and count the dark and the light cells to the right of it.",
-      "There are 4 dark and 5 light cells to the right of the grid line with the 2 between columns 3 and 4 (black cells do not count). Every cell has two lines, and a line between two of these cells joins a dark cell and a light one. So 1 light cell more means 2 more crossings at light cells than at dark ones: both are at light cells of this side and none at dark ones. So the place still open at a dark cell gets an ×.",
+      "The side to the right of the grid line with the 2 between columns 3 and 4 has 4 dark cells and 5 light ones (black cells do not count). Every cell has two lines, and a line between two of these cells joins a dark cell and a light one. So 1 more light cell means 2 more crossings at light cells than at dark ones: both are at light cells of this side and none at dark ones. So the place still open at a dark cell gets an ×.",
     ]);
     expect(wordsFor("line-colours", 0, "ja")).toEqual([
       "数字2の格子線（3列目と4列目の間）を見てください。その右側にある濃いマスと薄いマスを数えてみましょう。",
@@ -586,7 +586,7 @@ describe("the words of a hint", () => {
     ]);
     expect(wordsFor("line-colours", 1, "en")).toEqual([
       "Look at the grid line with the 4 between rows 2 and 3, and count the dark and the light cells above it.",
-      "There are 2 dark and 3 light cells above the grid line with the 4 between rows 2 and 3 (black cells do not count). Every cell has two lines, and a line between two of these cells joins a dark cell and a light one. So 1 light cell more means 2 more crossings at light cells than at dark ones: 1 of the 4 is at a dark cell of this side and 3 are at light ones. At light cells 2 are drawn (they glow in the picture) and 1 is missing, and exactly 1 place is still open, so it is a line.",
+      "The side above the grid line with the 4 between rows 2 and 3 has 2 dark cells and 3 light ones (black cells do not count). Every cell has two lines, and a line between two of these cells joins a dark cell and a light one. So 1 more light cell means 2 more crossings at light cells than at dark ones: 1 of the 4 is at a dark cell of this side and 3 are at light ones. At light cells 2 are drawn (they glow in the picture) and 1 is missing, and exactly 1 place is still open, so it is a line.",
     ]);
     expect(wordsFor("line-colours", 1, "ja")).toEqual([
       "数字4の格子線（2行目と3行目の間）を見てください。その上側にある濃いマスと薄いマスを数えてみましょう。",
@@ -597,7 +597,7 @@ describe("the words of a hint", () => {
   it("say area-colours", () => {
     expect(wordsFor("area-colours", 0, "en")).toEqual([
       "Look at the framed area (rows 1 to 2, columns 2 to 3), and count its dark and its light cells.",
-      "The framed area (rows 1 to 2, columns 2 to 3) has 2 dark and 2 light cells. Lines inside it join a dark cell and a light one, so as many lines leave it at dark cells as at light ones. The lines that cross its frame glow in the picture. At dark cells 1 line crosses the frame and 1 side is open, so 1 or 2 lines; at light cells 2 lines cross it and 1 side is open, so 2 or 3 lines. These numbers have to be equal, so each is 2. So the open side at a dark cell is a line, and the open side at a light cell gets an ×.",
+      "The framed area (rows 1 to 2, columns 2 to 3) has 2 dark cells and 2 light ones. Lines inside it join a dark cell and a light one, so as many lines leave it at dark cells as at light ones. The lines that cross its frame glow in the picture. At dark cells 1 line crosses the frame and 1 side is open, so 1 or 2 lines; at light cells 2 lines cross it and 1 side is open, so 2 or 3 lines. These numbers have to be equal, so each is 2. So the open side at a dark cell is a line, and the open side at a light cell gets an ×.",
     ]);
     expect(wordsFor("area-colours", 0, "ja")).toEqual([
       "枠で囲んだ範囲（1〜2行目の2〜3列目）を見てください。濃いマスと薄いマスを数えてみましょう。",
@@ -605,7 +605,7 @@ describe("the words of a hint", () => {
     ]);
     expect(wordsFor("area-colours", 1, "en")).toEqual([
       "Look at the framed area (8 cells), and count its dark and its light cells.",
-      "The framed area (8 cells) has 4 dark and 4 light cells. Lines inside it join a dark cell and a light one, so as many lines leave it at dark cells as at light ones, and at least 1 of each, since the loop has to get in and out. At dark cells no line crosses the frame yet and 2 sides are open, so at most 2 lines; at light cells no line crosses it yet and 1 side is open, so at most 1 line. These numbers have to be equal, so each is 1. So the open side at a light cell is a line.",
+      "The framed area (8 cells) has 4 dark cells and 4 light ones. Lines inside it join a dark cell and a light one, so as many lines leave it at dark cells as at light ones, and at least 1 of each, since the loop has to get in and out. At dark cells no line crosses the frame yet and 2 sides are open, so at most 2 lines; at light cells no line crosses it yet and 1 side is open, so at most 1 line. These numbers have to be equal, so each is 1. So the open side at a light cell is a line.",
     ]);
     expect(wordsFor("area-colours", 1, "ja")).toEqual([
       "枠で囲んだ範囲（8マス）を見てください。濃いマスと薄いマスを数えてみましょう。",
@@ -974,7 +974,7 @@ describe("what the golden file does not show", () => {
         case: "needs-all",
       }),
     ).toEqual([
-      "There are 6 dark and 6 light cells to the right of the grid line with the 2 between columns 4 and 5. Every cell has two lines, and a line between two of these cells joins a dark cell and a light one. So with as many dark cells as light ones, the crossings are shared evenly: 1 of the 2 is at a dark cell of this side and 1 is at a light one. At light cells exactly 1 place is still open, so it is a line.",
+      "The side to the right of the grid line with the 2 between columns 4 and 5 has 6 dark cells and 6 light ones. Every cell has two lines, and a line between two of these cells joins a dark cell and a light one. So with as many dark cells as light ones, the crossings are shared evenly: 1 of the 2 is at a dark cell of this side and 1 is at a light one. At light cells exactly 1 place is still open, so it is a line.",
       "数字2の格子線（4列目と5列目の間）の右側には、濃いマスが6個、薄いマスが6個あります。どのマスにも線は2本入り、この中のマスどうしを結ぶ線は、濃いマスと薄いマスを1個ずつつなぎます。濃いマスと薄いマスが同じ数なので、濃いマスから横切る回数と、薄いマスから横切る回数も同じです。つまり、2回のうち、濃いマスからが1回、薄いマスからが1回です。薄いマスからまだ横切れる場所もちょうど1か所なので、そこが線です。",
     ]);
   });
@@ -995,7 +995,7 @@ describe("what the golden file does not show", () => {
         case: "reached",
       }),
     ).toEqual([
-      "There are 6 dark and 6 light cells to the right of the grid line with the 2 between columns 4 and 5. Every cell has two lines, and a line between two of these cells joins a dark cell and a light one. So with as many dark cells as light ones, the crossings are shared evenly: 1 of the 2 is at a dark cell of this side and 1 is at a light one. The one at a light cell is drawn already (it glows in the picture), so the 3 places still open at light cells get an ×.",
+      "The side to the right of the grid line with the 2 between columns 4 and 5 has 6 dark cells and 6 light ones. Every cell has two lines, and a line between two of these cells joins a dark cell and a light one. So with as many dark cells as light ones, the crossings are shared evenly: 1 of the 2 is at a dark cell of this side and 1 is at a light one. The one at a light cell is drawn already (it glows in the picture), so the 3 places still open at light cells get an ×.",
       "数字2の格子線（4列目と5列目の間）の右側には、濃いマスが6個、薄いマスが6個あります。どのマスにも線は2本入り、この中のマスどうしを結ぶ線は、濃いマスと薄いマスを1個ずつつなぎます。濃いマスと薄いマスが同じ数なので、濃いマスから横切る回数と、薄いマスから横切る回数も同じです。つまり、2回のうち、濃いマスからが1回、薄いマスからが1回です。薄いマスからの1回（図で光っている線）はもう引いてあるので、薄いマスから横切る残りの場所（3か所）は×です。",
     ]);
   });
@@ -1025,7 +1025,7 @@ describe("what the golden file does not show", () => {
         { puzzle: twoBlack },
       ),
     ).toEqual([
-      "There are 8 dark and 6 light cells to the left of the grid line with the 4 between columns 2 and 3 (black cells do not count). Every cell has two lines, and a line between two of these cells joins a dark cell and a light one. So 2 dark cells more mean 4 more crossings at dark cells than at light ones: all 4 are at dark cells of this side and none at light ones. So the 2 places still open at light cells get an ×.",
+      "The side to the left of the grid line with the 4 between columns 2 and 3 has 8 dark cells and 6 light ones (black cells do not count). Every cell has two lines, and a line between two of these cells joins a dark cell and a light one. So 2 more dark cells mean 4 more crossings at dark cells than at light ones: all 4 are at dark cells of this side and none at light ones. So the 2 places still open at light cells get an ×.",
       "数字4の格子線（2列目と3列目の間）の左側には、濃いマスが8個、薄いマスが6個あります（黒マスは数えません）。どのマスにも線は2本入り、この中のマスどうしを結ぶ線は、濃いマスと薄いマスを1個ずつつなぎます。濃いマスが2個多いので、濃いマスから横切る回数のほうが4回多くなります。つまり、4回のうち、濃いマスからが4回、薄いマスからが0回です。だから、薄いマスから横切る残りの場所（2か所）は×です。",
     ]);
   });
@@ -1041,7 +1041,7 @@ describe("what the golden file does not show", () => {
         at_light: { need: 0, drawn: 0, open: 2, case: "reached" },
       }),
     ).toEqual([
-      "The framed area (rows 1 to 3, columns 1 to 3) has 5 dark and 3 light cells (black cells do not count). Lines inside it join a dark cell and a light one, so 4 more lines leave it at dark cells than at light ones. The line that crosses its frame glows in the picture. At dark cells 1 line crosses the frame and 3 sides are open, so 1 to 4 lines; at light cells no line crosses it yet and 2 sides are open, so at most 2 lines. With 4 more at dark cells, that leaves only one way: 4 lines at dark cells and none at light ones. So the 3 open sides at dark cells are lines, and the 2 open sides at light cells get an ×.",
+      "The framed area (rows 1 to 3, columns 1 to 3) has 5 dark cells and 3 light ones (black cells do not count). Lines inside it join a dark cell and a light one, so 4 more lines leave it at dark cells than at light ones. The line that crosses its frame glows in the picture. At dark cells 1 line crosses the frame and 3 sides are open, so 1 to 4 lines; at light cells no line crosses it yet and 2 sides are open, so at most 2 lines. With 4 more at dark cells, that leaves only one way: 4 lines at dark cells and none at light ones. So the 3 open sides at dark cells are lines, and the 2 open sides at light cells get an ×.",
       "枠で囲んだ範囲（1〜3行目の1〜3列目）には、濃いマスが5個、薄いマスが3個あります（黒マスは数えません）。中の線は濃いマスと薄いマスをつなぐので、外へ出る線は、濃いマスからのほうが4本多くなります。枠を越えている線は、図で光っています。濃いマスからは、いま1本が枠を越えていて、未定の辺が3本なので、1〜4本です。薄いマスからは、枠を越える線がまだなく、未定の辺が2本なので、多くても2本です。濃いマスからのほうが4本多くなるのは、濃いマスからが4本、薄いマスからが0本のときだけです。だから、濃いマスの未定の辺は線、薄いマスの未定の辺は×です。",
     ]);
   });
@@ -1057,7 +1057,7 @@ describe("what the golden file does not show", () => {
         at_light: { need: 4, drawn: 1, open: 3, case: "needs-all" },
       }),
     ).toEqual([
-      "The framed area (rows 1 to 3, columns 1 to 3) has 3 dark and 5 light cells (black cells do not count). Lines inside it join a dark cell and a light one, so 4 more lines leave it at light cells than at dark ones. The line that crosses its frame glows in the picture. At dark cells no line crosses the frame yet and 2 sides are open, so at most 2 lines; at light cells 1 line crosses it and 3 sides are open, so 1 to 4 lines. With 4 more at light cells, that leaves only one way: no line at dark cells and 4 at light ones. So the 2 open sides at dark cells get an ×, and the 3 open sides at light cells are lines.",
+      "The framed area (rows 1 to 3, columns 1 to 3) has 3 dark cells and 5 light ones (black cells do not count). Lines inside it join a dark cell and a light one, so 4 more lines leave it at light cells than at dark ones. The line that crosses its frame glows in the picture. At dark cells no line crosses the frame yet and 2 sides are open, so at most 2 lines; at light cells 1 line crosses it and 3 sides are open, so 1 to 4 lines. With 4 more at light cells, that leaves only one way: no line at dark cells and 4 at light ones. So the 2 open sides at dark cells get an ×, and the 3 open sides at light cells are lines.",
       "枠で囲んだ範囲（1〜3行目の1〜3列目）には、濃いマスが3個、薄いマスが5個あります（黒マスは数えません）。中の線は濃いマスと薄いマスをつなぐので、外へ出る線は、薄いマスからのほうが4本多くなります。枠を越えている線は、図で光っています。濃いマスからは、枠を越える線がまだなく、未定の辺が2本なので、多くても2本です。薄いマスからは、いま1本が枠を越えていて、未定の辺が3本なので、1〜4本です。薄いマスからのほうが4本多くなるのは、濃いマスからが0本、薄いマスからが4本のときだけです。だから、濃いマスの未定の辺は×、薄いマスの未定の辺は線です。",
     ]);
   });
@@ -1073,7 +1073,7 @@ describe("what the golden file does not show", () => {
         at_light: { need: 3, drawn: 1, open: 2, case: "needs-all" },
       }),
     ).toEqual([
-      "The framed area (row 2, columns 1 to 6) has 2 dark and 3 light cells (black cells do not count). Lines inside it join a dark cell and a light one, so 2 more lines leave it at light cells than at dark ones. The lines that cross its frame glow in the picture. At dark cells 1 line crosses the frame and no side is open; at light cells 1 line crosses it and 2 sides are open, so 1 to 3 lines. With 2 more at light cells, that leaves only one way: 1 line at dark cells and 3 at light ones. So the 2 open sides at light cells are lines.",
+      "The framed area (row 2, columns 1 to 6) has 2 dark cells and 3 light ones (black cells do not count). Lines inside it join a dark cell and a light one, so 2 more lines leave it at light cells than at dark ones. The lines that cross its frame glow in the picture. At dark cells 1 line crosses the frame and no side is open; at light cells 1 line crosses it and 2 sides are open, so 1 to 3 lines. With 2 more at light cells, that leaves only one way: 1 line at dark cells and 3 at light ones. So the 2 open sides at light cells are lines.",
       "枠で囲んだ範囲（2行目の1〜6列目）には、濃いマスが2個、薄いマスが3個あります（黒マスは数えません）。中の線は濃いマスと薄いマスをつなぐので、外へ出る線は、薄いマスからのほうが2本多くなります。枠を越えている線は、図で光っています。濃いマスからは、1本が枠を越えていて、未定の辺はありません。薄いマスからは、いま1本が枠を越えていて、未定の辺が2本なので、1〜3本です。薄いマスからのほうが2本多くなるのは、濃いマスからが1本、薄いマスからが3本のときだけです。だから、薄いマスの未定の辺は線です。",
     ]);
   });
@@ -1089,7 +1089,7 @@ describe("what the golden file does not show", () => {
         at_light: { need: 0, drawn: 0, open: 1, case: "reached" },
       }),
     ).toEqual([
-      "The framed area (rows 4 to 6, columns 4 to 6) has 5 dark and 4 light cells. Lines inside it join a dark cell and a light one, so 2 more lines leave it at dark cells than at light ones. At dark cells no line crosses the frame yet and 2 sides are open, so at most 2 lines; at light cells no line crosses it yet and 1 side is open, so at most 1 line. With 2 more at dark cells, that leaves only one way: 2 lines at dark cells and none at light ones. So the 2 open sides at dark cells are lines, and the open side at a light cell gets an ×.",
+      "The framed area (rows 4 to 6, columns 4 to 6) has 5 dark cells and 4 light ones. Lines inside it join a dark cell and a light one, so 2 more lines leave it at dark cells than at light ones. At dark cells no line crosses the frame yet and 2 sides are open, so at most 2 lines; at light cells no line crosses it yet and 1 side is open, so at most 1 line. With 2 more at dark cells, that leaves only one way: 2 lines at dark cells and none at light ones. So the 2 open sides at dark cells are lines, and the open side at a light cell gets an ×.",
       "枠で囲んだ範囲（4〜6行目の4〜6列目）には、濃いマスが5個、薄いマスが4個あります。中の線は濃いマスと薄いマスをつなぐので、外へ出る線は、濃いマスからのほうが2本多くなります。濃いマスからは、枠を越える線がまだなく、未定の辺が2本なので、多くても2本です。薄いマスからは、枠を越える線がまだなく、未定の辺が1本なので、多くても1本です。濃いマスからのほうが2本多くなるのは、濃いマスからが2本、薄いマスからが0本のときだけです。だから、濃いマスの未定の辺は線、薄いマスの未定の辺は×です。",
     ]);
   });
@@ -1106,7 +1106,7 @@ describe("what the golden file does not show", () => {
         at_light: { need: 1, drawn: 0, open: 2, case: null },
       }),
     ).toEqual([
-      "The framed area (rows 1 to 2, columns 1 to 2) has 2 dark and 2 light cells. Lines inside it join a dark cell and a light one, so as many lines leave it at dark cells as at light ones, and at least 1 of each, since the loop has to get in and out. At dark cells no line crosses the frame yet and 1 side is open, so at most 1 line; at light cells no line crosses it yet and 2 sides are open, so at most 2 lines. These numbers have to be equal, so each is 1. So the open side at a dark cell is a line.",
+      "The framed area (rows 1 to 2, columns 1 to 2) has 2 dark cells and 2 light ones. Lines inside it join a dark cell and a light one, so as many lines leave it at dark cells as at light ones, and at least 1 of each, since the loop has to get in and out. At dark cells no line crosses the frame yet and 1 side is open, so at most 1 line; at light cells no line crosses it yet and 2 sides are open, so at most 2 lines. These numbers have to be equal, so each is 1. So the open side at a dark cell is a line.",
       "枠で囲んだ範囲（1〜2行目の1〜2列目）には、濃いマスが2個、薄いマスが2個あります。中の線は濃いマスと薄いマスをつなぐので、濃いマスから外へ出る線と薄いマスから外へ出る線は同じ本数です。輪は必ず出入りするので、どちらも1本以上です。濃いマスからは、枠を越える線がまだなく、未定の辺が1本なので、多くても1本です。薄いマスからは、枠を越える線がまだなく、未定の辺が2本なので、多くても2本です。同じ本数になるのは、どちらも1本のときだけです。だから、濃いマスの未定の辺は線です。",
     ]);
     expect(
@@ -1119,9 +1119,39 @@ describe("what the golden file does not show", () => {
         at_light: { need: 2, drawn: 2, open: 0, case: null },
       }),
     ).toEqual([
-      "The framed area (4 cells) has 2 dark and 2 light cells. Lines inside it join a dark cell and a light one, so as many lines leave it at dark cells as at light ones. The lines that cross its frame glow in the picture. At dark cells 1 line crosses the frame and 1 side is open, so 1 or 2 lines; at light cells 2 lines cross it and no side is open. These numbers have to be equal, so each is 2. So the open side at a dark cell is a line.",
+      "The framed area (4 cells) has 2 dark cells and 2 light ones. Lines inside it join a dark cell and a light one, so as many lines leave it at dark cells as at light ones. The lines that cross its frame glow in the picture. At dark cells 1 line crosses the frame and 1 side is open, so 1 or 2 lines; at light cells 2 lines cross it and no side is open. These numbers have to be equal, so each is 2. So the open side at a dark cell is a line.",
       "枠で囲んだ範囲（4マス）には、濃いマスが2個、薄いマスが2個あります。中の線は濃いマスと薄いマスをつなぐので、濃いマスから外へ出る線と薄いマスから外へ出る線は同じ本数です。枠を越えている線は、図で光っています。濃いマスからは、いま1本が枠を越えていて、未定の辺が1本なので、1本か2本です。薄いマスからは、2本が枠を越えていて、未定の辺はありません。同じ本数になるのは、どちらも2本のときだけです。だから、濃いマスの未定の辺は線です。",
     ]);
+  });
+
+  it("says one cell of a colour as one", () => {
+    const [area] = say({
+      kind: "area-colours",
+      area: { cells: [4, 5, 11] },
+      dark: 2,
+      light: 1,
+      at_dark: { need: 2, drawn: 1, open: 1, case: "needs-all" },
+      at_light: { need: 0, drawn: 0, open: 1, case: "reached" },
+    });
+    expect(area).toContain(
+      "The framed area (3 cells) has 2 dark cells and 1 light one. ",
+    );
+    const [half] = say({
+      kind: "line-colours",
+      line: horizontal(1),
+      count: 2,
+      half: "before",
+      dark: 1,
+      light: 2,
+      colour: "dark",
+      need: 0,
+      drawn: 0,
+      open: 1,
+      case: "reached",
+    });
+    expect(half).toContain(
+      " has 1 dark cell and 2 light ones. Every cell has two lines, and a line between two of these cells joins a dark cell and a light one. So 1 more light cell means 2 more crossings at light cells than at dark ones: both are at light cells of this side and none at dark ones. ",
+    );
   });
 
   it.each([
