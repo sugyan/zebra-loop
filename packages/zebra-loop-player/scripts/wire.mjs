@@ -1,7 +1,8 @@
 // Turns the golden file of the wire format, which the tests of the Rust side
 // hold to what the engine returns, into a TypeScript module. Each value in it
 // is checked against the types in `src/engine/hint.ts`, so that a field that is
-// renamed, missing or new on either side fails the type check.
+// renamed, missing or new in the file fails the type check, and so does one that
+// only the types have, unless it is optional.
 //
 // The module is made anew for each type check and each test run and is not
 // committed: a copy could be out of date, and whoever changes the format on the

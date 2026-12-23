@@ -57,7 +57,10 @@ export type Half = "before" | "after";
 
 export type Colour = "dark" | "light";
 
-/** A part of the board: a rectangle, black cells included, or open cells. */
+/**
+ * A part of the board: a rectangle, black cells included, or open cells. It has
+ * one of the two fields and never both.
+ */
 export type Area =
   | {
       readonly rectangle: {
@@ -66,8 +69,9 @@ export type Area =
         readonly bottom: number;
         readonly right: number;
       };
+      readonly cells?: never;
     }
-  | { readonly cells: readonly number[] };
+  | { readonly cells: readonly number[]; readonly rectangle?: never };
 
 /** The sides on the outline of an area at its cells of one colour. */
 export interface Crossings {
@@ -86,31 +90,40 @@ export interface Consequence {
   readonly technique: EasyTechnique;
 }
 
-/** The rule that is broken in the end if an assumption is made. */
+/**
+ * The rule that is broken in the end if an assumption is made. Its numbers count
+ * the marks that the picture shows: those on the board, the assumed one, and the
+ * consequences in the rounds.
+ */
 export type Conflict =
   | {
       readonly kind: "too-many-lines";
       readonly cell: number;
+      /** Its lines, more than two. */
       readonly lines: number;
     }
   | {
       readonly kind: "too-few-sides";
       readonly cell: number;
+      /** Its sides that are lines or open, fewer than two. */
       readonly left: number;
     }
   | {
       readonly kind: "count-exceeded";
       readonly line: Line;
       readonly count: number;
+      /** The lines across it, more than `count`. */
       readonly drawn: number;
     }
   | {
       readonly kind: "count-out-of-reach";
       readonly line: Line;
       readonly count: number;
+      /** The lines across it and the open sides on it, together below `count`. */
       readonly drawn: number;
       readonly open: number;
     }
+  /** The lines close a loop through these cells, which are not all. */
   | { readonly kind: "early-loop"; readonly cells: readonly number[] };
 
 /** What a step rests on: the places and the numbers of the deduction. */

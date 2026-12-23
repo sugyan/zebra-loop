@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { Hint } from "../engine/hint";
-import { Grid } from "../grid";
+import type { Conflict, Hint } from "../engine/hint";
+import { DIRS, Grid } from "../grid";
 import { WIRE, puzzleOf, wireSteps } from "../test-boards";
-import { isBlack } from "../types";
+import { countOf, isBlack } from "../types";
+import { closedSides, marksOf } from "../utils/marks";
 import { hintPicture, outlineOf, stepPlace } from "./picture";
 
 /** Both pictures of the step of a technique at a place in the golden file. */
@@ -234,6 +235,79 @@ describe("the picture of", () => {
     expect(of("reveal")).toEqual({ ghosts: [{ side: 5, mark: "line" }] });
     expect(of("mistakes")).toEqual({});
     expect(of("solved")).toEqual({});
+  });
+});
+
+describe("the numbers of a conflict", () => {
+  const whatIfs = [...wireSteps("what-if"), ...wireSteps("deep-what-if")];
+
+  it("are those of the board with the marks that the picture shows", () => {
+    const seen = whatIfs.map(({ hint, puzzle, board }) => {
+      const { reason } = hint;
+      if (reason.kind !== "what-if") throw hint;
+      const { conflict } = reason;
+      const grid = new Grid(puzzle.n);
+      const marks: (string | undefined)[] = [...marksOf(puzzle, board)];
+      closedSides(puzzle).forEach((closed, side) => {
+        if (closed) marks[side] = "closed";
+      });
+      const { ghosts = [] } = hintPicture(hint, puzzle, board);
+      for (const { side, mark } of ghosts) {
+        expect(marks[side], `side ${side}`).toBe("unknown");
+        marks[side] = mark;
+      }
+      const among = (sides: (number | null)[], mark: string) =>
+        sides.filter((side) => side !== null && marks[side] === mark).length;
+      const counted = ((): Conflict => {
+        switch (conflict.kind) {
+          case "too-many-lines":
+          case "too-few-sides": {
+            const { kind, cell } = conflict;
+            const around = DIRS.map((d) => grid.cellSide(cell, d));
+            const lines = among(around, "line");
+            const left = lines + among(around, "unknown");
+            if (kind === "too-many-lines") {
+              expect(lines).toBeGreaterThan(2);
+              return { kind, cell, lines };
+            }
+            expect(left).toBeLessThan(2);
+            return { kind, cell, left };
+          }
+          case "count-exceeded":
+          case "count-out-of-reach": {
+            const { kind, line } = conflict;
+            const count = countOf(puzzle, line)!;
+            const drawn = among(grid.lineSides(line), "line");
+            const open = among(grid.lineSides(line), "unknown");
+            if (kind === "count-exceeded") {
+              expect(drawn).toBeGreaterThan(count);
+              return { kind, line, count, drawn };
+            }
+            expect(drawn + open).toBeLessThan(count);
+            return { kind, line, count, drawn, open };
+          }
+          case "early-loop": {
+            const { kind, cells } = conflict;
+            const sides = cells.map((cell, i) =>
+              grid.sideBetween(cell, cells[(i + 1) % cells.length])!,
+            );
+            expect(among(sides, "line")).toBe(cells.length);
+            const nOpen = grid.nCells - puzzle.black.length;
+            expect(new Set(cells).size).toBeLessThan(nOpen);
+            return { kind, cells: [...new Set(cells)] };
+          }
+        }
+      })();
+      expect(conflict).toEqual(counted);
+      return conflict.kind;
+    });
+    expect([...new Set(seen)].sort()).toEqual([
+      "count-exceeded",
+      "count-out-of-reach",
+      "early-loop",
+      "too-few-sides",
+      "too-many-lines",
+    ]);
   });
 });
 

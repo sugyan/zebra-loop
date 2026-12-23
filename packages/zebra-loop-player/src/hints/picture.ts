@@ -166,7 +166,7 @@ function openCells(
 
 /** The cells of an area, with the black ones in a rectangle. */
 function cellsOf(area: Area, grid: Grid): readonly number[] {
-  if ("cells" in area) return area.cells;
+  if (area.cells) return area.cells;
   const { top, left, bottom, right } = area.rectangle;
   return Array.from({ length: grid.nCells }, (_, cell) => cell).filter(
     (cell) => {

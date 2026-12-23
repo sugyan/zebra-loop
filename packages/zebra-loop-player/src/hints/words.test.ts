@@ -67,7 +67,7 @@ function factsOf(reason: Reason, marks: number, nOpen: number): number[] {
     }
     case "area-colours": {
       const { area, dark, light, at_dark, at_light } = reason;
-      const cells = "cells" in area ? [area.cells.length] : [];
+      const cells = area.cells ? [area.cells.length] : [];
       return [1, dark, light, 2 * Math.abs(dark - light), ...cells].concat(
         [at_dark, at_light].flatMap(({ need, drawn, open }) => [
           need,

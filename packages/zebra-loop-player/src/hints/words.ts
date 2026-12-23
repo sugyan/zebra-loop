@@ -249,7 +249,7 @@ function lineName(puzzle: Puzzle, line: Line, texts: HintTexts): string {
 }
 
 function areaName(area: Area, texts: HintTexts): string {
-  if ("cells" in area) return texts.part(area.cells.length);
+  if (area.cells) return texts.part(area.cells.length);
   const { top, left, bottom, right } = area.rectangle;
   return texts.rectangle(top + 1, bottom + 1, left + 1, right + 1);
 }
