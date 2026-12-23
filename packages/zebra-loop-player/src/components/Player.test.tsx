@@ -1025,6 +1025,18 @@ describe("the controls", () => {
     expect([used("Check"), used("Hint")]).toEqual([null, null]);
   });
 
+  it("keep the count of uses inside the width of the button", () => {
+    // Beyond the last button is the edge of the page, if the host leaves no room.
+    open(comb4);
+    press("Check");
+    const { classList } =
+      button("Check").parentElement!.querySelector(".absolute")!;
+    expect([...classList]).toContain("right-0");
+    expect([...classList].filter((name) => /^-(?!top-)/.test(name))).toEqual(
+      [],
+    );
+  });
+
   it("ask the host and the engine for a hint, and say that there is none", async () => {
     const onHintRequest = vi.fn();
     const requestHint = vi.fn(() => Promise.reject(new Error("no engine")));

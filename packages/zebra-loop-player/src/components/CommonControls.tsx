@@ -98,7 +98,8 @@ const assistButton = `${buttonBase} border-amber-500 bg-amber-50 font-semibold t
  *
  * The count sits beside the button rather than in it, so that the name of the
  * button stays the same however often it is pressed; screen readers hear the
- * count as its description.
+ * count as its description. It keeps to the width of the button, which can stand
+ * at the edge of the page.
  */
 function AssistButton({
   label,
@@ -137,7 +138,7 @@ function AssistButton({
       {used > 0 && (
         <>
           <span
-            className="pointer-events-none absolute -top-2 -right-2 flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-700 px-1 text-[11px] font-bold text-white tabular-nums dark:bg-amber-500 dark:text-slate-900"
+            className="pointer-events-none absolute -top-2 right-0 flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-700 px-1 text-[11px] font-bold text-white tabular-nums dark:bg-amber-500 dark:text-slate-900"
             aria-hidden="true"
           >
             {used}
