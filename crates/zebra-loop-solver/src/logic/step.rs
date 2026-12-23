@@ -171,8 +171,9 @@ pub enum Reason {
         /// empty: its marks rest on the round before it, or they would have been made
         /// earlier.
         rounds: Vec<Vec<Consequence>>,
-        /// What is wrong after the last round. Its numbers count all marks, those
-        /// that are not listed too.
+        /// What is wrong after the last round. Its numbers are those of the board with
+        /// the assumed mark and the marks of `rounds`, and no others: who puts these
+        /// marks on the board counts the same.
         conflict: Conflict,
     },
 }
@@ -190,9 +191,9 @@ pub struct Consequence {
     pub technique: Technique,
 }
 
-/// Why no solution agrees with some marks. If there are several reasons, a
-/// [`Reason::WhatIf`] has the first one in the order of these variants, at the
-/// lowest cell or at the first grid line in the order of
+/// Why no solution agrees with some marks. If there are several reasons after all that
+/// follows from an assumption, a [`Reason::WhatIf`] has the first one in the order of
+/// these variants, at the lowest cell or at the first grid line in the order of
 /// [`Grid::lines`](zebra_loop_core::Grid::lines).
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 #[cfg_attr(

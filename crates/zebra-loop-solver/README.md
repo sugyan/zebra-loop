@@ -287,8 +287,8 @@ on it if the count needs all open sides. The kept marks are enough to follow the
 each of them is a step of its technique on a board without the marks that are left out.
 No round is left empty, since a mark that rests on nothing of the round before it would
 have been made earlier; so the length of the list is the number of rounds. The numbers in
-the conflict itself count all marks: of a grid line whose count is out of reach, some of
-the lines may be missing from the list.
+the conflict itself are those of the board with the assumption and the kept marks, and no
+others: who puts them on the board, or draws them, counts what the reason says.
 
 ### Model
 
@@ -495,7 +495,8 @@ cargo test -p zebra-loop-solver --release --test 'frontier_*' --test logic -- --
   never solve less; `ways-through` is what `JUNCTION` adds to the easy techniques, and
   the rounds of `what-if` and `deep-what-if` are those of the engine.
 - `what_if.rs`: the marks that the reason of a what-if keeps are steps of their
-  techniques round by round, with nothing else on the board, and lead to the conflict.
+  techniques round by round, with nothing else on the board, and lead to the conflict,
+  whose numbers are those that a count on that board gives.
 - `row_count.rs`: the number of lines in a row in every loop of small boards, and
   `row-count` on each of them.
 - `examples.rs`: hand-built positions, drawn as pictures, in which a technique is the

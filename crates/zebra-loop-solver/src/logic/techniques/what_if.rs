@@ -49,6 +49,11 @@
 //! No round is left without a mark. A mark of round `r > 1` rests on one of round
 //! `r - 1` at least, or it would have been made a round earlier. And the conflict
 //! rests on one of the last round, or it would have shown before that.
+//!
+//! The numbers of the conflict are those of that board. The board after all marks of
+//! the rounds may have others: lines on the grid line whose count is out of reach are
+//! nothing that the conflict rests on, and without them their sides are open. Which
+//! conflict it is, is looked up on the board with all marks.
 
 use std::ops::RangeInclusive;
 
@@ -166,7 +171,8 @@ fn other(mark: Mark) -> Mark {
 
 /// How the rounds after a mark ended.
 enum Trial {
-    /// In a conflict, after these rounds, of which only what it rests on is kept.
+    /// In a conflict, after these rounds, of which only what it rests on is kept. The
+    /// numbers of the conflict are those of the board with the kept marks.
     Refuted(Vec<Vec<Consequence>>, Conflict),
     /// With a round that has nothing to mark.
     Nothing,
@@ -189,7 +195,11 @@ fn attempt(
     let mut rounds = Vec::new();
     let end = loop {
         if let Some(conflict) = conflict(state) {
-            break Trial::Refuted(keep_needed(state, rounds, &conflict), conflict);
+            let kept = keep_needed(state, rounds, &conflict);
+            for consequence in kept.iter().flatten() {
+                state.set(consequence.side, consequence.mark);
+            }
+            break Trial::Refuted(kept, with_numbers_of(state, conflict));
         }
         if rounds.len() == limit {
             break Trial::Unfinished;
@@ -232,7 +242,8 @@ fn round(state: &State, toolbox: Toolbox) -> Vec<Consequence> {
 
 /// What is left of some rounds without the marks that the conflict after them does not
 /// rest on. Takes the rounds back, the last one first, so that each mark is looked at
-/// on the board from which its technique derived it.
+/// on the board from which its technique derived it. The board that is left has the
+/// assumed mark and none of the rounds.
 fn keep_needed(
     state: &mut State,
     rounds: Vec<(Checkpoint, Vec<Consequence>)>,
@@ -318,6 +329,34 @@ fn along(state: &State, cells: &[CellId]) -> Vec<SideId> {
         .windows(2)
         .filter_map(|pair| grid.side_between(pair[0], pair[1]))
         .collect()
+}
+
+/// The conflict of the same kind at the same place with the numbers of the board as it
+/// is, which has all that the conflict rests on.
+fn with_numbers_of(state: &State, conflict: Conflict) -> Conflict {
+    match conflict {
+        Conflict::TooManyLines { cell, .. } => Conflict::TooManyLines {
+            cell,
+            lines: state.cell_lines(cell),
+        },
+        Conflict::TooFewSides { cell, .. } => Conflict::TooFewSides {
+            cell,
+            left: state.cell_lines(cell) + state.cell_unknown(cell),
+        },
+        Conflict::CountExceeded { line, count, .. } => Conflict::CountExceeded {
+            line,
+            count,
+            drawn: across(state, line, Mark::Line).len(),
+        },
+        Conflict::CountOutOfReach { line, count, .. } => Conflict::CountOutOfReach {
+            line,
+            count,
+            drawn: across(state, line, Mark::Line).len(),
+            open: across(state, line, Mark::Unknown).len(),
+        },
+        // Its cells are all there is to count, and it rests on all lines between them.
+        Conflict::EarlyLoop { cells } => Conflict::EarlyLoop { cells },
+    }
 }
 
 /// What is wrong with the board, if one of the easy techniques objects to it. Of

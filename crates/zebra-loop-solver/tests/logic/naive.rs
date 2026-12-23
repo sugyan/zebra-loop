@@ -90,6 +90,7 @@ pub struct Refuted {
     pub rounds: Vec<Vec<Consequence>>,
     /// What the conflict rests on of that.
     pub kept: Vec<Vec<Consequence>>,
+    /// The conflict, with the numbers of the board that has only the kept marks.
     pub conflict: Conflict,
 }
 
@@ -101,6 +102,19 @@ pub fn refute(puzzle: &Puzzle, board: &Board, side: SideId, assumed: Mark) -> Op
 /// What is wrong with the marks of `board`, the first of several.
 pub fn conflict(puzzle: &Puzzle, board: &Board) -> Option<Conflict> {
     View::of(puzzle, board).conflicts().into_iter().next()
+}
+
+/// Whether two conflicts are the same but for their numbers.
+fn same_place(a: &Conflict, b: &Conflict) -> bool {
+    use Conflict::{CountExceeded, CountOutOfReach, EarlyLoop, TooFewSides, TooManyLines};
+    match (a, b) {
+        (TooManyLines { cell: a, .. }, TooManyLines { cell: b, .. })
+        | (TooFewSides { cell: a, .. }, TooFewSides { cell: b, .. }) => a == b,
+        (CountExceeded { line: a, .. }, CountExceeded { line: b, .. })
+        | (CountOutOfReach { line: a, .. }, CountOutOfReach { line: b, .. }) => a == b,
+        (EarlyLoop { cells: a }, EarlyLoop { cells: b }) => a == b,
+        _ => false,
+    }
 }
 
 type Marks = Vec<(SideId, Mark)>;
@@ -851,8 +865,19 @@ impl View<'_> {
         // For each side marked in a round, the sides that its technique read.
         let mut read: Vec<Option<Vec<SideId>>> = vec![None; self.marks.len()];
         loop {
-            if let Some(conflict) = view.conflicts().into_iter().next() {
-                let kept = view.kept(&rounds, &read, &conflict);
+            if let Some(reached) = view.conflicts().into_iter().next() {
+                let kept = view.kept(&rounds, &read, &reached);
+                let mut view = self.clone();
+                view.marks[side] = assumed;
+                for consequence in kept.iter().flatten() {
+                    view.marks[consequence.side] = consequence.mark;
+                }
+                // Other conflicts may be gone with the other marks.
+                let conflict = view
+                    .conflicts()
+                    .into_iter()
+                    .find(|c| same_place(c, &reached));
+                let conflict = conflict.expect("it rests on the kept marks only");
                 return Some(Refuted {
                     rounds,
                     kept,
