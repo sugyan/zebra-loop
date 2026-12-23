@@ -1,12 +1,14 @@
-import type {
-  Area,
-  Boundary,
-  Conflict,
-  Half,
-  Hint,
-  Reason,
-  Step,
-  Technique,
+import {
+  LADDER,
+  type Area,
+  type Boundary,
+  type Conflict,
+  type Consequence,
+  type Half,
+  type Hint,
+  type Reason,
+  type Step,
+  type Technique,
 } from "../engine/hint";
 import { DIRS, Grid, type Line } from "../grid";
 import type { Lang } from "../i18n";
@@ -109,7 +111,12 @@ export function pointerText(
     case "area-colours":
       return pointers.area(areaName(reason.area, texts));
     case "what-if":
-      return pointers.side(sideName(puzzle, reason.side, texts));
+      return pointers.side(
+        sideName(puzzle, reason.side, texts),
+        reason.assumed,
+        // "What if?" has two rounds at most.
+        reason.rounds.length > 2,
+      );
   }
 }
 
@@ -186,10 +193,17 @@ export function sentenceText(
       return texts.whatIf(
         sideName(puzzle, reason.side, texts),
         reason.assumed,
-        reason.rounds.length,
+        reason.rounds.map(techniquesOf),
         brokenBy(reason.conflict, puzzle, nOpen, texts),
       );
   }
+}
+
+/** The techniques that give the marks of a round, in the order of the ladder. */
+function techniquesOf(round: readonly Consequence[]): Technique[] {
+  return LADDER.map(({ technique }) => technique).filter((technique) =>
+    round.some((mark) => mark.technique === technique),
+  );
 }
 
 /** A conflict with its places by name. */

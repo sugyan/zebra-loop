@@ -11,9 +11,11 @@ export function RulesSection({ texts }: { texts: Texts }) {
     <section>
       <h3 className="mb-2 text-base font-semibold">{rules.title}</h3>
       <ul className="flex list-disc flex-col gap-1.5 pl-5">
-        {[rules.loop, rules.wall, rules.count, rules.noCount].map((rule) => (
-          <li key={rule}>{rule}</li>
-        ))}
+        {[rules.loop, rules.wall, rules.count, rules.noCount, rules.unique].map(
+          (rule) => (
+            <li key={rule}>{rule}</li>
+          ),
+        )}
       </ul>
       <div className="mt-4 grid justify-items-center gap-4 sm:grid-cols-2">
         <Picture
@@ -38,6 +40,7 @@ export function RulesSection({ texts }: { texts: Texts }) {
           small
         />
       </div>
+      <p className="mt-5">{rules.checkerboard}</p>
     </section>
   );
 }

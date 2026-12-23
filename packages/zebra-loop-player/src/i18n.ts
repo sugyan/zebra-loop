@@ -92,6 +92,8 @@ export interface Texts {
     wall: string;
     count: string;
     noCount: string;
+    unique: string;
+    checkerboard: string;
     /** Under the picture of the fixture `tutorial6`, and under its solution. */
     example: string;
     exampleSolved: string;
@@ -180,7 +182,7 @@ export const TEXTS: Record<Lang, Texts> = {
     howToPlay: "How to play",
     newPuzzle: "New puzzle",
     board: (n) => `Board, ${n}×${n}`,
-    tallyNote: "2/4 = two of four crossings drawn",
+    tallyNote: "A number like 2/4 means: 2 of its 4 crossings are drawn.",
 
     size: "Size",
     difficulty: "Difficulty",
@@ -214,9 +216,9 @@ export const TEXTS: Record<Lang, Texts> = {
     hint: "Hint",
     used: (times) => `Used ${times} ${times === 1 ? "time" : "times"}`,
 
-    help: "Drag to draw, back to shorten. Tap (click) a side for ×. A new drag or tap erases.",
+    help: "Drag to draw, drag back to shorten. Click (tap) between two cells for an ×. Click a line or an × to erase it, or drag along the line again.",
     helpTouch:
-      "Drag a finger to draw, back to shorten. Tap a side for ×. A new drag or tap erases.",
+      "Drag to draw, drag back to shorten. Tap between two cells for an ×. Tap a line or an × to erase it, or drag along the line again.",
     solved: "Solved!",
     resetDone: "Board reset. Undo brings the lines and × marks back.",
     resetTitle: "Reset the board?",
@@ -225,21 +227,22 @@ export const TEXTS: Record<Lang, Texts> = {
     leaveMessage: "The lines and × marks on this board will be lost.",
     leaveConfirm: "New puzzle",
     cancel: "Cancel",
-    checkNone: "No line or × on the board contradicts the solution.",
+    checkNone: "Nothing on the board is wrong so far.",
     checkSome: (marks) =>
       marks === 1
-        ? "1 mark on the board contradicts the solution (shown dashed)."
-        : `${marks} marks on the board contradict the solution (shown dashed).`,
+        ? "1 mark on the board is wrong: a dashed line, or an × in a dashed ring."
+        : `${marks} marks on the board are wrong: dashed lines, or × marks in dashed rings.`,
     noHint: "There is no hint for this board.",
     showWhy: "Show why",
     apply: "Apply",
-    takeOff: "Take off",
+    takeOff: "Remove",
     loopBroken: "The loop is closed, but it breaks a rule (shown in red).",
 
     ruleBroken: "What is red breaks a rule.",
     ruleCrowded: "A cell has more than two lines.",
     ruleEarly: "A loop closes before every cell is visited.",
-    ruleNumber: "A number can no longer be met.",
+    ruleNumber:
+      "A grid line is crossed too often, or can no longer be crossed often enough.",
     sentenceGap: " ",
     nameGap: ": ",
 
@@ -252,6 +255,10 @@ export const TEXTS: Record<Lang, Texts> = {
       count:
         "A number outside the grid tells how many times the loop crosses that grid line, counted along the whole line from one edge of the board to the other.",
       noCount: "Grid lines without a number can have any count.",
+      unique:
+        "Every puzzle has exactly one solution, and it can be found by reasoning alone.",
+      checkerboard:
+        "The cells are tinted like a checkerboard. That is no rule, only a help for counting, which the techniques for the harder puzzles use.",
       example: "A puzzle with one wall and five numbers",
       exampleSolved:
         "The same puzzle solved: the loop crosses the grid line with the 4 at four places, and the one with the 6 at all six",
@@ -266,16 +273,16 @@ export const TEXTS: Record<Lang, Texts> = {
         "Drag through the cells, with a finger or the mouse. Going back the way you came takes back the last steps of the drag. A line also takes the place of an ×.",
       erase: "Erase a line",
       eraseText:
-        "Let go and drag along it again, or tap (click) one side to erase the line there. A drag that also passes a side without a line draws there and erases nothing. Here too, going back takes back the last steps.",
+        "Let go and drag along the line again, or click (tap) a side, the border between two cells, to erase the line just there. If the drag also covers a side that has no line yet, it draws there and erases nothing. Here too, going back takes back the last steps.",
       cross: "Set an ×",
       crossText:
-        "Tap (click) a side, the border between two cells, to note that the loop does not cross it. Tap again to take the × away. With a mouse, a right-click puts an × in place of a line too.",
+        "Click (tap) a side to note that the loop does not cross it. Click again to take the × away. With a mouse, a right-click puts an × in place of a line too.",
       autoCross: "Automatic ×",
       autoCrossText:
         "Once a cell has two lines, its remaining sides get a faint ×. The switch “Auto ×” turns this off and on.",
       tally: "2/4 beside the board",
       tallyText:
-        "Two of the four crossings are drawn. The number fades when all of them are.",
+        "Two of the four crossings are drawn. The number turns grey when all of them are drawn.",
       red: "Red",
       redText:
         "A rule is broken: a cell has more than two lines, a loop closes before every cell is visited, or a number can no longer be met. A wall or a black cell that is in the way of your line flashes red.",
@@ -284,7 +291,7 @@ export const TEXTS: Record<Lang, Texts> = {
       checkText:
         "Compares your lines and × marks with the solution. A line that is not in it is shown dashed, and an × where the loop runs gets a dashed ring. What you have not marked yet is not judged.",
       hintText:
-        "Finds the next step that can be worked out. First it only shows where to look. “Show why”, or “Hint” once more, gives the reason with the marks that follow, and “Apply” sets them. In a “What if?” the hollow marks are only supposed: “Apply” sets none of them, just the opposite of the one marked “?”. If a line or an × on the board is wrong, the hint says so instead.",
+        "Shows the easiest step that can be worked out from the board as it is. First it only shows where to look. “Show why”, or “Hint” once more, gives the reason with the marks that follow, and “Apply” sets them. If a line or an × on the board is wrong, the hint says so instead. The small number on “Check” and on “Hint” counts how often you have used them in this puzzle.",
       keys: "Keyboard",
       keysText:
         "The board can be played by key too. Click it first, or go to it with Tab. While you use the keys, four corners mark the cell you are in.",
@@ -342,7 +349,8 @@ export const TEXTS: Record<Lang, Texts> = {
     howToPlay: "遊び方",
     newPuzzle: "新しい問題",
     board: (n) => `盤面（${n}×${n}）`,
-    tallyNote: "2/4 ＝ 4回のうち、いま2回",
+    tallyNote:
+      "「2/4」のような数字は、4回のうち2回横切っているという意味です。",
 
     size: "サイズ",
     difficulty: "難易度",
@@ -376,9 +384,9 @@ export const TEXTS: Record<Lang, Texts> = {
     hint: "ヒント",
     used: (times) => `${times}回使いました`,
 
-    help: "ドラッグで線を引き、戻ると取り消せます。辺のクリック（タップ）で×。線も×も、もう一度で消えます。",
+    help: "ドラッグで線を引きます（そのまま戻ると取り消せます）。マスとマスの境目をクリック（タップ）すると×がつきます。線も×も、もう一度同じ操作をすると消えます。",
     helpTouch:
-      "なぞって線を引き、戻ると取り消せます。辺のタップで×。線も×も、もう一度で消えます。",
+      "なぞって線を引きます（そのまま戻ると取り消せます）。マスとマスの境目をタップすると×がつきます。線も×も、もう一度同じ操作をすると消えます。",
     solved: "クリア！",
     resetDone:
       "盤面をリセットしました。「元に戻す」を押すと、線と×が戻ります。",
@@ -388,9 +396,9 @@ export const TEXTS: Record<Lang, Texts> = {
     leaveMessage: "この盤面の線と×は失われます。",
     leaveConfirm: "新しい問題へ",
     cancel: "キャンセル",
-    checkNone: "いまある線と×に、解答と食い違うものはありません。",
+    checkNone: "いまのところ、まちがいはありません。",
     checkSome: (marks) =>
-      `解答と食い違う線・×が${marks}か所あります（点線で表示）。`,
+      `まちがっている線や×が${marks}か所あります。線は点線、×は点線の丸で示しています。`,
     noHint: "この盤面に出せるヒントはありません。",
     showWhy: "理由を見る",
     apply: "書き込む",
@@ -401,7 +409,8 @@ export const TEXTS: Record<Lang, Texts> = {
     ruleBroken: "赤いところはルールに合っていません。",
     ruleCrowded: "1つのマスに線が3本以上入っています。",
     ruleEarly: "すべてのマスを通る前に輪が閉じています。",
-    ruleNumber: "数字に合わなくなっています。",
+    ruleNumber:
+      "格子線を横切る回数が数字を超えているか、もう数字に届かなくなっています。",
     sentenceGap: "",
     nameGap: "：",
 
@@ -414,6 +423,9 @@ export const TEXTS: Record<Lang, Texts> = {
       count:
         "盤面の外の数字は、その位置にある格子線（盤面の端から端まで続くマスの境目の線）を輪が横切る回数です。",
       noCount: "数字のない格子線は、何回横切ってもかまいません。",
+      unique: "どの問題にも解答は1つだけで、理詰めで解けます。",
+      checkerboard:
+        "マスの濃淡（市松模様）はルールではありません。数えるときの目印で、むずかしい問題の手筋で使います。",
       example: "壁が1つ、数字が5つある問題",
       exampleSolved:
         "その解答。輪は、4の格子線を4か所で、6の格子線を6か所すべてで横切っています",
@@ -428,10 +440,10 @@ export const TEXTS: Record<Lang, Texts> = {
         "指でなぞるか、マウスでドラッグして、マスからマスへ線を引きます。そのまま来た道を戻ると、戻ったぶんだけ取り消せます。×の上にも引けます。",
       erase: "線を消す",
       eraseText:
-        "いったん離してから、引いた線をもう一度なぞると消えます。辺をタップ（クリック）すると、そこの線だけが消えます。なぞる途中で線のない辺を通ると、消さずに線を引きます。消すときも、来た道を戻ると、戻ったぶんだけ取り消せます。",
+        "いったん離してから、引いた線をもう一度なぞると消えます。辺（マスとマスの境目）をタップ（クリック）すると、そこの線だけが消えます。なぞる途中で線のない辺を通ると、消さずに線を引きます。消すときも、来た道を戻ると、戻ったぶんだけ取り消せます。",
       cross: "×をつける",
       crossText:
-        "辺（マスとマスの境目）をタップ（クリック）すると、「輪はここを横切らない」という印の×がつきます。もう一度タップすると消えます。マウスの右クリックなら、線のある辺も×に変えられます。",
+        "辺をタップ（クリック）すると、「輪はここを横切らない」という印の×がつきます。もう一度タップすると消えます。マウスの右クリックなら、線のある辺も×に変えられます。",
       autoCross: "自動の×",
       autoCrossText:
         "線が2本入ったマスの残りの辺には、薄い×が自動でつきます。「×を自動でつける」のスイッチで切り替えられます。",
@@ -447,7 +459,7 @@ export const TEXTS: Record<Lang, Texts> = {
       checkText:
         "いまある線と×を解答と比べます。解答にない線は点線になり、輪が通るはずの辺につけた×は点線の丸で囲まれます。まだ何もかいていない辺のことは教えません。",
       hintText:
-        "考えて進められる次の一手を教えます。はじめは、見る場所だけを示します。「理由を見る」か、もう一度「ヒント」を押すと、理由と、そこから決まる線や×を示し、「書き込む」でそれを盤面に書き込めます。「仮定」の図では、中の抜けた線や×は仮に置いたもので、「書き込む」で入るのは「?」の逆だけです。まちがった線や×があるときは、代わりにそれを知らせます。",
+        "いまの盤面から理屈で決まる次の一手のうち、いちばんやさしいものを教えます。はじめは、見る場所だけを示します。「理由を見る」か、もう一度「ヒント」を押すと、理由と、そこから決まる線や×を示し、「書き込む」でそれを盤面に書き込めます。まちがった線や×があるときは、代わりにそれを知らせます。「チェック」と「ヒント」のボタンについている小さな数字は、この問題で使った回数です。",
       keys: "キーボード",
       keysText:
         "キーボードだけでも遊べます。先に盤面をクリックするか、Tab キーで盤面に移ってください。キーで操作しているあいだは、いまいるマスの四隅に印が出ます。",

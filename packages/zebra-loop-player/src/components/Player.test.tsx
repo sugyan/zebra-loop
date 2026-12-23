@@ -83,7 +83,7 @@ const status = () =>
     (line) => line.textContent,
   );
 const HELP =
-  "Drag to draw, back to shorten. Tap (click) a side for ×. A new drag or tap erases.";
+  "Drag to draw, drag back to shorten. Click (tap) between two cells for an ×. Click a line or an × to erase it, or drag along the line again.";
 
 const buttons = () =>
   [...container.querySelectorAll("button")].map(
@@ -683,7 +683,7 @@ describe("a completed puzzle", () => {
     expect(solved()).toBe(false);
     expect(status()).toEqual([
       "The loop is closed, but it breaks a rule (shown in red).",
-      "A number can no longer be met.",
+      "A grid line is crossed too often, or can no longer be crossed often enough.",
     ]);
   });
 });
@@ -974,16 +974,14 @@ describe("the controls", () => {
     const dashed = () => sides(".zebra-segment[data-wrong]");
     const ringed = () => sides(".zebra-cross[data-wrong]");
     press("Check");
-    expect(status()[0]).toBe(
-      "No line or × on the board contradicts the solution.",
-    );
+    expect(status()[0]).toBe("Nothing on the board is wrong so far.");
     drag([0, 1, 2]); // v(0, 0) is right, v(0, 1) is not
     tap(h(1, 3)); // on a line of the loop
     tap(h(2, 1)); // beside the loop
     expect([dashed(), ringed()]).toEqual([[], []]);
     press("Check");
     expect(status()[0]).toBe(
-      "2 marks on the board contradict the solution (shown dashed).",
+      "2 marks on the board are wrong: dashed lines, or × marks in dashed rings.",
     );
     expect([dashed(), ringed()]).toEqual([[v(0, 1)], [h(1, 3)]]);
     tap(v(0, 1));
@@ -998,7 +996,7 @@ describe("the controls", () => {
     drag([1, 2]);
     press("Check");
     expect(status()[0]).toBe(
-      "1 mark on the board contradicts the solution (shown dashed).",
+      "1 mark on the board is wrong: a dashed line, or an × in a dashed ring.",
     );
   });
 
@@ -1887,7 +1885,7 @@ describe("the status line", () => {
     open(comb4);
     expect(matchMedia).toHaveBeenCalledWith("(pointer: coarse)");
     expect(status()[0]).toBe(
-      "Drag a finger to draw, back to shorten. Tap a side for ×. A new drag or tap erases.",
+      "Drag to draw, drag back to shorten. Tap between two cells for an ×. Tap a line or an × to erase it, or drag along the line again.",
     );
     query.matches = false;
     act(() => {
@@ -1912,11 +1910,11 @@ describe("the status line", () => {
     drag([12, 13]);
     expect(status()).toEqual([
       HELP,
-      `${lead} ${crowded} ${early} A number can no longer be met.`,
+      `${lead} ${crowded} ${early} A grid line is crossed too often, or can no longer be crossed often enough.`,
     ]);
     // Under what Check says as well.
     press("Check");
-    expect(status()[0]).toMatch(/shown dashed/);
+    expect(status()[0]).toMatch(/dashed/);
     expect(status()[1]).toMatch(/^What is red breaks a rule/);
   });
 
@@ -1940,7 +1938,7 @@ describe("the status line", () => {
 
 describe("the note about the tallies", () => {
   it("is there where the puzzle has counts", () => {
-    const note = "2/4 = two of four crossings drawn";
+    const note = "A number like 2/4 means: 2 of its 4 crossings are drawn.";
     open(easy8);
     expect(container.textContent).toContain(note);
     open(comb4);
@@ -1995,7 +1993,7 @@ describe("the language", () => {
     tap(0, 6);
     press("チェック");
     expect(status()).toEqual([
-      "解答と食い違う線・×が1か所あります（点線で表示）。",
+      "まちがっている線や×が1か所あります。線は点線、×は点線の丸で示しています。",
       "",
     ]);
     drag([1, 2, 8, 7, 1], 6);

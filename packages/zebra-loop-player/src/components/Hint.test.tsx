@@ -339,7 +339,7 @@ describe("every hint of the golden file", () => {
       await press("Show why");
     }
     expect(told()).toEqual([name, sentence]);
-    await press(one.hint.kind === "mistakes" ? "Take off" : "Apply");
+    await press(one.hint.kind === "mistakes" ? "Remove" : "Apply");
     expect(panel()).toBeNull();
     const { lines, crosses } = marksOnBoard();
     const loop = new Set(one.solution.lines);
@@ -361,7 +361,7 @@ describe("mistakes", () => {
     expect(sentence).toContain("2 marks");
     expect(sides("[data-layer=marks] [data-side][data-wrong]")).toEqual([0, 2]);
     expect(ghosts()).toEqual([]);
-    expect(buttons(panel())).toEqual(["Take off", "Close"]);
+    expect(buttons(panel())).toEqual(["Remove", "Close"]);
     // It is no use of Check.
     expect(button("Check").getAttribute("aria-describedby")).toBeNull();
     await press("Close");
@@ -371,7 +371,7 @@ describe("mistakes", () => {
   it("are taken off in one step of the history", async () => {
     open(mistakes);
     await press("Hint");
-    await press("Take off");
+    await press("Remove");
     expect(actions).toEqual([{ type: "ERASE_MARKS", sides: [0, 2] }]);
     expect(marksOnBoard()).toEqual({ lines: [1], crosses: [] });
     expect(panel()).toBeNull();
