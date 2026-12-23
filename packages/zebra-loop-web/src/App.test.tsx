@@ -2,19 +2,39 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import App from "./App";
-import { FixtureEngine } from "./engine/fixture-engine";
+import { easy8, medium10, tutorial6 } from "zebra-loop-player/fixtures";
+import App, { type AppEngine } from "./App";
 
 // Lets React know that the updates below are wrapped in act().
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
 ).IS_REACT_ACT_ENVIRONMENT = true;
 
+const PUZZLES = new Map(
+  [tutorial6, easy8, medium10].map((fixture) => [fixture.puzzle.n, fixture]),
+);
+
+/** An engine with one puzzle per size, whose generator has the version 2. */
+function engineOf() {
+  const generatePuzzle = vi.fn<AppEngine["generatePuzzle"]>(async (n) => ({
+    ...PUZZLES.get(n)!,
+    difficulty: "easy",
+  }));
+  const generatorVersion = vi.fn<AppEngine["generatorVersion"]>(async () => 2);
+  return {
+    generatePuzzle,
+    generatorVersion,
+    requestHint: async () => null,
+    randomSeed: () => 5n,
+  } satisfies AppEngine;
+}
+
+let engine: ReturnType<typeof engineOf>;
 let container: HTMLDivElement;
 let root: Root;
 
 beforeEach(() => {
-  vi.useFakeTimers();
+  engine = engineOf();
   vi.spyOn(navigator, "language", "get").mockReturnValue("en-US");
 });
 
@@ -23,7 +43,6 @@ afterEach(() => {
   container.remove();
   vi.restoreAllMocks();
   sessionStorage.clear();
-  vi.useRealTimers();
 });
 
 /** Opens the app at a URL. */
@@ -32,7 +51,7 @@ function open(search: string) {
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
-  act(() => root.render(<App />));
+  act(() => root.render(<App engine={engine} />));
 }
 
 const search = () => window.location.search;
@@ -44,17 +63,18 @@ const press = (name: string) =>
       .click(),
   );
 /** Lets the engine finish. */
-const wait = () => act(() => vi.advanceTimersByTimeAsync(1000));
+const wait = () =>
+  act(() => new Promise<void>((resolve) => setTimeout(resolve)));
 /** What the page says about the link. */
 const notice = () =>
-  container.querySelector("main > [role=status]")?.textContent;
+  container.querySelector("main > div:not(.zebra-app) [role=status]")
+    ?.textContent;
 const cells = () => container.querySelectorAll("[data-cell]").length;
 
 describe("the puzzle in the URL", () => {
   it("is asked for at once, and the URL stays as it is", async () => {
-    const generate = vi.spyOn(FixtureEngine.prototype, "generatePuzzle");
     open("?n=8&seed=18446744073709551615&difficulty=Hard");
-    expect(generate.mock.calls).toEqual([
+    expect(engine.generatePuzzle.mock.calls).toEqual([
       [8, 18446744073709551615n, "hard", expect.anything()],
     ]);
     await wait();
@@ -63,9 +83,8 @@ describe("the puzzle in the URL", () => {
   });
 
   it("may have no difficulty", () => {
-    const generate = vi.spyOn(FixtureEngine.prototype, "generatePuzzle");
     open("?n=10&seed=1");
-    expect(generate.mock.calls).toEqual([
+    expect(engine.generatePuzzle.mock.calls).toEqual([
       [10, 1n, undefined, expect.anything()],
     ]);
     expect(notice()).toBeUndefined();
@@ -92,9 +111,8 @@ describe("the puzzle in the URL", () => {
   ])(
     "is none if it is not whole, and the form has what is valid: %s",
     (url, left, values) => {
-      const generate = vi.spyOn(FixtureEngine.prototype, "generatePuzzle");
       open(url);
-      expect(generate).not.toHaveBeenCalled();
+      expect(engine.generatePuzzle).not.toHaveBeenCalled();
       expect(notice()).toBe("This link does not lead to a puzzle.");
       const fields = container.querySelectorAll<
         HTMLSelectElement | HTMLInputElement
@@ -124,16 +142,132 @@ describe("the puzzle in the URL", () => {
   });
 
   it("is written when one is generated and taken away when it is left", async () => {
-    vi.spyOn(FixtureEngine.prototype, "randomSeed").mockReturnValue(5n);
     open("?ref=x&lang=en");
     const entries = window.history.length;
     press("Generate");
     expect(search()).toBe("?ref=x&lang=en");
     await wait();
-    expect(search()).toBe("?ref=x&lang=en&n=6&seed=5&difficulty=easy");
+    expect(search()).toBe("?ref=x&lang=en&n=6&seed=5&difficulty=easy&v=2");
     press("New puzzle");
     expect(search()).toBe("?ref=x&lang=en");
     expect(window.history.length).toBe(entries);
+  });
+});
+
+describe("the version of the generator in the URL", () => {
+  const link = "?n=8&seed=1&difficulty=hard";
+  const NOTE = /^The puzzle generator has changed since this link was made/;
+  /** The height that the notice takes from the player. */
+  const height = () =>
+    container.querySelector<HTMLElement>(":scope > div")!.style.cssText;
+
+  it.each([link, `${link}&v=2`])(
+    "says nothing about a link of this version, or without one: %s",
+    async (url) => {
+      open(url);
+      await wait();
+      expect(cells()).toBe(64);
+      expect(notice()).toBeUndefined();
+      expect(search()).toBe(url);
+    },
+  );
+
+  it.each(["1", "3", "02", "x", ""])(
+    "says that a link of the version %j may lead to another puzzle, until it is closed",
+    async (version) => {
+      const rect = vi
+        .spyOn(Element.prototype, "getBoundingClientRect")
+        .mockReturnValue(new DOMRect(0, 0, 100, 47.2));
+      const url = `${link}&v=${version}`;
+      open(url);
+      await wait();
+      expect(cells()).toBe(64);
+      expect(notice()).toMatch(NOTE);
+      expect(height()).toContain("--notice-height: 48px");
+      rect.mockRestore();
+      // A reload says it again.
+      expect(search()).toBe(url);
+      press("日本語");
+      expect(notice()).toMatch(
+        /^このリンクが作られたあとに問題の作り方が変わった/,
+      );
+      act(() =>
+        container.querySelector<HTMLElement>("[aria-label=閉じる]")!.click(),
+      );
+      expect(notice()).toBeUndefined();
+      expect(height()).toContain("--notice-height: 0px");
+      expect(cells()).toBe(64);
+      expect(search()).toBe(`${link}&v=2&lang=ja`);
+    },
+  );
+
+  it("goes with the puzzle, and so does the notice", async () => {
+    open(`${link}&v=1`);
+    await wait();
+    press("New puzzle");
+    expect(notice()).toBeUndefined();
+    expect(search()).toBe("");
+    press("Generate");
+    await wait();
+    expect(notice()).toBeUndefined();
+    expect(search()).toBe("?n=8&seed=5&difficulty=hard&v=2");
+  });
+
+  it("is not that of the puzzle before, nor of one that is gone", async () => {
+    let answer: (version: number) => void = () => {};
+    open("?n=6&v=1");
+    await wait();
+    // It names no puzzle, so that the version says nothing.
+    expect(notice()).toBe("This link does not lead to a puzzle.");
+    engine.generatorVersion.mockImplementation(
+      () => new Promise((resolve) => (answer = resolve)),
+    );
+    press("Generate");
+    await wait();
+    expect(search()).toBe("?n=6&seed=5&difficulty=easy");
+    press("New puzzle");
+    await act(async () => answer(2));
+    expect(search()).toBe("");
+  });
+
+  it("is missing where the engine cannot tell it", async () => {
+    engine.generatorVersion.mockRejectedValue(new Error("no"));
+    open(`${link}&v=1`);
+    await wait();
+    expect(notice()).toBeUndefined();
+    press("New puzzle");
+    press("Generate");
+    await wait();
+    expect(search()).toBe("?n=8&seed=5&difficulty=hard");
+  });
+});
+
+describe("a page that may not write its URL", () => {
+  it("plays and speaks as any other", async () => {
+    const url = "?n=8&seed=x";
+    const write = window.history.replaceState.bind(window.history);
+    const refused = vi
+      .spyOn(window.history, "replaceState")
+      // This is the test itself, which opens the page.
+      .mockImplementationOnce(write)
+      .mockImplementation(() => {
+        throw new DOMException("denied", "SecurityError");
+      });
+    open(url);
+    expect(notice()).toBe("This link does not lead to a puzzle.");
+    press("Generate");
+    await wait();
+    expect(cells()).toBe(64);
+    press("日本語");
+    press("新しい問題");
+    expect(cells()).toBe(0);
+    press("問題を作る");
+    await wait();
+    expect(cells()).toBe(64);
+    // The mistake, the puzzle and its version, the language, the end, and the
+    // second puzzle.
+    expect(refused).toHaveBeenCalledTimes(1 + 1 + 2 + 1 + 1 + 2);
+    expect(search()).toBe(url);
   });
 });
 
@@ -203,7 +337,6 @@ describe("the language", () => {
   });
 
   it("changes with the switch, and the game goes on", async () => {
-    const generate = vi.spyOn(FixtureEngine.prototype, "generatePuzzle");
     open("?n=6&seed=1");
     await wait();
     press("Check");
@@ -214,17 +347,9 @@ describe("the language", () => {
     expect(document.documentElement.lang).toBe("ja");
     expect(text()).toContain("チェック");
     expect(uses()!.textContent).toBe("1");
-    expect(generate).toHaveBeenCalledTimes(1);
+    expect(engine.generatePuzzle).toHaveBeenCalledTimes(1);
     press("English");
     expect(search()).toBe("?n=6&seed=1&lang=en");
     expect(text()).toContain("Check");
-  });
-
-  it("has a word about the fixed puzzles in the footer", () => {
-    open("");
-    const footer = () => container.querySelector("footer")!.textContent;
-    expect(footer()).toMatch(/one fixed puzzle per size/);
-    press("日本語");
-    expect(footer()).toMatch(/サイズごとに決まった1問/);
   });
 });
