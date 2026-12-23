@@ -1007,6 +1007,25 @@ describe("the storage", () => {
     },
   );
 
+  it("that is full does not bring an older board back", async () => {
+    const { items, storage } = storageOf();
+    const setItem = vi.fn(storage.setItem);
+    await reload({ ...storage, setItem });
+    keys("+ArrowRight");
+    expect(items.get(KEY)).toBe('{"lines":[0],"crosses":[]}');
+    setItem.mockImplementationOnce(() => {
+      throw new DOMException("full", "QuotaExceededError");
+    });
+    keys("+ArrowRight");
+    expect(marks()).toBe(2);
+    expect(items.size).toBe(0);
+    await reload(storage);
+    expect(marks()).toBe(0);
+    // Once there is room again, the next change is kept.
+    keys("+ArrowRight");
+    expect(items.size).toBe(1);
+  });
+
   it("is none unless the host gives one", async () => {
     const used = vi.spyOn(Storage.prototype, "setItem");
     onTestFinished(() => used.mockRestore());

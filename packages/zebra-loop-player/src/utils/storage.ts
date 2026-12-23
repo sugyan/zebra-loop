@@ -29,7 +29,11 @@ export function keptBoard(
   });
 }
 
-/** Keeps the marks of a puzzle. For a board without marks nothing is kept. */
+/**
+ * Keeps the marks of a puzzle. For a board without marks nothing is kept, and
+ * neither is anything if the storage refuses the marks: what it has from before
+ * would bring an older board back.
+ */
 export function keepBoard(
   storage: GameStorage | undefined,
   puzzle: Puzzle,
@@ -38,7 +42,11 @@ export function keepBoard(
   if (board.lines.length + board.crosses.length === 0) {
     forgetBoard(storage, puzzle);
   } else {
-    attempt(() => storage?.setItem(boardKey(puzzle), JSON.stringify(board)));
+    try {
+      storage?.setItem(boardKey(puzzle), JSON.stringify(board));
+    } catch {
+      forgetBoard(storage, puzzle);
+    }
   }
 }
 
