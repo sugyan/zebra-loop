@@ -44,13 +44,13 @@ export function StatusLine({
   const brokenCounts = derived.tallies.filter(
     ({ state }) => state === "broken",
   );
+  const over = brokenCounts.filter(({ drawn, count }) => drawn > count).length;
+  const short = brokenCounts.length - over;
   const rules = [
-    derived.crowded && texts.ruleCrowded,
+    derived.crowded && texts.ruleCrowded(derived.crowdedCells.length),
     derived.early && texts.ruleEarly,
-    brokenCounts.some(({ drawn, count }) => drawn > count) &&
-      texts.ruleNumberOver,
-    brokenCounts.some(({ drawn, count }) => drawn <= count) &&
-      texts.ruleNumberShort,
+    over > 0 && texts.ruleNumberOver(over),
+    short > 0 && texts.ruleNumberShort(short),
   ].filter((rule) => rule !== false);
 
   // An answer, and no help: it does not look like the text that it replaces.
@@ -97,10 +97,15 @@ export function StatusLine({
     ({ drawn, state }) => drawn > 0 && state !== "met",
   );
   const join = (sentences: string[]) => sentences.join(texts.sentenceGap);
-  const numberRules = [texts.ruleNumberOver, texts.ruleNumberShort];
+  // The longest that these can be: with a number, of several.
+  const several = Math.max(2, derived.tallies.length);
+  const numberRules = [
+    texts.ruleNumberOver(several),
+    texts.ruleNumberShort(several),
+  ];
   const allRules = [
     texts.ruleBroken,
-    texts.ruleCrowded,
+    texts.ruleCrowded(several),
     texts.ruleEarly,
     ...numberRules,
   ];

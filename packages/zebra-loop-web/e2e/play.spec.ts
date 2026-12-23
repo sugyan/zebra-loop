@@ -132,6 +132,6 @@ test("one line too many across the whole loop is red at its two cells only", asy
   );
   expect(red).toHaveLength(5);
   const line = page.getByText(texts.ruleBroken).filter({ visible: true });
-  await expect(line).toContainText(texts.ruleCrowded);
+  await expect(line).toContainText(texts.ruleCrowded(2));
   await expect(line).not.toContainText(texts.ruleEarly);
 });

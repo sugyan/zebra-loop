@@ -78,15 +78,15 @@ export interface Texts {
   loopBroken: string;
 
   /**
-   * What is red, and which rule it breaks. A number is broken when its grid
-   * line is crossed too often (`Over`), or can no longer be crossed often
-   * enough (`Short`).
+   * What is red, and which rule it breaks: how many cells have more than two
+   * lines, and how many grid lines are crossed too often (`Over`) or can no
+   * longer be crossed often enough (`Short`).
    */
   ruleBroken: string;
-  ruleCrowded: string;
+  ruleCrowded: (cells: number) => string;
   ruleEarly: string;
-  ruleNumberOver: string;
-  ruleNumberShort: string;
+  ruleNumberOver: (lines: number) => string;
+  ruleNumberShort: (lines: number) => string;
   /** What stands between two sentences, and between a name and its text. */
   sentenceGap: string;
   nameGap: string;
@@ -260,11 +260,19 @@ export const TEXTS: Record<Lang, Texts> = {
     loopBroken: "The loop is closed, but it breaks a rule (shown in red).",
 
     ruleBroken: "Red shows a broken rule.",
-    ruleCrowded: "A cell, tinted red, has more than two lines.",
+    ruleCrowded: (cells) =>
+      cells === 1
+        ? "The cell tinted red has more than two lines: one of the red lines there is too many."
+        : "The cells tinted red have more than two lines each: some of the red lines there are too many.",
     ruleEarly: "A loop closes before every cell is visited.",
-    ruleNumberOver: "A grid line is crossed more often than its number says.",
-    ruleNumberShort:
-      "A grid line can no longer be crossed as often as its number says.",
+    ruleNumberOver: (lines) =>
+      lines === 1
+        ? "A grid line, in red, is crossed more often than its number says."
+        : `${lines} grid lines, in red, are crossed more often than their numbers say.`,
+    ruleNumberShort: (lines) =>
+      lines === 1
+        ? "A grid line, in red, has too few places left to reach its number."
+        : `${lines} grid lines, in red, have too few places left to reach their numbers.`,
     sentenceGap: " ",
     nameGap: ": ",
 
@@ -298,7 +306,7 @@ export const TEXTS: Record<Lang, Texts> = {
         "Drag through the cells, with a finger or the mouse. Going back the way you came takes back the last steps of the drag. A line also takes the place of an ×.",
       erase: "Erase a line",
       eraseText:
-        "Let go and drag along the line again, or click (tap) a side, the border between two cells, to erase the line just there. If the drag also covers a side that has no line yet, it draws there and erases nothing. Here too, going back takes back the last steps.",
+        "Let go and drag along the line again, or click (tap) a side, the border between two cells, to erase the line just there. A drag erases only where there is a line already all the way along it: otherwise it draws the pieces that are missing and keeps the others. Here too, going back takes back the last steps.",
       cross: "Set an ×",
       crossText:
         "Click (tap) a side to note that the loop does not cross it. Click again to take the × away. With a mouse, a right-click puts an × in place of a line too.",
@@ -314,7 +322,7 @@ export const TEXTS: Record<Lang, Texts> = {
       undoText: "One step back or forward. A whole drag is one step.",
       resetText: "Takes all lines and × marks away. Undo brings them back.",
       checkText:
-        "Compares your lines and × marks with the solution. A dashed ring marks what is wrong: a line that is not in the solution, which is drawn dashed too, or an × where the loop runs. What you have not marked yet is not judged.",
+        "Compares your lines and × marks with the solution. A dashed ring marks what is wrong: a line that is not in the solution, or an × where the loop runs. What you have not marked yet is not judged.",
       hintText:
         "Shows the easiest step that can be worked out from the board as it is. First it only shows where to look. “Show why”, or “Hint” once more, gives the reason with the marks that follow, and “Apply” sets them. If a line or an × on the board is wrong, the hint says so instead. The name of the technique at the top of a hint opens its explanation under “Techniques”. The small number on “Check” and on “Hint” counts how often you have used them in this puzzle.",
       keys: "Keyboard",
@@ -435,10 +443,12 @@ export const TEXTS: Record<Lang, Texts> = {
       "輪はできていますが、ルールに合わないところがあります（赤で表示）。",
 
     ruleBroken: "赤いところはルールに合っていません。",
-    ruleCrowded: "赤いマスに線が3本以上入っています。",
+    ruleCrowded: () =>
+      "赤いマスに線が3本以上入っています。そこの赤い線のどれかが余分です。",
     ruleEarly: "すべてのマスを通る前に輪が閉じています。",
-    ruleNumberOver: "格子線を横切る回数が数字を超えています。",
-    ruleNumberShort: "横切れる場所が足りず、数字に届かない格子線があります。",
+    ruleNumberOver: () => "赤い格子線は、横切る回数が数字を超えています。",
+    ruleNumberShort: () =>
+      "横切れる場所が足りず、数字に届かない格子線があります（赤で表示）。",
     sentenceGap: "",
     nameGap: "：",
 
@@ -471,7 +481,7 @@ export const TEXTS: Record<Lang, Texts> = {
         "指でなぞるか、マウスでドラッグして、マスからマスへ線を引きます。そのまま来た道を戻ると、戻ったぶんだけ取り消せます。×の上にも引けます。",
       erase: "線を消す",
       eraseText:
-        "いったん離してから、引いた線をもう一度なぞると消えます。辺（マスとマスの境目）をタップ（クリック）すると、そこの線だけが消えます。なぞる途中で線のない辺を通ると、消さずに線を引きます。消すときも、来た道を戻ると、戻ったぶんだけ取り消せます。",
+        "いったん離してから、引いた線をもう一度なぞると消えます。辺（マスとマスの境目）をタップ（クリック）すると、そこの線だけが消えます。なぞった道のすべてに線があるときだけ消えます。線のない辺が1つでもまじっていれば、そこに線を引き、ほかの線はそのまま残します。消すときも、来た道を戻ると、戻ったぶんだけ取り消せます。",
       cross: "×をつける",
       crossText:
         "辺をタップ（クリック）すると、「輪はここを横切らない」という印の×がつきます。もう一度タップすると消えます。マウスの右クリックなら、線のある辺も×に変えられます。",
@@ -488,7 +498,7 @@ export const TEXTS: Record<Lang, Texts> = {
         "1手ずつ戻したり、やり直したりします。ひと続きになぞった線は、まとめて1手です。",
       resetText: "線と×をすべて消します。「元に戻す」を押すと戻ります。",
       checkText:
-        "いまある線と×を解答と比べます。まちがっているものは、点線の丸で囲まれます。解答にない線（線そのものも点線になります）と、輪が通るはずの辺につけた×です。まだ何もかいていない辺のことは教えません。",
+        "いまある線と×を解答と比べます。まちがっているもの（解答にない線と、輪が通るはずの辺につけた×）は、点線の丸で囲まれます。まだ何もかいていない辺のことは教えません。",
       hintText:
         "いまの盤面から理屈で決まる次の一手のうち、いちばんやさしいものを教えます。はじめは、見る場所だけを示します。「理由を見る」か、もう一度「ヒント」を押すと、理由と、そこから決まる線や×を示し、「書き込む」でそれを盤面に書き込めます。まちがった線や×があるときは、代わりにそれを知らせます。ヒントの上にある手筋の名前を押すと、「手筋」にあるその説明が開きます。「チェック」と「ヒント」のボタンについている小さな数字は、この問題で使った回数です。",
       keys: "キーボード",
