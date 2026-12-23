@@ -1004,6 +1004,132 @@
           }
         }
       ]
+    },
+    {
+      "name": "takes marks off",
+      "board": { "lines": [0, 7, 23], "crosses": [1, 21] },
+      "start": {
+        "lines": [0, 7, 23],
+        "crosses": [1, 21],
+        "wrong": [],
+        "completed": false
+      },
+      "steps": [
+        {
+          "what": "finds two mistakes",
+          "action": { "type": "CHECK" },
+          "after": {
+            "lines": [0, 7, 23],
+            "crosses": [1, 21],
+            "wrong": [1, 7, 23],
+            "completed": false
+          }
+        },
+        {
+          "what": "takes a line and a cross off, and no wall",
+          "action": { "type": "ERASE_MARKS", "sides": [1, 7, 22] },
+          "after": {
+            "lines": [0, 23],
+            "crosses": [21],
+            "wrong": [23],
+            "completed": false
+          }
+        },
+        {
+          "what": "brings both back in one step",
+          "action": { "type": "UNDO" },
+          "after": {
+            "lines": [0, 7, 23],
+            "crosses": [1, 21],
+            "wrong": [23],
+            "completed": false
+          }
+        },
+        {
+          "what": "without them again",
+          "action": { "type": "REDO" },
+          "after": {
+            "lines": [0, 23],
+            "crosses": [21],
+            "wrong": [23],
+            "completed": false
+          }
+        },
+        {
+          "what": "takes nothing off where no mark is",
+          "action": { "type": "ERASE_MARKS", "sides": [1, 7, 99] },
+          "after": {
+            "lines": [0, 23],
+            "crosses": [21],
+            "wrong": [23],
+            "completed": false
+          }
+        },
+        {
+          "what": "takes marks off that no Check has found",
+          "action": { "type": "ERASE_MARKS", "sides": [21, 0] },
+          "after": {
+            "lines": [23],
+            "crosses": [],
+            "wrong": [23],
+            "completed": false
+          }
+        },
+        {
+          "what": "takes nothing off",
+          "action": { "type": "ERASE_MARKS", "sides": [] },
+          "after": {
+            "lines": [23],
+            "crosses": [],
+            "wrong": [23],
+            "completed": false
+          }
+        },
+        {
+          "what": "those marks again",
+          "action": { "type": "UNDO" },
+          "after": {
+            "lines": [0, 23],
+            "crosses": [21],
+            "wrong": [23],
+            "completed": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "takes nothing off a board that is completed",
+      "board": {
+        "lines": [
+          0, 1, 2, 3, 5, 6, 11, 13, 14, 15, 16, 17, 18, 19, 20, 24, 25, 26, 28,
+          29, 30, 31, 35, 39
+        ],
+        "crosses": [21]
+      },
+      "start": {
+        "lines": [
+          0, 1, 2, 3, 5, 6, 11, 13, 14, 15, 16, 17, 18, 19, 20, 24, 25, 26, 28,
+          29, 30, 31, 35, 39
+        ],
+        "crosses": [21],
+        "wrong": [],
+        "completed": true
+      },
+      "steps": [
+        {
+          "what": "takes nothing off",
+          "action": { "type": "ERASE_MARKS", "sides": [0, 21] },
+          "after": {
+            "lines": [
+              0, 1, 2, 3, 5, 6, 11, 13, 14, 15, 16, 17, 18, 19, 20, 24, 25, 26,
+              28, 29, 30, 31, 35, 39
+            ],
+            "crosses": [21],
+            "wrong": [],
+            "completed": true
+          }
+        }
+      ]
     }
   ]
 }

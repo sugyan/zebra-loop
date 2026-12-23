@@ -59,6 +59,7 @@ describe("a stored play", () => {
       RESET: true,
       CHECK: true,
       APPLY_HINT: true,
+      ERASE_MARKS: true,
     };
     const played = plays.flatMap(({ steps }) =>
       steps.map(({ action }) => action.type),

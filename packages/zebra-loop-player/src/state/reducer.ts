@@ -27,8 +27,8 @@ export function createInitialState(
 
 /**
  * The game after an action. An action that changes nothing gives `state`
- * itself, also a Check that finds what the last one found. A completed board takes no marks until the loop is opened again by
- * Undo or Reset.
+ * itself, also a Check that finds what the last one found. A completed board
+ * takes no marks until the loop is opened again by Undo or Reset.
  */
 export function gameReducer(state: GameState, action: GameAction): GameState {
   const { puzzle, solution, marks, history, undone } = state;
@@ -56,6 +56,16 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         withMarks(
           state,
           action.marks.map(({ side, mark }) => [side, mark]),
+        ),
+      );
+
+    case "ERASE_MARKS":
+      if (state.completed) return state;
+      return step(
+        state,
+        withMarks(
+          state,
+          action.sides.map((side) => [side, "unknown"]),
         ),
       );
 

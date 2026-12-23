@@ -56,4 +56,6 @@ export type GameAction =
   /** Looks for the marks that contradict the solution. It is no step. */
   | { type: "CHECK" }
   /** Puts the marks of a hint on the board. */
-  | { type: "APPLY_HINT"; marks: readonly HintMark[] };
+  | { type: "APPLY_HINT"; marks: readonly HintMark[] }
+  /** Takes the marks off some sides, lines and crosses alike. */
+  | { type: "ERASE_MARKS"; sides: readonly number[] };
