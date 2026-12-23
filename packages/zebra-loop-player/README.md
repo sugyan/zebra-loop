@@ -122,7 +122,7 @@ Hint asks the engine for the cheapest next step from the board as it is, and sho
 
 In the picture of "What if?" and "What if? (deep)" the ghosts are something else: the mark that is supposed, with a "?" on it, and the marks that would follow from it, with the numbers of their rounds. "Apply" sets none of them. What it sets is the opposite of the mark with the "?".
 
-Another press of Hint while a hint is open does the same as "Show why", and counts as no new use. Neither a double click nor a key that is held down is another press, so that no hint opens further, and no mark is set, before somebody has seen what is there. Escape gives the focus back to what had it before the hint; if the board had it, it stays there.
+Another press of Hint while a hint is open does the same as "Show why", and counts as no new use. Neither the second click of a double click nor a key that is held down is another press, so that no hint opens further, and no mark is set, before somebody has seen what is there. A third click in a row is a press again. Escape gives the focus back to what had it before the hint; if the board had it, it stays there.
 
 - If marks on the board contradict the solution, the hint says how many, shows them dashed as Check does, and offers to take them off, also in one step. It gives nothing else away.
 - If no technique has a step, which happens only in puzzles that the techniques do not solve, it says so and offers one mark of the solution.

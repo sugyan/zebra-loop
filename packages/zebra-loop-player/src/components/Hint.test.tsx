@@ -229,14 +229,23 @@ describe("a step", () => {
     expect(actions).toHaveLength(1);
   });
 
+  it("is applied by a third click in a row", async () => {
+    open(step);
+    await press("Hint");
+    await press("Show why", 1);
+    await press("Apply", 2);
+    expect(actions).toEqual([]);
+    await press("Apply", 3);
+    expect(actions).toHaveLength(1);
+  });
+
   it("shows no more than its place after a double click on Hint", async () => {
     open(step);
     await press("Hint", 1);
     await press("Hint", 2);
-    await press("Hint", 3);
     expect(told()).toEqual([name, pointer]);
-    // Another click is another press.
-    await press("Hint", 1);
+    // Another click is another press, also as the third one of a row.
+    await press("Hint", 3);
     expect(told()).toEqual([name, sentence]);
     expect(used()).toBe("Used 1 time");
   });

@@ -5,9 +5,13 @@ import type { KeyboardEvent, MouseEvent } from "react";
  * when it is pressed again must not take one press for two.
  */
 
-/** Whether it is the second click of a double click, or a later one of a row. */
-export function isFurtherClick({ detail }: MouseEvent): boolean {
-  return detail > 1;
+/**
+ * Whether it is the second click of a double click. A third click in a row is a
+ * press again: whoever goes on clicking means it, and a button that took none of
+ * these clicks would seem dead.
+ */
+export function isDoubleClick({ detail }: MouseEvent): boolean {
+  return detail === 2;
 }
 
 /**

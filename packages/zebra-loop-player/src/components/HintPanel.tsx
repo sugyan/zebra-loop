@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, type KeyboardEvent } from "react";
 import type { Hint } from "../engine/hint";
 import type { Texts } from "../i18n";
-import { ignoreHeldKey, isFurtherClick } from "../utils/press";
+import { ignoreHeldKey, isDoubleClick } from "../utils/press";
 
 interface HintPanelProps {
   hint: Hint;
@@ -111,7 +111,7 @@ export function HintPanel({
             // held down, would set the marks before anybody has read what they
             // are for.
             onClick={(event) => {
-              if (!isFurtherClick(event)) act();
+              if (!isDoubleClick(event)) act();
             }}
           >
             {label}

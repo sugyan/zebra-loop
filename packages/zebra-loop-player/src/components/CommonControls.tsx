@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from "react";
 import type { Texts } from "../i18n";
-import { ignoreHeldKey, isFurtherClick } from "../utils/press";
+import { ignoreHeldKey, isDoubleClick } from "../utils/press";
 
 interface CommonControlsProps {
   canUndo: boolean;
@@ -102,7 +102,8 @@ const assistButton = `${buttonBase} border-amber-500 bg-amber-50 font-semibold t
  * count as its description. It keeps to the width of the button, which can stand
  * at the edge of the page.
  *
- * A double click and a key that is held down are one press.
+ * A double click and a key that is held down are one press. A third click in a
+ * row is the next one.
  */
 function AssistButton({
   label,
@@ -129,7 +130,7 @@ function AssistButton({
         type="button"
         className={assistButton}
         onClick={(event) => {
-          if (!busy && !isFurtherClick(event)) onClick();
+          if (!busy && !isDoubleClick(event)) onClick();
         }}
         onKeyDown={ignoreHeldKey}
         disabled={disabled}
