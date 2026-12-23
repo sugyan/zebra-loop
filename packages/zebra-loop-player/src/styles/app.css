@@ -365,8 +365,8 @@
     stroke: var(--_zebra-warning);
   }
 
-  /* What Check found has a marker that is no colour: dashes. So a line can be
-     red, dashed, or both. */
+  /* What Check found has a sign that is no colour: a dashed ring, and dashes in
+     a line. So a line can be red, wrong, or both. */
   .zebra-line[data-wrong],
   .zebra-casing[data-wrong] {
     stroke-linecap: butt;

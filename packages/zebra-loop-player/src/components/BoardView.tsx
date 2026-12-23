@@ -48,8 +48,10 @@ const CROSS_R = 11;
 const CROSS_W = 4.5;
 /** The size of an automatic cross, as a share of a player's. */
 const AUTO_CROSS = 0.72;
-/** The dashed ring round a wrong cross, and the dashes of a wrong line. */
+/** The dashed ring round a wrong mark, and the dashes of a wrong line. */
 const RING_R = 23;
+/** Round a line the ring is wider, so that it leaves the gaps free. */
+const LINE_RING_R = 31;
 const RING_W = 5;
 const RING_DASHES = 8;
 const LINE_DASHES = "24 14";
@@ -100,7 +102,10 @@ export interface BoardViewProps {
    * lines, the cells that have too many of them, and counts.
    */
   derived?: Derived;
-  /** The sides whose marks are wrong. They are drawn dashed. */
+  /**
+   * The sides whose marks are wrong. Each has a dashed ring round it, and a line
+   * is dashed as well.
+   */
   wrong?: ReadonlySet<number>;
   /**
    * What a hint points at, and the marks it offers: cells, grid lines, a chain of
@@ -396,6 +401,9 @@ export function BoardDrawing({
             {...lineEnds(grid, side)}
           />
         ))}
+        {lines.filter(isWrong).map((side) => (
+          <Ring key={side} grid={grid} side={side} r={LINE_RING_R} />
+        ))}
       </g>
       <Ghosts grid={grid} highlight={highlight} />
       {/* A number alone says nothing to somebody who does not see where it
@@ -558,7 +566,6 @@ function Cross({ grid, side, automatic, wrong }: CrossProps) {
   const d =
     `M${x - r} ${y - r}L${x + r} ${y + r}` +
     `M${x - r} ${y + r}L${x + r} ${y - r}`;
-  const dash = (Math.PI * RING_R) / RING_DASHES;
   return (
     <g
       data-side={side}
@@ -567,26 +574,29 @@ function Cross({ grid, side, automatic, wrong }: CrossProps) {
     >
       <path className="zebra-casing" strokeWidth={CROSS_W + CASING} d={d} />
       <path strokeWidth={CROSS_W} d={d} />
-      {wrong && (
-        <>
-          <circle
-            className="zebra-casing"
-            strokeWidth={RING_W + CASING}
-            cx={x}
-            cy={y}
-            r={RING_R}
-          />
-          <circle
-            className="zebra-ring"
-            strokeWidth={RING_W}
-            strokeDasharray={`${dash * 1.2} ${dash * 0.8}`}
-            cx={x}
-            cy={y}
-            r={RING_R}
-          />
-        </>
-      )}
+      {wrong && <Ring grid={grid} side={side} r={RING_R} />}
     </g>
+  );
+}
+
+/** The sign of a wrong mark: a dashed ring round the middle of its side. */
+function Ring({ grid, side, r }: { grid: Grid; side: number; r: number }) {
+  const [cx, cy] = sideCentre(grid, side);
+  const dash = (Math.PI * r) / RING_DASHES;
+  return (
+    <>
+      <circle
+        className="zebra-casing"
+        strokeWidth={RING_W + CASING}
+        {...{ cx, cy, r }}
+      />
+      <circle
+        className="zebra-ring"
+        strokeWidth={RING_W}
+        strokeDasharray={`${dash * 1.2} ${dash * 0.8}`}
+        {...{ cx, cy, r }}
+      />
+    </>
   );
 }
 

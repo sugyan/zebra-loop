@@ -116,7 +116,7 @@ A puzzle can be played with a pointer, which is a mouse, a finger or a pen, with
 
 The arrow keys and X work while the board has the focus. They are left to the browser with Ctrl, Alt or Cmd held, and in every control and window. The cursor begins in the first open cell and follows the pointer: it is where the last stroke or tap ended. Like the ring of the focus, it shows only to somebody who plays with the keys, from the first key until a pointer is used.
 
-Undo, Redo and Reset change the board only. Reset asks first, although Undo can take it back. Every action is one step of the history, a whole stroke and Reset included. Check draws the marks that the solution does not have dashed and says how many there are. Check and Hint show how many times they were used in the current play, which Undo and Reset do not take back. A completed board takes no input until Undo or Reset opens it.
+Undo, Redo and Reset change the board only. Reset asks first, although Undo can take it back. Every action is one step of the history, a whole stroke and Reset included. Check puts a dashed ring round each mark that the solution does not have, draws such a line dashed as well, and says how many there are. Check and Hint show how many times they were used in the current play, which Undo and Reset do not take back. A completed board takes no input until Undo or Reset opens it.
 
 The board itself shows, without looking at the solution: how many of the lines that a count asks for are drawn (`2/4`), what breaks a rule in red (a cell with more than two lines, which gets a red tint, and its lines; the lines of a loop that closes too early; a count that can no longer be met, and its grid line), and fainter crosses on the remaining sides of a cell that has its two lines. These automatic crosses are no marks of the player and can be switched off.
 
@@ -134,7 +134,7 @@ The name of the technique leads to its lesson in How to play, where the host sho
 
 Another press of Hint while a hint is open does the same as "Show why", and counts as no new use. On Hint and Check, neither the second click of a double click nor a key that is held down is another press, so that no hint opens further than it was asked for; a third click in a row is a press again. The button of the panel takes no press at all for 0.4 s after it has turned from "Show why" into "Apply" or "Remove", however a browser counts the clicks: no mark is set before the reason is on the screen. Escape gives the focus back to what had it before the hint; if the board had it, it stays there.
 
-- If marks on the board contradict the solution, the hint says how many, shows them dashed as Check does, and offers to take them off, also in one step. It gives nothing else away.
+- If marks on the board contradict the solution, the hint says how many, shows them as Check does, and offers to take them off, also in one step. It gives nothing else away.
 - If no technique has a step, which happens only in puzzles that the techniques do not solve, it says so and offers one mark of the solution.
 - If the engine answers with `null`, or fails, one line says that there is no hint.
 
@@ -337,7 +337,7 @@ Each colour of the board is a CSS variable as well:
 | `--zebra-grid`         | `#d6d9e0`                 | `#4b5870`                 | The grid lines                                                                            |
 | `--zebra-grid-counted` | `#a4abb8`                 | `#7a889f`                 | The grid lines with a number                                                              |
 | `--zebra-frame`        | `#252a34`                 | `#dbe3ee`                 | The frame, the walls, and the ticks at the numbers                                        |
-| `--zebra-count`        | `#20242c`                 | `#e8edf5`                 | The numbers with their tallies, and the dashed ring round a wrong cross                   |
+| `--zebra-count`        | `#20242c`                 | `#e8edf5`                 | The numbers with their tallies, and the dashed ring round a wrong mark                    |
 | `--zebra-count-met`    | `#a9b0bc`                 | `#617089`                 | A number that is met, with its tally                                                      |
 | `--zebra-line`         | `#2160d4`                 | `#5ea2ff`                 | The lines, and the ring of the focus                                                      |
 | `--zebra-line-solved`  | `#16864a`                 | `#3ecf7a`                 | The loop of a solved puzzle                                                               |

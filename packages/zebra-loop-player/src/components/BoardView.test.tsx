@@ -413,15 +413,45 @@ describe("the drawing of a board", () => {
       expect(sides("")).toEqual(sorted(lines));
     });
 
-    it("puts a ring round a wrong cross, and round no other", () => {
+    it("puts a dashed ring round a wrong cross and a wrong line, and round no other", () => {
       const svg = drawMarks(
-        { crosses: [v(0, 0), v(2, 1)] },
-        { wrong: new Set([v(2, 1)]) },
+        { crosses: [v(0, 0), v(2, 1)], lines: [h(0, 2), h(1, 2), h(2, 2)] },
+        { wrong: new Set([v(2, 1), h(1, 2)]) },
       );
       const rings = all(svg, ".zebra-ring");
       expect(rings.map((ring) => numbers(ring, "cx", "cy"))).toEqual([
         [200, 250],
+        [250, 200],
       ]);
+      for (const ring of rings) {
+        expect(ring.hasAttribute("stroke-dasharray")).toBe(true);
+      }
+      // The gaps of the line, 24 to 38 from its ends, are inside of the ring.
+      const [r, width] = numbers(rings[1], "r", "stroke-width");
+      expect(r - width / 2).toBeGreaterThan(26);
+      // Over the lines, or it would be cut in two.
+      const marks = [...svg.querySelector("[data-layer=marks]")!.children];
+      expect(marks.at(-1)).toBe(rings[1]);
+    });
+
+    it("tints a cell with more than two lines, under everything drawn on it", () => {
+      const crowded = (svg: Element) =>
+        ids(all(svg, "[data-layer=crowded] .zebra-crowded"), "data-cell");
+      const layers = (svg: Element) =>
+        all(svg, "[data-layer]").map((l) => l.getAttribute("data-layer")!);
+      const two = [v(1, 0), v(1, 1)];
+      expect(layers(drawMarks({ lines: two }))).not.toContain("crowded");
+      act(() => root?.unmount());
+      const svg = drawMarks(
+        { lines: [...two, h(1, 1)] },
+        { highlight: { cells: [5] } },
+      );
+      expect(crowded(svg)).toEqual([5]);
+      const order = layers(svg);
+      const at = order.indexOf("crowded");
+      expect(at).toBeGreaterThan(order.indexOf("lit-cells"));
+      expect(at).toBeLessThan(order.indexOf("grid"));
+      expect(at).toBeLessThan(order.indexOf("marks"));
     });
 
     it("keeps the box of the board and all tallies in it", () => {

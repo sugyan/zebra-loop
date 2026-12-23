@@ -175,6 +175,26 @@ test("a hint finds a wrong line and takes it off, and the next one is a step", a
   await expect(inHint(page, texts.apply)).toHaveCount(0);
   await expect(marked).toHaveCount(1);
   await expect(marked).toHaveAttribute("data-side", String(wrong));
+  // The ring round it is whole: it lies inside the frame of the board, round the
+  // middle of the line.
+  const ring = boardOf(page).locator(".zebra-ring");
+  await expect(ring).toHaveCount(1);
+  const [around, line, frame] = await Promise.all(
+    [ring, marked, boardOf(page).locator(".zebra-frame")].map(
+      async (part) => (await part.boundingBox())!,
+    ),
+  );
+  const middle = (box: typeof line) => [
+    box.x + box.width / 2,
+    box.y + box.height / 2,
+  ];
+  middle(around).forEach((at, i) => {
+    expect(at).toBeCloseTo(middle(line)[i], 0);
+  });
+  expect(around.x).toBeGreaterThan(frame.x);
+  expect(around.y).toBeGreaterThan(frame.y);
+  expect(around.x + around.width).toBeLessThan(frame.x + frame.width);
+  expect(around.y + around.height).toBeLessThan(frame.y + frame.height);
   await inHint(page, texts.takeOff).click();
   await expect(hintOf(page)).toHaveCount(0);
   expect(await marksOn(page)).toEqual(EMPTY);
