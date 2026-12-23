@@ -76,6 +76,22 @@ In `packages/zebra-loop-web`, `npm run e2e` builds the demo and tests it in Chro
 which [Playwright](packages/zebra-loop-web/README.md#browser-tests) needs to be
 installed once.
 
+The player for other projects, which they install from the `player-dist` branch, is put
+together by `scripts/build-player-dist.sh` and pushed by `scripts/publish-player-dist.sh`.
+A script tests the two in a temporary directory, once `npm ci` has run in
+`packages/zebra-loop-player`:
+
+```bash
+scripts/test-player-dist.sh
+```
+
+There are three workflows. [`Rust`](.github/workflows/rust.yml) runs the checks of the
+crates, and [`Web`](.github/workflows/web.yml) those of the packages, the browser tests
+and the test of the scripts. When all of the latter have passed on `main`, `Web` puts the
+demo on GitHub Pages. [`Publish player-dist`](.github/workflows/player-dist.yml) builds
+the player after a change of it on `main` and publishes the branch and a tag for the
+build. It only moves the branch forward and never moves a tag.
+
 ## License
 
 MIT. See [LICENSE](LICENSE).

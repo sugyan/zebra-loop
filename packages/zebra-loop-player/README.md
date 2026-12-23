@@ -8,13 +8,13 @@ The package does not depend on how its engine works: it has the `ZebraLoopEngine
 
 ## Status
 
-Not published to npm. Another project installs it from the `player-dist` branch of this repository, which has the package at its root and is built again with every change of the package:
+Not published to npm. Another project installs it from the `player-dist` branch of this repository, which has the package at its root:
 
 ```bash
 npm install github:sugyan/zebra-loop#player-dist
 ```
 
-The branch is replaced with each build, so pin a build by its tag instead, `player-dist-` and the first 8 characters of the commit of `main` that it was built from. A tag is never moved:
+A push to `main` that changes the package makes a new build. When pushes come quickly, only the newest one that waits is built, so not every commit has a build. The branch is replaced with each build and only moves forward, to the build of a later commit. So pin a build by its tag instead, `player-dist-` and the first 8 characters of the commit of `main` that it was built from. A tag is never moved:
 
 ```bash
 npm install github:sugyan/zebra-loop#player-dist-0123abcd
