@@ -1,6 +1,14 @@
-//! The serde forms with named fields, as they travel between programs. Reading a
-//! puzzle or a solution goes through the constructor that takes ids, with its
-//! checks. The other types derive their forms where they are defined.
+//! The serde forms with named fields, as they travel between programs.
+//!
+//! - [`Puzzle`] and [`Solution`] are written and read through the forms of this module.
+//!   Reading goes through the constructor that takes ids, with its checks.
+//! - [`Marks`] and [`Line`] derive their writing where they are defined. They are read
+//!   through the forms of this module, which take objects only.
+//! - `Mark` and `Difficulty` have no fields and derive both where they are defined.
+//!
+//! The forms are for formats that write a struct with the names of its fields, such as
+//! JSON. A format that writes it as a sequence, or has a syntax of its own for structs, can
+//! write them but not read them back.
 
 use std::fmt;
 use std::marker::PhantomData;

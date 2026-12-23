@@ -192,7 +192,10 @@ cargo run -p zebra-loop-core --features serde --example compact_vectors \
 
   Ids are written in ascending order; they are read in any order, but not twice.
   Deserializing makes the same checks as the constructors. The forms with fields are read
-  from objects only, not from arrays with the fields by position. Every field has to be
+  from objects only, not from arrays with the fields by position. So they are meant for
+  formats with named fields, such as JSON. A format that writes a struct as a sequence
+  (postcard, MessagePack without names) or has a struct syntax of its own (RON) can write
+  `Puzzle`, `Solution`, `Marks` and `Line` but not read them back. Every field has to be
   there, but fields that a form does not have are ignored: a misspelt key beside the right
   ones goes unnoticed. A `Solution` does not say which cells are black: they are those
   without a line, and `Solution::satisfies` tells whether they are those of a puzzle. A
