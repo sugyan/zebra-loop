@@ -46,7 +46,7 @@ fn up_to(cap: Difficulty) -> &'static [Rung] {
 
 /// Brings `state` to where none of `rungs` has a step. They are the start of the
 /// ladder, with all of the easy techniques.
-fn close(state: &mut State, rungs: &[Rung]) -> Result<(), Contradiction> {
+pub(super) fn close(state: &mut State, rungs: &[Rung]) -> Result<(), Contradiction> {
     let mut rules = Rules::BASIC;
     if rungs
         .iter()

@@ -14,7 +14,7 @@ workspace = true
 default = []
 serde = ["dep:serde", "zebra-loop-core/serde"]
 # For the measurements of this workspace, not for programs that solve puzzles:
-# traces without some of the techniques.
+# traces without some of the techniques, and the rounds of a puzzle's hardest ones.
 analysis-hooks = []
 
 [dependencies]

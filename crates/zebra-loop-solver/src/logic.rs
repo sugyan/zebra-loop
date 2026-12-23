@@ -56,6 +56,8 @@
 
 #[cfg(feature = "analysis-hooks")]
 pub mod analysis_hooks;
+#[cfg(feature = "analysis-hooks")]
+pub mod bottleneck;
 mod bulk;
 mod cuts;
 mod describe;

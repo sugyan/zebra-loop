@@ -509,8 +509,10 @@ cargo test -p zebra-loop-solver --release --test 'frontier_*' --test logic -- --
   marks are found, all of them and no others; what does not belong together is refused.
 - `sentences.rs`: every number of a reason is in the sentence that `describe` makes of it.
 - `json.rs`: the serde forms, with the feature, and that those shown below are right.
-- `analysis_hooks.rs`, with the feature `analysis-hooks`: with no technique switched off
-  the trace is the normal one, and switching off more never adds a mark.
+- `analysis_hooks.rs` and `bottleneck.rs`, with the feature `analysis-hooks`: with no
+  technique switched off the trace is the normal one, switching off more never adds a
+  mark, and the rounds of a puzzle are those of a second implementation and, for boards
+  of two independent halves, those of the halves side by side.
 
 `tests/common/mod.rs` holds what the test files share: the brute-force enumeration, the
 clues that hold in a solved board, and a snapshot of everything a state shows.
@@ -519,9 +521,10 @@ clues that hold in a solved board, and a snapshot of everything a state shows.
 
 - `serde`: turns on the feature of the same name of `zebra-loop-core`, and `Serialize`
   for `Trace`, `Step`, `Reason`, `Hint`, `Technique` and what they are made of.
-- `analysis-hooks`: a module for the measurements of the workspace, not for programs that
-  solve puzzles. `logic::analysis_hooks` traces a puzzle without some of the techniques.
-  Nothing else changes with the feature.
+- `analysis-hooks`: two modules for the measurements of the workspace, not for programs
+  that solve puzzles. `logic::analysis_hooks` traces a puzzle without some of the
+  techniques, `logic::bottleneck` counts the rounds of its hardest ones. Nothing else
+  changes with the feature.
 
 In the serde forms, techniques, cases, outcomes and the like are their ids in kebab
 case, a mark is `"line"` or `"cross"`, a grid line is
