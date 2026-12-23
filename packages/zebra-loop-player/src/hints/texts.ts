@@ -153,6 +153,10 @@ const many = (count: number, one: string, more = `${one}s`) =>
 
 const capital = (text: string) => text[0].toUpperCase() + text.slice(1);
 
+/** "2 lines", or "no line". */
+const orNo = (count: number, one: string) =>
+  count === 0 ? `no ${one}` : many(count, one);
+
 /** "2", or "none". */
 const orNone = (count: number) => (count === 0 ? "none" : `${count}`);
 
@@ -175,7 +179,7 @@ const BESIDE_EN: Record<Beside, string> = {
 };
 
 const BLOCKERS_EN: Record<Blocker, [one: string, more: string]> = {
-  frame: ["the frame", "the frame"],
+  frame: ["the edge of the board", "the edge of the board"],
   wall: ["a wall", "walls"],
   black: ["a black cell", "black cells"],
   cross: ["an ×", "× marks"],
@@ -203,8 +207,15 @@ const brokenEn = (broken: Broken): string => {
         : `the framed cell in ${broken.cell} would have only ${many(broken.left, "side")} left for its two lines`;
     case "count-exceeded":
       return `${broken.line} would be crossed ${times(broken.drawn)}, which is too often`;
-    case "count-out-of-reach":
-      return `${broken.line} would have only ${many(broken.drawn, "line")} across it and ${many(broken.open, "open place")}, which is not enough`;
+    case "count-out-of-reach": {
+      const { line, drawn, open } = broken;
+      const lines = drawn === 0 ? "no line" : `only ${many(drawn, "line")}`;
+      const places =
+        open === 0
+          ? "no open place left"
+          : `${drawn === 0 ? "only " : ""}${many(open, "open place")}`;
+      return `${line} would have ${lines} across it and ${places}, which is not enough`;
+    }
     case "early-loop":
       return `the lit loop of ${broken.cells} cells would be closed and miss the other ${broken.missed}`;
   }
@@ -216,7 +227,7 @@ const en: HintTexts = {
     "two-open-sides": "Two open sides",
     "no-early-loop": "No early loop",
     "line-count": "Exact count",
-    "row-count": "Row count",
+    "row-count": "Row or column count",
     "ways-through": "Ways through a cell",
     "two-ways-in": "Two ways in",
     "line-colours": "Colour count along a line",
@@ -309,7 +320,7 @@ const en: HintTexts = {
     return (
       (drawn === 0
         ? `${head} has to be crossed ${times(count)}. `
-        : `${head} is crossed ${times(drawn)} so far and needs ${many(count - drawn, "crossing")} more. `) +
+        : `${head} is crossed ${times(drawn)} so far and needs ${many(count - drawn, "more crossing")}. `) +
       `Exactly ${open} ${places} on it ${open === 1 ? "is" : "are"} still open, so the loop crosses ${at}.`
     );
   },
@@ -328,7 +339,7 @@ const en: HintTexts = {
     const outside = crossed.reduce((sum, [, count]) => sum + (count ?? 0), 0);
     const [over, under] = crossed.map(([beside, count]) => {
       const at = column ? `on the ${beside}` : beside;
-      const what = count === null ? "frame" : "grid line";
+      const what = count === null ? "edge of the board" : "grid line";
       return {
         short: `the one ${at} ${times(count ?? 0)}`,
         whole: count
@@ -412,7 +423,8 @@ const en: HintTexts = {
     // Without a line yet, no line at all would keep the numbers equal too.
     const once = surplus === 0 && atDark.drawn === 0 && atLight.drawn === 0;
     const soFar = ({ drawn, open }: Leaving) =>
-      `${many(drawn, "line")} and ${many(open, "open side")}`;
+      (drawn === 0 && open > 0 ? "no line yet" : orNo(drawn, "line")) +
+      ` and ${orNo(open, "open side")}`;
     const decided = (["dark", "light"] as const).flatMap((colour) => {
       const { open, case: end } = leaving[colour];
       if (end === null) return [];
@@ -475,13 +487,13 @@ const en: HintTexts = {
     "full-cell":
       "The loop passes through every cell just once. So a cell that has two lines is finished, and each of its other sides gets an ×. The switch “Auto ×” does this for you.",
     "two-open-sides":
-      "The frame, a wall, a black cell or an × blocks the way. A cell from which the loop can only go two ways must use both of them, so both are lines. The corners are a good place to start.",
+      "The edge of the board, a wall, a black cell or an × blocks the way. A cell from which the loop can only go two ways must use both of them, so both are lines. The corners are a good place to start.",
     "no-early-loop":
       "Never close a loop early: when the two ends of one chain of lines are neighbours, the side between them gets an ×, unless that line completes the whole loop.",
     "line-count":
       "A grid line that has been crossed as often as its number says is crossed nowhere else: every other place on it gets an ×. When the places still open on it are exactly as many as the crossings it still needs, the loop crosses at every one of them. A place with a wall on it, or beside a black cell, is not open.",
     "row-count":
-      "The lines that join the cells of a row (or column) are as many as its cells other than the black ones, less half the sum of the numbers of the two grid lines beside it. Both need a number; the frame counts as 0. With that number you can count the places in the row as you do on a grid line.",
+      "The lines that join the cells of a row (or column) are as many as its cells other than the black ones, less half the sum of the numbers of the two grid lines beside it. Both need a number; the edge of the board counts as 0. With that number you can count the places in the row as you do on a grid line.",
     "ways-through":
       "Look for a cell without a line that has three open sides. If two of them lead to the two ends of one chain of lines, the loop cannot take both, since that would close it early. So the third side is a line.",
     "two-ways-in":
@@ -507,7 +519,7 @@ const BESIDE_JA: Record<Beside, string> = {
 };
 
 const BLOCKERS_JA: Record<Blocker, string> = {
-  frame: "外枠",
+  frame: "盤面の端",
   wall: "壁",
   black: "黒マス",
   cross: "×",
@@ -535,8 +547,16 @@ const brokenJa = (broken: Broken): string => {
         : `枠で囲んだ${broken.cell}のマスに、通れる辺が${broken.left}本しか残らず、線を2本入れられません`;
     case "count-exceeded":
       return `${broken.line}を${broken.drawn}回横切ることになり、数字より多くなってしまいます`;
-    case "count-out-of-reach":
-      return `${broken.line}は、線が${broken.drawn}本、まだ横切れる場所が${broken.open}か所だけになり、数字に足りません`;
+    case "count-out-of-reach": {
+      const { line, drawn, open } = broken;
+      const left =
+        open === 0
+          ? `線が${drawn === 0 ? "ないまま" : `${drawn}本だけで`}、横切れる場所がもう残っておらず`
+          : drawn === 0
+            ? `線がまだなく、横切れる場所も${open}か所だけになり`
+            : `線が${drawn}本、まだ横切れる場所が${open}か所だけになり`;
+      return `${line}は、${left}、数字に足りません`;
+    }
     case "early-loop":
       return `光っている${broken.cells}マスだけで輪が閉じてしまい、残りの${broken.missed}マスを通れません`;
   }
@@ -545,10 +565,10 @@ const brokenJa = (broken: Broken): string => {
 const ja: HintTexts = {
   names: {
     "full-cell": "線が2本のマス",
-    "two-open-sides": "通れる辺が2つだけ",
+    "two-open-sides": "通れる辺が2本だけ",
     "no-early-loop": "早すぎる輪",
     "line-count": "数がちょうど合う",
-    "row-count": "行の数え上げ",
+    "row-count": "行・列の数え上げ",
     "ways-through": "マスの通り方",
     "two-ways-in": "出入口は2つ",
     "line-colours": "市松の数え上げ（格子線）",
@@ -593,7 +613,7 @@ const ja: HintTexts = {
     area: (area) =>
       `枠で囲んだ範囲（${area}）を見てください。濃いマスと薄いマスを数えてみましょう。`,
     side: (side) =>
-      `光っている辺（${side}）を見てください。線か×のどちらかは、仮定して進めるとルールに反します。`,
+      `光っている辺（${side}）を見てください。線と×のどちらかは、そう仮定して進めるとルールに反するところが出ます。`,
   },
 
   fullCell: (cell, open) =>
@@ -604,10 +624,10 @@ const ja: HintTexts = {
       .map(([name]) => name)
       .join("と");
     return (
-      `${cell}のマスから進める方向は2つだけです` +
-      (because === "" ? "。" : `（${because}のある方向へは進めません）。`) +
+      `${cell}のマスには、通れる辺が2本しかありません` +
+      (because === "" ? "。" : `（${because}がある方向へは進めません）。`) +
       "輪はその両方を通るので、" +
-      (open === 1 ? "まだ決まっていないほうの辺も線です。" : "2つとも線です。")
+      (open === 1 ? "まだ決まっていないほうの辺も線です。" : "2本とも線です。")
     );
   },
 
@@ -647,7 +667,9 @@ const ja: HintTexts = {
     const [[first, before], [second, after]] = crossed.map(
       ([beside, count]) =>
         [
-          `${BESIDE_JA[beside]}の${count === null ? "外枠" : "格子線"}`,
+          count === null
+            ? `盤面の${BESIDE_JA[beside]}の端`
+            : `${BESIDE_JA[beside]}の格子線`,
           count ?? 0,
         ] as const,
     );
@@ -674,7 +696,7 @@ const ja: HintTexts = {
   },
 
   waysThrough: (cell, cells, missed) =>
-    `${cell}のマスで、まだ通れる辺は3本です。そのうち2本は、光っているひとつながりの線の両端につながっています。その両方を通ると、${cells}マスだけで輪が閉じてしまい、残りの${missed}マスを通れません。だから、3本目の辺は必ず通ることになり、線です。`,
+    `${cell}のマスで、まだ通れる辺は3本です。そのうち2本は、光っているひとつながりの線の両端につながっています。その両方を通ると、${cells}マスだけで輪が閉じてしまい、残りの${missed}マスを通れません。残りの1本は必ず通るので、線です。`,
 
   twoWaysIn: (cells, others, open) =>
     `光っている${cells}マスと残りの${others}マスをつなぐ辺は、2本しかありません。輪は片方から入って、もう片方から出るしかないので、` +
@@ -709,7 +731,7 @@ const ja: HintTexts = {
           `${name}マスから横切る残りの場所（${open}か所）は×です。`
         : (drawn === 0
             ? `${name}マスからまだ横切れる場所も`
-            : `${name}マスからはいま${drawn}回、あと${need - drawn}回で、まだ横切れる場所も`) +
+            : `${name}マスからは、いま${drawn}回横切っていて、あと${need - drawn}回必要です。まだ横切れる場所も`) +
           `ちょうど${open}か所なので、${placesJa(open)}。`)
     );
   },
@@ -719,8 +741,15 @@ const ja: HintTexts = {
     const more = COLOUR_JA[dark > light ? "dark" : "light"];
     const { dark: atDark, light: atLight } = leaving;
     const once = surplus === 0 && atDark.drawn === 0 && atLight.drawn === 0;
-    const soFar = ({ drawn, open }: Leaving) =>
-      `線${drawn}本と残りの辺${open}本`;
+    /** The second one of the two colours ends the sentence. */
+    const soFar = ({ drawn, open }: Leaving, ends: boolean) => {
+      if (open === 0) {
+        const lines = drawn === 0 ? "線も" : `線が${drawn}本あって、`;
+        return `${lines}残りの辺${drawn === 0 ? "も" : "は"}${ends ? "ありません" : "なく"}`;
+      }
+      const lines = drawn === 0 ? "線がまだなく、" : `線が${drawn}本と`;
+      return `${lines}残りの辺が${open}本${ends ? "あります" : "あり"}`;
+    };
     const decided = (["dark", "light"] as const).flatMap((colour) => {
       const { case: end } = leaving[colour];
       return end === null
@@ -731,12 +760,12 @@ const ja: HintTexts = {
     });
     return (
       `枠で囲んだ範囲（${area}）には、濃いマスが${dark}個、薄いマスが${light}個あります。` +
-      "中の線は濃いマスと薄いマスをつなぐので、外へ出る線は、" +
+      "中の線は濃いマスと薄いマスをつなぐので、" +
       (surplus === 0
-        ? "濃いマスからと薄いマスからで同じ本数です。"
-        : `${more}マスからのほうが${2 * surplus}本多くなります。`) +
+        ? "濃いマスから外へ出る線と薄いマスから外へ出る線は同じ本数です。"
+        : `外へ出る線は、${more}マスからのほうが${2 * surplus}本多くなります。`) +
       (once ? "輪は必ず出入りするので、どちらも1本以上です。" : "") +
-      `いま、濃いマス側は${soFar(atDark)}、薄いマス側は${soFar(atLight)}なので、` +
+      `いま、濃いマス側には${soFar(atDark, false)}、薄いマス側には${soFar(atLight, true)}。` +
       `合うのは濃いマス側が${atDark.need}本、薄いマス側が${atLight.need}本のときだけです。` +
       `だから、${decided.join("、")}です。`
     );
@@ -771,13 +800,13 @@ const ja: HintTexts = {
     "full-cell":
       "輪はどのマスも1回しか通りません。線が2本入ったマスはもう完成なので、残りの辺はすべて×になります。「×を自動でつける」をオンにしておくと、この×は自動でつきます。",
     "two-open-sides":
-      "外枠・壁・黒マス・×のある方向へは進めません。進める方向が2つしか残っていないマスは、その2つとも線になります。まずは四隅を見てみましょう。",
+      "盤面の端・壁・黒マス・×がある方向へは進めません。通れる辺が2本しか残っていないマスは、その2本とも線になります。まずは四隅を見てみましょう。",
     "no-early-loop":
       "輪を早く閉じすぎてはいけません。ひとつながりの線の両端がとなり合っているとき、そのあいだの辺は×です（その1本で輪全体が完成する場合を除きます）。",
     "line-count":
       "数字と同じ回数だけ横切った格子線は、もうほかの場所では横切れません。残りの場所はすべて×です。逆に、まだ横切れる場所の数が、足りない回数とちょうど同じなら、輪はその全部で横切ります。壁のある場所や、黒マスに接する場所は横切れないので、場所の数には入れません。",
     "row-count":
-      "行（または列）の中でマスどうしをつなぐ線の本数は、その行の黒マス以外のマスの数から、両側の格子線の数字の合計の半分を引いた数です。両側とも数字が必要ですが、外枠は0と数えます。本数がわかれば、格子線の数字と同じように、行の中の場所を数えられます。",
+      "行（または列）の中でマスどうしをつなぐ線の本数は、その行の黒マス以外のマスの数から、両側の格子線の数字の合計の半分を引いた数です。両側とも数字が必要ですが、盤面の端は0と数えます。本数がわかれば、格子線の数字と同じように、行の中の場所を数えられます。",
     "ways-through":
       "まだ線がなく、通れる辺が3本あるマスを探します。そのうち2本がひとつながりの線の両端につながっていたら、その両方を通ることはできません。輪が早く閉じてしまうからです。だから、残りの1本は必ず線になります。",
     "two-ways-in":
@@ -789,7 +818,7 @@ const ja: HintTexts = {
     "what-if":
       "ある辺を線（または×）だと仮定して、やさしい手筋で決まるところをうめていきます。すぐにルールに反するところが出たら、その辺は仮定の逆です。まわりがたくさん決まりそうな辺で試してみましょう。",
     "deep-what-if":
-      "考え方は「仮定」と同じですが、決まるところをうめることを3回か4回くり返して、やっとルールに反するところが出ます。ほかの手筋では進めないときの最後の手段で、必要になるのは「マスター」の問題だけです。",
+      "考え方は「仮定」と同じですが、決まるところをうめる作業を3、4回くり返すと、ようやくルールに反するところが出ます。ほかの手筋では進めないときの最後の手段で、必要になるのは「マスター」の問題だけです。",
   },
 };
 
