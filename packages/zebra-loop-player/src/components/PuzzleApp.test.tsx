@@ -424,7 +424,7 @@ describe("an engine that fails", () => {
     press("Generate");
     await fail(new Error("no puzzle in 500 attempts"));
     expect(alert()).toBe(
-      "The puzzle could not be generated. Try again, or change the size, the difficulty or the seed.",
+      "The puzzle could not be generated. Try again, or reload the page.",
     );
     expect(text()).toContain("no puzzle in 500 attempts");
     // The seed that was drawn can be reported or tried again.
@@ -1096,7 +1096,7 @@ describe("the language", () => {
     await fail(new Error("x"));
     open(engine, { lang: "ja" });
     expect(alert()).toBe(
-      "問題を作れませんでした。もう一度試すか、サイズ・難易度・シードを変えてください。",
+      "問題を作れませんでした。もう一度試すか、ページを読み込み直してください。",
     );
   });
 

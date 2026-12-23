@@ -199,7 +199,7 @@ export const TEXTS: Record<Lang, Texts> = {
     lastSeed: (seed) => `Last seed: ${seed}`,
     seedInvalid: `A seed is a whole number from 0 to ${MAX_SEED}. Leave the field empty for a random one.`,
     generateFailed:
-      "The puzzle could not be generated. Try again, or change the size, the difficulty or the seed.",
+      "The puzzle could not be generated. Try again, or reload the page.",
     notExact: (asked, has) =>
       `No ${asked} puzzle was found for this seed; this one is ${has}.`,
 
@@ -361,7 +361,7 @@ export const TEXTS: Record<Lang, Texts> = {
     lastSeed: (seed) => `前回のシード：${seed}`,
     seedInvalid: `シードは 0 から ${MAX_SEED} までの整数です。空欄にするとランダムに決まります。`,
     generateFailed:
-      "問題を作れませんでした。もう一度試すか、サイズ・難易度・シードを変えてください。",
+      "問題を作れませんでした。もう一度試すか、ページを読み込み直してください。",
     notExact: (asked, has) =>
       `このシードでは「${asked}」の問題が見つかりませんでした。この問題は「${has}」です。`,
 
