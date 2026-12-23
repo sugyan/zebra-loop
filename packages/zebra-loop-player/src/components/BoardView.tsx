@@ -13,8 +13,21 @@ import {
   type Puzzle,
   type Solution,
 } from "../types";
+import type { Highlight } from "../hints/picture";
 import type { Derived } from "../utils/derive";
-import { CELL, TICK, TICK_GAP, layOut } from "../utils/geometry";
+import {
+  CELL,
+  TICK,
+  TICK_GAP,
+  along,
+  cellBox,
+  cellCentre,
+  countBox,
+  layOut,
+  lineEnds,
+  sideCentre,
+} from "../utils/geometry";
+import { Ghosts, LitCells, LitPlaces } from "./HighlightLayers";
 
 /*
  * The widths of the strokes, in units of the viewBox. Everything but the thin
@@ -86,6 +99,11 @@ export interface BoardViewProps {
   derived?: Derived;
   /** The sides whose marks are wrong. They are drawn dashed. */
   wrong?: ReadonlySet<number>;
+  /**
+   * What a hint points at, and the marks it offers: cells, grid lines, a chain of
+   * cells and ghosts, all in the colours of a hint.
+   */
+  highlight?: Highlight;
   /** The accessible name of the board. */
   label?: string;
 }
@@ -99,6 +117,8 @@ interface BoardDrawingProps extends BoardViewProps {
   cursor?: BoardCursor;
 }
 
+const NOTHING_LIT: Highlight = {};
+
 /** Draws a puzzle and what is marked on it, for looking at only. */
 export function BoardView(props: BoardViewProps) {
   return <BoardDrawing {...props} />;
@@ -111,8 +131,8 @@ export function BoardView(props: BoardViewProps) {
  *
  * The top left corner of the board is the origin of the drawing, and a cell is
  * 100 units wide. The layers are groups with a `data-layer`, from the bottom:
- * `background`, `shading`, `grid`, `black`, `walls`, `marks`, `labels`,
- * `refused`, `cursor`. Cells have a `data-cell`, walls, lines and crosses a `data-side`,
+ * `background`, `shading`, `lit-cells`, `grid`, `black`, `walls`, `lit`, `marks`,
+ * `ghosts`, `labels`, `refused`, `cursor`. Cells have a `data-cell`, walls, lines and crosses a `data-side`,
  * grid lines and their counts a `data-line` (`v1` for the vertical line 1, `h1`
  * for the horizontal one) and, with `derived`, a `data-state`.
  */
@@ -123,6 +143,7 @@ export function BoardDrawing({
   derived,
   wrong,
   refused = [],
+  highlight = NOTHING_LIT,
   label,
   handlers,
   cursor,
@@ -135,8 +156,10 @@ export function BoardDrawing({
     return count === null ? [] : [{ line, count }];
   });
 
-  const { left, top, width, height, countFont, tallyFont, tallyRise } =
-    layOut(puzzle);
+  const drawing = layOut(puzzle);
+  const { left, top, width, height, countFont, tallyFont, tallyRise } = drawing;
+  const isLit = (line: Line) =>
+    highlight.lines?.some((lit) => lineId(lit) === lineId(line)) ?? false;
   const tallies = new Map(
     derived?.tallies.map((tally) => [lineId(tally.line), tally]),
   );
@@ -243,6 +266,7 @@ export function BoardDrawing({
             />
           ))}
       </g>
+      <LitCells grid={grid} highlight={highlight} />
       <g data-layer="grid">
         {grid.lines().map((line) => (
           <line
@@ -300,6 +324,7 @@ export function BoardDrawing({
           />
         ))}
       </g>
+      <LitPlaces grid={grid} highlight={highlight} />
       <g data-layer="marks">
         {!loop &&
           derived?.autoCrosses.map((side) => (
@@ -349,6 +374,7 @@ export function BoardDrawing({
           />
         ))}
       </g>
+      <Ghosts grid={grid} highlight={highlight} />
       {/* A number alone says nothing to somebody who does not see where it
           stands. The player has a text about them. */}
       <g data-layer="labels" aria-hidden={cursor ? true : undefined}>
@@ -364,7 +390,7 @@ export function BoardDrawing({
                   count: { x: at, y: off },
                 }
               : { tally: {}, count: {} };
-          return (
+          const text = (
             <text
               key={lineId(line)}
               data-line={lineId(line)}
@@ -386,6 +412,16 @@ export function BoardDrawing({
               )}
               <tspan {...places.count}>{count}</tspan>
             </text>
+          );
+          if (!isLit(line)) return text;
+          return (
+            <g key={lineId(line)} className="zebra-lit">
+              <rect
+                className="zebra-lit-count"
+                {...countBox(drawing, line, count, tally?.drawn ?? 0)}
+              />
+              {text}
+            </g>
           );
         })}
       </g>
@@ -536,26 +572,6 @@ function lineId({ vertical, index }: Line): string {
   return `${vertical ? "v" : "h"}${index}`;
 }
 
-/** The square of a cell, or one inside of it that is `inset` away from it. */
-function cellBox(grid: Grid, cell: number, inset = 0) {
-  const [r, c] = grid.cellRC(cell);
-  const size = CELL - 2 * inset;
-  return {
-    x: c * CELL + inset,
-    y: r * CELL + inset,
-    width: size,
-    height: size,
-  };
-}
-
-/** The part of a grid line from `from` to `to`, measured from the frame. */
-function along({ vertical, index }: Line, from: number, to: number) {
-  const at = index * CELL;
-  return vertical
-    ? { x1: at, y1: from, x2: at, y2: to }
-    : { x1: from, y1: at, x2: to, y2: at };
-}
-
 /**
  * The ends of the bar of a wall. It reaches past the ends of its side by half
  * its width, which closes the corner with a wall that meets it there, but not
@@ -571,22 +587,4 @@ function wallEnds(grid: Grid, side: number) {
     Math.max(start - WALL_W / 2, -edge),
     Math.min(start + CELL + WALL_W / 2, grid.n * CELL + edge),
   );
-}
-
-function cellCentre(grid: Grid, cell: number): [number, number] {
-  const [r, c] = grid.cellRC(cell);
-  return [(c + 0.5) * CELL, (r + 0.5) * CELL];
-}
-
-/** The ends of the line across a side: the centres of its two cells. */
-function lineEnds(grid: Grid, side: number) {
-  const [a, b] = grid.sideCells(side);
-  const [x1, y1] = cellCentre(grid, a);
-  const [x2, y2] = cellCentre(grid, b);
-  return { x1, y1, x2, y2 };
-}
-
-function sideCentre(grid: Grid, side: number): [number, number] {
-  const { x1, y1, x2, y2 } = lineEnds(grid, side);
-  return [(x1 + x2) / 2, (y1 + y2) / 2];
 }

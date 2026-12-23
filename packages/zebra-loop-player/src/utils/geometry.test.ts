@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { easy8, medium10 } from "../fixtures";
 import { Grid } from "../grid";
 import { puzzleOf } from "../test-boards";
-import { layOut, sideAt } from "./geometry";
+import { countBox, layOut, sideAt } from "./geometry";
 
 describe("sideAt", () => {
   const grid = new Grid(4);
@@ -116,5 +116,49 @@ describe("layOut", () => {
     expect(top).toBeGreaterThan(30 + tallyRise! + tallyFont * 0.8);
     expect(layOut(full(10, 8)).tallyRise).toBeNull();
     expect(layOut(full(8, 8)).tallyRise).toBeNull();
+  });
+});
+
+describe("the box round a count", () => {
+  const box = (n: number, vertical: boolean, count: number, drawn: number) => {
+    const line = { vertical, index: 2 };
+    const counts = Array.from({ length: n - 1 }, () => count);
+    const puzzle = puzzleOf(
+      n,
+      vertical ? { vertical: counts } : { horizontal: counts },
+    );
+    const drawing = layOut(puzzle);
+    const { x, y, width, height } = countBox(drawing, line, count, drawn);
+    return { drawing, left: x, top: y, right: x + width, bottom: y + height };
+  };
+
+  it("stands at its grid line, inside the drawing", () => {
+    for (const n of [6, 8, 10]) {
+      for (const count of [2, n]) {
+        for (const drawn of [0, 2, n]) {
+          const above = box(n, true, count, drawn);
+          expect((above.left + above.right) / 2).toBeCloseTo(200);
+          expect(above.top).toBeGreaterThan(-above.drawing.top - 1);
+          expect(above.bottom).toBeLessThan(0);
+          const beside = box(n, false, count, drawn);
+          expect((beside.top + beside.bottom) / 2).toBeCloseTo(200);
+          expect(beside.left).toBeGreaterThan(-beside.drawing.left);
+          expect(beside.right).toBeLessThan(0);
+        }
+      }
+    }
+  });
+
+  it("has room for the tally, beside the count or over it", () => {
+    const alone = box(6, true, 4, 0);
+    const beside = box(6, true, 4, 2);
+    expect(beside.drawing.tallyRise).toBeNull();
+    expect(beside.right - beside.left).toBeGreaterThan(
+      alone.right - alone.left,
+    );
+    expect(beside.top).toBe(alone.top);
+    const over = box(10, true, 10, 10);
+    expect(over.drawing.tallyRise).not.toBeNull();
+    expect(over.top).toBeLessThan(box(10, true, 10, 0).top);
   });
 });

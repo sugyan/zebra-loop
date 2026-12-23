@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 import * as fixtures from "../fixtures";
 import { Grid } from "../grid";
+import type { Highlight } from "../hints/picture";
 import { marksOn, puzzleOf, tour, sidesAlong } from "../test-boards";
 import type { Board, Puzzle } from "../types";
 import { derive } from "../utils/derive";
@@ -574,5 +575,114 @@ describe("the drawing of a board", () => {
     expect(isPrevented("contextmenu")).toBe(true);
     expect(isPrevented("touchmove", 1)).toBe(true);
     expect(isPrevented("touchmove", 2)).toBe(false);
+  });
+});
+
+describe("what a hint lights up", () => {
+  const puzzle = puzzleOf(4, { vertical: [2, null, 4] });
+  const lit = (highlight: Highlight, props: Partial<BoardDrawingProps> = {}) =>
+    draw({ puzzle, highlight, ...props });
+
+  it("is nothing without a hint", () => {
+    const svg = draw({ puzzle });
+    for (const layer of ["lit-cells", "lit", "ghosts"]) {
+      expect(svg.querySelector(`[data-layer=${layer}]`)).toBeNull();
+    }
+    expect(svg.querySelector(".zebra-lit-count")).toBeNull();
+  });
+
+  it("has cells of one tint, or of one for each colour", () => {
+    const tints = (svg: Element) =>
+      all(svg, "[data-layer=lit-cells] rect").map((rect) => [
+        Number(rect.getAttribute("data-cell")),
+        rect.getAttribute("class"),
+      ]);
+    expect(tints(lit({ cells: [0, 1] }))).toEqual([
+      [0, "zebra-lit-cell"],
+      [1, "zebra-lit-cell"],
+    ]);
+    expect(tints(lit({ cells: [0, 1], byColour: true }))).toEqual([
+      [0, "zebra-lit-dark"],
+      [1, "zebra-lit-light"],
+    ]);
+  });
+
+  it("has whole grid lines, with their numbers", () => {
+    const svg = lit({
+      lines: [
+        { vertical: true, index: 3 },
+        { vertical: false, index: 2 },
+      ],
+    });
+    const lines = all(svg, ".zebra-lit-line");
+    expect(lines.map((line) => numbers(line, "x1", "y1", "x2", "y2"))).toEqual([
+      [300, 0, 300, 400],
+      [0, 200, 400, 200],
+    ]);
+    // The second line has no number.
+    const boxes = all(svg, ".zebra-lit-count");
+    expect(boxes.map((box) => box.parentElement!.textContent)).toEqual(["4"]);
+  });
+
+  it("has single sides, and a frame with gaps", () => {
+    const grid = new Grid(4);
+    const svg = lit({
+      sides: [grid.vSide(0, 0), grid.hSide(1, 2)],
+      framed: [0],
+      gaps: [grid.vSide(0, 0)],
+    });
+    expect(
+      all(svg, ".zebra-lit-side line:first-child").map((side) =>
+        numbers(side, "x1", "y1", "x2", "y2"),
+      ),
+    ).toEqual([
+      [100, 21, 100, 79],
+      [221, 200, 279, 200],
+    ]);
+    const frame = svg.querySelector(".zebra-lit-frame")!;
+    expect(frame.getAttribute("d")).toBe("M0 0L100 0M100 100L0 100M0 100L0 0");
+  });
+
+  it("has a chain under the lines, with a ring at both ends", () => {
+    const board = { lines: sidesAlong(4, [4, 0, 1]), crosses: [] };
+    const svg = lit({ chain: [4, 0, 1] }, { board });
+    const chain = svg.querySelector(".zebra-lit-chain")!;
+    expect(chain.getAttribute("d")).toBe("M50 150L50 50L150 50");
+    expect(ids(all(svg, ".zebra-lit-end"), "data-end")).toEqual([1, 4]);
+    const closed = lit({ chain: [0, 1, 5, 4, 0] });
+    expect(all(closed, ".zebra-lit-end")).toEqual([]);
+    const layers = all(svg, "[data-layer]").map((layer) =>
+      layer.getAttribute("data-layer"),
+    );
+    expect(layers.indexOf("lit")).toBeLessThan(layers.indexOf("marks"));
+    expect(layers.indexOf("marks")).toBeLessThan(layers.indexOf("ghosts"));
+  });
+
+  it("has ghosts that are no marks of the player", () => {
+    const svg = lit({
+      ghosts: [
+        { side: 3, mark: "cross", label: "1" },
+        { side: 0, mark: "line", label: "?" },
+        { side: 5, mark: "cross" },
+      ],
+    });
+    const ghosts = all(svg, "[data-layer=ghosts] .zebra-ghost").map((ghost) => [
+      Number(ghost.getAttribute("data-side")),
+      ghost.getAttribute("data-mark"),
+      ghost.textContent,
+      ghost.querySelector("[data-assumed]") !== null,
+    ]);
+    // The lines first, so that no line covers a label.
+    expect(ghosts).toEqual([
+      [0, "line", "?", true],
+      [3, "cross", "1", false],
+      [5, "cross", "", false],
+    ]);
+    expect(all(svg, ".zebra-segment, .zebra-cross")).toEqual([]);
+    const strokes = all(svg, "[data-side='0'] path");
+    expect(strokes.map((stroke) => stroke.getAttribute("d"))).toEqual([
+      "M50 50L150 50",
+      "M50 50L150 50",
+    ]);
   });
 });

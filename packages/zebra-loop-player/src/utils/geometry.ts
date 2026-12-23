@@ -1,4 +1,4 @@
-import { DIRS, Grid } from "../grid";
+import { DIRS, Grid, type Line } from "../grid";
 import { countOf, type Puzzle } from "../types";
 
 /*
@@ -94,6 +94,48 @@ export function layOut(puzzle: Puzzle): Drawing {
   };
 }
 
+/**
+ * A box round a count, with the tally that joins it if there is one: `drawn` is
+ * what stands before its slash.
+ */
+export function countBox(
+  { countFont, tallyFont, tallyRise }: Labels,
+  { vertical, index }: Line,
+  count: number,
+  drawn: number,
+) {
+  const digits = (value: number) => String(value).length * DIGIT;
+  const at = index * CELL;
+  const edge = -TICK - TICK_GAP;
+  const pad = 0.17 * countFont;
+  const padOver = 0.1 * countFont;
+  const countWidth = digits(count) * countFont;
+  const tallyWidth = drawn > 0 ? (digits(drawn) + SLASH) * tallyFont : 0;
+  const high = 0.72 * countFont;
+  if (!vertical) {
+    const width = tallyWidth + countWidth + 2 * pad;
+    return {
+      x: edge + pad - width,
+      y: at - high / 2 - padOver,
+      width,
+      height: high + 2 * padOver,
+    };
+  }
+  // The digits stand on their line above the board. A tally is beside its count,
+  // or on a line of its own over it.
+  const stacked = tallyRise !== null && drawn > 0;
+  const width =
+    (stacked ? Math.max(countWidth, tallyWidth) : tallyWidth + countWidth) +
+    2 * pad;
+  const rise = stacked ? tallyRise + 0.72 * tallyFont : high;
+  return {
+    x: at - width / 2,
+    y: edge - rise - padOver,
+    width,
+    height: rise + 2 * padOver,
+  };
+}
+
 /** How far from its side a tap may be, across it and along it, in cells. */
 const TAP_ACROSS = 0.4;
 const TAP_ALONG = 0.38;
@@ -119,4 +161,44 @@ export function sideAt(
   const along = Math.abs((d === "N" || d === "S" ? u : v) - 0.5);
   if (strict && (distances[d] > TAP_ACROSS || along > TAP_ALONG)) return null;
   return grid.cellSide(grid.cell(r, c), d);
+}
+
+/** The square of a cell, or one inside of it that is `inset` away from it. */
+export function cellBox(grid: Grid, cell: number, inset = 0) {
+  const [r, c] = grid.cellRC(cell);
+  const size = CELL - 2 * inset;
+  return {
+    x: c * CELL + inset,
+    y: r * CELL + inset,
+    width: size,
+    height: size,
+  };
+}
+
+/** The part of a grid line from `from` to `to`, measured from the frame. */
+export function along({ vertical, index }: Line, from: number, to: number) {
+  const at = index * CELL;
+  return vertical
+    ? { x1: at, y1: from, x2: at, y2: to }
+    : { x1: from, y1: at, x2: to, y2: at };
+}
+
+/** The centre of a cell. */
+export function cellCentre(grid: Grid, cell: number): [number, number] {
+  const [r, c] = grid.cellRC(cell);
+  return [(c + 0.5) * CELL, (r + 0.5) * CELL];
+}
+
+/** The ends of the line across a side: the centres of its two cells. */
+export function lineEnds(grid: Grid, side: number) {
+  const [a, b] = grid.sideCells(side);
+  const [x1, y1] = cellCentre(grid, a);
+  const [x2, y2] = cellCentre(grid, b);
+  return { x1, y1, x2, y2 };
+}
+
+/** The middle of a side. */
+export function sideCentre(grid: Grid, side: number): [number, number] {
+  const { x1, y1, x2, y2 } = lineEnds(grid, side);
+  return [(x1 + x2) / 2, (y1 + y2) / 2];
 }

@@ -108,6 +108,20 @@ const cells = (look: Look): [name: string, colour: Rgb][] => [
   ["a light cell", colour(look, "light")],
 ];
 
+/** The cells with the tints of a hint: one for all, or one for each colour. */
+const litCells = (look: Look): [name: string, colour: Rgb][] =>
+  (
+    [
+      ["a lit dark cell", "hint-cell", "dark"],
+      ["a lit light cell", "hint-cell", "light"],
+      ["a dark cell lit as one", "hint-dark", "dark"],
+      ["a light cell lit as one", "hint-light", "light"],
+    ] as const
+  ).map(([name, tint, cell]) => [
+    name,
+    paint(values[look].get(tint)!, colour(look, cell)),
+  ]);
+
 /** Every pair with less contrast than `least`, in words. */
 function tooClose(
   look: Look,
@@ -175,6 +189,41 @@ describe.each(LOOKS)("in the %s look", (look) => {
     expect(tooClose(look, marks, cells(look), 3)).toEqual([]);
     // The ticks of the frame and the ring of the focus lie outside of it.
     expect(tooClose(look, ["frame", "line"], PAGES[look], 3)).toEqual([]);
+  });
+
+  it("has a hint that stands out from the cells, lit or not", () => {
+    const all = [...cells(look), ...litCells(look)];
+    expect(tooClose(look, ["hint"], all, 3)).toEqual([]);
+    // A ghost has its edge and its filling, and a label on them.
+    const fill: [string, Rgb][] = [["the filling", colour(look, "hint-fill")]];
+    expect(tooClose(look, ["hint"], fill, 3)).toEqual([]);
+    expect(tooClose(look, ["count"], fill, 4)).toEqual([]);
+    const edge: [string, Rgb][] = [["the edge", colour(look, "hint")]];
+    expect(tooClose(look, ["background"], edge, 4.5)).toEqual([]);
+  });
+
+  it("has lines and crosses that can be told on a lit cell", () => {
+    const marks = ["line", "cross", "warning"];
+    expect(tooClose(look, marks, litCells(look), 2.2)).toEqual([]);
+  });
+
+  it("has lit cells that are yellow, and keep their two colours apart", () => {
+    const [, , dark, light] = litCells(look).map(([name, value]) => {
+      const [r, , b] = value;
+      expect(r - b, name).toBeGreaterThan(40);
+      return lightness(value);
+    });
+    // Further apart than the two kinds of cell are without a hint.
+    const [plainDark, plainLight] = cells(look).map(([, c]) => lightness(c));
+    expect(light - dark).toBeGreaterThan(1.5 * (plainLight - plainDark));
+  });
+
+  it("has a hint of a hue of its own", () => {
+    const own = hue(colour(look, "hint"));
+    for (const name of ["warning", "line", "line-solved", "cursor"]) {
+      const apart = Math.abs(own - hue(colour(look, name)));
+      expect(Math.min(apart, 360 - apart), name).toBeGreaterThan(35);
+    }
   });
 
   it("keeps an automatic cross and a met count behind the others", () => {

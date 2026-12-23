@@ -9,6 +9,7 @@ export { Player } from "./components/Player";
 export type { PlayerProps } from "./components/Player";
 export { BoardView } from "./components/BoardView";
 export type { BoardViewProps } from "./components/BoardView";
+export type { GhostMark, Highlight } from "./hints/picture";
 export { HowToPlayModal } from "./components/HowToPlayModal";
 export type { HowToPlayModalProps } from "./components/HowToPlayModal";
 export { browserLang } from "./i18n";
