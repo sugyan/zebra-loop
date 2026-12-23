@@ -745,6 +745,38 @@ describe("what a hint lights up", () => {
     expect(svg.querySelector("[data-layer=ghosts]")).toBeNull();
   });
 
+  it("has a cross that is supposed with arms out of its glow, and numbered ones that keep clear of each other", () => {
+    const trial = true;
+    const svg = lit({
+      spots: [0],
+      ghosts: [
+        { side: 0, mark: "cross", label: "?", trial },
+        { side: 3, mark: "cross", label: "1", trial },
+      ],
+    });
+    // From the middle of the side to the end of an arm.
+    const armOf = (side: number) => {
+      const ghost = svg.querySelector(`path[data-side="${side}"]`)!;
+      const [x1, y1, x2, y2] = ghost
+        .getAttribute("d")!
+        .match(/-?[\d.]+/g)!
+        .map(Number);
+      return Math.hypot(x2 - x1, y2 - y1) / 2;
+    };
+    const glow = Math.max(
+      ...all(svg, ".zebra-lit-spot circle").map((c) => numbers(c, "r")[0]),
+    );
+    const [disc, edge] = numbers(
+      svg.querySelector(".zebra-ghost-label circle")!,
+      "r",
+      "stroke-width",
+    );
+    expect(armOf(0)).toBeGreaterThan(glow + 5);
+    // The next side is half a diagonal away. Its disc stays free.
+    expect(armOf(0)).toBeLessThan(Math.hypot(50, 50) - disc - edge / 2);
+    expect(armOf(3)).toBeLessThan(armOf(0) * 0.85);
+  });
+
   it("has the look of a mark on nothing but the ghosts", () => {
     // Everything that a hint can point at.
     const svg = lit({

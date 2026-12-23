@@ -62,6 +62,13 @@ const LABEL_R = 20;
 const LABEL_FONT = 31;
 const LABEL_W = 4;
 const LABELLED_CROSS_R = 27;
+/**
+ * The arms of the cross that a what-if supposes. They reach out of the glow round
+ * it, or they would look like its rays, but not to the rim of a line through the
+ * middle of the cell, nor to the disc of the next side.
+ */
+const ASSUMED_CROSS_R = 34;
+const ASSUMED_CROSS_W = 9;
 
 interface LayerProps {
   grid: Grid;
@@ -228,14 +235,15 @@ export function Ghosts({ grid, highlight }: LayerProps) {
             ))}
         </Fragment>
       ))}
-      {ghosts.map(({ side, label }) => {
+      {ghosts.map((ghost) => {
+        const { side, label } = ghost;
         if (label === undefined) return null;
         const [x, y] = sideCentre(grid, side);
         return (
           <g
             key={side}
             data-side={side}
-            data-assumed={label === "?" ? "" : undefined}
+            data-assumed={isAssumed(ghost) ? "" : undefined}
             className="zebra-ghost-label"
           >
             <circle strokeWidth={LABEL_W} cx={x} cy={y} r={LABEL_R} />
@@ -249,12 +257,18 @@ export function Ghosts({ grid, highlight }: LayerProps) {
   );
 }
 
-function widthOf({ mark, trial }: GhostMark): number {
+/** Whether a ghost is the mark that a what-if supposes. */
+const isAssumed = ({ label }: GhostMark) => label === "?";
+
+function widthOf(ghost: GhostMark): number {
+  const { mark, trial } = ghost;
+  if (trial && mark === "cross" && isAssumed(ghost)) return ASSUMED_CROSS_W;
   if (trial) return mark === "line" ? TRIAL_W : TRIAL_CROSS_W;
   return mark === "line" ? GHOST_W : GHOST_CROSS_W;
 }
 
-function ghostPath(grid: Grid, { side, mark, label, trial }: GhostMark) {
+function ghostPath(grid: Grid, ghost: GhostMark) {
+  const { side, mark, label, trial } = ghost;
   const [x, y] = sideCentre(grid, side);
   if (mark === "line") {
     const { x1, y1, x2, y2 } = lineEnds(grid, side);
@@ -263,7 +277,12 @@ function ghostPath(grid: Grid, { side, mark, label, trial }: GhostMark) {
       ? `M${x1} ${y1}L${x} ${y}M${x2} ${y2}L${x} ${y}`
       : `M${x1} ${y1}L${x2} ${y2}`;
   }
-  const r = label === undefined ? GHOST_CROSS_R : LABELLED_CROSS_R;
+  const r =
+    label === undefined
+      ? GHOST_CROSS_R
+      : isAssumed(ghost)
+        ? ASSUMED_CROSS_R
+        : LABELLED_CROSS_R;
   return (
     `M${x - r} ${y - r}L${x + r} ${y + r}` +
     `M${x - r} ${y + r}L${x + r} ${y - r}`
