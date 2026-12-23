@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { boardOf, headerOf, puzzleOn, search } from "./support";
+import { TEXTS, boardOf, headerOf, puzzleOn, search } from "./support";
 
 test("without a seed a puzzle comes, and its seed is shown", async ({
   page,
@@ -40,9 +40,7 @@ test("a seed that is no number is refused in words", async ({ page }) => {
   await page.goto("/");
   await page.getByLabel("Seed", { exact: true }).fill("12a");
   await page.getByRole("button", { name: "Generate" }).click();
-  await expect(page.getByRole("alert")).toHaveText(
-    "A seed is a whole number from 0 to 18446744073709551615. Leave the field empty for a random one.",
-  );
+  await expect(page.getByRole("alert")).toHaveText(TEXTS.en.seedInvalid);
   await expect(boardOf(page)).toHaveCount(0);
   expect(search(page)).toBe("");
 });
@@ -54,7 +52,9 @@ test("every difficulty gives a puzzle that has it", async ({ page }) => {
     await page.getByRole("button", { name: "Generate" }).click();
     await expect(headerOf(page)).toContainText(name);
     expect((await puzzleOn(page)).n).toBe(6);
-    await expect(page.getByText("was found for this seed")).toHaveCount(0);
+    // Nothing above the player says that it has another one.
+    const note = page.locator(".zebra-app > :not(.zebra-player) [role=status]");
+    await expect(note).toHaveCount(0);
     await page.getByRole("button", { name: "New puzzle" }).click();
   }
 });

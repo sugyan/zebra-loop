@@ -82,9 +82,10 @@ The tests in [`e2e/`](e2e) open the production build in Chromium, with the real 
 
 - `play.spec.ts`: the browser makes the puzzles that the native code makes, for those of the [golden file](../../crates/zebra-loop-wasm/README.md#wire-format) that have a size on offer; a game of each size from its link to the solved puzzle, a reload, and back to the form.
 - `form.spec.ts`: seeds and difficulties in the form.
+- `hint.spec.ts`: a hint from its place to its marks on the board, games that the hints alone solve, a mistake, hints after Cancel and after a reload, and the picture of a hint in the dark look.
 - `loading.spec.ts`: Cancel, and what happens when the package or the worker does not load.
 - `link.spec.ts`: links of another version and with wrong values, the language, How to play, and a sandboxed frame.
-- `layout.spec.ts`: the board, the numbers and the controls at fourteen window sizes.
+- `layout.spec.ts`: the form, How to play, and the board with its numbers, its controls and the longest hints, at fourteen window sizes; and whether every text can be read in the dark look.
 - `base.spec.ts`: a sub-path and a relative base path.
 
 `@playwright/test` is pinned to one version, because each version wants its own build of Chromium. This installs it:

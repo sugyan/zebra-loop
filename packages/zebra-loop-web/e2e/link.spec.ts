@@ -2,6 +2,8 @@ import { expect, test } from "@playwright/test";
 import {
   TEXTS,
   boardOf,
+  buttonOf,
+  hintOf,
   generate,
   nativePuzzles,
   puzzleOn,
@@ -108,5 +110,11 @@ test("the page works in a frame that has no origin of its own", async ({
   await frame.getByRole("button", { name: "Generate" }).click();
   await expect(frame.getByText("Seed: 9")).toBeVisible();
   await expect(board).toBeVisible();
-  await expect(board.locator(".zebra-segment")).toHaveCount(0);
+  const marks = board.locator(".zebra-segment, .zebra-cross");
+  await expect(marks).toHaveCount(0);
+  await buttonOf(frame, TEXTS.en.hint).click();
+  await expect(hintOf(frame)).toHaveAttribute("data-stage", "place");
+  await buttonOf(hintOf(frame), TEXTS.en.showWhy).click();
+  await buttonOf(hintOf(frame), TEXTS.en.apply).click();
+  await expect(marks).not.toHaveCount(0);
 });

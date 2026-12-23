@@ -1,11 +1,21 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
+  hintWords,
+  techniqueName,
+} from "../../zebra-loop-player/src/hints/words";
+import {
+  TEXTS,
   boardOf,
+  buttonOf,
   centresOf,
   dragMouse,
   errorsOf,
   fingerOn,
+  followHints,
   generate,
+  hintOf,
+  lookOf,
+  openAt,
   scaleOf,
   searchOf,
   type Generated,
@@ -126,6 +136,19 @@ const measure = (page: Page) =>
     };
   });
 
+/** Gives the window a size, and the page the time to follow. */
+async function resize(page: Page, [width, height]: Window) {
+  await page.setViewportSize({ width, height });
+  await page.evaluate(() => scrollTo(0, 0));
+  // The height of what is around the board is told in the next frame.
+  await page.evaluate(
+    () =>
+      new Promise((done) =>
+        requestAnimationFrame(() => requestAnimationFrame(done)),
+      ),
+  );
+}
+
 /** The least size of a count and of a tally on a phone, in px. */
 const READABLE = { count: 13, tally: 10.5 };
 
@@ -137,15 +160,7 @@ async function check(
   readable = READABLE,
 ) {
   const [width, height] = window;
-  await page.setViewportSize({ width, height });
-  await page.evaluate(() => scrollTo(0, 0));
-  // The height of what is around the board is told in the next frame.
-  await page.evaluate(
-    () =>
-      new Promise((done) =>
-        requestAnimationFrame(() => requestAnimationFrame(done)),
-      ),
-  );
+  await resize(page, window);
   const seen = await measure(page);
   const say = (what: string) => `${what} at ${width}×${height}, ${about}`;
   const { board } = seen;
@@ -320,9 +335,15 @@ const missing = (made: Generated) => `
     });
 `;
 
-for (const [name, text] of [
-  ["about another version", /generator has changed|作り方が変わった/],
-  ["about another difficulty", /was found for this seed|見つかりませんでした/],
+/** The lines above the player: that of the page, and that of the app. */
+const LINES = {
+  link: "main > div:not(.zebra-app) [role=status]",
+  difficulty: ".zebra-app > :not(.zebra-player) [role=status]",
+};
+
+for (const [name, line] of [
+  ["about another version", LINES.link],
+  ["about another difficulty", LINES.difficulty],
 ] as const) {
   test(`a line ${name} leaves the board and the controls in the window`, async ({
     page,
@@ -337,7 +358,7 @@ for (const [name, text] of [
     }
     for (const lang of ["en", "ja"]) {
       await page.goto(`/${link}&lang=${lang}`);
-      await expect(page.getByText(text)).toBeVisible();
+      await expect(page.locator(line)).toBeVisible();
       await dragMouse(page, [centresOf(made.solution).slice(0, -1)]);
       for (const window of WINDOWS[project.name]) {
         // On a small phone the player fills the window. What the line takes
@@ -351,3 +372,315 @@ for (const [name, text] of [
     }
   });
 }
+
+/** Checks the panel of an open hint, in the window that the page has. */
+async function checkHint(panel: Locator, [width, height]: Window, say: string) {
+  const seen = await panel.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    const [name, text] = ["h2", "p"].map((part) =>
+      element.querySelector(part)!,
+    );
+    const buttons = [...element.querySelectorAll("button")];
+    // The end of a text that is too long for its room.
+    text.scrollTop = text.scrollHeight;
+    const lines = (part: Element) =>
+      part.clientHeight / parseFloat(getComputedStyle(part).lineHeight);
+    const seen = {
+      left: box.left,
+      right: box.right,
+      height: box.height,
+      outside: [name, text, ...buttons]
+        .filter((part) => {
+          const { left, top, right, bottom } = part.getBoundingClientRect();
+          return (
+            left < box.left ||
+            top < box.top ||
+            right > box.right ||
+            bottom > box.bottom
+          );
+        })
+        .map((part) => part.textContent),
+      cut: [name, text, ...buttons]
+        .filter((part) => part.scrollWidth > part.clientWidth)
+        .map((part) => part.textContent),
+      rest: text.scrollHeight - text.clientHeight - text.scrollTop,
+      hidden: text.scrollHeight > text.clientHeight,
+      // A script can move what is hidden, but a finger only what scrolls.
+      overflow: getComputedStyle(text).overflowY,
+      linesSeen: lines(text),
+      // Where the page has to scroll to a button, it can.
+      outOfReach: buttons
+        .filter((button) => {
+          button.scrollIntoView({ block: "nearest" });
+          const { left, top, width, height } = button.getBoundingClientRect();
+          const at = [left + width / 2, top + height / 2] as const;
+          return !button.contains(document.elementFromPoint(...at));
+        })
+        .map((button) => button.ariaLabel ?? button.textContent),
+    };
+    text.scrollTop = 0;
+    scrollTo(0, 0);
+    return seen;
+  });
+  expect.soft(seen.left, `${say}: left`).toBeGreaterThanOrEqual(0);
+  expect.soft(seen.right, `${say}: right`).toBeLessThanOrEqual(width);
+  expect.soft(seen.height, `${say}: height`).toBeLessThanOrEqual(height);
+  expect.soft(seen.outside, `${say}: outside of the panel`).toEqual([]);
+  expect.soft(seen.cut, `${say}: cut off`).toEqual([]);
+  expect.soft(seen.rest, `${say}: the end of the text`).toBeLessThan(1);
+  if (seen.hidden) {
+    expect.soft(seen.overflow, `${say}: the text`).toBe("auto");
+    expect.soft(seen.linesSeen, `${say}: lines`).toBeGreaterThan(3);
+  }
+  expect.soft(seen.outOfReach, `${say}: buttons`).toEqual([]);
+}
+
+for (const lang of ["en", "ja"] as const) {
+  test(`the longest hints fit every window, ${lang}`, async ({ page }, {
+    project,
+  }) => {
+    test.setTimeout(120_000);
+    const errors = errorsOf(page);
+    const texts = TEXTS[lang];
+    // Of all the hints of two games those with the most to say: one of any
+    // technique, and one that follows a supposition a long way.
+    const games = [
+      await generate(10, "2", "master"),
+      await generate(10, "6", "master"),
+    ];
+    const hints = games.flatMap((game) =>
+      followHints(game).map((position) => ({ game, ...position })),
+    );
+    type Told = (typeof hints)[number];
+    const lengthOf = ({ game, board, hint }: Told) =>
+      hintWords(hint, game.puzzle, board, lang).sentence.length;
+    const longest = (some: Told[]) =>
+      some.reduce((a, b) => (lengthOf(b) > lengthOf(a) ? b : a));
+    for (const { game, board, hint } of [
+      longest(hints),
+      longest(hints.filter(({ hint }) => hint.technique === "deep-what-if")),
+    ]) {
+      const [[width, height]] = WINDOWS[project.name];
+      await page.setViewportSize({ width, height });
+      await openAt(page, game, board, `&lang=${lang}`);
+      await buttonOf(page, texts.hint).click();
+      const panel = hintOf(page);
+      await expect(panel.locator("h2")).toHaveText(
+        techniqueName(hint.technique, lang),
+      );
+      for (const stage of ["place", "whole"]) {
+        await expect(panel).toHaveAttribute("data-stage", stage);
+        for (const window of WINDOWS[project.name]) {
+          const about = `${lang}, ${hint.technique}, ${stage}`;
+          await check(page, window, about, { count: 10, tally: 8 });
+          await checkHint(panel, window, `${window.join("×")}, ${about}`);
+        }
+        if (stage === "place") {
+          await buttonOf(panel, texts.showWhy).click();
+        }
+      }
+    }
+    expect(errors).toEqual([]);
+  });
+}
+
+/** Checks the page with the form, in a window of a size. */
+async function checkForm(page: Page, window: Window, about: string) {
+  const [width, height] = window;
+  await resize(page, window);
+  const seen = await page.evaluate(() => {
+    const parts = [
+      ...document.querySelectorAll("h1, p, label, button, select, input, form"),
+    ].map((element) => ({
+      name: `${element.localName} ${element.textContent}`,
+      element,
+      box: element.getBoundingClientRect(),
+    }));
+    const controls = parts.filter(({ element }) =>
+      element.matches("button, select, input"),
+    );
+    const { scrollWidth, clientWidth, scrollHeight } = document.documentElement;
+    return {
+      sideways: scrollWidth - clientWidth,
+      outside: parts
+        .filter(({ box }) => box.left < 0 || box.right > innerWidth)
+        .map(({ name }) => name),
+      cut: parts
+        .filter(({ element }) => element.scrollWidth > element.clientWidth + 1)
+        .filter(({ element }) => element.clientWidth > 0)
+        .map(({ name }) => name),
+      overlap: parts.flatMap((a, i) =>
+        parts
+          .slice(i + 1)
+          .filter(
+            (b) =>
+              !a.element.contains(b.element) &&
+              a.box.left < b.box.right &&
+              b.box.left < a.box.right &&
+              a.box.top < b.box.bottom &&
+              b.box.top < a.box.bottom,
+          )
+          .map((b) => `"${a.name}" and "${b.name}"`),
+      ),
+      small: controls
+        .filter(({ box }) => box.width < 39.95 || box.height < 39.95)
+        .map(({ name }) => name),
+      bottom: Math.max(...parts.map(({ box }) => box.bottom)),
+      pageHeight: scrollHeight,
+    };
+  });
+  const say = (what: string) => `${what} at ${width}×${height}, ${about}`;
+  expect.soft(seen.sideways, say("scrolls sideways")).toBeLessThanOrEqual(0);
+  expect.soft(seen.outside, say("outside of the window")).toEqual([]);
+  expect.soft(seen.cut, say("cut off")).toEqual([]);
+  expect.soft(seen.overlap, say("parts that overlap")).toEqual([]);
+  expect.soft(seen.small, say("small targets")).toEqual([]);
+  // A phone on its side scrolls to the rest.
+  expect
+    .soft(seen.bottom, say("the last part"))
+    .toBeLessThanOrEqual(isLow(window) ? seen.pageHeight : height);
+}
+
+for (const lang of ["en", "ja"] as const) {
+  const texts = TEXTS[lang];
+
+  test(`the form fits every window, ${lang}`, async ({ page }, { project }) => {
+    const windows = WINDOWS[project.name];
+    const button = buttonOf(page, texts.generate);
+    const open = async () => {
+      const [[width, height]] = windows;
+      await page.setViewportSize({ width, height });
+      await page.goto(`/?lang=${lang}`);
+      await expect(button).toBeVisible();
+    };
+    const checkAll = async (about: string) => {
+      for (const window of windows) {
+        await checkForm(page, window, `${lang}, ${about}`);
+      }
+    };
+
+    await open();
+    await checkAll("alone");
+    await page.getByRole("textbox").fill("12a");
+    await button.click();
+    await expect(page.getByRole("alert")).toHaveText(texts.seedInvalid);
+    await checkAll("with a wrong seed");
+
+    // What went wrong stands there too, and the seed that it was.
+    const file = "**/*.wasm";
+    await page.route(file, (route) => route.fulfill({ status: 404 }));
+    await open();
+    await page.getByRole("textbox").fill("18446744073709551615");
+    await button.click();
+    await expect(page.getByRole("alert")).toHaveText(texts.generateFailed);
+    await expect(page.getByText(/HTTP status 404/)).toBeVisible();
+    await checkAll("after a failure");
+    await page.unroute(file);
+
+    // A route that does not answer holds the package back.
+    await page.route(file, () => {});
+    await open();
+    await button.click();
+    await expect(buttonOf(page, texts.cancel)).toBeVisible();
+    await checkAll("with Cancel");
+  });
+
+  test(`How to play fits every window and scrolls inside, ${lang}`, async ({
+    page,
+  }, { project }) => {
+    const windows = WINDOWS[project.name];
+    const [[width, height]] = windows;
+    await page.setViewportSize({ width, height });
+    await page.goto(`/?lang=${lang}`);
+    await buttonOf(page, texts.howToPlay).click();
+    const dialog = page.getByRole("dialog", { name: texts.howToPlay });
+    for (const window of windows) {
+      await resize(page, window);
+      const seen = await dialog.evaluate((element) => {
+        const boxOf = (part: Element) => part.getBoundingClientRect();
+        const text = element.querySelector("[role=region]")!;
+        const heading = element.querySelector("h2")!;
+        const [close, gotIt] = ["header button", "[role=region] > button"].map(
+          (part) => element.querySelector(part)!,
+        );
+        const isSeen = (part: Element) => {
+          const { left, top, width, height } = boxOf(part);
+          const at = [left + width / 2, top + height / 2] as const;
+          return part.contains(document.elementFromPoint(...at));
+        };
+        text.scrollTop = 0;
+        const atTop = [heading, close, gotIt].map(isSeen);
+        text.scrollTop = text.scrollHeight;
+        const atEnd = [heading, close, gotIt].map(isSeen);
+        const root = document.documentElement;
+        return {
+          boxes: [element.firstElementChild!, text, close].map((part) => {
+            const { left, top, right, bottom } = boxOf(part);
+            return { left, top, right, bottom };
+          }),
+          scrolls: text.scrollTop,
+          overflow: getComputedStyle(text).overflowY,
+          sideways: [root, element, text].map(
+            (part) => part.scrollWidth - part.clientWidth,
+          ),
+          atTop,
+          atEnd,
+        };
+      });
+      const say = (what: string) => `${what} at ${window.join("×")}, ${lang}`;
+      for (const { left, top, right, bottom } of seen.boxes) {
+        expect.soft(left, say("left")).toBeGreaterThanOrEqual(0);
+        expect.soft(top, say("top")).toBeGreaterThanOrEqual(0);
+        expect.soft(right, say("right")).toBeLessThanOrEqual(window[0]);
+        expect.soft(bottom, say("bottom")).toBeLessThanOrEqual(window[1]);
+      }
+      expect.soft(seen.scrolls, say("scrolls by")).toBeGreaterThan(100);
+      expect.soft(seen.overflow, say("the text")).toBe("auto");
+      expect
+        .soft(Math.max(...seen.sideways), say("scrolls sideways"))
+        .toBeLessThanOrEqual(0);
+      // Its name and the × stay, and "Got it" is at the end.
+      expect
+        .soft(seen.atTop, say("seen at the top"))
+        .toEqual([true, true, false]);
+      expect
+        .soft(seen.atEnd, say("seen at the end"))
+        .toEqual([true, true, true]);
+    }
+  });
+}
+
+test.describe("in the dark look", () => {
+  test.use({ colorScheme: "dark" });
+
+  test("every text of the page can be read", async ({ page }) => {
+    const texts = TEXTS.en;
+    const body = page.locator("body");
+    // The slate-900 of the page, and nothing that is hard to read on it.
+    const PAGE = { ground: [15, 23, 43], hardToRead: [] };
+    /** What the browser draws itself, such as the scroll bars, is dark too. */
+    const schemeOf = (part: Locator) =>
+      part.evaluate((element) => getComputedStyle(element).colorScheme);
+
+    await page.goto("/?n=8&seed=x");
+    await page.getByRole("textbox").fill("12a");
+    await buttonOf(page, texts.generate).click();
+    await expect(page.getByRole("alert")).toBeVisible();
+    expect(await schemeOf(page.locator("html"))).toBe("dark");
+    expect(await schemeOf(page.getByRole("textbox"))).toBe("dark");
+    expect(await lookOf(body)).toEqual(PAGE);
+
+    await buttonOf(page, texts.howToPlay).click();
+    const dialog = page.getByRole("dialog", { name: texts.howToPlay });
+    await expect(dialog).toBeVisible();
+    expect((await lookOf(dialog)).hardToRead).toEqual([]);
+    await buttonOf(dialog, texts.gotIt).click();
+
+    const game = await generate(8, "77", "hard");
+    await page.goto(searchOf({ ...game, version: game.version + 1 }));
+    await expect(boardOf(page)).toBeVisible();
+    await expect(page.locator(LINES.link)).toBeVisible();
+    await buttonOf(page, texts.check).click();
+    expect(await lookOf(body)).toEqual(PAGE);
+  });
+});

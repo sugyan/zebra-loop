@@ -1,15 +1,26 @@
 import { readFileSync } from "node:fs";
-import { expect, type Locator, type Page } from "@playwright/test";
-import init, { generate_puzzle } from "zebra-loop-wasm";
+import {
+  expect,
+  type FrameLocator,
+  type Locator,
+  type Page,
+} from "@playwright/test";
+import init, { generate_puzzle, next_hint } from "zebra-loop-wasm";
 import type {
+  Board,
   Difficulty,
   GenerateResult,
+  Hint,
   Puzzle,
   Solution,
+  Step,
 } from "zebra-loop-player";
 import { Grid } from "../../zebra-loop-player/src/grid";
 import { TEXTS } from "../../zebra-loop-player/src/i18n";
+import { derive } from "../../zebra-loop-player/src/utils/derive";
 import { decodePuzzle } from "../../zebra-loop-player/src/utils/encoding";
+import { marksOf } from "../../zebra-loop-player/src/utils/marks";
+import { keepBoard } from "../../zebra-loop-player/src/utils/storage";
 
 /** What the player says, for the tests that look for it. */
 export { TEXTS };
@@ -61,11 +72,74 @@ export async function generate(
   return { ...made, seed, asked };
 }
 
+/** A board in a game that follows the hints, and the hint that comes for it. */
+export interface Position {
+  board: Board;
+  hint: Extract<Hint, { kind: "step" }>;
+}
+
+/**
+ * A game that does what each hint says, from the empty board to the solved one.
+ * The hints are those of the package in Node, which has to be running: that is
+ * after `generate`.
+ */
+export function followHints({ puzzle, solution }: Generated): Position[] {
+  const positions: Position[] = [];
+  let board: Board = { lines: [], crosses: [] };
+  for (;;) {
+    const hint = nativeHint(puzzle, solution, board);
+    if (hint.kind === "solved") return positions;
+    if (hint.kind !== "step") throw new Error(`a hint that is ${hint.kind}`);
+    positions.push({ board, hint });
+    board = withMarks(board, hint.marks);
+  }
+}
+
+/** A board with more marks on it. */
+export function withMarks(board: Board, marks: Step["marks"]): Board {
+  const add = (sides: readonly number[], wanted: string) =>
+    [
+      ...sides,
+      ...marks.flatMap(([side, mark]) => (mark === wanted ? [side] : [])),
+    ].sort((a, b) => a - b);
+  return {
+    lines: add(board.lines, "line"),
+    crosses: add(board.crosses, "cross"),
+  };
+}
+
+/** The hint for a board as the player shows it, with its automatic crosses. */
+function nativeHint(puzzle: Puzzle, solution: Solution, board: Board): Hint {
+  const { autoCrosses } = derive(puzzle, marksOf(puzzle, board), {
+    autoCrosses: true,
+  });
+  const shown = withMarks(
+    board,
+    autoCrosses.map((side) => [side, "cross"]),
+  );
+  return JSON.parse(
+    next_hint(
+      JSON.stringify(puzzle),
+      JSON.stringify(solution),
+      JSON.stringify(shown),
+    ),
+  );
+}
+
 /** The parameters in the URL of a puzzle, in the order in which they are written. */
 export const searchOf = ({ puzzle, seed, asked, version }: Generated) =>
   `?n=${puzzle.n}&seed=${seed}&difficulty=${asked}&v=${version}`;
 
-export const boardOf = (page: Page) => page.locator(".zebra-playable");
+export const boardOf = (page: Page | FrameLocator) =>
+  page.locator(".zebra-playable");
+/** The panel of an open hint. */
+export const hintOf = (page: Page | FrameLocator) =>
+  page.locator("[data-slot=hint]");
+/** A button by its whole name. */
+export const buttonOf = (
+  page: Page | FrameLocator | Locator,
+  name: string,
+): Locator => page.getByRole("button", { name, exact: true });
 export const headerOf = (page: Page) => page.locator("[data-slot=header]");
 export const search = (page: Page) => new URL(page.url()).search;
 
@@ -73,6 +147,60 @@ export const search = (page: Page) => new URL(page.url()).search;
 export async function puzzleOn(page: Page): Promise<Puzzle> {
   const text = await boardOf(page).getAttribute("data-puzzle");
   return decodePuzzle(text!);
+}
+
+/** The marks on the screen, without the automatic crosses. */
+export const marksOn = (page: Page): Promise<Board> =>
+  boardOf(page).evaluate((board) => {
+    const sides = (selector: string) =>
+      [...board.querySelectorAll<SVGElement>(selector)]
+        .map((mark) => Number(mark.dataset.side))
+        .sort((a, b) => a - b);
+    return {
+      lines: sides(".zebra-segment"),
+      crosses: sides(".zebra-cross:not(.zebra-auto)"),
+    };
+  });
+
+/** Opens a puzzle with some marks, as after a reload in the middle of a game. */
+export async function openAt(
+  page: Page,
+  game: Generated,
+  board: Board,
+  more = "",
+) {
+  // A page of the site, since the storage belongs to it.
+  await page.goto("/favicon.svg");
+  let kept: [key: string, text: string] | undefined;
+  keepBoard(
+    {
+      getItem: () => null,
+      setItem: (...entry) => (kept = entry),
+      removeItem: () => {},
+    },
+    game.puzzle,
+    board,
+  );
+  await page.evaluate((entry) => {
+    sessionStorage.clear();
+    if (entry) sessionStorage.setItem(...entry);
+  }, kept);
+  await page.goto(`/${searchOf(game)}${more}`);
+  await expect(boardOf(page)).toBeVisible();
+  expect(await marksOn(page)).toEqual(board);
+}
+
+/**
+ * Makes the worker of the page compute for ever once it gets its next call, so
+ * that only its end can stop it.
+ */
+export async function neverFinish(page: Page) {
+  expect(page.workers()).toHaveLength(1);
+  await page.workers()[0].evaluate(() => {
+    self.onmessage = () => {
+      for (;;);
+    };
+  });
 }
 
 /** Collects what the page reports as an error, for the end of a test. */
@@ -171,3 +299,71 @@ export function strokesOf(path: Point[], steps: number): Point[][] {
   }
   return strokes;
 }
+
+/**
+ * How a part of the page looks: the colour that is painted behind it, and the
+ * texts in it that are hard to read on what is behind them, each with its
+ * contrast. That is the one of WCAG 2, which wants 4.5 for a text. The drawing
+ * of the board is left out, and so is what is not visible or disabled.
+ */
+export const lookOf = (
+  part: Locator,
+): Promise<{ ground: number[]; hardToRead: string[] }> =>
+  part.evaluate((root) => {
+    type Rgba = [r: number, g: number, b: number, a: number];
+    // Whatever way a colour is written, a canvas paints it in this one.
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 1;
+    const context = canvas.getContext("2d", { willReadFrequently: true })!;
+    const read = (colour: string): Rgba => {
+      context.clearRect(0, 0, 1, 1);
+      context.fillStyle = colour;
+      context.fillRect(0, 0, 1, 1);
+      const [r, g, b, a] = context.getImageData(0, 0, 1, 1).data;
+      return [r, g, b, a / 255];
+    };
+    const over = ([r, g, b, a]: Rgba, [r2, g2, b2]: Rgba): Rgba => [
+      r * a + r2 * (1 - a),
+      g * a + g2 * (1 - a),
+      b * a + b2 * (1 - a),
+      1,
+    ];
+    /** What is painted behind the texts of an element. */
+    const behind = (element: Element | null): Rgba => {
+      if (!element) return [255, 255, 255, 1];
+      const own = read(getComputedStyle(element).backgroundColor);
+      return own[3] === 1 ? own : over(own, behind(element.parentElement));
+    };
+    const luminance = (colour: Rgba) => {
+      const [r, g, b] = colour.slice(0, 3).map((part) => {
+        const c = part / 255;
+        return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const elements = [...root.querySelectorAll("*")].filter(
+      (element) =>
+        !element.closest("svg, option, :disabled") &&
+        element.checkVisibility({ visibilityProperty: true }) &&
+        (element.matches("input, select") ||
+          [...element.childNodes].some(
+            (node) =>
+              node.nodeType === Node.TEXT_NODE && node.nodeValue!.trim(),
+          )),
+    );
+    if (elements.length === 0) throw new Error("there is no text");
+    const hardToRead = elements.flatMap((element) => {
+      const ground = behind(element);
+      const text = over(read(getComputedStyle(element).color), ground);
+      const [low, high] = [luminance(text), luminance(ground)].sort(
+        (a, b) => a - b,
+      );
+      const contrast = (high + 0.05) / (low + 0.05);
+      return contrast < 4.5
+        ? [
+            `${element.textContent || element.localName}: ${contrast.toFixed(2)}`,
+          ]
+        : [];
+    });
+    return { ground: behind(root).slice(0, 3), hardToRead };
+  });
