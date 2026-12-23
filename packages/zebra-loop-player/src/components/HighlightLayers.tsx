@@ -11,9 +11,10 @@ import {
 } from "../utils/geometry";
 
 /*
- * What a hint lights up on a board. The marks that it proposes, or tries in a
- * what-if, are hollow with a dark edge, so that by their shape too they are none
- * of the player's. Nothing else has that look: what a hint only points at is
+ * What a hint lights up on a board. The marks that it proposes are yellow with a
+ * dark edge, so that by their shape too they are none of the player's. Those that
+ * a what-if only tries have the colour of that edge and no filling: a thin dashed
+ * line, a thin cross. Nothing else has either look: what a hint only points at is
  * a tint or a glow, without an edge. The widths are in units of the viewBox, see
  * `BoardView.tsx`.
  */
@@ -32,6 +33,15 @@ const GLOW = [
   { width: 38, opacity: 0.5 },
   { width: 20, opacity: 1 },
 ];
+/**
+ * The glow round the middle of a side, about as wide as the other is long. A
+ * mark stands on it, so its core is less strong.
+ */
+const SPOT = [
+  { r: 42, opacity: 0.3 },
+  { r: 36, opacity: 0.35 },
+  { r: 29, opacity: 0.45 },
+];
 /** The halo round the piece of a line that crosses a side. */
 const HALO_W = 58;
 const HALO_L = 16;
@@ -40,6 +50,13 @@ const GHOST_CROSS_R = 19;
 const GHOST_CROSS_W = 14;
 /** How much of the width of a ghost its hollow takes. */
 const HOLLOW = 0.45;
+/**
+ * A mark that is only tried. The dashes of a line begin at the centres of both
+ * cells, and a whole one shows before the disc of the label.
+ */
+const TRIAL_W = 9;
+const TRIAL_DASHES = "11 6.5";
+const TRIAL_CROSS_W = 6.5;
 /** The disc under the label of a ghost, and the arms of a cross round it. */
 const LABEL_R = 20;
 const LABEL_FONT = 31;
@@ -80,13 +97,16 @@ export function LitPlaces({ grid, highlight }: LayerProps) {
   const {
     lines = [],
     sides = [],
+    spots = [],
     crossings = [],
     framed = [],
     gaps,
     chain = [],
   } = highlight;
   if (
-    [lines, sides, crossings, framed, chain].every((lit) => lit.length === 0)
+    [lines, sides, spots, crossings, framed, chain].every(
+      (lit) => lit.length === 0,
+    )
   ) {
     return null;
   }
@@ -127,6 +147,16 @@ export function LitPlaces({ grid, highlight }: LayerProps) {
           ))}
         </g>
       ))}
+      {spots.map((side) => {
+        const [cx, cy] = sideCentre(grid, side);
+        return (
+          <g key={side} data-side={side} className="zebra-lit-spot">
+            {SPOT.map(({ r, opacity }) => (
+              <circle key={r} cx={cx} cy={cy} r={r} fillOpacity={opacity} />
+            ))}
+          </g>
+        );
+      })}
       {crossings.map((side) => (
         <line
           key={side}
@@ -178,18 +208,24 @@ export function Ghosts({ grid, highlight }: LayerProps) {
               key={ghost.side}
               data-side={ghost.side}
               data-mark={ghost.mark}
+              data-trial={ghost.trial ? "" : undefined}
               strokeWidth={widthOf(ghost)}
+              strokeDasharray={
+                ghost.trial && ghost.mark === "line" ? TRIAL_DASHES : undefined
+              }
               d={ghostPath(grid, ghost)}
             />
           ))}
-          {layer.map((ghost) => (
-            <path
-              key={ghost.side}
-              className="zebra-hollow"
-              strokeWidth={widthOf(ghost) * HOLLOW}
-              d={ghostPath(grid, ghost)}
-            />
-          ))}
+          {layer
+            .filter((ghost) => !ghost.trial)
+            .map((ghost) => (
+              <path
+                key={ghost.side}
+                className="zebra-hollow"
+                strokeWidth={widthOf(ghost) * HOLLOW}
+                d={ghostPath(grid, ghost)}
+              />
+            ))}
         </Fragment>
       ))}
       {ghosts.map(({ side, label }) => {
@@ -213,15 +249,20 @@ export function Ghosts({ grid, highlight }: LayerProps) {
   );
 }
 
-const widthOf = ({ mark }: GhostMark) =>
-  mark === "line" ? GHOST_W : GHOST_CROSS_W;
+function widthOf({ mark, trial }: GhostMark): number {
+  if (trial) return mark === "line" ? TRIAL_W : TRIAL_CROSS_W;
+  return mark === "line" ? GHOST_W : GHOST_CROSS_W;
+}
 
-function ghostPath(grid: Grid, { side, mark, label }: GhostMark): string {
+function ghostPath(grid: Grid, { side, mark, label, trial }: GhostMark) {
+  const [x, y] = sideCentre(grid, side);
   if (mark === "line") {
     const { x1, y1, x2, y2 } = lineEnds(grid, side);
-    return `M${x1} ${y1}L${x2} ${y2}`;
+    // Dashes begin anew with each part, so that both halves look the same.
+    return trial
+      ? `M${x1} ${y1}L${x} ${y}M${x2} ${y2}L${x} ${y}`
+      : `M${x1} ${y1}L${x2} ${y2}`;
   }
-  const [x, y] = sideCentre(grid, side);
   const r = label === undefined ? GHOST_CROSS_R : LABELLED_CROSS_R;
   return (
     `M${x - r} ${y - r}L${x + r} ${y + r}` +

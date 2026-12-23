@@ -33,7 +33,7 @@ const STAGE = "data-stage";
 
 const hintButton = (page: Page) => buttonOf(page, texts.hint);
 const inHint = (page: Page, name: string) => buttonOf(hintOf(page), name);
-/** The hollow marks in the picture of a hint, in the order of their sides. */
+/** The marks in the picture of a hint, in the order of their sides. */
 const ghostsOn = (page: Page) =>
   boardOf(page)
     .locator("[data-layer=ghosts] [data-mark]")
@@ -254,7 +254,7 @@ test("a hint after a reload is the one for the board as it was", async ({
 });
 
 for (const look of ["light", "dark"] as const) {
-  test(`only the marks that a hint proposes have an edge, ${look}`, async ({
+  test(`only the marks of a hint have its colour, and those of a what-if no filling, ${look}`, async ({
     page,
   }) => {
     await page.emulateMedia({ colorScheme: look });
@@ -281,19 +281,35 @@ for (const look of ["light", "dark"] as const) {
 
     await open(whatIf!);
     const edge = await colourOf(page, look, "hint");
-    const side = String(whatIf!.hint.marks[0][0]);
-    const litSide = boardOf(page).locator(".zebra-lit-side");
-    await expect(litSide).toHaveAttribute("data-side", side);
-    expect(await strokesIn("lit")).not.toContain(edge);
+    const filling = await colourOf(page, look, "hint-fill");
+    const [side, mark] = whatIf!.hint.marks[0];
+    const spot = boardOf(page).locator(".zebra-lit-spot");
+    const trials = boardOf(page).locator("[data-layer=ghosts] [data-trial]");
+    // The place is a round glow with the mark that is supposed over it, at both
+    // stages.
+    const showsPlace = async () => {
+      await expect(spot).toHaveAttribute("data-side", String(side));
+      await expect(boardOf(page).locator("[data-assumed]")).toHaveAttribute(
+        "data-side",
+        String(side),
+      );
+      expect(await strokesIn("lit")).not.toContain(edge);
+      expect(await strokesIn("ghosts")).toContain(edge);
+      expect(await strokesIn("ghosts")).not.toContain(filling);
+    };
+    await showsPlace();
+    expect(await ghostsOn(page)).toEqual([
+      [side, mark === "line" ? "cross" : "line"],
+    ]);
     await inHint(page, texts.showWhy).click();
-    // The same place, with the mark that is supposed over it.
-    await expect(litSide).toHaveAttribute("data-side", side);
-    await expect(boardOf(page).locator("[data-assumed]")).toHaveAttribute(
-      "data-side",
-      side,
-    );
-    expect(await strokesIn("lit")).not.toContain(edge);
-    expect(await strokesIn("ghosts")).toContain(edge);
+    await expect(hintOf(page)).toHaveAttribute(STAGE, "whole");
+    await showsPlace();
+    const shown = await ghostsOn(page);
+    expect(shown.length).toBeGreaterThan(1);
+    await expect(trials).toHaveCount(shown.length);
+    const lines = trials.and(page.locator("[data-mark=line]"));
+    await expect(lines.first()).toHaveCSS("stroke-linecap", "butt");
+    await expect(lines.first()).not.toHaveCSS("stroke-dasharray", "none");
 
     await open(counted!);
     await inHint(page, texts.showWhy).click();
@@ -301,6 +317,8 @@ for (const look of ["light", "dark"] as const) {
     await expect(halos).toHaveCount(crossingsAt(counted!).length);
     expect(await strokesIn("lit")).not.toContain(edge);
     expect(await strokesIn("ghosts")).toContain(edge);
+    expect(await strokesIn("ghosts")).toContain(filling);
+    await expect(trials).toHaveCount(0);
   });
 }
 
@@ -323,8 +341,8 @@ test.describe("in the dark look", () => {
     const panel = hintOf(page);
     await expect(panel).toHaveAttribute(STAGE, "place");
     expect(await lookOf(panel)).toEqual(PANEL);
-    const lit = boardOf(page).locator(".zebra-lit-side");
-    await expect(lit).toHaveCSS("stroke", await colour("hint-glow"));
+    const lit = boardOf(page).locator(".zebra-lit-spot");
+    await expect(lit).toHaveCSS("fill", await colour("hint-glow"));
 
     await inHint(page, texts.showWhy).click();
     await expect(panel).toHaveAttribute(STAGE, "whole");
@@ -333,7 +351,8 @@ test.describe("in the dark look", () => {
     expect(await ghostsOn(page)).not.toHaveLength(0);
     await expect(ghosts).toHaveCSS("stroke", await colour("hint"));
     for (const [part, property, name] of [
-      [".zebra-hollow", "stroke", "hint-fill"],
+      ["[data-trial]", "stroke", "hint"],
+      [".zebra-ghost-label:not([data-assumed])", "fill", "hint-fill"],
       ["[data-assumed] text", "fill", "background"],
       [".zebra-ghost-label:not([data-assumed]) text", "fill", "count"],
     ] as const) {

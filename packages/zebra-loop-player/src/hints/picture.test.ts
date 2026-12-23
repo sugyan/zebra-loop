@@ -29,30 +29,46 @@ describe("every hint of the golden file", () => {
           ghosts.map(({ side, mark }) => [side, mark]),
           technique,
         ).toEqual(marks);
-        expect(ghosts.every(({ label }) => label === undefined)).toBe(true);
+        for (const { label, trial } of ghosts) {
+          expect([label, trial], technique).toEqual([undefined, undefined]);
+        }
         continue;
       }
+      expect(ghosts.every(({ trial }) => trial === true)).toBe(true);
       const [assumed, ...rest] = ghosts;
       expect(assumed).toEqual({
         side: marks[0][0],
         mark: marks[0][1] === "line" ? "cross" : "line",
         label: "?",
+        trial: true,
       });
       expect(rest).toEqual(
         reason.rounds.flatMap((round, i) =>
-          round.map(({ side, mark }) => ({ side, mark, label: `${i + 1}` })),
+          round.map(({ side, mark }) => ({
+            side,
+            mark,
+            label: `${i + 1}`,
+            trial: true,
+          })),
         ),
       );
     }
   });
 
-  it("lights up a place first, and gives no mark away there", () => {
+  it("lights up a place first, and gives no mark away there but what is assumed", () => {
     for (const { hint, puzzle } of steps) {
       const { ghosts, gaps, ...place } = stepPlace(hint.reason, puzzle);
-      expect(ghosts, hint.technique).toBeUndefined();
+      const { reason, marks } = hint;
+      if (reason.kind === "what-if") {
+        const { side, assumed: mark } = reason;
+        expect(ghosts).toEqual([{ side, mark, label: "?", trial: true }]);
+        expect(marks[0][1]).not.toBe(mark);
+      } else {
+        expect(ghosts, hint.technique).toBeUndefined();
+      }
       expect(gaps, hint.technique).toBeUndefined();
-      const { cells = [], chain = [], lines = [], sides = [] } = place;
-      const lit = [...cells, ...chain, ...lines, ...sides];
+      const { cells = [], chain = [], lines = [], spots = [] } = place;
+      const lit = [...cells, ...chain, ...lines, ...spots];
       expect(lit.length, hint.technique).toBeGreaterThan(0);
     }
   });
@@ -217,14 +233,18 @@ describe("the picture of", () => {
   });
 
   it("a what-if is its side, and then also where the rule is broken", () => {
-    expect(picturesFor("what-if").place).toEqual({ sides: [16] });
+    expect(picturesFor("what-if").place).toEqual({
+      spots: [16],
+      ghosts: [{ side: 16, mark: "cross", label: "?", trial: true }],
+    });
     const broken = [0, 1, 2, 3].map((at) => {
       const { place, full } = picturesFor("what-if", at);
-      const { ghosts, sides, ...rest } = full;
+      const { ghosts, spots, ...rest } = full;
       expect(ghosts!.length).toBeGreaterThan(1);
-      // The mark with the "?" is on the side that was lit first, and still is.
-      expect(sides).toEqual([ghosts![0].side]);
-      expect(sides).toEqual(place.sides);
+      // The mark with the "?" was there first, on the side that is still lit.
+      expect(ghosts!.slice(0, 1)).toEqual(place.ghosts);
+      expect(spots).toEqual([ghosts![0].side]);
+      expect(spots).toEqual(place.spots);
       return rest;
     });
     expect(broken).toEqual([

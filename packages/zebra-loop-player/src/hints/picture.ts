@@ -8,6 +8,11 @@ export interface GhostMark {
   mark: "line" | "cross";
   /** One character that stands on it. */
   label?: string;
+  /**
+   * Whether it only follows from an assumption, or is one, and is not proposed.
+   * It is thin then, and a line is dashed.
+   */
+  trial?: boolean;
 }
 
 /** What a board lights up to point at something. */
@@ -22,8 +27,10 @@ export interface Highlight {
   gaps?: readonly number[];
   /** Whole grid lines, with their numbers. */
   lines?: readonly Line[];
-  /** Single sides, with a glow along them. */
+  /** Single sides, with a glow along them: places on a grid line. */
   sides?: readonly number[];
+  /** Single sides, with a round glow at their middle. */
+  spots?: readonly number[];
   /** Sides with a line that counts, which has a halo where it crosses them. */
   crossings?: readonly number[];
   /**
@@ -36,9 +43,9 @@ export interface Highlight {
 
 /**
  * The full picture of a hint: what it rests on, and the marks that it offers as
- * ghosts. The ghosts of a what-if are the marks of the assumption, `?`, and of
- * what follows from it, by the number of the round. `board` holds the marks that
- * the hint was given for.
+ * ghosts. The ghosts of a what-if are trials: the mark of the assumption, `?`, and
+ * those that follow from it, by the number of the round. `board` holds the marks
+ * that the hint was given for.
  */
 export function hintPicture(
   hint: Hint,
@@ -56,7 +63,11 @@ export function hintPicture(
   }
 }
 
-/** The place that a step is at, without what follows there. */
+/**
+ * The place that a step is at, without what follows there. Only a what-if has a
+ * ghost already: what it assumes is no secret, and shows which way the line goes
+ * that is tried.
+ */
 export function stepPlace(reason: Reason, puzzle: Puzzle): Highlight {
   const grid = new Grid(puzzle.n);
   switch (reason.kind) {
@@ -96,7 +107,12 @@ export function stepPlace(reason: Reason, puzzle: Puzzle): Highlight {
       };
     }
     case "what-if":
-      return { sides: [reason.side] };
+      return {
+        spots: [reason.side],
+        ghosts: [
+          { side: reason.side, mark: reason.assumed, label: "?", trial: true },
+        ],
+      };
   }
 }
 
@@ -106,8 +122,9 @@ function stepPicture(
   board: Board,
 ): Highlight {
   const grid = new Grid(puzzle.n);
+  const place = stepPlace(reason, puzzle);
   const picture: Highlight = {
-    ...stepPlace(reason, puzzle),
+    ...place,
     ghosts: marks.map(([side, mark]) => ({ side, mark })),
   };
   switch (reason.kind) {
@@ -137,29 +154,34 @@ function stepPicture(
       };
     }
     case "what-if": {
-      const { side, assumed, rounds, conflict } = reason;
+      const { rounds, conflict } = reason;
       // The side stays lit under its mark, so that it is seen to be the place
       // of the first stage.
-      const sides = [side];
+      const { spots, ghosts: assumed = [] } = place;
       const ghosts = [
-        { side, mark: assumed, label: "?" },
+        ...assumed,
         ...rounds.flatMap((round, i) =>
-          round.map(({ side, mark }) => ({ side, mark, label: `${i + 1}` })),
+          round.map(({ side, mark }) => ({
+            side,
+            mark,
+            label: `${i + 1}`,
+            trial: true,
+          })),
         ),
       ];
       switch (conflict.kind) {
         case "too-many-lines":
         case "too-few-sides": {
           const cells = [conflict.cell];
-          return { ghosts, sides, cells, framed: cells };
+          return { ghosts, spots, cells, framed: cells };
         }
         case "count-exceeded":
         case "count-out-of-reach":
-          return { ghosts, sides, lines: [conflict.line] };
+          return { ghosts, spots, lines: [conflict.line] };
         case "early-loop":
           return {
             ghosts,
-            sides,
+            spots,
             chain: [...conflict.cells, conflict.cells[0]],
           };
       }

@@ -216,6 +216,37 @@ describe("a step", () => {
     expect(actions).toEqual([]);
   });
 
+  it("shows the mark that a what-if assumes already at its place, and sets none of its trials", async () => {
+    const whatIf = given("what-if");
+    if (whatIf.hint.kind !== "step") throw whatIf;
+    const { reason, marks } = whatIf.hint;
+    if (reason.kind !== "what-if") throw reason;
+    const trials = () =>
+      sides("[data-layer=ghosts] path[data-side][data-trial]");
+    const assumed = () => sides("[data-assumed]");
+    open(whatIf);
+    await press("Hint");
+    expect(panel()!.dataset.stage).toBe("place");
+    expect(sides(".zebra-lit-spot")).toEqual([reason.side]);
+    expect([ghosts(), trials(), assumed()]).toEqual([
+      [reason.side],
+      [reason.side],
+      [reason.side],
+    ]);
+    await press("Show why");
+    expect(sides(".zebra-lit-spot")).toEqual([reason.side]);
+    expect(assumed()).toEqual([reason.side]);
+    expect(ghosts().length).toBeGreaterThan(1);
+    expect(trials()).toEqual(ghosts());
+    await press("Apply");
+    expect(actions).toEqual([
+      {
+        type: "APPLY_HINT",
+        marks: marks.map(([side, mark]) => ({ side, mark })),
+      },
+    ]);
+  });
+
   it("then shows its reason, with its marks as ghosts", async () => {
     open(step);
     await press("Hint");

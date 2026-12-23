@@ -85,8 +85,9 @@
     --_zebra-warning: var(--zebra-warning, #d42f1e);
     /* The cell that the keys act on. */
     --_zebra-cursor: var(--zebra-cursor, #a3189b);
-    /* The marks that a hint proposes are hollow, with an edge and a filling,
-       and nothing else has that edge. What it only points at glows: a grid line
+    /* The marks that a hint proposes have an edge and a filling, and those
+       that a what-if tries are thin and have the colour of the edge alone.
+       Nothing else has that colour. What a hint only points at glows: a grid line
        and a chain in the colour of the filling; a side, a crossing that counts, a
        frame and the ends of a chain in one that shows on those and on lit cells
        too. A cell has one tint, or another for each colour of the checkerboard.
@@ -423,6 +424,7 @@
     stroke-linejoin: round;
   }
 
+  .zebra-lit-spot,
   .zebra-lit-end {
     fill: var(--_zebra-hint-glow);
   }
@@ -439,6 +441,11 @@
   .zebra-ghosts {
     stroke: var(--_zebra-hint);
     stroke-linecap: round;
+  }
+
+  /* A mark that is only tried has the colour of the edge alone. */
+  .zebra-ghosts [data-trial] {
+    stroke-linecap: butt;
   }
 
   .zebra-hollow {

@@ -691,6 +691,29 @@ describe("what a hint lights up", () => {
     expect(frame.getAttribute("d")).toBe("M0 0L100 0M100 100L0 100M0 100L0 0");
   });
 
+  it("has a round glow at the middle of a side", () => {
+    const grid = new Grid(4);
+    const spots = [grid.vSide(0, 0), grid.hSide(1, 2)];
+    const svg = lit({ spots });
+    const glows = all(svg, "[data-layer=lit] .zebra-lit-spot");
+    expect(ids(glows, "data-side")).toEqual(spots);
+    const circles = glows.map((glow) => [...glow.children]);
+    expect(circles.map(([rim]) => numbers(rim, "cx", "cy"))).toEqual([
+      [100, 50],
+      [250, 200],
+    ]);
+    for (const [name, sign] of [
+      ["r", -1],
+      ["fill-opacity", 1],
+    ] as const) {
+      // From a wide soft rim to a small core.
+      const values = circles[0].map((circle) => numbers(circle, name)[0]);
+      expect(values.length).toBeGreaterThan(1);
+      expect(values).toEqual(values.toSorted((a, b) => sign * (a - b)));
+    }
+    expect(all(svg, ".zebra-lit-side")).toEqual([]);
+  });
+
   it("has a halo round a line where it crosses a side that counts", () => {
     const grid = new Grid(4);
     const crossings = [grid.vSide(0, 0), grid.hSide(1, 2)];
@@ -713,6 +736,7 @@ describe("what a hint lights up", () => {
       gaps: [0],
       lines: [{ vertical: true, index: 3 }],
       sides: [3],
+      spots: [9],
       crossings: [4],
       chain: [4, 5, 6],
     });
@@ -754,7 +778,7 @@ describe("what a hint lights up", () => {
       [3, "cross"],
       [5, "cross"],
     ]);
-    // Each has a hollow, and the labels are over all of them.
+    // Each has a filling, and the labels are over all of them.
     const parts = [...svg.querySelector("[data-layer=ghosts]")!.children];
     const labels = parts.filter((part) => part.matches(".zebra-ghost-label"));
     expect(parts.slice(-2)).toEqual(labels);
@@ -777,5 +801,37 @@ describe("what a hint lights up", () => {
     );
     expect(layers.indexOf("marks")).toBeLessThan(layers.indexOf("ghosts"));
     expect(ghosts[0].getAttribute("d")).toBe("M50 50L150 50");
+  });
+
+  it("has trials that are thin and have no filling, with dashed lines", () => {
+    const trial = true;
+    const svg = lit({
+      ghosts: [
+        { side: 0, mark: "line", label: "?", trial },
+        { side: 3, mark: "cross", label: "1", trial },
+        { side: 5, mark: "line" },
+        { side: 7, mark: "cross" },
+      ],
+    });
+    const ghost = (side: number) =>
+      svg.querySelector(`[data-layer=ghosts] path[data-side="${side}"]`)!;
+    const width = (side: number) => numbers(ghost(side), "stroke-width")[0];
+    const has = (name: string) =>
+      [0, 3, 5, 7].map((side) => ghost(side).hasAttribute(name));
+    expect(has("data-trial")).toEqual([true, true, false, false]);
+    expect(has("stroke-dasharray")).toEqual([true, false, false, false]);
+    expect(width(0)).toBeLessThan(width(5) / 2);
+    expect(width(3)).toBeLessThan(width(7) / 1.5);
+    expect(all(svg, ".zebra-hollow")).toHaveLength(2);
+
+    // From the centres of both cells to the side, so that both halves have the
+    // same dashes, with a whole one between the first and the label.
+    expect(ghost(0).getAttribute("d")).toBe("M50 50L100 50M150 50L100 50");
+    const dashes = ghost(0).getAttribute("stroke-dasharray")!;
+    const [dash, gap] = dashes.split(" ").map(Number);
+    const disc = svg.querySelector(".zebra-ghost-label circle")!;
+    const [r, edge] = numbers(disc, "r", "stroke-width");
+    expect(2 * dash + gap).toBeGreaterThanOrEqual(50 - r - edge / 2);
+    expect(dash + gap).toBeLessThan((50 - r - edge / 2) * 0.65);
   });
 });

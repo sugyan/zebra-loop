@@ -154,7 +154,7 @@ it("has every colour of the board in both looks, and paints with no other", () =
   expect(rest.match(/#[0-9a-f]{3,8}\b|(rgb|hsl|oklch)\(/gi)).toBeNull();
 });
 
-it("has the edge of a proposed mark on nothing else that a hint lights up", () => {
+it("has the colour of the marks of a hint on nothing else that a hint lights up", () => {
   const edged = [...css.matchAll(/\n {2}([.@:][^{}]*?) \{([^}]*)/g)]
     .filter(([, , rule]) => rule.includes("var(--_zebra-hint)"))
     .map(([, selector]) => selector);
