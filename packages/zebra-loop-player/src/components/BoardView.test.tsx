@@ -8,6 +8,7 @@ import type { Highlight } from "../hints/picture";
 import { marksOn, puzzleOf, tour, sidesAlong } from "../test-boards";
 import type { Board, Puzzle } from "../types";
 import { derive } from "../utils/derive";
+import { decodePuzzle } from "../utils/encoding";
 import { BoardDrawing } from "./BoardView";
 
 type BoardDrawingProps = ComponentProps<typeof BoardDrawing>;
@@ -56,6 +57,19 @@ const painted = (svg: Element) =>
     .split("M")
     .slice(1)
     .map((stroke) => stroke.split(/[ L]/).map(Number));
+
+it("has the compact form of its puzzle on the root, marks or not", () => {
+  const { puzzle, solution } = black8;
+  const taken = (svg: Element) =>
+    decodePuzzle(svg.getAttribute("data-puzzle")!);
+  const svg = draw({ puzzle });
+  expect(taken(svg)).toEqual(puzzle);
+  const board = { lines: solution.lines, crosses: [] };
+  act(() => root!.render(<BoardDrawing puzzle={puzzle} board={board} />));
+  expect(taken(svg)).toEqual(puzzle);
+  act(() => root!.render(<BoardDrawing puzzle={easy8.puzzle} />));
+  expect(taken(svg)).toEqual(easy8.puzzle);
+});
 
 describe("the drawing of a board", () => {
   it.each([

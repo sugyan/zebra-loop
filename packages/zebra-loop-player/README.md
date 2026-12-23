@@ -168,6 +168,8 @@ const derived = derive(puzzle, marksOf(puzzle, board), { autoCrosses: true });
 <BoardView puzzle={puzzle} board={board} derived={derived} />;
 ```
 
+Every board, that of `<Player>` too, has the [compact form](#the-compact-form) of its puzzle in the attribute `data-puzzle` of its `<svg>`, so that a puzzle can be taken out of a page.
+
 A board that one can play on is `<Player>`, with `assist="none"` where the host gives no help.
 
 `zebra-loop-player/fixtures` has four puzzles with their solutions, for tests and demos.

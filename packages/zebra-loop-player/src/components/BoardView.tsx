@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useMemo,
   useRef,
   type CSSProperties,
   type KeyboardEvent,
@@ -15,6 +16,7 @@ import {
 } from "../types";
 import type { Highlight } from "../hints/picture";
 import type { Derived } from "../utils/derive";
+import { encodePuzzle } from "../utils/encoding";
 import {
   CELL,
   TICK,
@@ -136,7 +138,8 @@ export function BoardView(props: BoardViewProps) {
  * `lit` and `ghosts`, are there only with something in them. Cells have a
  * `data-cell`, walls, lines and crosses a `data-side`, grid lines and their counts
  * a `data-line` (`v1` for the vertical line 1, `h1` for the horizontal one) and,
- * with `derived`, a `data-state`.
+ * with `derived`, a `data-state`. The root has the compact form of the puzzle as its
+ * `data-puzzle`, for whoever wants to take the puzzle out of a page.
  */
 export function BoardDrawing({
   puzzle,
@@ -189,6 +192,7 @@ export function BoardDrawing({
     ),
   }));
 
+  const compact = useMemo(() => encodePuzzle(puzzle), [puzzle]);
   const playable = handlers !== undefined;
   const svgRef = useRef<SVGSVGElement>(null);
   useEffect(() => {
@@ -213,6 +217,7 @@ export function BoardDrawing({
     <svg
       ref={svgRef}
       className={playable ? "zebra-board zebra-playable" : "zebra-board"}
+      data-puzzle={compact}
       data-solved={loop ? "" : undefined}
       // A screen reader keeps the keys for itself on an image, and hands them
       // on to an application.
