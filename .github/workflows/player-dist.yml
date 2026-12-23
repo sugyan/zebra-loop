@@ -1,0 +1,70 @@
+name: Publish player-dist
+
+# Other projects install `zebra-loop-player` from the `player-dist` branch, which
+# has the package at its root, or from a tag `player-dist-<first 8 characters of
+# the source commit>`. A push that changes the package makes a new build.
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "packages/zebra-loop-player/**"
+      # The type check of the player reads the golden file of the Rust side.
+      - "crates/zebra-loop-wasm/tests/data/wire.json"
+      - "scripts/build-player-dist.sh"
+      - "scripts/publish-player-dist.sh"
+      - "LICENSE"
+      - ".github/workflows/player-dist.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# One build at a time, in the order of the pushes: a run that is behind must not
+# put the branch back to an older build.
+concurrency:
+  group: player-dist
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - name: Set up Node
+        uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+        with:
+          node-version: lts/*
+          cache: "npm"
+          cache-dependency-path: packages/zebra-loop-player/package-lock.json
+      - name: Install player dependencies
+        working-directory: packages/zebra-loop-player
+        run: npm ci
+      # Nothing is published that does not pass the checks of the package.
+      - name: Player lint
+        working-directory: packages/zebra-loop-player
+        run: npm run lint
+      - name: Player format check
+        working-directory: packages/zebra-loop-player
+        run: npm run format:check
+      - name: Player typecheck
+        working-directory: packages/zebra-loop-player
+        run: npm run typecheck
+      - name: Player test
+        working-directory: packages/zebra-loop-player
+        run: npm run test
+      - name: Build the plain stylesheet
+        working-directory: packages/zebra-loop-player
+        run: npm run build:css
+      - name: Put the package together
+        run: |
+          DIST_DIR="$(scripts/build-player-dist.sh "$RUNNER_TEMP/player-dist")"
+          echo "DIST_DIR=$DIST_DIR" >> "$GITHUB_ENV"
+        env:
+          REPOSITORY_URL: ${{ github.server_url }}/${{ github.repository }}
+      - name: Publish the branch and its tag
+        run: scripts/publish-player-dist.sh "$DIST_DIR" "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY_URL: ${{ github.server_url }}/${{ github.repository }}
