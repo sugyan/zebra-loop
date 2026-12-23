@@ -14,8 +14,8 @@ component.
 
 ## Layout
 
-- `lab/`: the rule research that chose the rules, six Rust crates and a
-  single-file sample page. It is finished; `docs/rule-lab.md` is its report.
+- `lab/`: the rule research that chose the rules, seven Rust crates and
+  a single-file sample page. It is finished; `docs/rule-lab.md` is its report.
   Do not change `lab/` or the report except to fix an error in them, or to
   add to the writers of pinned test data in `lab/pins`.
 - `crates/`: the product's Rust crates (`zebra-loop-core` and what is built on
@@ -57,4 +57,9 @@ The README's part on development has the checks of the WebAssembly build,
 which CI runs as well.
 
 In each package under `packages/`: `npm run lint`, `npm run format:check`,
-`npm run typecheck`, `npm test`.
+`npm run typecheck`, `npm test`. In `packages/zebra-loop-web` also
+`npm run e2e`, the browser tests; the WebAssembly package has to be built
+before.
+
+After a change of the scripts that build and publish the player:
+`scripts/test-player-dist.sh`.
