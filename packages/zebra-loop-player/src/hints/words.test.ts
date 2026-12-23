@@ -315,7 +315,10 @@ describe.each(LANGS)("a what-if of the golden file in %s", (lang) => {
 
 describe("the rounds of a what-if", () => {
   // Two lines of the board cross the grid line between columns 2 and 3.
-  const puzzle = puzzleOf(6, { vertical: [null, 2, null, null, null] });
+  const puzzle = puzzleOf(6, {
+    vertical: [null, 2, null, null, null],
+    horizontal: [null, null, null, 4, null],
+  });
   const grid = {
     v: (r: number, c: number) => r * 5 + c,
     h: (r: number, c: number) => 30 + r * 6 + c,
@@ -384,6 +387,54 @@ describe("the rounds of a what-if", () => {
     );
     expect(ja[1]).toBe(
       "① 数字2の格子線（2列目と3列目の間）の「数がちょうど合う」で×が1か所、「線が2本のマス」で×が2か所。",
+    );
+  });
+
+  it("name every grid line of an exact count with the marks on it", () => {
+    const [en, ja] = say([
+      [
+        { side: grid.v(2, 1), mark: "cross", technique: "line-count" },
+        { side: grid.h(3, 0), mark: "line", technique: "line-count" },
+        { side: grid.h(3, 4), mark: "line", technique: "line-count" },
+      ],
+    ]);
+    expect(en[1]).toBe(
+      "① an × by “Exact count” on the grid line with the 2 between columns 2 and 3; 2 lines by “Exact count” on the grid line with the 4 between rows 4 and 5.",
+    );
+    expect(ja[1]).toBe(
+      "① 数字2の格子線（2列目と3列目の間）の「数がちょうど合う」で×が1か所、数字4の格子線（4行目と5行目の間）の「数がちょうど合う」で線が2本。",
+    );
+  });
+
+  it("go from the left within a row", () => {
+    const [en, ja] = say([
+      [
+        { side: grid.v(2, 4), mark: "line", technique: "two-open-sides" },
+        { side: grid.v(2, 0), mark: "cross", technique: "full-cell" },
+      ],
+    ]);
+    expect(en[1]).toBe(
+      "① an × in row 3 between columns 1 and 2 by “Full cell”; a line in row 3 between columns 5 and 6 by “Two open sides”.",
+    );
+    expect(ja[1]).toBe(
+      "① 「線が2本のマス」で×が1か所（3行目の1列目と2列目の間）、「通れる辺が2本だけ」で線が1本（3行目の5列目と6列目の間）。",
+    );
+  });
+
+  it("put a technique where the first of its marks is met, whatever its number", () => {
+    // The sides in the rows have the lower numbers.
+    const [en, ja] = say([
+      [
+        { side: grid.v(2, 3), mark: "line", technique: "two-open-sides" },
+        { side: grid.v(4, 0), mark: "cross", technique: "full-cell" },
+        { side: grid.h(0, 5), mark: "cross", technique: "full-cell" },
+      ],
+    ]);
+    expect(en[1]).toBe(
+      "① 2 × marks by “Full cell”; a line in row 3 between columns 4 and 5 by “Two open sides”.",
+    );
+    expect(ja[1]).toBe(
+      "① 「線が2本のマス」で×が2か所、「通れる辺が2本だけ」で線が1本（3行目の4列目と5列目の間）。",
     );
   });
 
@@ -653,6 +704,20 @@ describe("the words of a hint that is no step", () => {
         "まちがっている線が1本、×が1か所あります（点線の丸で囲んであります）。先に消しておきましょう。",
       ],
     ]);
+  });
+
+  it("tell wrong lines from wrong crosses, and leave out the marks that are right", () => {
+    const board = { lines: [0, 3, 7], crosses: [2, 9] };
+    const hint = { kind: "mistakes", sides: [0, 7, 9] } as const;
+    expect(
+      LANGS.map((lang) => hintWords(hint, puzzleOf(4), board, lang).sentence),
+    ).toEqual([
+      "2 lines and 1 × on the board are wrong. Dashed rings mark them. Remove them before you go on.",
+      "まちがっている線が2本、×が1か所あります（点線の丸で囲んであります）。先に消しておきましょう。",
+    ]);
+  });
+
+  it("count one mistake, or several of both kinds", () => {
     expect(HINT_TEXTS.en.mistakes(1, 0)).toBe(
       "1 line on the board is wrong. A dashed ring marks it. Remove it before you go on.",
     );
@@ -678,7 +743,11 @@ describe("what the golden file does not show", () => {
     vertical: [0, 4, null, 2, 4],
     horizontal: [null, 4, 2, null, 6],
   });
-  const say = (reason: Reason, marks = 1) =>
+  const say = (
+    reason: Reason,
+    marks = 1,
+    on: { puzzle?: Puzzle; lines?: number[] } = {},
+  ) =>
     LANGS.map((lang) =>
       sentenceText(
         {
@@ -686,8 +755,8 @@ describe("what the golden file does not show", () => {
           marks: Array.from({ length: marks }, (_, i) => [i, "line"] as const),
           reason,
         },
-        puzzle,
-        { lines: [], crosses: [2] },
+        on.puzzle ?? puzzle,
+        { lines: on.lines ?? [], crosses: [2] },
         lang,
       ),
     );
@@ -842,6 +911,46 @@ describe("what the golden file does not show", () => {
     ]);
   });
 
+  it("says a row whose only line is drawn", () => {
+    expect(
+      say({
+        kind: "row-count",
+        column: false,
+        index: 1,
+        cells: 5,
+        before: 4,
+        after: 4,
+        joins: 1,
+        drawn: 1,
+        open: 2,
+        case: "reached",
+      }),
+    ).toEqual([
+      "Two lines meet in each of the 5 cells of row 2 (black cells do not count), which makes 10 line ends. The loop has to cross the grid line above 4 times and the one below 4 times, which takes 8 of these ends. The other 2 belong to lines inside the row. Each of those has two ends, so there is 1 line. It is drawn already, so the 2 places still open there get an ×.",
+      "2行目の5マス（黒マスは数えません）には線が2本ずつ入るので、線の端が全部で10個あります。輪は上の格子線を4回、下の格子線を4回横切るので、そのうち8個は外へ出る線の端です。残りの2個は行の中の線の端で、1本に2個ずつなので、線は1本です。その1本はもう引いてあるので、行の中の残りの場所（2か所）は×です。",
+    ]);
+  });
+
+  it("says nothing of black cells in a row that has none", () => {
+    expect(
+      say({
+        kind: "row-count",
+        column: false,
+        index: 2,
+        cells: 6,
+        before: 4,
+        after: 2,
+        joins: 3,
+        drawn: 0,
+        open: 3,
+        case: "needs-all",
+      }),
+    ).toEqual([
+      "Two lines meet in each of the 6 cells of row 3, which makes 12 line ends. The loop has to cross the grid line above 4 times and the one below twice, which takes 6 of these ends. The other 6 belong to lines inside the row. Each of those has two ends, so there are 3 lines. Exactly 3 places are still open there, so all are lines.",
+      "3行目の6マスには線が2本ずつ入るので、線の端が全部で12個あります。輪は上の格子線を4回、下の格子線を2回横切るので、そのうち6個は外へ出る線の端です。残りの6個は行の中の線の端で、1本に2個ずつなので、線は3本です。引ける場所もちょうど3か所なので、その全部が線です。",
+    ]);
+  });
+
   it("says a part with a line into it", () => {
     expect(say({ kind: "two-ways-in", sides: [1, 2], part: [0, 1] })).toEqual([
       "Only two sides join the 2 lit cells to the other 33. The loop has to go in through one and come out through the other, and one is a line already, so the other is a line too.",
@@ -891,6 +1000,36 @@ describe("what the golden file does not show", () => {
     ]);
   });
 
+  it("says a grid line with all its crossings at one colour", () => {
+    // Left of the 4 the loop runs in two pieces, round one black cell each.
+    const twoBlack = puzzleOf(8, {
+      black: [17, 49],
+      vertical: [null, 4, null, null, null, null, null],
+    });
+    expect(
+      say(
+        {
+          kind: "line-colours",
+          line: vertical(2),
+          count: 4,
+          half: "before",
+          dark: 8,
+          light: 6,
+          colour: "light",
+          need: 0,
+          drawn: 0,
+          open: 2,
+          case: "reached",
+        },
+        2,
+        { puzzle: twoBlack },
+      ),
+    ).toEqual([
+      "There are 8 dark and 6 light cells to the left of the grid line with the 4 between columns 2 and 3 (black cells do not count). Every cell has two lines, and a line between two of these cells joins a dark cell and a light one. So 2 dark cells more mean 4 more crossings at dark cells than at light ones: all 4 are at dark cells of this side and none at light ones. So the 2 places still open at light cells get an ×.",
+      "数字4の格子線（2列目と3列目の間）の左側には、濃いマスが8個、薄いマスが6個あります（黒マスは数えません）。どのマスにも線は2本入り、この中のマスどうしを結ぶ線は、濃いマスと薄いマスを1個ずつつなぎます。濃いマスが2個多いので、濃いマスから横切る回数のほうが4回多くなります。つまり、4回のうち、濃いマスからが4回、薄いマスからが0回です。だから、薄いマスから横切る残りの場所（2か所）は×です。",
+    ]);
+  });
+
   it("says an area with two more dark cells", () => {
     expect(
       say({
@@ -936,6 +1075,52 @@ describe("what the golden file does not show", () => {
     ).toEqual([
       "The framed area (row 2, columns 1 to 6) has 2 dark and 3 light cells (black cells do not count). Lines inside it join a dark cell and a light one, so 2 more lines leave it at light cells than at dark ones. The lines that cross its frame glow in the picture. At dark cells 1 line crosses the frame and no side is open; at light cells 1 line crosses it and 2 sides are open, so 1 to 3 lines. With 2 more at light cells, that leaves only one way: 1 line at dark cells and 3 at light ones. So the 2 open sides at light cells are lines.",
       "枠で囲んだ範囲（2行目の1〜6列目）には、濃いマスが2個、薄いマスが3個あります（黒マスは数えません）。中の線は濃いマスと薄いマスをつなぐので、外へ出る線は、薄いマスからのほうが2本多くなります。枠を越えている線は、図で光っています。濃いマスからは、1本が枠を越えていて、未定の辺はありません。薄いマスからは、いま1本が枠を越えていて、未定の辺が2本なので、1〜3本です。薄いマスからのほうが2本多くなるのは、濃いマスからが1本、薄いマスからが3本のときだけです。だから、薄いマスの未定の辺は線です。",
+    ]);
+  });
+
+  it("says an area with one more dark cell and no line yet, which light cells need not have", () => {
+    expect(
+      say({
+        kind: "area-colours",
+        area: { rectangle: { top: 3, left: 3, bottom: 5, right: 5 } },
+        dark: 5,
+        light: 4,
+        at_dark: { need: 2, drawn: 0, open: 2, case: "needs-all" },
+        at_light: { need: 0, drawn: 0, open: 1, case: "reached" },
+      }),
+    ).toEqual([
+      "The framed area (rows 4 to 6, columns 4 to 6) has 5 dark and 4 light cells. Lines inside it join a dark cell and a light one, so 2 more lines leave it at dark cells than at light ones. At dark cells no line crosses the frame yet and 2 sides are open, so at most 2 lines; at light cells no line crosses it yet and 1 side is open, so at most 1 line. With 2 more at dark cells, that leaves only one way: 2 lines at dark cells and none at light ones. So the 2 open sides at dark cells are lines, and the open side at a light cell gets an ×.",
+      "枠で囲んだ範囲（4〜6行目の4〜6列目）には、濃いマスが5個、薄いマスが4個あります。中の線は濃いマスと薄いマスをつなぐので、外へ出る線は、濃いマスからのほうが2本多くなります。濃いマスからは、枠を越える線がまだなく、未定の辺が2本なので、多くても2本です。薄いマスからは、枠を越える線がまだなく、未定の辺が1本なので、多くても1本です。濃いマスからのほうが2本多くなるのは、濃いマスからが2本、薄いマスからが0本のときだけです。だから、濃いマスの未定の辺は線、薄いマスの未定の辺は×です。",
+    ]);
+  });
+
+  it("says nothing of black cells for an area that has none", () => {
+    // A block beside the black cell, and a part in steps on its other side.
+    expect(
+      say({
+        kind: "area-colours",
+        area: { rectangle: { top: 0, left: 0, bottom: 1, right: 1 } },
+        dark: 2,
+        light: 2,
+        at_dark: { need: 1, drawn: 0, open: 1, case: "needs-all" },
+        at_light: { need: 1, drawn: 0, open: 2, case: null },
+      }),
+    ).toEqual([
+      "The framed area (rows 1 to 2, columns 1 to 2) has 2 dark and 2 light cells. Lines inside it join a dark cell and a light one, so as many lines leave it at dark cells as at light ones, and at least 1 of each, since the loop has to get in and out. At dark cells no line crosses the frame yet and 1 side is open, so at most 1 line; at light cells no line crosses it yet and 2 sides are open, so at most 2 lines. These numbers have to be equal, so each is 1. So the open side at a dark cell is a line.",
+      "枠で囲んだ範囲（1〜2行目の1〜2列目）には、濃いマスが2個、薄いマスが2個あります。中の線は濃いマスと薄いマスをつなぐので、濃いマスから外へ出る線と薄いマスから外へ出る線は同じ本数です。輪は必ず出入りするので、どちらも1本以上です。濃いマスからは、枠を越える線がまだなく、未定の辺が1本なので、多くても1本です。薄いマスからは、枠を越える線がまだなく、未定の辺が2本なので、多くても2本です。同じ本数になるのは、どちらも1本のときだけです。だから、濃いマスの未定の辺は線です。",
+    ]);
+    expect(
+      say({
+        kind: "area-colours",
+        area: { cells: [4, 5, 9, 10] },
+        dark: 2,
+        light: 2,
+        at_dark: { need: 2, drawn: 1, open: 1, case: "needs-all" },
+        at_light: { need: 2, drawn: 2, open: 0, case: null },
+      }),
+    ).toEqual([
+      "The framed area (4 cells) has 2 dark and 2 light cells. Lines inside it join a dark cell and a light one, so as many lines leave it at dark cells as at light ones. The lines that cross its frame glow in the picture. At dark cells 1 line crosses the frame and 1 side is open, so 1 or 2 lines; at light cells 2 lines cross it and no side is open. These numbers have to be equal, so each is 2. So the open side at a dark cell is a line.",
+      "枠で囲んだ範囲（4マス）には、濃いマスが2個、薄いマスが2個あります。中の線は濃いマスと薄いマスをつなぐので、濃いマスから外へ出る線と薄いマスから外へ出る線は同じ本数です。枠を越えている線は、図で光っています。濃いマスからは、いま1本が枠を越えていて、未定の辺が1本なので、1本か2本です。薄いマスからは、2本が枠を越えていて、未定の辺はありません。同じ本数になるのは、どちらも2本のときだけです。だから、濃いマスの未定の辺は線です。",
     ]);
   });
 
@@ -1026,6 +1211,54 @@ describe("what the golden file does not show", () => {
           expect.arrayContaining(countsOf(reason)),
         );
       }
+    },
+  );
+
+  it.each([
+    [
+      "no line",
+      [],
+      [13, 18],
+      "2 lines by",
+      "線が2本",
+      "crossed 3 times, which is too often",
+      "を、3回横切る",
+    ],
+    [
+      "one line",
+      [28],
+      [13],
+      "a line by",
+      "線が1本",
+      "crossed 3 times, 1 of them drawn already (it glows in the picture), which is too often",
+      "を、もう引いてある1回（図で光っている線）と合わせて3回横切る",
+    ],
+  ])(
+    "says a count that is exceeded with %s on the board",
+    (_, lines, follow, ...parts) => {
+      const [gainEn, gainJa, en, ja] = parts;
+      const reason: Reason = {
+        kind: "what-if",
+        side: 3,
+        assumed: "line",
+        rounds: [
+          follow.map((side) => ({
+            side,
+            mark: "line",
+            technique: "two-open-sides",
+          })),
+        ],
+        conflict: {
+          kind: "count-exceeded",
+          line: vertical(4),
+          count: 2,
+          drawn: 3,
+        },
+      };
+      expect(say(reason, 1, { lines })).toEqual([
+        `Suppose there were a line across the side marked “?”, in row 1 between columns 4 and 5. Then the numbered marks would follow:\n① ${gainEn} “Two open sides”.\nIn the end a rule is broken, where the picture is red: the grid line with the 2 between columns 4 and 5 would be ${en}.\nSo the side marked “?” gets an ×.`,
+        `「?」の辺（1行目の4列目と5列目の間）が線だと仮定します。すると、番号の順に次のように決まります。\n① 「通れる辺が2本だけ」で${gainJa}。\nその結果、赤いところでルールに反します。数字2の格子線（4列目と5列目の間）${ja}ことになり、数字より多くなってしまいます。\nだから、「?」の辺は×です。`,
+      ]);
     },
   );
 
