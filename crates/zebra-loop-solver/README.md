@@ -526,12 +526,12 @@ clues that hold in a solved board, and a snapshot of everything a state shows.
   techniques, `logic::bottleneck` counts the rounds of its hardest ones. Nothing else
   changes with the feature.
 
-In the serde forms, techniques, cases, outcomes and the like are their ids in kebab
-case, a mark is `"line"` or `"cross"`, a grid line is
-`{ "vertical": true, "index": 3 }`, and the frame as a boundary is `"frame"`. In a step, `technique` names the technique and the `kind` of the
-reason its shape: that is the id of the technique again, except that a `deep-what-if` has
-a reason of the kind `what-if`. Rows, columns, cells and sides are counted from 0, as
-everywhere in the crates. One step of each technique:
+In the serde forms, techniques, cases, outcomes and the like are their ids in kebab case,
+a mark is `"line"` or `"cross"`, a grid line is `{ "vertical": true, "index": 3 }`, and
+the frame as a boundary is `"frame"`. In a step, `technique` names the technique and the
+`kind` of the reason its shape: that is the id of the technique again, except that a
+`deep-what-if` has a reason of the kind `what-if`. Rows, columns, cells and sides are
+counted from 0, as everywhere in the crates. One step of each technique:
 
 ```json
 [
