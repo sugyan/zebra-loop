@@ -37,5 +37,7 @@ export default defineConfig({
   },
   test: {
     environment: "node",
+    // The tests in e2e/ are for Playwright.
+    include: ["src/**/*.test.{ts,tsx}"],
   },
 });
