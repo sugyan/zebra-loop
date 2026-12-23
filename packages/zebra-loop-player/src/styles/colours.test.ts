@@ -269,6 +269,8 @@ describe.each(LOOKS)("in the %s look", (look) => {
         contrast(colour(look, name), under),
       );
       expect(met, `a met count on ${ground}`).toBeLessThan(count / 1.5);
+      // It is still read: the counts of colours and of rows work with it.
+      expect(met, `a met count on ${ground}`).toBeGreaterThanOrEqual(3);
     }
   });
 

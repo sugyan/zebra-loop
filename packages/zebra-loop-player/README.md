@@ -353,7 +353,7 @@ Each colour of the board is a CSS variable as well:
 | `--zebra-grid-counted` | `#a4abb8`                 | `#7a889f`                 | The grid lines with a number                                                              |
 | `--zebra-frame`        | `#252a34`                 | `#dbe3ee`                 | The frame, the walls, and the ticks at the numbers                                        |
 | `--zebra-count`        | `#20242c`                 | `#e8edf5`                 | The numbers with their tallies, and the dashed ring round a wrong mark                    |
-| `--zebra-count-met`    | `#a9b0bc`                 | `#617089`                 | A number that is met, with its tally                                                      |
+| `--zebra-count-met`    | `#858d9b`                 | `#68778f`                 | A number that is met, with its tally                                                      |
 | `--zebra-line`         | `#2160d4`                 | `#5ea2ff`                 | The lines, and the ring of the focus                                                      |
 | `--zebra-line-solved`  | `#16864a`                 | `#3ecf7a`                 | The loop of a solved puzzle                                                               |
 | `--zebra-cross`        | `#4a5361`                 | `#c3ccd9`                 | The crosses of the player                                                                 |
