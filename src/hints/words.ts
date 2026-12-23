@@ -1,0 +1,274 @@
+import type {
+  Area,
+  Boundary,
+  Conflict,
+  Half,
+  Hint,
+  Reason,
+  Step,
+  Technique,
+} from "../engine/hint";
+import { DIRS, Grid, type Line } from "../grid";
+import type { Lang } from "../i18n";
+import { countOf, hasWall, isBlack, type Board, type Puzzle } from "../types";
+import {
+  HINT_TEXTS,
+  type Beside,
+  type Blocker,
+  type Broken,
+  type HintTexts,
+} from "./texts";
+
+/** What a hint says. */
+export interface HintWords {
+  /** What it is called: the name of the technique, for a step. */
+  name: string;
+  /** Where to look, without what follows there. Only a step has one. */
+  pointer: string | null;
+  /** All of it: what is counted, and what follows. */
+  sentence: string;
+}
+
+/**
+ * Puts a hint into words. `board` holds the marks that the hint was given for,
+ * and `puzzle` is the one that they are on.
+ */
+export function hintWords(
+  hint: Hint,
+  puzzle: Puzzle,
+  board: Board,
+  lang: Lang,
+): HintWords {
+  const texts = HINT_TEXTS[lang];
+  switch (hint.kind) {
+    case "step":
+      return {
+        name: techniqueName(hint.technique, lang),
+        pointer: pointerText(hint.reason, puzzle, lang),
+        sentence: sentenceText(hint, puzzle, board, lang),
+      };
+    case "mistakes":
+      return {
+        name: texts.mistakesName,
+        pointer: null,
+        sentence: texts.mistakes(hint.sides.length),
+      };
+    case "reveal":
+      return {
+        name: texts.revealName,
+        pointer: null,
+        sentence: texts.reveal(sideName(puzzle, hint.side, texts), hint.mark),
+      };
+    case "solved":
+      return { name: texts.solvedName, pointer: null, sentence: texts.solved };
+  }
+}
+
+/** What players call a technique. */
+export function techniqueName(technique: Technique, lang: Lang): string {
+  return HINT_TEXTS[lang].names[technique];
+}
+
+/** Where to look for a step. It says nothing of what follows there. */
+export function pointerText(
+  reason: Reason,
+  puzzle: Puzzle,
+  lang: Lang,
+): string {
+  const texts = HINT_TEXTS[lang];
+  const { pointers } = texts;
+  const cell = (id: number) => cellName(puzzle, id, texts);
+  switch (reason.kind) {
+    case "full-cell":
+    case "two-open-sides":
+      return pointers.cell(cell(reason.cell));
+    case "no-early-loop":
+      return pointers.chain(cell(reason.ends[0]), cell(reason.ends[1]));
+    case "line-count":
+      return pointers.line(lineName(puzzle, reason.line, texts));
+    case "row-count": {
+      const { column, index, before, after } = reason;
+      const [first, second] = besideRow(column);
+      const lines = [
+        ...(before === "frame" ? [] : [first]),
+        ...(after === "frame" ? [] : [second]),
+      ];
+      return pointers.row(texts.row(column, index + 1), column, lines);
+    }
+    case "ways-through":
+      return pointers.waysThrough(cell(reason.cell));
+    case "two-ways-in":
+      return pointers.part(reason.part.length);
+    case "line-colours": {
+      const { line, half } = reason;
+      return pointers.half(
+        lineName(puzzle, line, texts),
+        besideLine(line, half),
+      );
+    }
+    case "area-colours":
+      return pointers.area(areaName(reason.area, texts));
+    case "what-if":
+      return pointers.side(sideName(puzzle, reason.side, texts));
+  }
+}
+
+/** Why a step holds and what it marks, with the numbers of its reason. */
+export function sentenceText(
+  { reason, marks }: Step,
+  puzzle: Puzzle,
+  board: Board,
+  lang: Lang,
+): string {
+  const texts = HINT_TEXTS[lang];
+  const cell = (id: number) => cellName(puzzle, id, texts);
+  const nOpen = puzzle.n * puzzle.n - puzzle.black.length;
+  switch (reason.kind) {
+    case "full-cell":
+      return texts.fullCell(cell(reason.cell), marks.length);
+    case "two-open-sides":
+      return texts.twoOpenSides(
+        cell(reason.cell),
+        blockersOf(puzzle, board, reason.cell),
+        marks.length,
+      );
+    case "no-early-loop": {
+      const { side, chain } = reason;
+      return texts.noEarlyLoop(
+        sideName(puzzle, side, texts),
+        chain.length,
+        nOpen - chain.length,
+      );
+    }
+    case "line-count":
+      return texts.lineCount(
+        lineName(puzzle, reason.line, texts),
+        reason.count,
+        reason,
+      );
+    case "row-count": {
+      const { column, index, before, after } = reason;
+      const [first, second] = besideRow(column);
+      const times = (boundary: Boundary) =>
+        boundary === "frame" ? null : boundary;
+      return texts.rowCount({
+        ...reason,
+        row: texts.row(column, index + 1),
+        crossed: [
+          [first, times(before)],
+          [second, times(after)],
+        ],
+      });
+    }
+    case "ways-through": {
+      const cells = reason.chain.length + 1;
+      return texts.waysThrough(cell(reason.cell), cells, nOpen - cells);
+    }
+    case "two-ways-in": {
+      const cells = reason.part.length;
+      return texts.twoWaysIn(cells, nOpen - cells, marks.length);
+    }
+    case "line-colours":
+      return texts.lineColours({
+        ...reason,
+        line: lineName(puzzle, reason.line, texts),
+        half: besideLine(reason.line, reason.half),
+      });
+    case "area-colours": {
+      const { area, dark, light, at_dark, at_light } = reason;
+      return texts.areaColours(
+        areaName(area, texts),
+        { dark, light },
+        { dark: at_dark, light: at_light },
+      );
+    }
+    case "what-if":
+      return texts.whatIf(
+        sideName(puzzle, reason.side, texts),
+        reason.assumed,
+        reason.rounds.length,
+        brokenBy(reason.conflict, puzzle, nOpen, texts),
+      );
+  }
+}
+
+/** A conflict with its places by name. */
+function brokenBy(
+  conflict: Conflict,
+  puzzle: Puzzle,
+  nOpen: number,
+  texts: HintTexts,
+): Broken {
+  switch (conflict.kind) {
+    case "too-many-lines":
+    case "too-few-sides":
+      return { ...conflict, cell: cellName(puzzle, conflict.cell, texts) };
+    case "count-exceeded":
+    case "count-out-of-reach":
+      return { ...conflict, line: lineName(puzzle, conflict.line, texts) };
+    case "early-loop": {
+      const cells = conflict.cells.length;
+      return { kind: "early-loop", cells, missed: nOpen - cells };
+    }
+  }
+}
+
+// ----- the names of places -----
+
+function cellName(puzzle: Puzzle, cell: number, texts: HintTexts): string {
+  const [r, c] = new Grid(puzzle.n).cellRC(cell);
+  return texts.cell(r + 1, c + 1);
+}
+
+function sideName(puzzle: Puzzle, side: number, texts: HintTexts): string {
+  const grid = new Grid(puzzle.n);
+  const [r, c] = grid.sideRC(side);
+  return grid.isVSide(side)
+    ? texts.sideInRow(r + 1, c + 1)
+    : texts.sideInColumn(c + 1, r + 1);
+}
+
+/**
+ * A grid line goes by its number, and by its place where it has none or where
+ * another line at the same edge of the board has the same number.
+ */
+function lineName(puzzle: Puzzle, line: Line, texts: HintTexts): string {
+  const { vertical, index } = line;
+  const count = countOf(puzzle, line);
+  if (count === null) {
+    return vertical
+      ? texts.lineBetweenColumns(index)
+      : texts.lineBetweenRows(index);
+  }
+  const alike = (vertical ? puzzle.vertical : puzzle.horizontal).filter(
+    (other) => other === count,
+  );
+  return alike.length === 1
+    ? texts.lineWithCount(vertical, count)
+    : texts.lineWithCountAt(vertical, count, index);
+}
+
+function areaName(area: Area, texts: HintTexts): string {
+  if ("cells" in area) return texts.part(area.cells.length);
+  const { top, left, bottom, right } = area.rectangle;
+  return texts.rectangle(top + 1, bottom + 1, left + 1, right + 1);
+}
+
+const besideRow = (column: boolean): [Beside, Beside] =>
+  column ? ["left", "right"] : ["above", "below"];
+
+const besideLine = ({ vertical }: Line, half: Half): Beside =>
+  besideRow(vertical)[half === "before" ? 0 : 1];
+
+/** What is in the way at each side of a cell that the loop cannot take. */
+function blockersOf(puzzle: Puzzle, board: Board, cell: number): Blocker[] {
+  const grid = new Grid(puzzle.n);
+  return DIRS.flatMap((d): Blocker[] => {
+    const side = grid.cellSide(cell, d);
+    const next = grid.neighbor(cell, d);
+    if (side === null || next === null) return ["frame"];
+    if (isBlack(puzzle, next)) return ["black"];
+    if (hasWall(puzzle, side)) return ["wall"];
+    return board.crosses.includes(side) ? ["cross"] : [];
+  });
+}
