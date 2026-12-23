@@ -2,6 +2,7 @@
 //! standard error.
 
 mod generate;
+mod rate;
 mod solve;
 
 use std::io::{self, Write};
@@ -14,6 +15,7 @@ use zebra_loop_solver::logic::{Outcome, Step, Trace, describe};
 use crate::error::CliError;
 
 pub use generate::generate;
+pub use rate::rate;
 pub use solve::solve;
 
 /// The solution of `puzzle`, if the exact search finds within `limit` nodes that

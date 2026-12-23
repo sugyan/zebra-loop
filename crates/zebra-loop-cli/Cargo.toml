@@ -5,7 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
-description = "Zebra Loop: the `zebra-loop` command, which generates and solves puzzles."
+description = "Zebra Loop: the `zebra-loop` command, which generates, solves and rates puzzles."
 
 [lints]
 workspace = true

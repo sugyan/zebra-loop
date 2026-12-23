@@ -23,6 +23,8 @@ pub enum Command {
     Generate(GenerateArgs),
     /// Solve a puzzle
     Solve(SolveArgs),
+    /// Rate a puzzle by the techniques it takes
+    Rate(RateArgs),
 }
 
 #[derive(Args)]
@@ -70,6 +72,16 @@ pub struct SolveArgs {
     pub limit: u64,
 }
 
+#[derive(Args)]
+pub struct RateArgs {
+    /// Puzzle file (reads standard input if omitted)
+    pub file: Option<PathBuf>,
+
+    /// How to print the rating
+    #[arg(long, value_enum, default_value_t = TextFormat::Text)]
+    pub format: TextFormat,
+}
+
 /// How a board is printed.
 #[derive(Clone, Copy, PartialEq, Eq, ValueEnum)]
 pub enum BoardFormat {
@@ -77,6 +89,15 @@ pub enum BoardFormat {
     Art,
     /// On one line
     Compact,
+    /// As a JSON value
+    Json,
+}
+
+/// How an answer without a board is printed.
+#[derive(Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum TextFormat {
+    /// In words
+    Text,
     /// As a JSON value
     Json,
 }

@@ -89,6 +89,9 @@ fn whatever_generate_prints_can_be_read() {
                 let solved = run(&["solve"], &printed).ok();
                 assert_eq!(solved, format!("{}\n", solution.over(&puzzle)), "{args:?}");
                 assert!(run(&["solve", "--logic"], &printed).ok().contains(&solved));
+                let rated = run(&["rate"], &printed).ok();
+                let difficulty = trace(&puzzle).difficulty.unwrap();
+                assert!(rated.starts_with(&format!("difficulty: {difficulty} (")));
             }
         }
     }
@@ -299,7 +302,9 @@ fn input_that_is_no_puzzle_is_refused() {
             "EOF while parsing an object at line 1 column 7",
         ),
     ] {
-        run(&["solve"], text).fails(1, &format!("failed to parse puzzle: {reason}"));
+        for command in ["solve", "rate"] {
+            run(&[command], text).fails(1, &format!("failed to parse puzzle: {reason}"));
+        }
     }
     let twice = format!("{PUZZLE}\n{PUZZLE}");
     // A second drawing of the same puzzle is not a second puzzle.
@@ -311,11 +316,13 @@ fn input_that_is_no_puzzle_is_refused() {
 
 #[test]
 fn input_that_cannot_be_read_is_an_error() {
-    let missing = run(&["solve", "missing.txt"], PUZZLE);
-    assert_eq!((missing.code, &missing.stdout[..]), (1, ""));
-    let start = "error: cannot read missing.txt: ";
-    assert!(missing.stderr.starts_with(start), "{}", missing.stderr);
-    assert_eq!(missing.stderr.lines().count(), 1);
+    for command in ["solve", "rate"] {
+        let missing = run(&[command, "missing.txt"], PUZZLE);
+        assert_eq!((missing.code, &missing.stdout[..]), (1, ""));
+        let start = "error: cannot read missing.txt: ";
+        assert!(missing.stderr.starts_with(start), "{}", missing.stderr);
+        assert_eq!(missing.stderr.lines().count(), 1);
+    }
     run(&["solve"], b"\xff\xfe+\0").fails(
         1,
         "cannot read standard input: stream did not contain valid UTF-8",
