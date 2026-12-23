@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { Grid } from "../../zebra-loop-player/src/grid";
+import { hintPicture } from "../../zebra-loop-player/src/hints/picture";
 import { closedSides } from "../../zebra-loop-player/src/utils/marks";
 import {
   TEXTS,
@@ -42,6 +43,26 @@ const ghostsOn = (page: Page) =>
         .map(({ side, mark }) => [Number(side), mark])
         .sort(([a], [b]) => Number(a) - Number(b)),
     );
+
+const css = readFileSync(
+  new URL("../../zebra-loop-player/src/styles/app.css", import.meta.url),
+  "utf8",
+);
+
+/** A colour of the board in one of its looks, in the words of the browser. */
+function colourOf(page: Page, look: "light" | "dark", name: string) {
+  const from = css.indexOf(look === "light" ? ".zebra-board" : "@variant dark");
+  const [, value] = css
+    .slice(from)
+    .match(new RegExp(`--_zebra-${name}: var\\(--zebra-${name}, (.+)\\);`))!;
+  return page.evaluate((colour) => {
+    const probe = document.body.appendChild(document.createElement("i"));
+    probe.style.color = colour;
+    const { color } = getComputedStyle(probe);
+    probe.remove();
+    return color;
+  }, value);
+}
 
 test("a hint tells its place, then its reason, and sets its marks", async ({
   page,
@@ -212,28 +233,62 @@ test("a hint after a reload is the one for the board as it was", async ({
   expect(await ghostsOn(page)).toEqual(positions[3].hint.marks);
 });
 
+for (const look of ["light", "dark"] as const) {
+  test(`only the marks that a hint proposes have an edge, ${look}`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme: look });
+    const game = await generate(8, "105", "master");
+    const positions = followHints(game);
+    const crossingsAt = ({ hint, board }: (typeof positions)[number]) =>
+      hintPicture(hint, game.puzzle, board).crossings ?? [];
+    const whatIf = positions.find(({ hint }) => hint.reason.kind === "what-if");
+    const counted = positions.find((position) => crossingsAt(position).length);
+    /** The strokes in a part of the picture, by what they are drawn on. */
+    const strokesIn = (layer: string) =>
+      boardOf(page)
+        .locator(`[data-layer=${layer}]`)
+        .evaluate((element) =>
+          [...element.querySelectorAll("line, path, circle")].map(
+            (part) => getComputedStyle(part).stroke,
+          ),
+        );
+    const open = async (position: (typeof positions)[number]) => {
+      await openAt(page, game, position.board);
+      await hintButton(page).click();
+      await expect(hintOf(page)).toHaveAttribute(STAGE, "place");
+    };
+
+    await open(whatIf!);
+    const edge = await colourOf(page, look, "hint");
+    const side = String(whatIf!.hint.marks[0][0]);
+    const litSide = boardOf(page).locator(".zebra-lit-side");
+    await expect(litSide).toHaveAttribute("data-side", side);
+    expect(await strokesIn("lit")).not.toContain(edge);
+    await inHint(page, texts.showWhy).click();
+    // The same place, with the mark that is supposed over it.
+    await expect(litSide).toHaveAttribute("data-side", side);
+    await expect(boardOf(page).locator("[data-assumed]")).toHaveAttribute(
+      "data-side",
+      side,
+    );
+    expect(await strokesIn("lit")).not.toContain(edge);
+    expect(await strokesIn("ghosts")).toContain(edge);
+
+    await open(counted!);
+    await inHint(page, texts.showWhy).click();
+    const halos = boardOf(page).locator(".zebra-lit-crossing");
+    await expect(halos).toHaveCount(crossingsAt(counted!).length);
+    expect(await strokesIn("lit")).not.toContain(edge);
+    expect(await strokesIn("ghosts")).toContain(edge);
+  });
+}
+
 test.describe("in the dark look", () => {
   test.use({ colorScheme: "dark" });
 
   test("a hint and its picture can be read", async ({ page }) => {
-    const css = readFileSync(
-      new URL("../../zebra-loop-player/src/styles/app.css", import.meta.url),
-      "utf8",
-    );
-    const dark = css.slice(css.indexOf("@variant dark"));
-    /** A colour of the dark board, in the words of the browser. */
-    const colour = (name: string) => {
-      const [, value] = dark.match(
-        new RegExp(`--_zebra-${name}: var\\(--zebra-${name}, (.+)\\);`),
-      )!;
-      return page.evaluate((colour) => {
-        const probe = document.body.appendChild(document.createElement("i"));
-        probe.style.color = colour;
-        const { color } = getComputedStyle(probe);
-        probe.remove();
-        return color;
-      }, value);
-    };
+    const colour = (name: string) => colourOf(page, "dark", name);
 
     // The slate-800 of the panel, and nothing that is hard to read on it.
     const PANEL = { ground: [29, 41, 61], hardToRead: [] };
@@ -249,7 +304,7 @@ test.describe("in the dark look", () => {
     await expect(panel).toHaveAttribute(STAGE, "place");
     expect(await lookOf(panel)).toEqual(PANEL);
     const lit = boardOf(page).locator(".zebra-lit-side");
-    await expect(lit).toHaveCSS("stroke", await colour("hint"));
+    await expect(lit).toHaveCSS("stroke", await colour("hint-glow"));
 
     await inHint(page, texts.showWhy).click();
     await expect(panel).toHaveAttribute(STAGE, "whole");

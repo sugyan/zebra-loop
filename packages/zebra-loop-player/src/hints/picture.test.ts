@@ -149,15 +149,16 @@ describe("the picture of", () => {
     });
     // Its dark cells at the line are 8 and 18. The second one is black, and the
     // place of the first one has the ghost.
-    expect(full).toMatchObject({ ...place, sides: [] });
+    expect(full).toMatchObject({ ...place, sides: [], crossings: [] });
     expect(full.ghosts).toEqual([{ side: 6, mark: "cross" }]);
     // Above a line, with a place that has its line already.
     const above = picturesFor("line-colours", 1);
     expect(above.place.cells).toEqual([5, 6, 7, 8, 9]);
-    expect(above.full.sides).toEqual([25, 29]);
+    expect(above.full.crossings).toEqual([25, 29]);
+    expect(above.full.sides).toEqual([]);
   });
 
-  it("line-colours leaves out the places that are crossed out or closed", () => {
+  it("line-colours tells the places with a line from the open ones, and leaves out those that are crossed out or closed", () => {
     const puzzle = puzzleOf(4, { walls: [5] });
     const hint: Hint = {
       kind: "step",
@@ -177,12 +178,15 @@ describe("the picture of", () => {
         case: "needs-all",
       },
     };
-    const places = (crosses: number[]) =>
-      hintPicture(hint, puzzle, { lines: [], crosses }).sides;
+    const places = (lines: number[], crosses: number[]) => {
+      const picture = hintPicture(hint, puzzle, { lines, crosses });
+      return { sides: picture.sides, crossings: picture.crossings };
+    };
     // The dark cells of the last column are 7 and 15, behind the wall 5 and
     // the side 11.
-    expect(places([])).toEqual([11]);
-    expect(places([11])).toEqual([]);
+    expect(places([], [])).toEqual({ sides: [11], crossings: [] });
+    expect(places([11], [])).toEqual({ sides: [], crossings: [11] });
+    expect(places([], [11])).toEqual({ sides: [], crossings: [] });
   });
 
   it("area-colours is the area by its colours, with a frame", () => {
@@ -212,11 +216,15 @@ describe("the picture of", () => {
     });
   });
 
-  it("a what-if is its side, and then where the rule is broken", () => {
+  it("a what-if is its side, and then also where the rule is broken", () => {
     expect(picturesFor("what-if").place).toEqual({ sides: [16] });
     const broken = [0, 1, 2, 3].map((at) => {
-      const { ghosts, ...rest } = picturesFor("what-if", at).full;
+      const { place, full } = picturesFor("what-if", at);
+      const { ghosts, sides, ...rest } = full;
       expect(ghosts!.length).toBeGreaterThan(1);
+      // The mark with the "?" is on the side that was lit first, and still is.
+      expect(sides).toEqual([ghosts![0].side]);
+      expect(sides).toEqual(place.sides);
       return rest;
     });
     expect(broken).toEqual([

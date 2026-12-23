@@ -11,18 +11,30 @@ import {
 } from "../utils/geometry";
 
 /*
- * What a hint lights up on a board. Its marks are hollow, so that by their
- * shape too they are none of the player's. The widths are in units of the
- * viewBox, see `BoardView.tsx`.
+ * What a hint lights up on a board. The marks that it proposes, or tries in a
+ * what-if, are hollow with a dark edge, so that by their shape too they are none
+ * of the player's. Nothing else has that look: what a hint only points at is
+ * a tint or a glow, without an edge. The widths are in units of the viewBox, see
+ * `BoardView.tsx`.
  */
 const LINE_W = 20;
-const PLACE_W = 20;
-const PLACE_L = 58;
-const FRAME_W = 9;
+const FRAME_W = 14;
 const CHAIN_W = 46;
-/** The ring round an end of a chain. */
-const END_R = 19;
-const END_W = 6;
+/** The disc behind an end of a chain, which is wider than the chain. */
+const END_R = 35;
+/**
+ * The glow along a side, from its soft rim to its core. It is as long as the
+ * side and lies on the border, where a line would go through it.
+ */
+const GLOW_L = 84;
+const GLOW = [
+  { width: 54, opacity: 0.3 },
+  { width: 38, opacity: 0.5 },
+  { width: 20, opacity: 1 },
+];
+/** The halo round the piece of a line that crosses a side. */
+const HALO_W = 58;
+const HALO_L = 16;
 const GHOST_W = 23;
 const GHOST_CROSS_R = 19;
 const GHOST_CROSS_W = 14;
@@ -65,10 +77,21 @@ export function LitCells({ grid, highlight }: LayerProps) {
 
 /** Grid lines, sides, a frame and a chain, under the marks. */
 export function LitPlaces({ grid, highlight }: LayerProps) {
-  const { lines = [], sides = [], framed = [], gaps, chain = [] } = highlight;
-  if ([lines, sides, framed, chain].every((lit) => lit.length === 0)) {
+  const {
+    lines = [],
+    sides = [],
+    crossings = [],
+    framed = [],
+    gaps,
+    chain = [],
+  } = highlight;
+  if (
+    [lines, sides, crossings, framed, chain].every((lit) => lit.length === 0)
+  ) {
     return null;
   }
+  const ends =
+    chain[0] === chain.at(-1) ? [] : [chain[0], chain[chain.length - 1]];
   const point = (id: number) => {
     const [r, c] = grid.pointRC(id);
     return `${c * CELL} ${r * CELL}`;
@@ -93,15 +116,25 @@ export function LitPlaces({ grid, highlight }: LayerProps) {
         />
       )}
       {sides.map((side) => (
-        // Hollow too: a solid bar could be taken for a wall.
         <g key={side} data-side={side} className="zebra-lit-side">
-          <line strokeWidth={PLACE_W} {...alongSide(grid, side)} />
-          <line
-            className="zebra-hollow"
-            strokeWidth={PLACE_W * HOLLOW}
-            {...alongSide(grid, side)}
-          />
+          {GLOW.map(({ width, opacity }) => (
+            <line
+              key={width}
+              strokeWidth={width}
+              strokeOpacity={opacity}
+              {...alongSide(grid, side, GLOW_L - width)}
+            />
+          ))}
         </g>
+      ))}
+      {crossings.map((side) => (
+        <line
+          key={side}
+          data-side={side}
+          className="zebra-lit-crossing"
+          strokeWidth={HALO_W}
+          {...acrossSide(grid, side, HALO_L)}
+        />
       ))}
       {chain.length > 0 && (
         <path
@@ -110,16 +143,27 @@ export function LitPlaces({ grid, highlight }: LayerProps) {
           d={`M${chain.map((cell) => cellCentre(grid, cell).join(" ")).join("L")}`}
         />
       )}
+      {ends.map((cell) => {
+        const [cx, cy] = cellCentre(grid, cell);
+        return (
+          <circle
+            key={cell}
+            data-end={cell}
+            className="zebra-lit-end"
+            cx={cx}
+            cy={cy}
+            r={END_R}
+          />
+        );
+      })}
     </g>
   );
 }
 
-/** The marks of a hint, and the ends of a chain, over the marks of the player. */
+/** The marks of a hint, over those of the player. */
 export function Ghosts({ grid, highlight }: LayerProps) {
-  const { ghosts = [], chain = [] } = highlight;
-  if (ghosts.length === 0 && chain.length === 0) return null;
-  const ends =
-    chain[0] === chain.at(-1) ? [] : [chain[0], chain[chain.length - 1]];
+  const { ghosts = [] } = highlight;
+  if (ghosts.length === 0) return null;
   // The hollows come after all the edges, so that lines that meet are open to
   // each other. The crosses stand on the lines, and the labels on both.
   const layers = (["line", "cross"] as const).map((mark) =>
@@ -165,20 +209,6 @@ export function Ghosts({ grid, highlight }: LayerProps) {
           </g>
         );
       })}
-      {ends.map((cell) => {
-        const [cx, cy] = cellCentre(grid, cell);
-        return (
-          <circle
-            key={cell}
-            data-end={cell}
-            className="zebra-lit-end"
-            strokeWidth={END_W}
-            cx={cx}
-            cy={cy}
-            r={END_R}
-          />
-        );
-      })}
     </g>
   );
 }
@@ -199,11 +229,20 @@ function ghostPath(grid: Grid, { side, mark, label }: GhostMark): string {
   );
 }
 
-/** The middle part of a side, along it. */
-function alongSide(grid: Grid, side: number) {
+/** A piece of the border that a side is, round its middle. */
+function alongSide(grid: Grid, side: number, length: number) {
+  return pieceAt(grid, side, length, grid.isVSide(side));
+}
+
+/** A piece of the line that crosses a side, round the border. */
+function acrossSide(grid: Grid, side: number, length: number) {
+  return pieceAt(grid, side, length, !grid.isVSide(side));
+}
+
+function pieceAt(grid: Grid, side: number, length: number, vertical: boolean) {
   const [x, y] = sideCentre(grid, side);
-  const half = PLACE_L / 2;
-  return grid.isVSide(side)
+  const half = length / 2;
+  return vertical
     ? { x1: x, y1: y - half, x2: x, y2: y + half }
     : { x1: x - half, y1: y, x2: x + half, y2: y };
 }

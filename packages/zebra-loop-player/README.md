@@ -126,9 +126,9 @@ The board and the buttons do not move while one plays, and do not change their s
 
 ### Hints
 
-Hint asks the engine for the cheapest next step from the board as it is, and shows it in two stages. First it names the technique and says where to look, and the board lights the place up. "Show why" then gives the reason with its numbers, and the board shows what it rests on and the marks that follow, as ghosts, which are hollow marks. "Apply" sets these marks in one step of the history. A player who only wants to know where to look closes the hint after the first stage, with its × or with Escape.
+Hint asks the engine for the cheapest next step from the board as it is, and shows it in two stages. First it names the technique and says where to look, and the board lights the place up. "Show why" then gives the reason with its numbers, and the board shows what it rests on and the marks that follow, as ghosts. A ghost is hollow with a dark edge, and nothing else in the picture is: what a hint only points at has a tint or a glow. Cells are tinted; whole grid lines, a chain of lines, a single side, the frame round an area and a crossing that is drawn and counts glow. "Apply" sets these marks in one step of the history. A player who only wants to know where to look closes the hint after the first stage, with its × or with Escape.
 
-In the picture of "What if?" and "What if? (deep)" the ghosts are something else: the mark that is supposed, with a "?" on it, and the marks that would follow from it, with the numbers of their rounds. "Apply" sets none of them. What it sets is the opposite of the mark with the "?".
+In the picture of "What if?" and "What if? (deep)" the ghosts are something else: the mark that is supposed, with a "?" on it, on the side that the first stage lights up, and the marks that would follow from it, with the numbers of their rounds. "Apply" sets none of them. What it sets is the opposite of the mark with the "?".
 
 Another press of Hint while a hint is open does the same as "Show why", and counts as no new use. Neither the second click of a double click nor a key that is held down is another press, so that no hint opens further, and no mark is set, before somebody has seen what is there. A third click in a row is a press again. Escape gives the focus back to what had it before the hint; if the board had it, it stays there.
 
@@ -177,15 +177,15 @@ A game that began with an `initialBoard` is rebuilt from `createInitialState(puz
 
 `<BoardView>` draws a board that takes no input:
 
-| Prop        | Purpose                                                                                                                         |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `puzzle`    | The puzzle to draw.                                                                                                             |
-| `board`     | The marks of a player: `lines` and `crosses`.                                                                                   |
-| `loop`      | A finished loop, drawn in place of the marks and in the colour of a solution.                                                   |
-| `derived`   | What `derive(puzzle, marks, { autoCrosses })` gives: automatic crosses, tallies, and what is red.                               |
-| `wrong`     | The sides whose marks are drawn dashed.                                                                                         |
-| `highlight` | What a hint points at, and the marks that it shows, as a `Highlight`: tinted cells, whole grid lines, a chain of cells, ghosts. |
-| `label`     | The accessible name of the board.                                                                                               |
+| Prop        | Purpose                                                                                                                                                             |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `puzzle`    | The puzzle to draw.                                                                                                                                                 |
+| `board`     | The marks of a player: `lines` and `crosses`.                                                                                                                       |
+| `loop`      | A finished loop, drawn in place of the marks and in the colour of a solution.                                                                                       |
+| `derived`   | What `derive(puzzle, marks, { autoCrosses })` gives: automatic crosses, tallies, and what is red.                                                                   |
+| `wrong`     | The sides whose marks are drawn dashed.                                                                                                                             |
+| `highlight` | What a hint points at, and the marks that it shows, as a `Highlight`: tinted cells, whole grid lines, a chain of cells, single sides, crossings that count, ghosts. |
+| `label`     | The accessible name of the board.                                                                                                                                   |
 
 A board in the wire format holds all that this needs. `marksOf` turns it into the marks that `derive` takes, and `boardOf` turns marks into a board again:
 
@@ -325,30 +325,31 @@ The player paints a background for the board, the fields and the windows, but no
 
 Each colour of the board is a CSS variable as well:
 
-| Variable               | Light                     | Dark                      | What it paints                                                            |
-| ---------------------- | ------------------------- | ------------------------- | ------------------------------------------------------------------------- |
-| `--zebra-background`   | `#ffffff`                 | `#1d293d`                 | The board under its cells                                                 |
-| `--zebra-dark`         | `rgb(90 99 120 / 0.18)`   | `rgb(148 163 184 / 0.06)` | The dark cells of the checkerboard, over the background                   |
-| `--zebra-light`        | `rgb(90 99 120 / 0.03)`   | `rgb(148 163 184 / 0.27)` | The light cells                                                           |
-| `--zebra-black`        | `#252a34`                 | `#04060b`                 | The black cells                                                           |
-| `--zebra-black-edge`   | `transparent`             | `#3a475d`                 | A line inside the border of a black cell                                  |
-| `--zebra-grid`         | `#d6d9e0`                 | `#4b5870`                 | The grid lines                                                            |
-| `--zebra-grid-counted` | `#a4abb8`                 | `#7a889f`                 | The grid lines with a number                                              |
-| `--zebra-frame`        | `#252a34`                 | `#dbe3ee`                 | The frame, the walls, and the ticks at the numbers                        |
-| `--zebra-count`        | `#20242c`                 | `#e8edf5`                 | The numbers with their tallies, and the dashed ring round a wrong cross   |
-| `--zebra-count-met`    | `#a9b0bc`                 | `#617089`                 | A number that is met, with its tally                                      |
-| `--zebra-line`         | `#2160d4`                 | `#5ea2ff`                 | The lines, and the ring of the focus                                      |
-| `--zebra-line-solved`  | `#16864a`                 | `#3ecf7a`                 | The loop of a solved puzzle                                               |
-| `--zebra-cross`        | `#4a5361`                 | `#c3ccd9`                 | The crosses of the player                                                 |
-| `--zebra-cross-auto`   | `#858d9b`                 | `#8f9cb1`                 | The automatic crosses                                                     |
-| `--zebra-warning`      | `#d42f1e`                 | `#ff645a`                 | What breaks a rule, and what refuses a stroke                             |
-| `--zebra-cursor`       | `#a3189b`                 | `#ee82f5`                 | The cursor of the keys                                                    |
-| `--zebra-hint`         | `#856100`                 | `#ffd24a`                 | The edge of what a hint offers or frames                                  |
-| `--zebra-hint-fill`    | `#ffd84d`                 | `#8a6b00`                 | Its filling, and the grid lines, chains and numbers that a hint lights up |
-| `--zebra-hint-cell`    | `rgb(255 206 40 / 0.42)`  | `rgb(128 100 10 / 0.6)`   | The cells of a hint, over their own colour                                |
-| `--zebra-hint-dark`    | `rgb(226 160 0 / 0.56)`   | `rgb(74 54 0 / 0.7)`      | The dark ones of them where the hint counts by colour                     |
-| `--zebra-hint-light`   | `rgb(255 226 110 / 0.42)` | `rgb(124 97 10 / 0.8)`    | The light ones                                                            |
-| `--zebra-casing`       | `rgb(255 255 255 / 0.85)` | `rgb(15 23 43 / 0.85)`    | The rim round lines and crosses                                           |
+| Variable               | Light                     | Dark                      | What it paints                                                                            |
+| ---------------------- | ------------------------- | ------------------------- | ----------------------------------------------------------------------------------------- |
+| `--zebra-background`   | `#ffffff`                 | `#1d293d`                 | The board under its cells                                                                 |
+| `--zebra-dark`         | `rgb(90 99 120 / 0.18)`   | `rgb(148 163 184 / 0.06)` | The dark cells of the checkerboard, over the background                                   |
+| `--zebra-light`        | `rgb(90 99 120 / 0.03)`   | `rgb(148 163 184 / 0.27)` | The light cells                                                                           |
+| `--zebra-black`        | `#252a34`                 | `#04060b`                 | The black cells                                                                           |
+| `--zebra-black-edge`   | `transparent`             | `#3a475d`                 | A line inside the border of a black cell                                                  |
+| `--zebra-grid`         | `#d6d9e0`                 | `#4b5870`                 | The grid lines                                                                            |
+| `--zebra-grid-counted` | `#a4abb8`                 | `#7a889f`                 | The grid lines with a number                                                              |
+| `--zebra-frame`        | `#252a34`                 | `#dbe3ee`                 | The frame, the walls, and the ticks at the numbers                                        |
+| `--zebra-count`        | `#20242c`                 | `#e8edf5`                 | The numbers with their tallies, and the dashed ring round a wrong cross                   |
+| `--zebra-count-met`    | `#a9b0bc`                 | `#617089`                 | A number that is met, with its tally                                                      |
+| `--zebra-line`         | `#2160d4`                 | `#5ea2ff`                 | The lines, and the ring of the focus                                                      |
+| `--zebra-line-solved`  | `#16864a`                 | `#3ecf7a`                 | The loop of a solved puzzle                                                               |
+| `--zebra-cross`        | `#4a5361`                 | `#c3ccd9`                 | The crosses of the player                                                                 |
+| `--zebra-cross-auto`   | `#858d9b`                 | `#8f9cb1`                 | The automatic crosses                                                                     |
+| `--zebra-warning`      | `#d42f1e`                 | `#ff645a`                 | What breaks a rule, and what refuses a stroke                                             |
+| `--zebra-cursor`       | `#a3189b`                 | `#ee82f5`                 | The cursor of the keys                                                                    |
+| `--zebra-hint`         | `#856100`                 | `#ffd24a`                 | The edge of the marks that a hint proposes                                                |
+| `--zebra-hint-fill`    | `#ffd84d`                 | `#8a6b00`                 | Their filling, and the grid lines, chains and numbers that a hint lights up               |
+| `--zebra-hint-glow`    | `#ffbb0a`                 | `#bd9000`                 | A side that a hint lights up, a crossing that it counts, a frame, and the ends of a chain |
+| `--zebra-hint-cell`    | `rgb(255 206 40 / 0.42)`  | `rgb(128 100 10 / 0.6)`   | The cells of a hint, over their own colour                                                |
+| `--zebra-hint-dark`    | `rgb(226 160 0 / 0.56)`   | `rgb(74 54 0 / 0.7)`      | The dark ones of them where the hint counts by colour                                     |
+| `--zebra-hint-light`   | `rgb(255 226 110 / 0.42)` | `rgb(124 97 10 / 0.8)`    | The light ones                                                                            |
+| `--zebra-casing`       | `rgb(255 255 255 / 0.85)` | `rgb(15 23 43 / 0.85)`    | The rim round lines and crosses                                                           |
 
 A host changes one by setting it on `:root` or on any element around the board. That is for both looks. For another value in the dark look, it sets the variable again under the condition that it switches by:
 

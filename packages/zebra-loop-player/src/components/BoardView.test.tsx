@@ -638,7 +638,7 @@ describe("what a hint lights up", () => {
     expect(boxes.map((box) => box.parentElement!.textContent)).toEqual(["4"]);
   });
 
-  it("has single sides, and a frame with gaps", () => {
+  it("has single sides with a glow along them, and a frame with gaps", () => {
     const grid = new Grid(4);
     const svg = lit({
       sides: [grid.vSide(0, 0), grid.hSide(1, 2)],
@@ -650,26 +650,58 @@ describe("what a hint lights up", () => {
         numbers(side, "x1", "y1", "x2", "y2"),
       ),
     ).toEqual([
-      [100, 21, 100, 79],
-      [221, 200, 279, 200],
+      [100, 35, 100, 65],
+      [235, 200, 265, 200],
+    ]);
+    expect(ids(all(svg, ".zebra-lit-side"), "data-side")).toEqual([
+      grid.vSide(0, 0),
+      grid.hSide(1, 2),
     ]);
     const frame = svg.querySelector(".zebra-lit-frame")!;
     expect(frame.getAttribute("d")).toBe("M0 0L100 0M100 100L0 100M0 100L0 0");
   });
 
-  it("has a chain under the lines, with a ring at both ends", () => {
+  it("has a halo round a line where it crosses a side that counts", () => {
+    const grid = new Grid(4);
+    const crossings = [grid.vSide(0, 0), grid.hSide(1, 2)];
+    const svg = lit({ crossings });
+    const halos = all(svg, "[data-layer=lit] .zebra-lit-crossing");
+    expect(ids(halos, "data-side")).toEqual(crossings);
+    // Across the border, as the line goes, and not along it.
+    expect(halos.map((halo) => numbers(halo, "x1", "y1", "x2", "y2"))).toEqual([
+      [92, 50, 108, 50],
+      [250, 192, 250, 208],
+    ]);
+    expect(svg.querySelector("[data-layer=ghosts]")).toBeNull();
+  });
+
+  it("has the look of a mark on nothing but the ghosts", () => {
+    // Everything that a hint can point at.
+    const svg = lit({
+      cells: [0, 1],
+      framed: [0, 1],
+      gaps: [0],
+      lines: [{ vertical: true, index: 3 }],
+      sides: [3],
+      crossings: [4],
+      chain: [4, 5, 6],
+    });
+    expect(svg.querySelector(".zebra-hollow, .zebra-ghosts")).toBeNull();
+  });
+
+  it("has a chain under the lines, with a disc behind both ends", () => {
     const board = { lines: sidesAlong(4, [4, 0, 1]), crosses: [] };
     const svg = lit({ chain: [4, 0, 1] }, { board });
     const chain = svg.querySelector(".zebra-lit-chain")!;
     expect(chain.getAttribute("d")).toBe("M50 150L50 50L150 50");
-    expect(ids(all(svg, ".zebra-lit-end"), "data-end")).toEqual([1, 4]);
+    const ends = all(svg, "[data-layer=lit] .zebra-lit-end");
+    expect(ids(ends, "data-end")).toEqual([1, 4]);
     const closed = lit({ chain: [0, 1, 5, 4, 0] });
     expect(all(closed, ".zebra-lit-end")).toEqual([]);
     const layers = all(svg, "[data-layer]").map((layer) =>
       layer.getAttribute("data-layer"),
     );
     expect(layers.indexOf("lit")).toBeLessThan(layers.indexOf("marks"));
-    expect(layers.indexOf("marks")).toBeLessThan(layers.indexOf("ghosts"));
   });
 
   it("has ghosts that are no marks of the player", () => {
@@ -710,6 +742,10 @@ describe("what a hint lights up", () => {
       [0, "?", true],
     ]);
     expect(all(svg, ".zebra-segment, .zebra-cross")).toEqual([]);
+    const layers = all(svg, "[data-layer]").map((layer) =>
+      layer.getAttribute("data-layer"),
+    );
+    expect(layers.indexOf("marks")).toBeLessThan(layers.indexOf("ghosts"));
     expect(ghosts[0].getAttribute("d")).toBe("M50 50L150 50");
   });
 });

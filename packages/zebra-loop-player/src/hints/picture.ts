@@ -22,11 +22,13 @@ export interface Highlight {
   gaps?: readonly number[];
   /** Whole grid lines, with their numbers. */
   lines?: readonly Line[];
-  /** Single sides, with a bar along them. */
+  /** Single sides, with a glow along them. */
   sides?: readonly number[];
+  /** Sides with a line that counts, which has a halo where it crosses them. */
+  crossings?: readonly number[];
   /**
-   * A path from cell to cell under the lines. Its two ends have a ring; a path
-   * that ends where it began has none.
+   * A path from cell to cell under the lines. Each of its two ends has a disc
+   * behind it; a path that ends where it began has none.
    */
   chain?: readonly number[];
   ghosts?: readonly GhostMark[];
@@ -127,10 +129,18 @@ function stepPicture(
           isPassable(puzzle, board, grid, side)
         );
       });
-      return { ...picture, sides: places };
+      const isDrawn = (side: number) => board.lines.includes(side);
+      return {
+        ...picture,
+        crossings: places.filter(isDrawn),
+        sides: places.filter((side) => !isDrawn(side)),
+      };
     }
     case "what-if": {
       const { side, assumed, rounds, conflict } = reason;
+      // The side stays lit under its mark, so that it is seen to be the place
+      // of the first stage.
+      const sides = [side];
       const ghosts = [
         { side, mark: assumed, label: "?" },
         ...rounds.flatMap((round, i) =>
@@ -141,13 +151,17 @@ function stepPicture(
         case "too-many-lines":
         case "too-few-sides": {
           const cells = [conflict.cell];
-          return { ghosts, cells, framed: cells };
+          return { ghosts, sides, cells, framed: cells };
         }
         case "count-exceeded":
         case "count-out-of-reach":
-          return { ghosts, lines: [conflict.line] };
+          return { ghosts, sides, lines: [conflict.line] };
         case "early-loop":
-          return { ghosts, chain: [...conflict.cells, conflict.cells[0]] };
+          return {
+            ghosts,
+            sides,
+            chain: [...conflict.cells, conflict.cells[0]],
+          };
       }
     }
   }

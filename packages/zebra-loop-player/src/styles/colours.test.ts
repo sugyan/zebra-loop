@@ -154,6 +154,13 @@ it("has every colour of the board in both looks, and paints with no other", () =
   expect(rest.match(/#[0-9a-f]{3,8}\b|(rgb|hsl|oklch)\(/gi)).toBeNull();
 });
 
+it("has the edge of a proposed mark on nothing else that a hint lights up", () => {
+  const edged = [...css.matchAll(/\n {2}([.@:][^{}]*?) \{([^}]*)/g)]
+    .filter(([, , rule]) => rule.includes("var(--_zebra-hint)"))
+    .map(([, selector]) => selector);
+  expect(edged).toEqual([".zebra-ghosts", ".zebra-ghost-label[data-assumed]"]);
+});
+
 it("has the values that the README gives", () => {
   const readme = readFileSync(
     new URL("../../README.md", import.meta.url),
@@ -198,6 +205,16 @@ describe.each(LOOKS)("in the %s look", (look) => {
     expect(tooClose(look, ["count"], fill, 4)).toEqual([]);
     const edge: [string, Rgb][] = [["the edge", colour(look, "hint")]];
     expect(tooClose(look, ["background"], edge, 4.5)).toEqual([]);
+  });
+
+  it("has a glow that shows on the cells and on what else is lit, under the marks of a hint", () => {
+    expect(tooClose(look, ["hint-glow"], cells(look), 1.3)).toEqual([]);
+    const fill: [string, Rgb][] = [["the filling", colour(look, "hint-fill")]];
+    expect(tooClose(look, ["hint-glow"], fill, 1.2)).toEqual([]);
+    const glow: [string, Rgb][] = [["the glow", colour(look, "hint-glow")]];
+    expect(tooClose(look, ["hint"], glow, 2)).toEqual([]);
+    const apart = hue(colour(look, "hint-glow")) - hue(colour(look, "hint"));
+    expect(Math.abs(apart)).toBeLessThan(10);
   });
 
   it("has lines and crosses that can be told on a lit cell", () => {
