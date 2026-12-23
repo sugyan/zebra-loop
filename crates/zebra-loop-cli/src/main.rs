@@ -6,6 +6,7 @@ mod error;
 mod input;
 mod picture;
 
+use std::fmt;
 use std::io::{self, BufWriter, ErrorKind, Write};
 use std::process::ExitCode;
 
@@ -30,8 +31,14 @@ fn main() -> ExitCode {
         // The reader has seen enough, as `head` has after some lines.
         Err(CliError::Write(error)) if error.kind() == ErrorKind::BrokenPipe => ExitCode::SUCCESS,
         Err(error) => {
-            eprintln!("error: {error}");
+            say(format_args!("error: {error}"));
             ExitCode::from(error.exit_code())
         }
     }
+}
+
+/// Prints a line on standard error. If that fails there is nobody left to tell, and
+/// the output and the exit code matter more: `eprintln!` would end the program.
+fn say(line: fmt::Arguments<'_>) {
+    let _ = writeln!(io::stderr(), "{line}");
 }

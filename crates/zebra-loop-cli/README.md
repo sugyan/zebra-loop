@@ -74,7 +74,7 @@ z1.4.AAA.AAAA.AIQBAA
 
 `solve`, `rate` and `hint` read a puzzle from a file or, without one, from standard input.
 They take whatever `generate` prints: art, the compact form or JSON, with or without the
-solution. So the commands can be joined:
+solution. A byte order mark at the start is skipped. So the commands can be joined:
 
 ```bash
 zebra-loop generate -n 8 --seed 42 --difficulty hard | zebra-loop solve --logic
@@ -278,6 +278,14 @@ The message of an error goes to standard error and starts with `error:`.
 | 4 | The puzzle has more than one solution. |
 | 5 | The exact search reached its limit before it was decided whether there is exactly one solution. |
 | 6 | The puzzle has exactly one solution, but the techniques do not reach it (`solve --logic`, `rate`). |
+
+A message or a note that cannot be written to standard error changes nothing else: the
+output and the code are the same.
+
+A reader that closes the pipe before it has read everything, as `head` does, is no error.
+The program notices when it writes. It ends there without a message and with code 0,
+whatever the puzzle is. Output of up to 8 kB is written in one piece at the end, when the
+outcome is known: then a puzzle with one of the codes 3 to 6 has that code as always.
 
 `solve --logic` and `rate` print what they found before they end with one of the codes 3
 to 6. `rate` and `hint` search with the default limit of `solve`.

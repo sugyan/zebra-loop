@@ -2,7 +2,7 @@
 
 mod common;
 
-use common::run;
+use common::{command, run};
 use serde_json::Value;
 use zebra_loop_core::{Difficulty, Puzzle};
 use zebra_loop_generator::{Generated, Params, Terrain, generate};
@@ -114,6 +114,38 @@ fn a_seed_is_drawn_and_printed_if_none_is_given() {
         seeds.push(seed);
     }
     assert!(seeds[0] != seeds[1] && seeds[1] != seeds[2]);
+}
+
+#[test]
+#[cfg(target_os = "linux")]
+fn a_puzzle_does_not_depend_on_its_notes() {
+    for args in [
+        &["generate", "-n", "6", "--seed", "1"][..],
+        &[
+            "generate",
+            "-n",
+            "4",
+            "--seed",
+            "1",
+            "--difficulty",
+            "master",
+        ],
+    ] {
+        let full = std::fs::File::create("/dev/full").unwrap();
+        let output = command(args).stderr(full).output().unwrap();
+        assert_eq!(output.status.code(), Some(0), "{args:?}");
+        let printed = String::from_utf8(output.stdout).unwrap();
+        assert_eq!(printed, run(args, "").ok());
+    }
+    // The seed that was drawn is a note as well.
+    let full = std::fs::File::create("/dev/full").unwrap();
+    let output = command(&["generate", "-n", "5"])
+        .stderr(full)
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(0));
+    let printed = String::from_utf8(output.stdout).unwrap();
+    assert_eq!(printed.parse::<Puzzle>().unwrap().n(), 5);
 }
 
 #[test]

@@ -11,6 +11,8 @@ use crate::error::{CliError, ParseError};
 /// The glyphs of a loop in the art of a solution.
 const LOOP_GLYPHS: [char; 6] = ['─', '│', '┌', '┐', '└', '┘'];
 
+const BYTE_ORDER_MARK: char = '\u{feff}';
+
 /// Reads a puzzle from `file`, or from standard input.
 pub fn read_puzzle(file: Option<&Path>) -> Result<Puzzle, CliError> {
     let text = match file {
@@ -26,11 +28,13 @@ pub fn read_puzzle(file: Option<&Path>) -> Result<Puzzle, CliError> {
 
 /// Reads whatever `generate` prints. The first character that is not white space
 /// tells the forms apart: `z` starts the compact form, `{` JSON, and everything
-/// else is taken for art.
+/// else is taken for art. A byte order mark before it, as some editors write one, is
+/// skipped.
 ///
 /// The solution that `generate --solution` prints after the puzzle is skipped, but
 /// nothing else is: another text after a puzzle is an error.
 fn parse_puzzle(text: &str) -> Result<Puzzle, ParseError> {
+    let text = text.strip_prefix(BYTE_ORDER_MARK).unwrap_or(text);
     if text.trim_start().starts_with('{') {
         return parse_json(text).map_err(ParseError::Json);
     }
@@ -111,6 +115,19 @@ mod tests {
                 assert_eq!(parse_puzzle(&text).unwrap(), puzzle, "{text}");
             }
         }
+    }
+
+    #[test]
+    fn one_byte_order_mark_is_skipped() {
+        let puzzle = puzzle();
+        let json = serde_json::to_string(&puzzle).unwrap();
+        for text in [ART, COMPACT, &json, &format!("{ART}\n\n{SECOND}\n")] {
+            let marked = format!("{BYTE_ORDER_MARK}{text}");
+            assert_eq!(parse_puzzle(&marked).unwrap(), puzzle, "{text}");
+            let twice = format!("{BYTE_ORDER_MARK}{marked}");
+            assert!(parse_puzzle(&twice).is_err(), "{text}");
+        }
+        assert_eq!(error("\u{feff}\n"), "the text is blank");
     }
 
     #[test]

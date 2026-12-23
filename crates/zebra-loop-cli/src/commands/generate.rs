@@ -10,6 +10,7 @@ use zebra_loop_generator::Params;
 use super::write_json;
 use crate::args::{BoardFormat, GenerateArgs};
 use crate::error::CliError;
+use crate::say;
 
 /// The serde form of the generator's `Generated`, where the solution may be left
 /// out.
@@ -26,7 +27,7 @@ struct GeneratedForm<'a> {
 pub fn generate(args: &GenerateArgs, out: &mut impl Write) -> Result<(), CliError> {
     let seed = args.seed.unwrap_or_else(|| {
         let seed = random_seed();
-        eprintln!("seed: {seed}");
+        say(format_args!("seed: {seed}"));
         seed
     });
     let params = Params {
@@ -36,11 +37,11 @@ pub fn generate(args: &GenerateArgs, out: &mut impl Write) -> Result<(), CliErro
     let found = zebra_loop_generator::generate(args.n, seed, args.difficulty, &params)
         .map_err(CliError::Generate)?;
     match args.difficulty {
-        Some(wanted) if !found.exact => eprintln!(
+        Some(wanted) if !found.exact => say(format_args!(
             "difficulty: {} (no {wanted} puzzle in {} attempts)",
             found.difficulty, found.attempts
-        ),
-        _ => eprintln!("difficulty: {}", found.difficulty),
+        )),
+        _ => say(format_args!("difficulty: {}", found.difficulty)),
     }
     match args.format {
         BoardFormat::Art => writeln!(out, "{}", found.puzzle)?,

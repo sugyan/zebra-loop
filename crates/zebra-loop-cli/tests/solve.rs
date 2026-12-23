@@ -347,6 +347,57 @@ fn a_reader_that_stops_early_is_no_error() {
     assert_eq!(output.status.code(), Some(0));
 }
 
+/// How `solve --logic` ends if nobody reads its output.
+fn code_without_a_reader(puzzle: &str) -> i32 {
+    let mut child = command(&["solve", "--logic"]).spawn().unwrap();
+    drop(child.stdout.take());
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(puzzle.as_bytes())
+        .unwrap();
+    child.wait_with_output().unwrap().status.code().unwrap()
+}
+
+/// The output that fits the buffer of 8 KiB is written when the outcome is known. A
+/// longer one meets the closed pipe before that.
+#[test]
+fn a_reader_that_stops_early_hides_the_outcome_behind_a_long_output() {
+    // 10×10, with several solutions, and the solver takes many steps before it is stuck.
+    let long = "{\"n\":10,\"black\":[6,7],\
+                \"walls\":[7,17,26,55,101,104,117,132,134,140,162,171],\
+                \"vertical\":[6,4,6,8,null,6,null,6,null],\
+                \"horizontal\":[8,4,6,4,6,6,4,4,null]}";
+    let read = run(&["solve", "--logic"], long);
+    assert!(read.stdout.len() > 8192, "{} bytes", read.stdout.len());
+    assert_eq!(read.code, 4);
+    assert_eq!(code_without_a_reader(long), 0);
+
+    let short = two_solutions().to_string();
+    let read = run(&["solve", "--logic"], &short);
+    assert!(read.stdout.len() < 8192, "{} bytes", read.stdout.len());
+    assert_eq!(read.code, 4);
+    assert_eq!(code_without_a_reader(&short), 4);
+}
+
+#[test]
+#[cfg(target_os = "linux")]
+fn messages_that_cannot_be_written_leave_the_exit_code() {
+    for (args, code) in [
+        (&["solve", "missing.txt"][..], 1),
+        (&["solve", "--limit", "1", "puzzle.txt"], 5),
+        (&["rate", "beyond.txt"], 6),
+        (&["generate", "-n", "5", "--terrain", "scattered-2"], 1),
+    ] {
+        let full = std::fs::File::create("/dev/full").unwrap();
+        let output = command(args).stderr(full).output().unwrap();
+        assert_eq!(output.status.code(), Some(code), "{args:?}");
+        let printed = String::from_utf8(output.stdout).unwrap();
+        assert_eq!(printed, run(args, "").stdout, "{args:?}");
+    }
+}
+
 #[test]
 #[cfg(target_os = "linux")]
 fn output_that_cannot_be_written_is_an_error() {
