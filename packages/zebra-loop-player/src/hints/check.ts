@@ -25,11 +25,14 @@ import { closedSides, marksOf } from "../utils/marks";
  * the player does not know, so an answer is taken for a hint only if
  *
  * - it has every field of its kind, with places that are on this board and
- *   whole numbers, and with the counts that the puzzle gives;
+ *   whole numbers, and with the counts that the puzzle gives at its grid lines;
  * - its technique is the one that its reason belongs to;
- * - the marks that it offers are those of the solution, on sides that take a mark
- *   and have none;
+ * - the marks that it offers are those of the solution, each on a side of its
+ *   own that takes a mark and has none;
+ * - a reason that names the one side that it decides offers the mark for that
+ *   side and no other;
  * - the mark that a what-if refutes is not that of the solution;
+ * - a count of colours decides something, and only where a side is open;
  * - the marks that it calls mistakes contradict the solution;
  * - the board is solved, if it says so.
  *
@@ -77,8 +80,17 @@ export function isHint(
     isWhole(line.index, n, 1) &&
     isNumber(count) &&
     count === countOf(puzzle, line);
-  const isBoundary = (boundary: Boundary, atFrame: boolean) =>
-    atFrame ? boundary === "frame" : boundary !== "frame" && isNumber(boundary);
+  /**
+   * What is beside a row or a column, at the grid line `index` of those that go
+   * along it: the frame at the edge of the board, else a number, which is that
+   * of the puzzle where the grid line has one.
+   */
+  const isBoundary = (boundary: Boundary, column: boolean, index: number) => {
+    if (index === 0 || index === n) return boundary === "frame";
+    if (boundary === "frame" || !isNumber(boundary)) return false;
+    const count = countOf(puzzle, { vertical: column, index });
+    return count === null || count === boundary;
+  };
   const isArea = (area: Area) => {
     if (area.rectangle === undefined) return all(area.cells, isOpenCell);
     const { top, left, bottom, right } = area.rectangle;
@@ -137,8 +149,8 @@ export function isHint(
         return (
           isOneOf(column, true, false) &&
           isWhole(index, n) &&
-          isBoundary(before, index === 0) &&
-          isBoundary(after, index === n - 1) &&
+          isBoundary(before, column, index) &&
+          isBoundary(after, column, index + 1) &&
           areNumbers(cells, reason.joins, reason.drawn, reason.open) &&
           isOneOf(reason.case, "reached", "needs-all")
         );
@@ -162,13 +174,16 @@ export function isHint(
           isOneOf(reason.case, "reached", "needs-all")
         );
       }
-      case "area-colours":
+      case "area-colours": {
+        const colours = [reason.at_dark, reason.at_light];
         return (
           isArea(reason.area) &&
           areNumbers(reason.dark, reason.light) &&
-          isCrossings(reason.at_dark) &&
-          isCrossings(reason.at_light)
+          colours.every(isCrossings) &&
+          colours.some(({ case: end }) => end !== null) &&
+          colours.every(({ case: end, open }) => end === null || open > 0)
         );
+      }
       case "what-if":
         return (
           isSide(reason.side) &&
@@ -190,13 +205,39 @@ export function isHint(
     }
   };
 
+  /**
+   * Whether the marks are where the sentence of the reason says. Three kinds of
+   * reason name the one side that they decide, and the mark that it gets.
+   */
+  const isPlaced = (
+    reason: Reason,
+    offered: readonly (readonly [number, StepMark])[],
+  ) => {
+    const only = (side: number, mark: StepMark) =>
+      offered.length === 1 && offered[0][0] === side && offered[0][1] === mark;
+    switch (reason.kind) {
+      case "no-early-loop":
+        return only(reason.side, "cross");
+      case "ways-through":
+        return only(reason.side, "line");
+      case "what-if":
+        return only(reason.side, reason.assumed === "line" ? "cross" : "line");
+      default:
+        return true;
+    }
+  };
+
   const check = (hint: Hint) => {
     switch (hint.kind) {
       case "step": {
-        const { technique, reason } = hint;
+        const { technique, reason, marks: offered } = hint;
         const kind = technique === "deep-what-if" ? "what-if" : technique;
         return (
-          kind === reason.kind && isReason(reason) && all(hint.marks, isOffer)
+          kind === reason.kind &&
+          isReason(reason) &&
+          all(offered, isOffer) &&
+          new Set(offered.map(([side]) => side)).size === offered.length &&
+          isPlaced(reason, offered)
         );
       }
       case "reveal":

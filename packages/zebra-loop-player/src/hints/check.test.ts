@@ -203,12 +203,17 @@ describe("a hint for another board", () => {
     expect(passes(row(0, "frame", 2))).toBe(true);
     expect(passes(row(3, 2, "frame"))).toBe(true);
     expect(passes(row(1, 2, 2))).toBe(true);
+    // The grid line under the first row has no number, so any will do there:
+    // it is then that of the lines across it. The one under the second has a 2.
+    expect(passes(row(1, 4, 2))).toBe(true);
     for (const [index, before, after] of [
       [0, 0, 2],
       [0, "frame", "frame"],
       [1, "frame", 2],
       [2, 2, "frame"],
       [3, 2, 0],
+      [1, 2, 4],
+      [2, 4, 2],
     ] as const) {
       expect(passes(row(index, before, after)), `row ${index}`).toBe(false);
     }
@@ -223,7 +228,7 @@ describe("a hint for another board", () => {
           area,
           dark: 1,
           light: 1,
-          at_dark: at,
+          at_dark: { ...at, case: "needs-all" },
           at_light: at,
         } as unknown as Reason,
         [[top, "line"]],
@@ -236,6 +241,67 @@ describe("a hint for another board", () => {
     expect(passes(area({ rectangle, cells: [0, 1] }))).toBe(false);
     expect(passes(area({ rectangle: { ...rectangle, top: 2 } }))).toBe(false);
     expect(passes(area({ rectangle: { ...rectangle, left: 2 } }))).toBe(false);
+  });
+
+  it("has colours that decide nothing, or a side where none is open", () => {
+    const colours = (dark: object, light: object) =>
+      passes(
+        step(
+          {
+            kind: "area-colours",
+            area: { cells: [0, 1, 4] },
+            dark: 1,
+            light: 2,
+            at_dark: { need: 1, drawn: 0, open: 1, case: null, ...dark },
+            at_light: { need: 1, drawn: 1, open: 1, case: null, ...light },
+          } as unknown as Reason,
+          [[top, "line"]],
+        ),
+      );
+    expect(colours({ case: "needs-all" }, {})).toBe(true);
+    expect(colours({}, { case: "reached" })).toBe(true);
+    expect(colours({}, {})).toBe(false);
+    expect(colours({ case: "needs-all", open: 0 }, {})).toBe(false);
+    expect(colours({ case: "needs-all" }, { case: "reached", open: 0 })).toBe(
+      false,
+    );
+  });
+
+  it("offers a mark twice, or on another side than its reason decides", () => {
+    expect(
+      passes({ ...corner, marks: [...corner.marks, corner.marks[0]] }),
+    ).toBe(false);
+    const whatIf = (marks: Extract<Hint, { kind: "step" }>["marks"]) =>
+      passes(
+        step(
+          {
+            kind: "what-if",
+            side: top,
+            assumed: "cross",
+            rounds: [],
+            conflict: { kind: "too-few-sides", cell: 0, left: 1 },
+          },
+          marks,
+        ),
+      );
+    expect(whatIf([[top, "line"]])).toBe(true);
+    expect(whatIf([[left, "line"]])).toBe(false);
+    expect(
+      whatIf([
+        [top, "line"],
+        [left, "line"],
+      ]),
+    ).toBe(false);
+    // The golden file has one of each kind that names its side.
+    for (const kind of ["no-early-loop", "ways-through", "what-if"]) {
+      const given = GIVEN.find(({ name }) => name === kind)!;
+      const { hint, puzzle, solution, board } = given;
+      if (hint.kind !== "step" || !("side" in hint.reason)) throw hint;
+      expect(hint.marks.map(([side]) => side)).toEqual([hint.reason.side]);
+      const other = new Grid(puzzle.n).nSides - 1 - hint.reason.side;
+      const moved = { ...hint, reason: { ...hint.reason, side: other } };
+      expect(isHint(moved, puzzle, solution, board), kind).toBe(false);
+    }
   });
 
   it("refutes the mark of the solution", () => {
