@@ -53,6 +53,13 @@ export function StatusLine({
       texts.ruleNumberShort,
   ].filter((rule) => rule !== false);
 
+  // An answer, and no help: it does not look like the text that it replaces.
+  const nothingWrong = (
+    <strong className="text-green-700 dark:text-green-400">
+      <CheckMark />
+      {texts.checkNone}
+    </strong>
+  );
   let said: ReactNode = rules.length > 0 ? null : help;
   // The line about a closed loop says itself that a rule is broken.
   let lead = [texts.ruleBroken];
@@ -69,7 +76,7 @@ export function StatusLine({
       wrong.length > 0 ? (
         <strong>{texts.checkSome(lines, wrong.length - lines)}</strong>
       ) : (
-        texts.checkNone
+        nothingWrong
       );
   } else if (notice === "reset") {
     said = texts.resetDone;
@@ -102,7 +109,7 @@ export function StatusLine({
   const longest: [said: ReactNode, red?: string][] = [
     [help],
     [texts.resetDone],
-    [texts.checkNone],
+    [nothingWrong],
     [texts.noHint],
     [<strong>{texts.checkSome(everySide, everySide)}</strong>],
     [<strong>{texts.loopBroken}</strong>, join(numberRules)],
@@ -141,6 +148,24 @@ export function StatusLine({
         )}
       </div>
     </div>
+  );
+}
+
+/** It stands in the line of the text after it. */
+function CheckMark() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={3.5}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="mr-1 inline-block size-4 align-[-0.15em]"
+      aria-hidden="true"
+    >
+      <path d="m4 13 5 5L20 6" />
+    </svg>
   );
 }
 

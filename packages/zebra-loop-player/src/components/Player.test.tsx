@@ -989,6 +989,10 @@ describe("the controls", () => {
     const ringed = () => sides(".zebra-cross[data-wrong]");
     press("Check");
     expect(status()[0]).toBe("Nothing on the board is wrong so far.");
+    // It is an answer, with a mark of its own, and does not look like the help.
+    const answer = find("[role=status] > strong");
+    expect(answer.textContent).toBe(status()[0]);
+    expect(answer.querySelectorAll("svg[aria-hidden=true]")).toHaveLength(1);
     drag([0, 1, 2]); // v(0, 0) is right, v(0, 1) is not
     tap(h(1, 3)); // on a line of the loop
     tap(h(2, 1)); // beside the loop

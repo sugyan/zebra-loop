@@ -889,6 +889,47 @@ test("the player is no wider than a window without a margin", async ({ page }, {
   }
 });
 
+for (const look of ["light", "dark"] as const) {
+  test(`what Check says of a board without a mistake is seen as an answer, ${look}`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme: look });
+    for (const lang of ["en", "ja"] as const) {
+      const texts = TEXTS[lang];
+      const game = await generate(8, "77", "hard");
+      await page.goto(`/${searchOf(game)}&lang=${lang}`);
+      await expect(boardOf(page)).toBeVisible();
+      const notes = page.locator("[data-slot=notes]");
+      const said = notes.locator("[role=status]").first();
+      const colourOf = (part: Locator, property: "color" | "stroke") =>
+        part.evaluate((element, property) => {
+          const context = document.createElement("canvas").getContext("2d")!;
+          context.fillStyle = getComputedStyle(element)[property];
+          context.fillRect(0, 0, 1, 1);
+          return [...context.getImageData(0, 0, 1, 1).data].slice(0, 3);
+        }, property);
+      const help = await colourOf(said, "color");
+      const places = await placesOf(page);
+      await buttonOf(page, texts.check).click();
+      await expect(said).toHaveText(texts.checkNone);
+      const answer = said.locator("strong");
+      const [r, g, b] = await colourOf(answer, "color");
+      expect([r, g, b]).not.toEqual(help);
+      expect(g).toBeGreaterThan(1.5 * Math.max(r, b));
+      const mark = said.locator("svg");
+      await expect(mark).toBeVisible();
+      expect(await colourOf(mark, "stroke")).toEqual([r, g, b]);
+      expect((await lookOf(notes)).hardToRead).toEqual([]);
+      expect(await placesOf(page)).toEqual(places);
+      // The next line that is drawn brings the help back.
+      await dragMouse(page, [centresOf(game.solution).slice(0, 2)]);
+      await expect(said).not.toHaveText(texts.checkNone);
+      await expect(mark).toHaveCount(0);
+      await page.evaluate(() => sessionStorage.clear());
+    }
+  });
+}
+
 test.describe("in the dark look", () => {
   test.use({ colorScheme: "dark" });
 
