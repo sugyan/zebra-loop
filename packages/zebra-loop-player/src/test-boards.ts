@@ -1,3 +1,5 @@
+import type { Hint, Technique } from "./engine/hint";
+import { WIRE_HINTS, WIRE_STEPS } from "./engine/wire.generated";
 import type { Fixture } from "./fixtures";
 import { Grid } from "./grid";
 import type { Marks } from "./state/types";
@@ -90,3 +92,35 @@ export const walled4: Fixture = {
   puzzle: puzzleOf(4, { black: [5, 6], walls: [6, 10] }),
   solution: loopThrough(4, [0, 1, 2, 3, 7, 11, 15, 14, 10, 9, 13, 12, 8, 4]),
 };
+
+/** A hint with what it was given for. */
+export interface GivenHint {
+  hint: Hint;
+  puzzle: Puzzle;
+  board: Board;
+}
+
+/**
+ * Every hint of the golden file of the wire format, and its further steps, on a
+ * puzzle that they can be taken on.
+ */
+export const WIRE: readonly GivenHint[] = [
+  ...WIRE_HINTS.map(({ hint, arguments: { puzzle, board } }) => ({
+    hint,
+    puzzle: structuredClone(puzzle) as unknown as Puzzle,
+    board: structuredClone(board) as unknown as Board,
+  })),
+  ...WIRE_STEPS.map((step) => ({
+    hint: { kind: "step", ...step } as const,
+    puzzle: puzzleOf(4, { horizontal: [2, null, null] }),
+    board: { lines: [], crosses: [] },
+  })),
+];
+
+/** The hints of the golden file that are steps of a technique, in its order. */
+export const wireSteps = (technique: Technique) =>
+  WIRE.flatMap(({ hint, ...given }) =>
+    hint.kind === "step" && hint.technique === technique
+      ? [{ ...given, hint }]
+      : [],
+  );
