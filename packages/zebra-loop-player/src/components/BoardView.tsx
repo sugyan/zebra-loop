@@ -48,13 +48,16 @@ const CROSS_R = 11;
 const CROSS_W = 4.5;
 /** The size of an automatic cross, as a share of a player's. */
 const AUTO_CROSS = 0.72;
-/** The dashed ring round a wrong mark, and the dashes of a wrong line. */
+/**
+ * The dashed ring round a wrong mark. Round a line it is wider, as far as the rims
+ * of two on the sides of one corner of a cell leave each other room.
+ */
 const RING_R = 23;
-/** Round a line the ring is wider, so that it leaves the gaps free. */
-const LINE_RING_R = 31;
+const LINE_RING_R = 29;
 const RING_W = 5;
 const RING_DASHES = 8;
-const LINE_DASHES = "24 14";
+/** How much of a ring is dashes. */
+const RING_DASH = 0.55;
 /**
  * The cursor: how far its corners stand off the border of the cell, how long
  * and how wide their arms are, and what the light rim adds to the width. They
@@ -103,8 +106,8 @@ export interface BoardViewProps {
    */
   derived?: Derived;
   /**
-   * The sides whose marks are wrong. Each has a dashed ring round it, and a line
-   * is dashed as well.
+   * The sides whose marks are wrong. Each has a dashed ring round it, and is
+   * drawn like any other mark besides.
    */
   wrong?: ReadonlySet<number>;
   /**
@@ -179,7 +182,7 @@ export function BoardDrawing({
   const lines = loop?.lines ?? board?.lines ?? [];
   const isBroken = (side: number) => derived?.broken.has(side) ?? false;
   const isWrong = (side: number) => wrong?.has(side) ?? false;
-  const pathOf = (sides: number[]) =>
+  const pathOf = (sides: readonly number[]) =>
     sides
       .map((side) => {
         const { x1, y1, x2, y2 } = lineEnds(grid, side);
@@ -188,14 +191,14 @@ export function BoardDrawing({
       .join("");
   // The lines by how they look, those that stand out on top.
   const looks = [
-    { dashed: false, broken: false },
-    { dashed: false, broken: true },
-    { dashed: true, broken: false },
-    { dashed: true, broken: true },
+    { broken: false, wrong: false },
+    { broken: false, wrong: true },
+    { broken: true, wrong: false },
+    { broken: true, wrong: true },
   ].map((look) => ({
     ...look,
     sides: lines.filter(
-      (side) => isWrong(side) === look.dashed && isBroken(side) === look.broken,
+      (side) => isBroken(side) === look.broken && isWrong(side) === look.wrong,
     ),
   }));
 
@@ -362,6 +365,9 @@ export function BoardDrawing({
           board?.crosses.map((side) => (
             <Cross key={side} grid={grid} side={side} wrong={isWrong(side)} />
           ))}
+        {lines.filter(isWrong).map((side) => (
+          <RingCasing key={side} grid={grid} side={side} r={LINE_RING_R} />
+        ))}
         {/* All lines of one look are painted as one path: strokes that
             overlap at the cell centres would show their ends there. The
             elements per line paint nothing themselves; they are there to be
@@ -369,23 +375,16 @@ export function BoardDrawing({
         <path
           className="zebra-casing"
           strokeWidth={LOOP_W + CASING}
-          d={pathOf(lines.filter((side) => !isWrong(side)))}
+          d={pathOf(lines)}
         />
-        <path
-          className="zebra-casing"
-          data-wrong=""
-          strokeWidth={LOOP_W + CASING}
-          d={pathOf(lines.filter(isWrong))}
-        />
-        {looks.map(({ dashed, broken, sides }) =>
-          sides.length === 0 && (dashed || broken) ? null : (
+        {looks.map(({ broken, wrong, sides }) =>
+          sides.length === 0 && (broken || wrong) ? null : (
             <path
-              key={`${dashed} ${broken}`}
+              key={`${broken} ${wrong}`}
               className="zebra-line"
               data-broken={broken ? "" : undefined}
-              data-wrong={dashed ? "" : undefined}
+              data-wrong={wrong ? "" : undefined}
               strokeWidth={LOOP_W}
-              strokeDasharray={dashed ? LINE_DASHES : undefined}
               d={pathOf(sides)}
             />
           ),
@@ -574,29 +573,51 @@ function Cross({ grid, side, automatic, wrong }: CrossProps) {
     >
       <path className="zebra-casing" strokeWidth={CROSS_W + CASING} d={d} />
       <path strokeWidth={CROSS_W} d={d} />
-      {wrong && <Ring grid={grid} side={side} r={RING_R} />}
+      {wrong && (
+        <>
+          <RingCasing grid={grid} side={side} r={RING_R} />
+          <Ring grid={grid} side={side} r={RING_R} />
+        </>
+      )}
     </g>
   );
 }
 
-/** The sign of a wrong mark: a dashed ring round the middle of its side. */
-function Ring({ grid, side, r }: { grid: Grid; side: number; r: number }) {
+interface RingProps {
+  grid: Grid;
+  side: number;
+  r: number;
+}
+
+/**
+ * The sign of a wrong mark: a dashed ring round the middle of its side. A line
+ * goes through two of the gaps, and stays whole.
+ */
+function Ring({ grid, side, r }: RingProps) {
   const [cx, cy] = sideCentre(grid, side);
-  const dash = (Math.PI * r) / RING_DASHES;
+  const period = (2 * Math.PI * r) / RING_DASHES;
+  const dash = period * RING_DASH;
   return (
-    <>
-      <circle
-        className="zebra-casing"
-        strokeWidth={RING_W + CASING}
-        {...{ cx, cy, r }}
-      />
-      <circle
-        className="zebra-ring"
-        strokeWidth={RING_W}
-        strokeDasharray={`${dash * 1.2} ${dash * 0.8}`}
-        {...{ cx, cy, r }}
-      />
-    </>
+    <circle
+      className="zebra-ring"
+      strokeWidth={RING_W}
+      strokeDasharray={`${dash} ${period - dash}`}
+      // The circle begins on the right. The middle of a gap is there.
+      strokeDashoffset={(period + dash) / 2}
+      {...{ cx, cy, r }}
+    />
+  );
+}
+
+/** The rim of a ring, which would cut a line that it lay on. */
+function RingCasing({ grid, side, r }: RingProps) {
+  const [cx, cy] = sideCentre(grid, side);
+  return (
+    <circle
+      className="zebra-casing"
+      strokeWidth={RING_W + CASING}
+      {...{ cx, cy, r }}
+    />
   );
 }
 

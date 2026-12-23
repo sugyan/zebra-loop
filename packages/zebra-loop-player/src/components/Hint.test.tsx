@@ -483,7 +483,7 @@ describe("every hint of the golden file", () => {
 describe("mistakes", () => {
   const mistakes = given("mistakes");
 
-  it("are counted and shown dashed, with nothing else given away", async () => {
+  it("are counted and marked on the board, with nothing else given away", async () => {
     open(mistakes);
     expect(all("[data-layer=marks] [data-side][data-wrong]")).toEqual([]);
     await press("Hint");

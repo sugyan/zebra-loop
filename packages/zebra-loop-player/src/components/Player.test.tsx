@@ -985,8 +985,8 @@ describe("the controls", () => {
 
   it("mark with Check what the solution does not have, and say how many", () => {
     open(comb4);
-    const dashed = () => sides(".zebra-segment[data-wrong]");
-    const ringed = () => sides(".zebra-cross[data-wrong]");
+    const wrongLines = () => sides(".zebra-segment[data-wrong]");
+    const wrongCrosses = () => sides(".zebra-cross[data-wrong]");
     press("Check");
     expect(status()[0]).toBe("Nothing on the board is wrong so far.");
     // It is an answer, with a mark of its own, and does not look like the help.
@@ -996,19 +996,19 @@ describe("the controls", () => {
     drag([0, 1, 2]); // v(0, 0) is right, v(0, 1) is not
     tap(h(1, 3)); // on a line of the loop
     tap(h(2, 1)); // beside the loop
-    expect([dashed(), ringed()]).toEqual([[], []]);
+    expect([wrongLines(), wrongCrosses()]).toEqual([[], []]);
     press("Check");
     expect(status()[0]).toBe(
       "1 line and 1 × on the board are wrong. Dashed rings mark them.",
     );
-    expect([dashed(), ringed()]).toEqual([[v(0, 1)], [h(1, 3)]]);
+    expect([wrongLines(), wrongCrosses()]).toEqual([[v(0, 1)], [h(1, 3)]]);
     tap(v(0, 1));
-    expect([dashed(), ringed()]).toEqual([[], [h(1, 3)]]);
+    expect([wrongLines(), wrongCrosses()]).toEqual([[], [h(1, 3)]]);
     // A line drawn in place of the wrong cross is right from the start.
     pointer("down", centre(4, at(1, 3)));
     pointer("move", centre(4, at(2, 3)));
     expect(lines()).toContain(h(1, 3));
-    expect([dashed(), ringed()]).toEqual([[], []]);
+    expect([wrongLines(), wrongCrosses()]).toEqual([[], []]);
     pointer("up", centre(4, at(2, 3)));
     tap(v(0, 1));
     drag([1, 2]);

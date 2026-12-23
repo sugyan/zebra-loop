@@ -401,10 +401,15 @@ describe("the drawing of a board", () => {
       ]);
       expect(looks).toEqual([
         [false, false, false, 1],
+        [false, true, false, 1],
         [true, false, false, 3],
-        [false, true, true, 1],
-        [true, true, true, 1],
+        [true, true, false, 1],
       ]);
+      // One rim lies under all of them, or it would show between two of them.
+      const rims = all(svg, "[data-layer=marks] > path.zebra-casing");
+      expect(
+        rims.map((rim) => rim.getAttribute("d")!.split("M").length - 1),
+      ).toEqual([lines.length]);
       const sides = (look: string) =>
         ids(all(svg, `.zebra-segment${look}`), "data-side");
       const sorted = (list: number[]) => [...list].sort((a, b) => a - b);
@@ -424,14 +429,26 @@ describe("the drawing of a board", () => {
         [250, 200],
       ]);
       for (const ring of rings) {
-        expect(ring.hasAttribute("stroke-dasharray")).toBe(true);
+        // It begins on the right, in the middle of a gap, and has another every
+        // quarter: there a line goes through.
+        const [r, offset] = numbers(ring, "r", "stroke-dashoffset");
+        const [dash, gap] = ring
+          .getAttribute("stroke-dasharray")!
+          .split(" ")
+          .map(Number);
+        expect(offset).toBeCloseTo(dash + gap / 2);
+        expect(((2 * Math.PI * r) / 4 / (dash + gap)) % 1).toBeCloseTo(0);
       }
-      // The gaps of the line, 24 to 38 from its ends, are inside of the ring.
-      const [r, width] = numbers(rings[1], "r", "stroke-width");
-      expect(r - width / 2).toBeGreaterThan(26);
-      // Over the lines, or it would be cut in two.
+      // The ring lies over the line, and its rim under it, which it would cut.
       const marks = [...svg.querySelector("[data-layer=marks]")!.children];
       expect(marks.at(-1)).toBe(rings[1]);
+      const [x, y] = numbers(rings[1], "cx", "cy");
+      const rim = marks.findIndex((mark) =>
+        mark.matches(`circle.zebra-casing[cx="${x}"][cy="${y}"]`),
+      );
+      const line = marks.findIndex((mark) => mark.matches(".zebra-line"));
+      expect(rim).toBeGreaterThan(-1);
+      expect(rim).toBeLessThan(line);
     });
 
     it("tints a cell with more than two lines, under everything drawn on it", () => {

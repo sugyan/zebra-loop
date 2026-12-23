@@ -17,6 +17,7 @@ import {
   marksOn,
   neverFinish,
   openAt,
+  scaleOf,
   searchOf,
 } from "./support";
 
@@ -48,6 +49,37 @@ const css = readFileSync(
   new URL("../../zebra-loop-player/src/styles/app.css", import.meta.url),
   "utf8",
 );
+
+/** The colours of the pixels between two points of the board, each one once. */
+async function coloursAlong(page: Page, ...points: [number, number][]) {
+  const place = await scaleOf(boardOf(page));
+  const [[x1, y1], [x2, y2]] = points.map(place);
+  const clip = {
+    x: Math.min(x1, x2),
+    y: Math.min(y1, y2),
+    width: Math.max(1, Math.abs(x2 - x1)),
+    height: Math.max(1, Math.abs(y2 - y1)),
+  };
+  const picture = (await page.screenshot({ clip })).toString("base64");
+  return page.evaluate(async (data) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${data}`;
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    const { width, height } = Object.assign(canvas, {
+      width: image.width,
+      height: image.height,
+    });
+    const context = canvas.getContext("2d")!;
+    context.drawImage(image, 0, 0);
+    const pixels = context.getImageData(0, 0, width, height).data;
+    const colours = Array.from({ length: width * height }, (_, i) => {
+      const [red, green, blue] = pixels.slice(4 * i);
+      return `rgb(${red}, ${green}, ${blue})`;
+    });
+    return [...new Set(colours)];
+  }, picture);
+}
 
 /** A colour of the board in one of its looks, in the words of the browser. */
 function colourOf(page: Page, look: "light" | "dark", name: string) {
@@ -195,6 +227,13 @@ test("a hint finds a wrong line and takes it off, and the next one is a step", a
   expect(around.y).toBeGreaterThan(frame.y);
   expect(around.x + around.width).toBeLessThan(frame.x + frame.width);
   expect(around.y + around.height).toBeLessThan(frame.y + frame.height);
+  // And the line is whole inside of it: along its middle nothing else is seen.
+  const looks = boardOf(page).locator(".zebra-line[data-wrong]");
+  await expect(looks).toHaveCSS("stroke-dasharray", "none");
+  await expect(looks).toHaveCSS("stroke-linecap", "round");
+  expect(await coloursAlong(page, from, to)).toEqual([
+    await looks.evaluate((path) => getComputedStyle(path).stroke),
+  ]);
   await inHint(page, texts.takeOff).click();
   await expect(hintOf(page)).toHaveCount(0);
   expect(await marksOn(page)).toEqual(EMPTY);

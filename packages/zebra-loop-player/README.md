@@ -116,7 +116,7 @@ A puzzle can be played with a pointer, which is a mouse, a finger or a pen, with
 
 The arrow keys and X work while the board has the focus. They are left to the browser with Ctrl, Alt or Cmd held, and in every control and window. The cursor begins in the first open cell and follows the pointer: it is where the last stroke or tap ended. Like the ring of the focus, it shows only to somebody who plays with the keys, from the first key until a pointer is used.
 
-Undo, Redo and Reset change the board only. Reset asks first, although Undo can take it back. Every action is one step of the history, a whole stroke and Reset included. Check puts a dashed ring round each mark that the solution does not have, draws such a line dashed as well, and says how many lines and how many crosses these are. Where there is none it says so in green, with a check mark, in the place of the help. Check and Hint show how many times they were used in the current play, which Undo and Reset do not take back. A completed board takes no input until Undo or Reset opens it.
+Undo, Redo and Reset change the board only. Reset asks first, although Undo can take it back. Every action is one step of the history, a whole stroke and Reset included. Check puts a dashed ring round each mark that the solution does not have, a line or a cross, and says how many lines and how many crosses these are. Where there is none it says so in green, with a check mark, in the place of the help. Check and Hint show how many times they were used in the current play, which Undo and Reset do not take back. A completed board takes no input until Undo or Reset opens it.
 
 The board itself shows, without looking at the solution: how many of the lines that a count asks for are drawn (`2/4`), what breaks a rule in red (a cell with more than two lines, which gets a red tint, and its lines; the lines of a loop that closes too early; a count that can no longer be met, and its grid line), and fainter crosses on the remaining sides of a cell that has its two lines. These automatic crosses are no marks of the player and can be switched off.
 
@@ -185,7 +185,7 @@ A game that began with an `initialBoard` is rebuilt from `createInitialState(puz
 | `board`     | The marks of a player: `lines` and `crosses`.                                                                                                                                   |
 | `loop`      | A finished loop, drawn in place of the marks and in the colour of a solution.                                                                                                   |
 | `derived`   | What `derive(puzzle, marks, { autoCrosses })` gives: automatic crosses, tallies, and what is red: `broken` lines and `crowdedCells`.                                            |
-| `wrong`     | The sides whose marks get a dashed ring; a line is dashed as well.                                                                                                              |
+| `wrong`     | The sides whose marks get a dashed ring.                                                                                                                                        |
 | `highlight` | What a hint points at, and the marks that it shows, as a `Highlight`: tinted cells, whole grid lines, a chain of cells, single sides, crossings that count, ghosts (see below). |
 | `label`     | The accessible name of the board.                                                                                                                                               |
 
