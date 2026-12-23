@@ -7,6 +7,7 @@ import {
   type SyntheticEvent,
 } from "react";
 import { flushSync } from "react-dom";
+import type { Technique } from "../engine/hint";
 import type { GenerateResult, ZebraLoopEngine } from "../engine/types";
 import { TEXTS, browserLang, type Lang } from "../i18n";
 import {
@@ -141,7 +142,10 @@ export function PuzzleApp({
   const [slow, setSlow] = useState<Pending | null>(null);
   // The seed of the last request that came to an end, which may be a failure.
   const [lastSeed, setLastSeed] = useState<string>();
-  const [showHowToPlay, setShowHowToPlay] = useState(false);
+  // How to play is open, and at which technique.
+  const [showHowToPlay, setShowHowToPlay] = useState<
+    { technique?: Technique } | false
+  >(false);
   // A preference of the player, which is kept while no puzzle is on the screen.
   const [autoCrosses, setAutoCrosses] = useState(() =>
     keptAutoCrosses(storage),
@@ -326,7 +330,7 @@ export function PuzzleApp({
           }}
           onNextPuzzle={() => goOn(game)}
           nextPuzzlePending={pending !== null}
-          onShowHowToPlay={() => setShowHowToPlay(true)}
+          onShowHowToPlay={(technique) => setShowHowToPlay({ technique })}
           notice={
             game.missed && (
               <p
@@ -353,7 +357,7 @@ export function PuzzleApp({
           {showTitle && <h1 className="text-2xl font-bold">{texts.title}</h1>}
           <button
             type="button"
-            onClick={() => setShowHowToPlay(true)}
+            onClick={() => setShowHowToPlay({})}
             className="mt-1 min-h-10 cursor-pointer px-2 text-sm text-blue-700 underline hover:text-blue-900 dark:text-blue-400 dark:hover:text-blue-300"
           >
             {texts.howToPlay}
@@ -465,7 +469,11 @@ export function PuzzleApp({
         </>
       )}
       {showHowToPlay && (
-        <HowToPlayModal lang={lang} onClose={() => setShowHowToPlay(false)} />
+        <HowToPlayModal
+          lang={lang}
+          technique={showHowToPlay.technique}
+          onClose={() => setShowHowToPlay(false)}
+        />
       )}
     </div>
   );

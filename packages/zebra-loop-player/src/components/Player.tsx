@@ -11,6 +11,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
+import type { Technique } from "../engine/hint";
 import type { ZebraLoopEngine } from "../engine/types";
 import { useBoardInput } from "../hooks/useBoardInput";
 import { useBoardKeys } from "../hooks/useBoardKeys";
@@ -102,8 +103,12 @@ export interface PlayerProps {
    * the window.
    */
   footer?: ReactNode;
-  /** Shows a "?" button that calls it. */
-  onShowHowToPlay?: () => void;
+  /**
+   * Shows a "?" button that calls it, and makes the name of the technique in a
+   * hint a button that does. While a hint of a technique is open, both give that
+   * technique, for `<HowToPlayModal technique>`.
+   */
+  onShowHowToPlay?: (technique?: Technique) => void;
   /**
    * Called when the lines are the loop of the solution. Called again if the
    * player undoes a step and completes the loop again.
@@ -320,6 +325,7 @@ function PuzzleSession({
   const hint = whole || asked?.stage === "place" ? asked.hint : null;
   const words =
     asked && hint ? hintWords(hint, puzzle, asked.board, lang) : null;
+  const technique = hint?.kind === "step" ? hint.technique : undefined;
   const hintText = words && (whole ? words.sentence : words.pointer);
   const highlight = useMemo(() => {
     if (!asked || !hint) return undefined;
@@ -479,7 +485,7 @@ function PuzzleSession({
             {onShowHowToPlay && (
               <button
                 type="button"
-                onClick={onShowHowToPlay}
+                onClick={() => onShowHowToPlay(technique)}
                 className="group -mx-1.5 flex size-10 cursor-pointer touch-manipulation items-center justify-center text-sm font-bold text-gray-600 dark:text-slate-300"
                 aria-label={texts.howToPlay}
               >
@@ -593,6 +599,11 @@ function PuzzleSession({
                   onApply={applyHint}
                   onErase={eraseMistakes}
                   onClose={help.close}
+                  onAbout={
+                    technique &&
+                    onShowHowToPlay &&
+                    (() => onShowHowToPlay(technique))
+                  }
                   onFocusLost={focusBoard}
                   texts={texts}
                 />

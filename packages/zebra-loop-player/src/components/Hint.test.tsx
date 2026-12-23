@@ -168,6 +168,22 @@ const used = () => {
 const wordsOf = ({ hint, puzzle, board }: GivenHint, lang: Lang = "en") =>
   hintWords(hint, puzzle, board, lang);
 
+describe("a hint that is no step", () => {
+  it.each(["mistakes", "reveal"])(
+    "has a name that is plain text: %s",
+    async (kind) => {
+      const onShowHowToPlay = vi.fn();
+      const one = given(kind);
+      open(one, { onShowHowToPlay });
+      await press("Hint");
+      expect(told()![0]).toBe(wordsOf(one).name);
+      expect(panel()!.querySelector("h2 button")).toBeNull();
+      await press("How to play");
+      expect(onShowHowToPlay.mock.calls).toEqual([[undefined]]);
+    },
+  );
+});
+
 describe("a step", () => {
   const step = given("two-ways-in");
   const { name, pointer, sentence } = wordsOf(step);
@@ -193,6 +209,47 @@ describe("a step", () => {
     expect(find(".zebra-lit-frame")).not.toBeNull();
     expect(marksOnBoard().lines).not.toContain(2);
     expect(actions).toEqual([]);
+  });
+
+  it("has a name that leads to its lesson, at both stages", async () => {
+    const onShowHowToPlay = vi.fn();
+    open(step, { onShowHowToPlay });
+    const about = `About “${name}”`;
+    await press("Hint");
+    expect(buttons(panel())).toEqual([about, "Show why", "Close"]);
+    // It is still the heading, and says no more to the eye.
+    expect(button(about).parentElement!.localName).toBe("h2");
+    expect(told()).toEqual([name, pointer]);
+    await press(about);
+    expect(onShowHowToPlay.mock.calls).toEqual([["two-ways-in"]]);
+    expect(told()).toEqual([name, pointer]);
+
+    await press("Show why");
+    await press(about);
+    // So does the button in the header.
+    await press("How to play");
+    expect(onShowHowToPlay.mock.calls).toEqual(Array(3).fill(["two-ways-in"]));
+    expect(told()).toEqual([name, sentence]);
+    expect(actions).toEqual([]);
+  });
+
+  it("gives the focus back to what had it before, also after its lesson", async () => {
+    // As the window does: it takes the focus, and gives it back.
+    const elsewhere = document.body.appendChild(
+      document.createElement("button"),
+    );
+    open(step, { onShowHowToPlay: () => elsewhere.focus() });
+    button("Hint").focus();
+    await press("Hint");
+    const about = button(`About “${name}”`);
+    about.focus();
+    await press(`About “${name}”`);
+    expect(document.activeElement).toBe(elsewhere);
+    act(() => about.focus());
+    elsewhere.remove();
+    expect(await escape()).toBe(true);
+    expect(panel()).toBeNull();
+    expect(document.activeElement).toBe(button("Hint"));
   });
 
   it("sets its marks in one step of the history", async () => {

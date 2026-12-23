@@ -1090,7 +1090,8 @@ describe("the controls", () => {
     press("New puzzle");
     press("How to play");
     expect(onNewPuzzle).toHaveBeenCalledTimes(1);
-    expect(onShowHowToPlay).toHaveBeenCalledTimes(1);
+    // It is given no technique, nor the event of the button.
+    expect(onShowHowToPlay.mock.calls).toEqual([[undefined]]);
   });
 });
 

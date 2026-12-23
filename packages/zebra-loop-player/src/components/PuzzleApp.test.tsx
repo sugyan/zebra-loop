@@ -10,6 +10,7 @@ import {
   onTestFinished,
   vi,
 } from "vitest";
+import type { Hint } from "../engine/hint";
 import type { GenerateResult, ZebraLoopEngine } from "../engine/types";
 import { easy8, tutorial6 } from "../fixtures";
 import type { Lang } from "../i18n";
@@ -1183,6 +1184,40 @@ describe("How to play", () => {
     press("Got it");
     expect(window()).toBeUndefined();
     expect(container.querySelectorAll(".zebra-cross")).toHaveLength(1);
+  });
+
+  it("opens at the technique of an open hint, and leaves the hint as it is", async () => {
+    const { engine, answer } = engineOf();
+    const { n } = tutorial6.puzzle;
+    // The corner in the upper left.
+    const hint: Hint = {
+      kind: "step",
+      technique: "two-open-sides",
+      reason: { kind: "two-open-sides", cell: 0 },
+      marks: [
+        [0, "line"],
+        [n * (n - 1), "line"],
+      ],
+    };
+    open({ ...engine, requestHint: () => Promise.resolve(hint) });
+    press("Generate");
+    await answer();
+    await act(async () => press("Hint"));
+    press("Show why");
+    const panel = () => container.querySelector("[data-slot=hint]")?.outerHTML;
+    const before = panel();
+    expect(before).toContain('data-stage="whole"');
+    const scrolled = vi.spyOn(Element.prototype, "scrollBy");
+    onTestFinished(() => scrolled.mockRestore());
+    for (const name of ["About “Two open sides”", "How to play"]) {
+      press(name);
+      expect(window()).toBe("How to play");
+      expect(scrolled).toHaveBeenCalledTimes(1);
+      scrolled.mockClear();
+      press("Got it");
+      expect(window()).toBeUndefined();
+      expect(panel()).toBe(before);
+    }
   });
 });
 
