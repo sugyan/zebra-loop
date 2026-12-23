@@ -4,7 +4,7 @@ The demo app of Zebra Loop, built with React, TypeScript, Vite and Tailwind CSS 
 
 It generates its puzzles in the browser: the Rust crates run there as WebAssembly, from the package [`zebra-loop-wasm`](../../crates/zebra-loop-wasm/README.md). There is no server behind it.
 
-The workflow [`Web`](../../.github/workflows/web.yml) runs with every change of the packages or the crates. On `main` it then deploys the demo to GitHub Pages, under the name of the repository, after its checks and the browser tests have passed.
+The workflow [`Web`](../../.github/workflows/web.yml) runs for pushes and pull requests that change the packages, the crates or the scripts, one run at a time on a branch; of pushes that come faster than the runs, only the newest gets one. On `main` it then deploys the demo to GitHub Pages, under the name of the repository, after its checks and the browser tests have passed.
 
 ## Parameters in the URL
 

@@ -23,7 +23,9 @@ permissions:
 # One run at a time, and no run is stopped halfway. Of the runs that wait, GitHub
 # keeps only the newest: when pushes come faster than builds, the commits in between
 # get no build of their own. The order of the runs does not protect the branch, since
-# an older run can be started again: `publish-player-dist.sh` never moves it back.
+# an older run can be started again. `publish-player-dist.sh` never moves the branch
+# back; but a run of a commit from before the script had that rule runs the script of
+# that commit.
 concurrency:
   group: player-dist
   cancel-in-progress: false

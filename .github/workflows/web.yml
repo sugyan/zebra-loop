@@ -34,13 +34,16 @@ on:
 permissions:
   contents: read
 
-# One run at a time on a branch, and no run is stopped halfway: the page of an older
-# commit is then never deployed after that of a newer one. Of the runs that wait,
-# GitHub keeps only the newest, so when pushes come faster than runs, the commits in
-# between get no run of their own.
+# One run at a time on a branch. On `main` no run is stopped halfway, and the runs
+# follow the order of the pushes, so the page of an older commit is not deployed after
+# that of a newer one. Of the runs that wait, GitHub keeps only the newest: when pushes
+# come faster than runs, the commits in between get no run of their own. A run that is
+# started again deploys its own commit, also an older one; start the newest run again
+# after it, or run the workflow by hand on `main`. For a pull request only the newest
+# push matters, and a run for an older one is stopped.
 concurrency:
   group: web-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check:
