@@ -254,6 +254,31 @@ fn the_proposed_bands_end_at_twice_their_start() {
     }
 }
 
+/// The numbers of the bands. A band decides which puzzle a seed gives.
+#[test]
+fn the_proposed_bands_are_these() {
+    use Difficulty::{Easy, Expert, Hard, Master, Medium};
+    for n in SIZES {
+        for (difficulty, expected) in [
+            (Easy, None),
+            (Medium, Some(2..=4)),
+            (
+                Hard,
+                Some(match n {
+                    ..=8 => 2..=4,
+                    9 | 10 => 3..=6,
+                    _ => 4..=8,
+                }),
+            ),
+            (Expert, Some(if n <= 10 { 2..=4 } else { 3..=6 })),
+            (Master, Some(if n <= 10 { 2..=4 } else { 3..=6 })),
+        ] {
+            let expected = expected.filter(|_| n >= 6);
+            assert_eq!(proposed_band(n, difficulty), expected, "{n} {difficulty}");
+        }
+    }
+}
+
 #[test]
 fn bottlenecks_are_the_steps_of_the_own_difficulty() {
     for difficulty in Difficulty::ALL {

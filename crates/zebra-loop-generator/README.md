@@ -501,8 +501,10 @@ bottlenecks. The arguments are the size, the difficulty, the terrain (`auto`, `o
 `GENERATOR_VERSION` goes up whenever any seed would give another puzzle: after a change of
 the method, of the lists of `Auto`, or of what the techniques of the solver reach. A call
 without a difficulty uses the whole ladder, so it changes with every technique that is
-added. [`tests/data/golden.txt`](tests/data/golden.txt) pins the puzzles of some seeds;
-its header says how to write it again.
+added. [`tests/data/auto.txt`](tests/data/auto.txt) pins what the default parameters give
+for 48 seeds of every size, [`tests/data/golden.txt`](tests/data/golden.txt) the puzzles of
+some seeds on given terrains, with their solutions. The header of the latter says how to
+write both again.
 
 ## Tests
 

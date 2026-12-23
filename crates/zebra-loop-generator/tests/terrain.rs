@@ -64,6 +64,29 @@ fn rocks_hang_together_and_scattered_cells_do_not() {
     assert!(scattered > 7.0, "{scattered}");
 }
 
+/// The lists decide which puzzle a seed gives, so they are written down here once more.
+/// Who changes one of them has to raise `GENERATOR_VERSION`.
+#[test]
+fn the_automatic_terrain_chooses_from_these_lists() {
+    let lists = [
+        "3 open, 1 scattered-2",
+        "2 open, 1 scattered-3, 1 rocks-5",
+        "2 open, 2 scattered-2, 1 scattered-4, 1 rocks-4",
+        "2 open, 2 scattered-3, 1 scattered-5, 1 rocks-3, 1 rocks-5",
+        "2 open, 2 scattered-2, 1 scattered-4, 2 rocks-4, 1 rocks-6",
+        "1 open, 2 scattered-3, 1 scattered-7, 2 rocks-5, 1 rocks-9",
+        "1 open, 2 scattered-4, 1 scattered-8, 1 scattered-12, 2 rocks-6, 1 rocks-12",
+        "1 open, 2 scattered-5, 1 scattered-9, 1 scattered-13, 2 rocks-7, 1 rocks-13",
+        "1 open, 2 scattered-6, 1 scattered-12, 1 scattered-16, 2 rocks-8, 1 rocks-16",
+    ];
+    assert_eq!(lists.len(), SIZES.count());
+    for (n, expected) in SIZES.zip(lists) {
+        let entry = |&(terrain, weight): &(Terrain, u64)| format!("{weight} {terrain}");
+        let list: Vec<String> = Terrain::auto(n).iter().map(entry).collect();
+        assert_eq!(list.join(", "), expected, "{n}");
+    }
+}
+
 #[test]
 fn the_automatic_terrain_follows_its_weights() {
     for n in SIZES {

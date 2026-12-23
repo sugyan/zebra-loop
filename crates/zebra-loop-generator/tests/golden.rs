@@ -1,4 +1,5 @@
-//! Puzzles of fixed seeds, pinned in `tests/data/golden.txt`.
+//! Puzzles of fixed seeds: in `tests/data/golden.txt` on given terrains, with their
+//! solutions, and in `tests/data/auto.txt` what the default parameters give.
 
 mod common;
 
@@ -8,7 +9,8 @@ use std::path::Path;
 
 use common::{generated, params};
 use zebra_loop_core::Difficulty::{self, Easy, Expert, Hard, Master, Medium};
-use zebra_loop_generator::{GENERATOR_VERSION, Terrain};
+use zebra_loop_core::{Rng64, sub_seed};
+use zebra_loop_generator::{GENERATOR_VERSION, Params, SIZES, Terrain};
 
 use Terrain::{Auto, Open, Rocks, Scattered};
 
@@ -90,6 +92,78 @@ fn golden() -> String {
     text
 }
 
+/// How many seeds from 0 on are pinned for each size with the default parameters.
+const AUTO_SEEDS: u64 = 48;
+
+/// What the default parameters give: one line per puzzle. The difficulties take turns,
+/// and one call in six asks for none.
+///
+/// # Panics
+/// If an entry of a list of [`Terrain::auto`] is not the terrain of any of the puzzles,
+/// so that nobody would notice if it changed.
+fn auto() -> String {
+    let mut text = format!(
+        "\
+# Puzzles of generator version {GENERATOR_VERSION} with the default parameters. Read by
+# tests/golden.rs. What the header of golden.txt says holds here too, and the same
+# command writes this file.
+#
+# One line per puzzle: size, seed and difficulty that were asked for (`any`: none), the
+# attempts it took, the difficulty of the puzzle and its compact form.
+"
+    );
+    for n in SIZES {
+        let list = Terrain::auto(n);
+        let mut seen = vec![false; list.len()];
+        text.push('\n');
+        for seed in 0..AUTO_SEEDS {
+            let targets = [
+                None,
+                Some(Easy),
+                Some(Medium),
+                Some(Hard),
+                Some(Expert),
+                Some(Master),
+            ];
+            let target = targets[seed as usize % targets.len()];
+            let found = generated(n, seed, target, &Params::default());
+            let asked = target.map_or("any", Difficulty::as_str);
+            writeln!(
+                text,
+                "{n} {seed} {asked} -> {} {} {}",
+                found.attempts,
+                found.difficulty,
+                found.puzzle.to_compact()
+            )
+            .expect("writing to a string does not fail");
+            // Of a puzzle that was missed, the attempt that it is from is not known.
+            if found.exact {
+                let mut rng = Rng64::new(sub_seed(seed, u64::from(found.attempts - 1)));
+                let terrain = Auto.choose(n, &mut rng);
+                let entry = list.iter().position(|&(entry, _)| entry == terrain);
+                seen[entry.expect("the terrain is on the list")] = true;
+            }
+        }
+        let unseen = list.iter().zip(&seen).filter(|&(_, &seen)| !seen);
+        let unseen: Vec<String> = unseen.map(|((entry, _), _)| entry.to_string()).collect();
+        assert!(
+            unseen.is_empty(),
+            "{n}: more seeds are needed for {unseen:?}"
+        );
+    }
+    text
+}
+
+#[test]
+fn seeds_give_the_pinned_puzzles_with_the_default_parameters() {
+    let pinned = include_str!("data/auto.txt");
+    let auto = auto();
+    for (found, expected) in auto.lines().zip(pinned.lines()) {
+        assert_eq!(found, expected);
+    }
+    assert_eq!(auto, pinned);
+}
+
 #[test]
 fn seeds_give_the_pinned_puzzles() {
     let pinned = include_str!("data/golden.txt");
@@ -122,8 +196,10 @@ fn the_cases_cover_sizes_difficulties_and_terrains() {
 }
 
 #[test]
-#[ignore = "writes tests/data/golden.txt"]
+#[ignore = "writes tests/data/golden.txt and tests/data/auto.txt"]
 fn write_the_pinned_puzzles() {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/golden.txt");
-    std::fs::write(path, golden()).expect("the file can be written");
+    let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data");
+    for (name, text) in [("golden.txt", golden()), ("auto.txt", auto())] {
+        std::fs::write(data.join(name), text).expect("the file can be written");
+    }
 }
