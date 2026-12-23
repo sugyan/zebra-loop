@@ -33,7 +33,10 @@ zebra-loop generate [-n <SIZE>] [--seed <SEED>] [--difficulty <LEVEL>]
 - `--terrain <TERRAIN>`: which cells are black. `auto` (the default) draws one of the
   others for every board, `open` has no black cell (one on a board of odd size),
   `scattered-4` has four anywhere, `rocks-6` has six in clusters. The number is even on
-  a board of even size and odd on one of odd size.
+  a board of even size and odd on one of odd size. A crowded terrain takes long, since
+  nearly all the time goes into looking for black cells that leave a loop: a 12×12 puzzle
+  on `scattered-32` that needs all its attempts takes more than ten minutes. The README of
+  the generator has [what that costs](../zebra-loop-generator/README.md#crowded-terrain).
 - `--format`: the puzzle as [art](../zebra-loop-core/README.md#art) (the default), in its
   [compact form](../zebra-loop-core/README.md#compact-form) or as [JSON](#json).
 - `--solution`: also print the solution, as art after a blank line or in the JSON.
