@@ -178,6 +178,8 @@ fn arguments_that_cannot_be_are_refused() {
         "rocks-",
         "rocks-x",
         "scattered--2",
+        "scattered-+4",
+        "scattered-04",
         "auto-2",
         "Open",
         "",
@@ -186,7 +188,8 @@ fn arguments_that_cannot_be_are_refused() {
             &["--terrain", terrain],
             &format!(
                 "invalid value '{terrain}' for '--terrain <TERRAIN>': expected a terrain: \
-                 `auto`, `open`, `scattered-K` or `rocks-K` with a number K"
+                 `auto`, `open`, `scattered-K` or `rocks-K` with a number K, \
+                 written without a sign and without leading zeros"
             ),
         );
     }

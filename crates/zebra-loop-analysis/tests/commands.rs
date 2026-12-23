@@ -172,6 +172,11 @@ fn what_cannot_be_done_is_said() {
             2,
             "expected a terrain",
         ),
+        (
+            "explain -n 8 --seed 1 --terrain rocks-04",
+            2,
+            "without a sign and without leading zeros",
+        ),
         ("target-yield -n 6 -d hard --samples 0", 2, "0 is not in"),
         (
             "explain -n 8 --seed 1 --terrain rocks-3",

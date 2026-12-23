@@ -182,6 +182,7 @@ fn a_name_is_read_as_it_is_printed() {
     }
     assert_eq!(
         TerrainError.to_string(),
-        "expected a terrain: `auto`, `open`, `scattered-K` or `rocks-K` with a number K"
+        "expected a terrain: `auto`, `open`, `scattered-K` or `rocks-K` with a number K, \
+         written without a sign and without leading zeros"
     );
 }

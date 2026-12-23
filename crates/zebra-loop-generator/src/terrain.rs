@@ -231,7 +231,8 @@ impl fmt::Display for TerrainError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            "expected a terrain: `auto`, `open`, `scattered-K` or `rocks-K` with a number K"
+            "expected a terrain: `auto`, `open`, `scattered-K` or `rocks-K` with a number K, \
+             written without a sign and without leading zeros"
         )
     }
 }
