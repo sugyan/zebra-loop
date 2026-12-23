@@ -697,7 +697,7 @@ describe("a completed puzzle", () => {
     expect(solved()).toBe(false);
     expect(status()).toEqual([
       "The loop is closed, but it breaks a rule (shown in red).",
-      "A grid line, in red, has too few places left to reach its number.",
+      "A red grid line has too few places left for its number.",
     ]);
   });
 });
@@ -1931,14 +1931,12 @@ describe("the status line", () => {
     const early = "A loop closes before every cell is visited.";
     expect(status()[1]).toBe(`${lead} ${early}`);
     drag([6, 10]);
-    const crowded =
-      "The cell tinted red has more than two lines: one of the red lines there is too many.";
+    const crowded = "The cell tinted red has a line too many.";
     // The closed path runs through the crowded cell, which is the fault now.
     expect(status()[1]).toBe(`${lead} ${crowded}`);
     drag([8, 12, 13, 9, 8]);
     // It stands in the place of the help.
-    const over =
-      "A grid line, in red, is crossed more often than its number says.";
+    const over = "A red grid line is crossed too often.";
     expect(status()).toEqual(["", `${lead} ${crowded} ${early} ${over}`]);
     // The board keeps room from the start for all that can be red at once, in
     // the longer words for several cells and grid lines.
@@ -1946,7 +1944,7 @@ describe("the status line", () => {
       ...container.querySelectorAll("[data-slot=notes] .invisible"),
     ].map((state) => state.children[1].textContent);
     expect(room).toContain(
-      `${lead} The cells tinted red have more than two lines each: some of the red lines there are too many. ${early} 2 grid lines, in red, are crossed more often than their numbers say. 2 grid lines, in red, have too few places left to reach their numbers.`,
+      `${lead} The cells tinted red have a line too many. ${early} 2 red grid lines are crossed too often. 2 red grid lines have too few places left for their numbers.`,
     );
     // Under what Check says as well.
     press("Check");
@@ -2111,7 +2109,7 @@ describe("the language", () => {
     ]);
     drag([1, 2, 8, 7, 1], 6);
     expect(status()[1]).toBe(
-      "赤いところはルールに合っていません。すべてのマスを通る前に輪が閉じています。",
+      "赤はルール違反の印です。すべてのマスを通る前に輪が閉じています。",
     );
     drag([1, 2, 8, 7, 1], 6);
     drag(tour(tutorial6.solution), 6);

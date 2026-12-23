@@ -262,17 +262,17 @@ export const TEXTS: Record<Lang, Texts> = {
     ruleBroken: "Red shows a broken rule.",
     ruleCrowded: (cells) =>
       cells === 1
-        ? "The cell tinted red has more than two lines: one of the red lines there is too many."
-        : "The cells tinted red have more than two lines each: some of the red lines there are too many.",
+        ? "The cell tinted red has a line too many."
+        : "The cells tinted red have a line too many.",
     ruleEarly: "A loop closes before every cell is visited.",
     ruleNumberOver: (lines) =>
       lines === 1
-        ? "A grid line, in red, is crossed more often than its number says."
-        : `${lines} grid lines, in red, are crossed more often than their numbers say.`,
+        ? "A red grid line is crossed too often."
+        : `${lines} red grid lines are crossed too often.`,
     ruleNumberShort: (lines) =>
       lines === 1
-        ? "A grid line, in red, has too few places left to reach its number."
-        : `${lines} grid lines, in red, have too few places left to reach their numbers.`,
+        ? "A red grid line has too few places left for its number."
+        : `${lines} red grid lines have too few places left for their numbers.`,
     sentenceGap: " ",
     nameGap: ": ",
 
@@ -442,13 +442,11 @@ export const TEXTS: Record<Lang, Texts> = {
     loopBroken:
       "輪はできていますが、ルールに合わないところがあります（赤で表示）。",
 
-    ruleBroken: "赤いところはルールに合っていません。",
-    ruleCrowded: () =>
-      "赤いマスに線が3本以上入っています。そこの赤い線のどれかが余分です。",
+    ruleBroken: "赤はルール違反の印です。",
+    ruleCrowded: () => "赤いマスの線が多すぎます。赤い線のどれかが余分です。",
     ruleEarly: "すべてのマスを通る前に輪が閉じています。",
-    ruleNumberOver: () => "赤い格子線は、横切る回数が数字を超えています。",
-    ruleNumberShort: () =>
-      "横切れる場所が足りず、数字に届かない格子線があります（赤で表示）。",
+    ruleNumberOver: () => "数字より多く横切っている格子線があります。",
+    ruleNumberShort: () => "場所が足りず、数字に届かない格子線があります。",
     sentenceGap: "",
     nameGap: "：",
 
