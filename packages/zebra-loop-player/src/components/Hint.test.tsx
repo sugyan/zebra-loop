@@ -126,6 +126,35 @@ const press = (name: string, detail = 1) =>
       new MouseEvent("click", { bubbles: true, detail }),
     );
   });
+/**
+ * Presses Enter on a button that has the focus. As in a browser that is a click,
+ * also for each repeat, unless something keeps the key from it.
+ */
+const pressKey = (name: string, init: KeyboardEventInit = {}) =>
+  act(async () => {
+    const target = button(name);
+    target.focus();
+    const event = new KeyboardEvent("keydown", {
+      key: "Enter",
+      bubbles: true,
+      cancelable: true,
+      ...init,
+    });
+    if (target.dispatchEvent(event)) {
+      target.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    }
+  });
+/** Presses Escape where the focus is, and tells whether the page has used it. */
+async function escape(init: KeyboardEventInit = {}): Promise<boolean> {
+  const event = new KeyboardEvent("keydown", {
+    key: "Escape",
+    bubbles: true,
+    cancelable: true,
+    ...init,
+  });
+  await act(async () => document.activeElement!.dispatchEvent(event));
+  return event.defaultPrevented;
+}
 const status = () => find("[data-slot=notes] [role=status]")!.textContent;
 const marksOnBoard = () => ({
   lines: sides(".zebra-segment"),
@@ -198,6 +227,35 @@ describe("a step", () => {
     expect(told()).toEqual([name, sentence]);
     await press("Apply", 1);
     expect(actions).toHaveLength(1);
+  });
+
+  it("shows no more than its place after a double click on Hint", async () => {
+    open(step);
+    await press("Hint", 1);
+    await press("Hint", 2);
+    await press("Hint", 3);
+    expect(told()).toEqual([name, pointer]);
+    // Another click is another press.
+    await press("Hint", 1);
+    expect(told()).toEqual([name, sentence]);
+    expect(used()).toBe("Used 1 time");
+  });
+
+  it("goes one stage on for a key, however long it is held down", async () => {
+    open(step);
+    await pressKey("Hint");
+    await pressKey("Hint", { repeat: true });
+    expect(told()).toEqual([name, pointer]);
+    await pressKey("Show why");
+    expect(document.activeElement).toBe(button("Apply"));
+    await pressKey("Apply", { repeat: true });
+    await pressKey("Apply", { repeat: true });
+    expect(told()).toEqual([name, sentence]);
+    expect(actions).toEqual([]);
+    // Pressed anew it does what the button says by then.
+    await pressKey("Apply");
+    expect(actions).toHaveLength(1);
+    expect(used()).toBe("Used 1 time");
   });
 
   it("can be closed at both stages, which leaves the board alone", async () => {
@@ -600,6 +658,71 @@ describe("an open hint", () => {
     expect(lines.textContent).toContain(TEXTS.en.tallyNote);
     await press("Close");
     expect([lines, note].map(isInvisible)).toEqual([false, false]);
+  });
+
+  it("leaves the help in the place of the notes, and no answer of Check", async () => {
+    open(step);
+    const help = status();
+    await press("Check");
+    expect(status()).toBe(TEXTS.en.checkNone);
+    await press("Hint");
+    await press("Close");
+    expect(status()).toBe(help);
+  });
+
+  it("closes on Escape from the board, which keeps the focus", async () => {
+    open(step);
+    const board = find<SVGSVGElement>(".zebra-playable")!;
+    board.focus();
+    // Without a hint the key belongs to the page.
+    expect(await escape()).toBe(false);
+    await press("Hint");
+    expect(await escape()).toBe(true);
+    expect(panel()).toBeNull();
+    expect(document.activeElement).toBe(board);
+    expect(actions).toEqual([]);
+  });
+
+  it("closes on Escape from the panel, and gives the focus back", async () => {
+    open(step);
+    const board = find<SVGSVGElement>(".zebra-playable")!;
+    for (const before of [board, button("Hint")]) {
+      for (const stage of ["place", "whole"]) {
+        await press("Hint");
+        before.focus();
+        button("Show why").focus();
+        if (stage === "whole") await press("Show why");
+        button("Close").focus();
+        expect(await escape()).toBe(true);
+        expect(panel(), stage).toBeNull();
+        expect(document.activeElement).toBe(before);
+      }
+    }
+    expect(actions).toEqual([]);
+  });
+
+  it("gives the focus to the board on Escape if nothing had it before", async () => {
+    open(step);
+    await press("Hint");
+    (document.activeElement as HTMLElement | null)?.blur();
+    button("Show why").focus();
+    await escape();
+    expect(document.activeElement).toBe(find(".zebra-playable"));
+  });
+
+  it("stays for the Escape that ends the wait for a cross", async () => {
+    open(step);
+    find<SVGSVGElement>(".zebra-playable")!.focus();
+    await press("Hint");
+    await key("x");
+    expect(find(".zebra-arrow")).not.toBeNull();
+    await escape();
+    expect(find(".zebra-arrow")).toBeNull();
+    expect(panel()).not.toBeNull();
+    await escape({ repeat: true });
+    expect(panel()).not.toBeNull();
+    await escape();
+    expect(panel()).toBeNull();
   });
 
   it("leaves the focus to the board when it goes", async () => {

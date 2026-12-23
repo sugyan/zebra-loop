@@ -18,6 +18,7 @@ export function ControlsSection({ texts }: { texts: Texts }) {
     [controls.moveKeys, controls.moveKeysText],
     [controls.lineKeys, controls.lineKeysText],
     [controls.crossKeys, controls.crossKeysText],
+    [controls.escapeKeys, controls.escapeKeysText],
     [controls.undoKeys, controls.undoKeysText],
   ];
   return (

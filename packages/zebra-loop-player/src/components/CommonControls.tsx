@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from "react";
 import type { Texts } from "../i18n";
+import { ignoreHeldKey, isFurtherClick } from "../utils/press";
 
 interface CommonControlsProps {
   canUndo: boolean;
@@ -100,6 +101,8 @@ const assistButton = `${buttonBase} border-amber-500 bg-amber-50 font-semibold t
  * button stays the same however often it is pressed; screen readers hear the
  * count as its description. It keeps to the width of the button, which can stand
  * at the edge of the page.
+ *
+ * A double click and a key that is held down are one press.
  */
 function AssistButton({
   label,
@@ -125,7 +128,10 @@ function AssistButton({
       <button
         type="button"
         className={assistButton}
-        onClick={busy ? undefined : onClick}
+        onClick={(event) => {
+          if (!busy && !isFurtherClick(event)) onClick();
+        }}
+        onKeyDown={ignoreHeldKey}
         disabled={disabled}
         // It is not disabled, which would take the focus from it.
         aria-busy={busy}

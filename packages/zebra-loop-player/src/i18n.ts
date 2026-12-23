@@ -126,6 +126,8 @@ export interface Texts {
     lineKeysText: string;
     crossKeys: string;
     crossKeysText: string;
+    escapeKeys: string;
+    escapeKeysText: string;
     undoKeys: string;
     undoKeysText: string;
   };
@@ -282,7 +284,7 @@ export const TEXTS: Record<Lang, Texts> = {
       checkText:
         "Compares your lines and × marks with the solution. A line that is not in it is shown dashed, and an × where the loop runs gets a dashed ring. What you have not marked yet is not judged.",
       hintText:
-        "Finds the next step that can be worked out. First it only shows where to look. “Show why” gives the reason with the marks that follow, and “Apply” sets them. If a line or an × on the board is wrong, the hint says so instead.",
+        "Finds the next step that can be worked out. First it only shows where to look. “Show why”, or “Hint” once more, gives the reason with the marks that follow, and “Apply” sets them. If a line or an × on the board is wrong, the hint says so instead.",
       keys: "Keyboard",
       keysText:
         "The board can be played by key too. Click it first, or go to it with Tab. While you use the keys, four corners mark the cell you are in.",
@@ -295,6 +297,8 @@ export const TEXTS: Record<Lang, Texts> = {
       crossKeys: "X, then an arrow key",
       crossKeysText:
         "Sets an × on the side in that direction. An × or a line that is there goes away. After X, arrows in the cell show that a direction is awaited. Esc ends that.",
+      escapeKeys: "Esc",
+      escapeKeysText: "Closes a hint that is open.",
       undoKeys: "Undo and Redo by key",
       undoKeysText:
         "Ctrl+Z is Undo, and Ctrl+Y or Shift+Ctrl+Z is Redo (on a Mac Cmd+Z and Shift+Cmd+Z).",
@@ -443,7 +447,7 @@ export const TEXTS: Record<Lang, Texts> = {
       checkText:
         "いまある線と×を解答と比べます。解答にない線は点線になり、輪が通るはずの辺につけた×は点線の丸で囲まれます。まだ何もかいていない辺のことは教えません。",
       hintText:
-        "考えて進められる次の一手を教えます。はじめは、見る場所だけを示します。「理由を見る」を押すと、理由と、そこから決まる線や×を示し、「書き込む」でそれを盤面に書き込めます。まちがった線や×があるときは、代わりにそれを知らせます。",
+        "考えて進められる次の一手を教えます。はじめは、見る場所だけを示します。「理由を見る」か、もう一度「ヒント」を押すと、理由と、そこから決まる線や×を示し、「書き込む」でそれを盤面に書き込めます。まちがった線や×があるときは、代わりにそれを知らせます。",
       keys: "キーボード",
       keysText:
         "キーボードだけでも遊べます。先に盤面をクリックするか、Tab キーで盤面に移ってください。キーで操作しているあいだは、いまいるマスの四隅に印が出ます。",
@@ -456,6 +460,8 @@ export const TEXTS: Record<Lang, Texts> = {
       crossKeys: "X のあとに矢印キー",
       crossKeysText:
         "その方向の辺に×をつけます。すでに×か線があるときは、それを消します。X を押すとマスの中に矢印が出て、方向を待ちます。Esc でやめられます。",
+      escapeKeys: "Esc キー",
+      escapeKeysText: "開いているヒントを閉じます。",
       undoKeys: "キーで元に戻す・やり直す",
       undoKeysText:
         "Ctrl+Z で元に戻し、Ctrl+Y か Shift+Ctrl+Z でやり直します（Mac では Cmd+Z と Shift+Cmd+Z）。",

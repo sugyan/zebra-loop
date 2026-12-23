@@ -1,6 +1,7 @@
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, type KeyboardEvent } from "react";
 import type { Hint } from "../engine/hint";
 import type { Texts } from "../i18n";
+import { ignoreHeldKey, isFurtherClick } from "../utils/press";
 
 interface HintPanelProps {
   hint: Hint;
@@ -31,6 +32,9 @@ const primary = `${button} border-amber-700 bg-amber-700 text-white hover:bg-amb
  *
  * The buttons are beside the name, above the text: they stay where they are
  * when the text gets longer, and are there when it has to scroll.
+ *
+ * Escape closes it and gives the focus back to what had it before the panel. An
+ * Escape outside the panel is for the player.
  */
 export function HintPanel({
   hint,
@@ -60,6 +64,20 @@ export function HintPanel({
     };
   }, []);
 
+  // What had the focus before it came into the panel.
+  const cameFromRef = useRef<EventTarget | null>(null);
+  const onKeyDown = (event: KeyboardEvent) => {
+    ignoreHeldKey(event);
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    // Where that is gone or disabled, the focus stays here until the panel goes.
+    const cameFrom = cameFromRef.current;
+    if (cameFrom instanceof HTMLElement || cameFrom instanceof SVGElement) {
+      cameFrom.focus({ preventScroll: true });
+    }
+    onClose();
+  };
+
   const [label, act] = !whole
     ? [texts.showWhy, onShowWhole]
     : hint.kind === "mistakes"
@@ -73,6 +91,12 @@ export function HintPanel({
       data-slot="hint"
       data-stage={whole ? "whole" : "place"}
       aria-label={texts.hint}
+      onKeyDown={onKeyDown}
+      onFocus={({ currentTarget, relatedTarget }) => {
+        if (!currentTarget.contains(relatedTarget)) {
+          cameFromRef.current = relatedTarget;
+        }
+      }}
       className="zebra-hint flex w-full max-w-md flex-col self-start rounded-md border border-amber-500 bg-amber-50 text-gray-900 dark:border-amber-600 dark:bg-slate-800 dark:text-slate-100"
     >
       <div className="flex items-center gap-1 py-0.5 pr-0.5 pl-3">
@@ -83,10 +107,11 @@ export function HintPanel({
           <button
             type="button"
             className={primary}
-            // The second click of a double click on "Show why" would set the
-            // marks before anybody has read what they are for.
+            // The second click of a double click on "Show why", or that key
+            // held down, would set the marks before anybody has read what they
+            // are for.
             onClick={(event) => {
-              if (event.detail < 2) act();
+              if (!isFurtherClick(event)) act();
             }}
           >
             {label}

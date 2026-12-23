@@ -367,6 +367,14 @@ function PuzzleSession({
   });
 
   const onKeyDown = (event: KeyboardEvent) => {
+    // An Escape that the board or the panel of the hint has taken is over, and so
+    // is one that is still held down.
+    if (event.key === "Escape" && hint) {
+      if (event.defaultPrevented || event.repeat) return;
+      event.preventDefault();
+      help.close();
+      return;
+    }
     if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
     const key = event.key.toLowerCase();
     const redo =
