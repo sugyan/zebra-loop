@@ -31,14 +31,14 @@ const TEXTS: Record<
     language: "Language",
     noPuzzle: "This link does not lead to a puzzle.",
     otherVersion:
-      "The generator has changed since this link was made, so this may not be the puzzle that was shared.",
+      "The generator has changed since this link was made, so this may be a different puzzle.",
     close: "Close",
   },
   ja: {
     language: "言語",
     noPuzzle: "このリンクでは問題を開けません。",
     otherVersion:
-      "このリンクが作られたあとに問題の作り方が変わったため、共有された問題とは違うかもしれません。",
+      "リンクの作成後に問題の作り方が変わったため、元の問題とは違うかもしれません。",
     close: "閉じる",
   },
 };
@@ -165,8 +165,8 @@ function App({ engine }: { engine: AppEngine }) {
               role="status"
               className={
                 notice.kind === "noPuzzle"
-                  ? "px-3 py-1 text-center text-sm"
-                  : "py-1 pl-3 text-xs"
+                  ? "px-3 py-1 text-center text-sm [word-break:auto-phrase]"
+                  : "py-1 pl-3 text-xs [word-break:auto-phrase]"
               }
             >
               {texts[notice.kind]}

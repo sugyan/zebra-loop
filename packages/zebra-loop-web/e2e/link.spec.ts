@@ -16,7 +16,7 @@ test("a link of another version opens the puzzle of this one, and says so", asyn
   const link = searchOf({ ...native, version: native.version + 1 });
   await page.goto(link);
   const notice = page.getByText(
-    "The generator has changed since this link was made, so this may not be the puzzle that was shared.",
+    "The generator has changed since this link was made, so this may be a different puzzle.",
   );
   await expect(notice).toBeVisible();
   expect(await puzzleOn(page)).toEqual(native.puzzle);

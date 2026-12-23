@@ -188,9 +188,7 @@ describe("the version of the generator in the URL", () => {
       // A reload says it again.
       expect(search()).toBe(url);
       press("日本語");
-      expect(notice()).toMatch(
-        /^このリンクが作られたあとに問題の作り方が変わった/,
-      );
+      expect(notice()).toMatch(/^リンクの作成後に問題の作り方が変わった/);
       act(() =>
         container.querySelector<HTMLElement>("[aria-label=閉じる]")!.click(),
       );
