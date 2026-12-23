@@ -523,7 +523,7 @@ write both again.
 - `tests/errors.rs`: every error.
 - `tests/serde.rs`: the serde forms, with the feature.
 
-`cargo test -p zebra-loop-generator` takes well under a minute. A larger sample of the
+`cargo test -p zebra-loop-generator` takes about a minute. A larger sample of the
 promises takes some minutes:
 
 ```bash
