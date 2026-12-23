@@ -6,6 +6,11 @@ there to answer questions like "how often do we get a master puzzle on a 6×6 bo
 "what happens to expert puzzles without `what-if`?", and to choose the numbers that the
 generator works with.
 
+The output of `report` is the generated part of
+[docs/logic-solver-analysis.md](../../docs/logic-solver-analysis.md), which also says what
+the numbers mean. The tables in the README of the generator come from `terrains`, `cost`,
+`spread` and `bands`.
+
 ## Subcommands
 
 ```bash
@@ -43,7 +48,7 @@ for every difficulty:
 - `bands -n <SIZES> [--seeds <K>] [--filter band,steps,rounds]`: what it costs to keep only
   puzzles with some number of bottlenecks.
 
-And most of it at once:
+And all of the document:
 
 - `report [-n <SIZES>] [--samples <K>] [--large-samples <K>] [--max-attempts <M>]`: runs the
   suite and prints the tables in Markdown. Progress goes to standard error.
@@ -74,6 +79,28 @@ cargo run --release -p zebra-loop-analysis -- technique-necessity \
 
 A puzzle that uses `what-if` always turns into a master puzzle: `deep-what-if`, which may
 take more rounds, stands in for it.
+
+## Regenerating the document
+
+After a change of what the techniques reach, of the ladder or of the generator:
+
+```bash
+cargo run --release -p zebra-loop-analysis -- report > /tmp/report.md
+cargo run --release -p zebra-loop-analysis -- \
+  bands -n 6,8,10 --seeds 300 --filter band,steps,rounds > /tmp/bands.md
+```
+
+takes about 15 to 25 minutes on one core. Each of the two goes between the `BEGIN GENERATED`
+and `END GENERATED` lines that name its command. The prose around them is written by hand
+and has to be read again: it quotes the tables.
+
+`cargo test -p zebra-loop-analysis` holds a small report to a pinned one
+([`tests/data/report.md`](tests/data/report.md)), and the lists of puzzles in the document to
+what `texture-scan` prints. The full comparison repeats both runs:
+
+```bash
+cargo test --release -p zebra-loop-analysis --test document -- --ignored
+```
 
 ## Tests
 
