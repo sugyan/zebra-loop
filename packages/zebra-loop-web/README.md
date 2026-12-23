@@ -28,7 +28,8 @@ Where the page may not write its URL or has no storage, as in a sandboxed frame,
 
 - **Messages.** The page sends a call with an id, and the worker answers with the id and the JSON text that the package returned, or the message of its error. [`protocol.ts`](src/engine/protocol.ts) has the types.
 - **Cancel.** A computation in WebAssembly stops only with its worker. When the signal of a call aborts, the engine ends the worker and starts another one, which gets the calls that are still waiting.
-- **Failure.** If the worker or the package does not load, every call that waits is rejected with the reason, and the next call tries again with a new worker. So a page that was offline for a moment needs no reload.
+- **What Cancel costs.** The new worker loads its script and the package again. Mostly the browser still has both files. Where it does not, that fails without a connection, and also after the site was deployed anew while the page was open, since the files of the new version have other names. The worker that Cancel ended was the last to have the old ones, so the page can then make no puzzle and give no hint.
+- **Failure.** If the worker or the package does not load, every call that waits is rejected with the reason, and the next call tries again with a new worker. The form says that the puzzle could not be generated, with the reason in small letters under it, and stays as it is. A page that was offline for a moment works again when the connection is back. One whose files are gone from the server does not, and only a reload helps, which loads the new version.
 - **No answer.** The page does not wait for a hint for ever: after ten seconds the engine gives up on the worker as if it had failed. There is no such limit for a puzzle, which may take longer and which the player can cancel.
 - **A trap.** Where the package does not return an error but breaks off in the middle of its work, that call is rejected, and a new worker takes over as after Cancel. The memory of the old one may be in any state.
 
@@ -83,7 +84,7 @@ The tests in [`e2e/`](e2e) open the production build in Chromium, with the real 
 - `play.spec.ts`: the browser makes the puzzles that the native code makes, for those of the [golden file](../../crates/zebra-loop-wasm/README.md#wire-format) that have a size on offer; a game of each size from its link to the solved puzzle, a reload, and back to the form.
 - `form.spec.ts`: seeds and difficulties in the form.
 - `hint.spec.ts`: a hint from its place to its marks on the board, games that the hints alone solve, a mistake, hints after Cancel and after a reload, and the picture of a hint in the dark look.
-- `loading.spec.ts`: Cancel, and what happens when the package or the worker does not load.
+- `loading.spec.ts`: Cancel while the package loads and while a puzzle is being computed, and what happens when the package or the worker does not load.
 - `link.spec.ts`: links of another version and with wrong values, the language, How to play, and a sandboxed frame.
 - `layout.spec.ts`: the form, How to play, and the board with its numbers, its controls and the longest hints, at fourteen window sizes; and whether every text can be read in the dark look.
 - `base.spec.ts`: a sub-path and a relative base path.
