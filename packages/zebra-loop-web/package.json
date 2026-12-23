@@ -15,7 +15,8 @@
   "dependencies": {
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "zebra-loop-player": "file:../zebra-loop-player"
+    "zebra-loop-player": "file:../zebra-loop-player",
+    "zebra-loop-wasm": "file:../../crates/zebra-loop-wasm/pkg"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

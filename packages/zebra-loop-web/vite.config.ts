@@ -19,12 +19,20 @@ export default defineConfig({
   },
   optimizeDeps: {
     // zebra-loop-player is source only: Vite compiles its files where they
-    // are, so that hot reload and source maps point at them.
-    exclude: ["zebra-loop-player"],
+    // are, so that hot reload and source maps point at them. zebra-loop-wasm
+    // looks for its .wasm file beside itself, where a bundle would not have it.
+    exclude: ["zebra-loop-player", "zebra-loop-wasm"],
   },
+  // The worker imports the package as a module and finds its files by
+  // `import.meta.url`.
+  worker: { format: "es" },
   server: {
     fs: {
-      allow: [path.resolve(__dirname, "..")],
+      // The player and the WebAssembly package are linked from there.
+      allow: [
+        path.resolve(__dirname, ".."),
+        path.resolve(__dirname, "../../crates/zebra-loop-wasm/pkg"),
+      ],
     },
   },
   test: {
