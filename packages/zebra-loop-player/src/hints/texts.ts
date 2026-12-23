@@ -470,7 +470,7 @@ const en: HintTexts = {
 
   techniquesTitle: "Techniques",
   techniquesIntro:
-    "These are the steps that the hints name. A puzzle can be solved with the techniques of its difficulty and of those before it: an easy one needs only the first four. What is yellow in a picture is what a hint would light up, and the hollow marks are what follows.",
+    "These are the steps that the hints name. A puzzle can be solved with the techniques of its difficulty and of those before it: an easy one needs only the first four. What is yellow in a picture is what a hint would light up, and the hollow marks are what follows. In “What if?” and “What if? (deep)” they are only supposed: “Apply” sets none of them, just the opposite of the one marked “?”.",
   lessons: {
     "full-cell":
       "The loop passes through every cell just once. So a cell that has two lines is finished, and each of its other sides gets an ×. The switch “Auto ×” does this for you.",
@@ -766,7 +766,7 @@ const ja: HintTexts = {
 
   techniquesTitle: "手筋",
   techniquesIntro:
-    "ヒントに出てくる手筋です。どの問題も、その難易度までの手筋だけで解けます。「やさしい」なら、はじめの4つで足ります。図の黄色いところはヒントで光るところで、中の抜けた線や×が、そこから決まるものです。",
+    "ヒントに出てくる手筋です。どの問題も、その難易度までの手筋だけで解けます。「やさしい」なら、はじめの4つで足ります。図の黄色いところはヒントで光るところで、中の抜けた線や×が、そこから決まるものです。ただし「仮定」と「仮定（深読み）」の図では、中の抜けた線や×は仮に置いたもので、「書き込む」で入るのは「?」の逆だけです。",
   lessons: {
     "full-cell":
       "輪はどのマスも1回しか通りません。線が2本入ったマスはもう完成なので、残りの辺はすべて×になります。「×を自動でつける」をオンにしておくと、この×は自動でつきます。",

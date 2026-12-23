@@ -118,7 +118,9 @@ Nothing moves while one plays: the board and the status line keep room for the m
 
 ### Hints
 
-Hint asks the engine for the cheapest next step from the board as it is, and shows it in two stages. First it names the technique and says where to look, and the board lights the place up. "Show why" then gives the reason with its numbers, and the board shows what it rests on and the marks that follow, as ghosts. "Apply" sets these marks in one step of the history. A player who only wants to know where to look closes the hint after the first stage, with its × or with Escape.
+Hint asks the engine for the cheapest next step from the board as it is, and shows it in two stages. First it names the technique and says where to look, and the board lights the place up. "Show why" then gives the reason with its numbers, and the board shows what it rests on and the marks that follow, as ghosts, which are hollow marks. "Apply" sets these marks in one step of the history. A player who only wants to know where to look closes the hint after the first stage, with its × or with Escape.
+
+In the picture of "What if?" and "What if? (deep)" the ghosts are something else: the mark that is supposed, with a "?" on it, and the marks that would follow from it, with the numbers of their rounds. "Apply" sets none of them. What it sets is the opposite of the mark with the "?".
 
 Another press of Hint while a hint is open does the same as "Show why", and counts as no new use. Neither a double click nor a key that is held down is another press, so that no hint opens further, and no mark is set, before somebody has seen what is there. Escape gives the focus back to what had it before the hint; if the board had it, it stays there.
 
@@ -167,15 +169,15 @@ A game that began with an `initialBoard` is rebuilt from `createInitialState(puz
 
 `<BoardView>` draws a board that takes no input:
 
-| Prop        | Purpose                                                                                                                          |
-| ----------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `puzzle`    | The puzzle to draw.                                                                                                              |
-| `board`     | The marks of a player: `lines` and `crosses`.                                                                                    |
-| `loop`      | A finished loop, drawn in place of the marks and in the colour of a solution.                                                    |
-| `derived`   | What `derive(puzzle, marks, { autoCrosses })` gives: automatic crosses, tallies, and what is red.                                |
-| `wrong`     | The sides whose marks are drawn dashed.                                                                                          |
-| `highlight` | What a hint points at, and the marks that it offers, as a `Highlight`: tinted cells, whole grid lines, a chain of cells, ghosts. |
-| `label`     | The accessible name of the board.                                                                                                |
+| Prop        | Purpose                                                                                                                         |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `puzzle`    | The puzzle to draw.                                                                                                             |
+| `board`     | The marks of a player: `lines` and `crosses`.                                                                                   |
+| `loop`      | A finished loop, drawn in place of the marks and in the colour of a solution.                                                   |
+| `derived`   | What `derive(puzzle, marks, { autoCrosses })` gives: automatic crosses, tallies, and what is red.                               |
+| `wrong`     | The sides whose marks are drawn dashed.                                                                                         |
+| `highlight` | What a hint points at, and the marks that it shows, as a `Highlight`: tinted cells, whole grid lines, a chain of cells, ghosts. |
+| `label`     | The accessible name of the board.                                                                                               |
 
 A board in the wire format holds all that this needs. `marksOf` turns it into the marks that `derive` takes, and `boardOf` turns marks into a board again:
 
