@@ -84,7 +84,11 @@ function Lesson({
   const marks = marksOf(puzzle, board);
   return (
     <div className="pb-3">
-      <p>{HINT_TEXTS[lang].lessons[technique]}</p>
+      {HINT_TEXTS[lang].lessons[technique].map((paragraph, i) => (
+        <p key={i} className={i === 0 ? undefined : "mt-1.5"}>
+          {paragraph}
+        </p>
+      ))}
       <figure className="mt-2 flex flex-col items-center gap-x-4 gap-y-1 sm:flex-row">
         {/* A what-if has numbers on its marks, which have to be readable. */}
         <div className={`shrink-0 ${puzzle.n > 4 ? "w-64" : "w-44"}`}>
@@ -96,7 +100,8 @@ function Lesson({
             label={texts.board(puzzle.n)}
           />
         </div>
-        <figcaption className="text-xs leading-snug text-gray-600 dark:text-slate-400">
+        {/* The text of a what-if has a line for each round. */}
+        <figcaption className="text-xs leading-snug whitespace-pre-line text-gray-600 dark:text-slate-400">
           {sentenceText(step, puzzle, board, lang)}
         </figcaption>
       </figure>

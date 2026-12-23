@@ -77,7 +77,7 @@ describe.each<Lang>(["en", "ja"])("the window in %s", (lang) => {
       ...Object.values(texts.rules),
       ...Object.values(texts.controls),
       techniquesIntro,
-      ...Object.values(lessons),
+      ...Object.values(lessons).flat(),
     ]) {
       expect(container.textContent).toContain(text);
     }

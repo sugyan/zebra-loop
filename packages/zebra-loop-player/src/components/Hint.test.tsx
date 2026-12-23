@@ -439,7 +439,7 @@ describe("mistakes", () => {
     await press("Hint");
     const { name, sentence } = wordsOf(mistakes);
     expect(told()).toEqual([name, sentence]);
-    expect(sentence).toContain("2 marks");
+    expect(sentence).toContain("1 line and 1 × on the board are wrong");
     expect(sides("[data-layer=marks] [data-side][data-wrong]")).toEqual([0, 2]);
     expect(ghosts()).toEqual([]);
     expect(buttons(panel())).toEqual(["Remove", "Close"]);

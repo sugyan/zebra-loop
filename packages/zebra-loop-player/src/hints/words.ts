@@ -18,6 +18,7 @@ import {
   type Beside,
   type Blocker,
   type Broken,
+  type Gain,
   type HintTexts,
 } from "./texts";
 
@@ -49,12 +50,17 @@ export function hintWords(
         pointer: pointerText(hint.reason, puzzle, lang),
         sentence: sentenceText(hint, puzzle, board, lang),
       };
-    case "mistakes":
+    case "mistakes": {
+      const lines = hint.sides.filter((side) => board.lines.includes(side));
       return {
         name: texts.mistakesName,
         pointer: null,
-        sentence: texts.mistakes(hint.sides.length),
+        sentence: texts.mistakes(
+          lines.length,
+          hint.sides.length - lines.length,
+        ),
       };
+    }
     case "reveal":
       return {
         name: texts.revealName,
@@ -175,17 +181,34 @@ export function sentenceText(
       const cells = reason.part.length;
       return texts.twoWaysIn(cells, nOpen - cells, marks.length);
     }
-    case "line-colours":
+    case "line-colours": {
+      const { line, half } = reason;
+      const grid = new Grid(puzzle.n);
+      // The cells of that half: before the grid line, or after it.
+      const isCounted = (cell: number) => {
+        const [r, c] = grid.cellRC(cell);
+        return (line.vertical ? c : r) < line.index === (half === "before");
+      };
       return texts.lineColours({
         ...reason,
-        line: lineName(puzzle, reason.line, texts),
-        half: besideLine(reason.line, reason.half),
+        line: lineName(puzzle, line, texts),
+        half: besideLine(line, half),
+        black: puzzle.black.some(isCounted),
       });
+    }
     case "area-colours": {
       const { area, dark, light, at_dark, at_light } = reason;
+      const grid = new Grid(puzzle.n);
+      // Only a rectangle has black cells in it.
+      const isIn = (cell: number) => {
+        if (!area.rectangle) return false;
+        const { top, left, bottom, right } = area.rectangle;
+        const [r, c] = grid.cellRC(cell);
+        return r >= top && r <= bottom && c >= left && c <= right;
+      };
       return texts.areaColours(
         areaName(area, texts),
-        { dark, light },
+        { dark, light, black: puzzle.black.some(isIn) },
         { dark: at_dark, light: at_light },
       );
     }
@@ -193,17 +216,51 @@ export function sentenceText(
       return texts.whatIf(
         sideName(puzzle, reason.side, texts),
         reason.assumed,
-        reason.rounds.map(techniquesOf),
+        reason.rounds.map((round) => gainsOf(round, puzzle, texts)),
         brokenBy(reason.conflict, puzzle, nOpen, texts),
       );
   }
 }
 
-/** The techniques that give the marks of a round, in the order of the ladder. */
-function techniquesOf(round: readonly Consequence[]): Technique[] {
-  return LADDER.map(({ technique }) => technique).filter((technique) =>
-    round.some((mark) => mark.technique === technique),
-  );
+/**
+ * What a round gives, technique by technique in the order of the ladder. An
+ * exact count comes with its grid line, the one that the side of a mark lies
+ * on, and so once for each grid line.
+ */
+function gainsOf(
+  round: readonly Consequence[],
+  puzzle: Puzzle,
+  texts: HintTexts,
+): Gain[] {
+  const grid = new Grid(puzzle.n);
+  const gains: Gain[] = [];
+  for (const { technique } of LADDER) {
+    for (const { side, mark, technique: by } of round) {
+      if (by !== technique) continue;
+      const line =
+        by === "line-count"
+          ? lineName(puzzle, lineOf(grid, side), texts)
+          : undefined;
+      let gain = gains.find(
+        (other) => other.technique === by && other.line === line,
+      );
+      if (!gain) {
+        gain = { technique: by, lines: 0, crosses: 0, line };
+        gains.push(gain);
+      }
+      if (mark === "line") gain.lines++;
+      else gain.crosses++;
+    }
+  }
+  return gains;
+}
+
+/** The grid line that a side lies on. */
+function lineOf(grid: Grid, side: number): Line {
+  const [r, c] = grid.sideRC(side);
+  return grid.isVSide(side)
+    ? { vertical: true, index: c + 1 }
+    : { vertical: false, index: r + 1 };
 }
 
 /** A conflict with its places by name. */
@@ -215,8 +272,13 @@ function brokenBy(
 ): Broken {
   switch (conflict.kind) {
     case "too-many-lines":
-    case "too-few-sides":
       return { ...conflict, cell: cellName(puzzle, conflict.cell, texts) };
+    case "too-few-sides":
+      return {
+        kind: conflict.kind,
+        cell: cellName(puzzle, conflict.cell, texts),
+        left: conflict.left === 0 ? 0 : 1,
+      };
     case "count-exceeded":
     case "count-out-of-reach":
       return { ...conflict, line: lineName(puzzle, conflict.line, texts) };

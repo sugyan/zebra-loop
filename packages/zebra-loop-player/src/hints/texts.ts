@@ -30,10 +30,19 @@ export interface Leaving extends Omit<Tally, "case"> {
   case: Case | null;
 }
 
+/** What one technique gives in one round of a what-if. */
+export interface Gain {
+  technique: Technique;
+  lines: number;
+  crosses: number;
+  /** The grid line that an exact count is about, named. */
+  line?: string;
+}
+
 /** How a what-if ends. The places are named already. */
 export type Broken =
   | { kind: "too-many-lines"; cell: string; lines: number }
-  | { kind: "too-few-sides"; cell: string; left: number }
+  | { kind: "too-few-sides"; cell: string; left: 0 | 1 }
   | { kind: "count-exceeded"; line: string; drawn: number }
   | {
       kind: "count-out-of-reach";
@@ -80,7 +89,10 @@ export interface HintTexts {
     part: (cells: number) => string;
     half: (line: string, half: Beside) => string;
     area: (area: string) => string;
-    /** `deep` tells whether it takes more than two rounds to break a rule. */
+    /**
+     * The side of a what-if, which has a "?" in the picture. `deep` tells
+     * whether it takes more than two rounds to break a rule.
+     */
     side: (side: string, assumed: StepMark, deep: boolean) => string;
   };
 
@@ -109,6 +121,7 @@ export interface HintTexts {
   /** `cells` are those of the loop that would be closed. */
   waysThrough: (cell: string, cells: number, missed: number) => string;
   twoWaysIn: (cells: number, others: number, open: number) => string;
+  /** `black` tells whether black cells are among those that are counted over. */
   lineColours: (
     facts: {
       line: string;
@@ -116,35 +129,44 @@ export interface HintTexts {
       half: Beside;
       dark: number;
       light: number;
+      black: boolean;
       colour: Colour;
       need: number;
     } & Tally,
   ) => string;
   areaColours: (
     area: string,
-    cells: Record<Colour, number>,
+    cells: Record<Colour, number> & { black: boolean },
     leaving: Record<Colour, Leaving>,
   ) => string;
-  /** `rounds` has the techniques that give the marks of each round. */
+  /**
+   * `rounds` has what each round gives, technique by technique. The text has a
+   * line for each round: its paragraphs are parted by line breaks.
+   */
   whatIf: (
     side: string,
     assumed: StepMark,
-    rounds: readonly (readonly Technique[])[],
+    rounds: readonly (readonly Gain[])[],
     broken: Broken,
   ) => string;
 
   /** The hints that are no steps: what they are called, and what they say. */
   mistakesName: string;
-  mistakes: (marks: number) => string;
+  /** How many wrong lines and wrong crosses are on the board. */
+  mistakes: (lines: number, crosses: number) => string;
   revealName: string;
   reveal: (side: string, mark: StepMark) => string;
   solvedName: string;
   solved: string;
 
-  /** How to play: the section on the techniques, and what it says of each. */
+  /**
+   * How to play: the section on the techniques, the accessible name of the
+   * list of their names, and what it says of each, paragraph by paragraph.
+   */
   techniquesTitle: string;
   techniquesIntro: string;
-  lessons: Record<Technique, string>;
+  techniquesList: string;
+  lessons: Record<Technique, readonly string[]>;
 }
 
 // ----- English -----
@@ -154,6 +176,9 @@ const many = (count: number, one: string, more = `${one}s`) =>
   `${count} ${count === 1 ? one : more}`;
 
 const capital = (text: string) => text[0].toUpperCase() + text.slice(1);
+
+/** The number of a round of a what-if, as it stands on the marks in the picture. */
+const round = (index: number) => "①②③④⑤⑥⑦⑧⑨"[index] ?? `${index + 1}.`;
 
 /** "2 lines", or "no line". */
 const orNo = (count: number, one: string) =>
@@ -199,14 +224,48 @@ const blockersIn = <T>(
 
 const markEn = (mark: StepMark) => (mark === "line" ? "a line" : "an ×");
 
+/** "a line", "2 lines and an ×", "3 × marks". */
+const marksEn = (lines: number, crosses: number) =>
+  [
+    ...(lines === 0 ? [] : [lines === 1 ? "a line" : `${lines} lines`]),
+    ...(crosses === 0 ? [] : [crosses === 1 ? "an ×" : `${crosses} × marks`]),
+  ].join(" and ");
+
+/** "1 line and 2 × marks on the board are wrong." and where to find them. */
+const wrongEn = (lines: number, crosses: number) => {
+  const what = [
+    ...(lines === 0 ? [] : [many(lines, "line")]),
+    ...(crosses === 0 ? [] : [many(crosses, "×", "× marks")]),
+  ].join(" and ");
+  const one = lines + crosses === 1;
+  return (
+    `${what} on the board ${one ? "is" : "are"} wrong. ` +
+    (one ? "A dashed ring marks it." : "Dashed rings mark them.")
+  );
+};
+
+/** How the crossings of a grid line split between the two colours. */
+const splitEn = (count: number, dark: number, light: number) => {
+  const all = count === 2 ? "both" : `all ${count}`;
+  if (light === 0) {
+    return `${all} crossings are at dark cells and none at light ones`;
+  }
+  if (dark === 0) {
+    return `${all} crossings are at light cells and none at dark ones`;
+  }
+  const cells = (crossings: number, colour: string) =>
+    crossings === 1 ? `is at a ${colour} cell` : `are at ${colour} cells`;
+  return `${dark} of the ${count} crossings ${cells(dark, "dark")} and ${light} ${cells(light, "light")}`;
+};
+
 const brokenEn = (broken: Broken): string => {
   switch (broken.kind) {
     case "too-many-lines":
       return `the framed cell in ${broken.cell} would have ${broken.lines} lines`;
     case "too-few-sides":
       return broken.left === 0
-        ? `the framed cell in ${broken.cell} would have no side left for its two lines`
-        : `the framed cell in ${broken.cell} would have only ${many(broken.left, "side")} left for its two lines`;
+        ? `the loop would have no way into the framed cell in ${broken.cell}`
+        : `the loop would have only one way into the framed cell in ${broken.cell}, and could not leave it again`;
     case "count-exceeded":
       return `${broken.line} would be crossed ${times(broken.drawn)}, which is too often`;
     case "count-out-of-reach": {
@@ -231,17 +290,10 @@ const NAMES_EN: Record<Technique, string> = {
   "row-count": "Row or column count",
   "ways-through": "Ways through a cell",
   "two-ways-in": "Two ways in",
-  "line-colours": "Colour count along a line",
+  "line-colours": "Colour count at a grid line",
   "area-colours": "Colour count of an area",
   "what-if": "What if?",
   "deep-what-if": "What if? (deep)",
-};
-
-/** "“a”", "“a” and “b”", "“a”, “b” and “c”". */
-const quoted = (names: readonly string[]) => {
-  const all = names.map((name) => `“${name}”`);
-  const last = all.pop();
-  return all.length === 0 ? `${last}` : `${all.join(", ")} and ${last}`;
 };
 
 const en: HintTexts = {
@@ -286,9 +338,9 @@ const en: HintTexts = {
     area: (area) =>
       `Look at the framed area (${area}), and count its dark and its light cells.`,
     side: (side, assumed, deep) =>
-      `Look at the lit side ${side}. Suppose it ${assumed === "line" ? "were a line" : "had an ×"}, and fill in what follows` +
+      `Look at the side marked “?”, ${side}. Suppose ${assumed === "line" ? "there were a line across it" : "it had an ×"}, and fill in what follows` +
       (deep
-        ? ", round after round: in the end a rule is broken."
+        ? ", step by step: in the end a rule is broken."
         : ": a rule is soon broken."),
   },
 
@@ -397,6 +449,7 @@ const en: HintTexts = {
     half,
     dark,
     light,
+    black,
     colour,
     need,
     drawn,
@@ -411,12 +464,12 @@ const en: HintTexts = {
     };
     const places = open === 1 ? "place" : "places";
     return (
-      `There are ${dark} dark and ${light} light cells ${BESIDE_EN[half]} ${line}. ` +
-      "Every cell has two line ends, and a line between two of these cells takes one end at a dark cell and one at a light cell. " +
+      `There are ${dark} dark and ${light} light cells ${BESIDE_EN[half]} ${line}${black ? " (black cells do not count)" : ""}. ` +
+      "Every line between two of them joins a dark cell and a light one, so " +
       (surplus === 0
-        ? "So as many ends are left at dark cells as at light ones"
-        : `So ${2 * surplus} more ends are left at ${more} cells than at ${fewer} ones`) +
-      `, and these are the ${many(count, "crossing")} of the grid line: seen from this side, ${orNone(at.dark)} at dark cells and ${orNone(at.light)} at light ones. ` +
+        ? "with equal numbers the crossings split evenly"
+        : `${many(surplus, `${more} cell`)} more ${surplus === 1 ? "means" : "mean"} ${2 * surplus} more crossings at ${more} cells than at ${fewer} ones`) +
+      `. Seen from this side, ${splitEn(count, at.dark, at.light)}. ` +
       (end === "reached"
         ? (need === 0
             ? "So "
@@ -430,7 +483,7 @@ const en: HintTexts = {
     );
   },
 
-  areaColours: (area, { dark, light }, leaving) => {
+  areaColours: (area, { dark, light, black }, leaving) => {
     const surplus = Math.abs(dark - light);
     const [more, fewer] = dark > light ? ["dark", "light"] : ["light", "dark"];
     const { dark: atDark, light: atLight } = leaving;
@@ -463,7 +516,7 @@ const en: HintTexts = {
       return [`${which} ${what}`];
     });
     return (
-      `The framed area (${area}) has ${dark} dark and ${light} light cells. ` +
+      `The framed area (${area}) has ${dark} dark and ${light} light cells${black ? " (black cells do not count)" : ""}. ` +
       "Lines inside it join a dark cell and a light one, so " +
       (surplus === 0
         ? "as many lines leave it at dark cells as at light ones"
@@ -478,27 +531,21 @@ const en: HintTexts = {
   },
 
   whatIf: (side, assumed, rounds, broken) => {
-    const by = (techniques: readonly Technique[]) =>
-      quoted(techniques.map((technique) => NAMES_EN[technique]));
-    const [first, ...later] = rounds;
-    return (
-      `Suppose the side marked “?”, ${side}, ${assumed === "line" ? "were a line" : "had an ×"}. ` +
-      (first === undefined
-        ? "At once "
-        : `The marks numbered 1 would follow by ${by(first)}` +
-          later
-            .map((techniques, i) => `, then ${i + 2} by ${by(techniques)}`)
-            .join("") +
-          ". Then ") +
-      `${brokenEn(broken)}. So the side marked “?” ${assumed === "line" ? "gets an ×" : "is a line"}.`
-    );
+    const gain = ({ technique, lines, crosses, line }: Gain) =>
+      `${marksEn(lines, crosses)} by “${NAMES_EN[technique]}”` +
+      (line === undefined ? "" : ` on ${line}`);
+    return [
+      `Suppose there were ${assumed === "line" ? "a line across" : "an × on"} the side marked “?”, ${side}.` +
+        (rounds.length === 0 ? "" : " Then the numbered marks would follow:"),
+      ...rounds.map((gains, i) => `${round(i)} ${gains.map(gain).join("; ")}.`),
+      `${rounds.length === 0 ? "At once" : "In the end"} ${brokenEn(broken)}.`,
+      `So the side marked “?” ${assumed === "line" ? "gets an ×" : "is a line"}.`,
+    ].join("\n");
   },
 
   mistakesName: "Mistakes",
-  mistakes: (marks) =>
-    marks === 1
-      ? "1 mark on the board is wrong: a dashed line, or an × in a dashed ring. Remove it before you go on."
-      : `${marks} marks on the board are wrong: dashed lines, or × marks in dashed rings. Remove them before you go on.`,
+  mistakes: (lines, crosses) =>
+    `${wrongEn(lines, crosses)} Remove ${lines + crosses === 1 ? "it" : "them"} before you go on.`,
   revealName: "No technique helps here",
   reveal: (side, mark) =>
     `None of the techniques leads on from here. This is one mark of the solution: ${markEn(mark)} ${side}.`,
@@ -507,30 +554,51 @@ const en: HintTexts = {
 
   techniquesTitle: "Techniques",
   techniquesIntro:
-    "These are the steps that the hints name. A puzzle can be solved with the techniques of its difficulty and of those before it: an easy one needs only the first four. What is yellow in a picture is what a hint would light up, and the hollow marks are what follows.",
+    "These are the steps that the hints name. A puzzle can be solved with the techniques of its difficulty and of those before it: an easy one needs only the first four. In the pictures, yellow tints, bands and glows show where a hint makes you look, and the lines and × marks with a dark outline are what follows.",
+  techniquesList: "The techniques by difficulty",
   lessons: {
-    "full-cell":
+    "full-cell": [
       "The loop passes through every cell just once. So a cell that has two lines is finished, and each of its other sides gets an ×. The switch “Auto ×” does this for you.",
-    "two-open-sides":
+    ],
+    "two-open-sides": [
       "The edge of the board, a wall, a black cell or an × blocks the way. A cell from which the loop can only go two ways must use both of them, so both are lines. The corners are a good place to start.",
-    "no-early-loop":
+    ],
+    "no-early-loop": [
       "Never close a loop early: when the two ends of one chain of lines are neighbours, the side between them gets an ×, unless that line completes the whole loop.",
-    "line-count":
-      "A grid line that has been crossed as often as its number says is crossed nowhere else: every other place on it gets an ×. When the places still open on it are exactly as many as the crossings it still needs, the loop crosses at every one of them. A place with a wall on it, or beside a black cell, is not open.",
-    "row-count":
-      "Two lines meet in every cell, so a row (or column) has twice as many line ends as it has cells, black cells not counted. Every crossing of the two grid lines beside it takes one of these ends. The rest belong to the lines inside the row, two to each line, and that tells how many such lines there are. Both grid lines need a number for this; the edge of the board counts as 0. Then count the places in the row as you do on a grid line.",
-    "ways-through":
+    ],
+    "line-count": [
+      "A grid line that has been crossed as often as its number says is crossed nowhere else: every other place on it gets an ×.",
+      "And the other way round: when the places still open on it are exactly as many as the crossings it still needs, the loop crosses at every one of them.",
+      "A place with a wall on it, or beside a black cell, is not open.",
+    ],
+    "row-count": [
+      "Count the loop in pieces: one line joins two neighbouring cells. Two such lines meet in every cell, so a row (or a column) has twice as many line ends as it has cells, black cells not counted.",
+      "Every crossing of the two grid lines beside the row takes one of these ends. The rest belong to the lines inside the row, two ends to each line, and that tells how many lines lie inside it.",
+      "Both grid lines need a number for this; the edge of the board counts as 0. Then count the places in the row as you do on a grid line: once all its lines are drawn, the other places get an ×, and when only as many places are open as lines are missing, all of them are lines.",
+    ],
+    "ways-through": [
       "Look for a cell without a line that has three open sides. If two of them lead to the two ends of one chain of lines, the loop cannot take both, since that would close it early. So the third side is a line.",
-    "two-ways-in":
+    ],
+    "two-ways-in": [
       "When only two sides join a part of the board to the rest, the loop has to go in through one and come out through the other, so both are lines. Look for parts that walls, black cells and × marks have almost cut off.",
-    "line-colours":
-      "Every line joins a dark cell of the checkerboard and a light one. Take all the cells on one side of a grid line with a number. Each of them has two line ends, and a line between two of them takes one end at a dark cell and one at a light cell. So if they are as many dark as light, as many ends are left at dark cells as at light ones. What is left are the crossings of the grid line: seen from this side, half of them are at dark cells and half at light ones. One cell more of a colour means two more crossings at that colour. Once the crossings at one colour are all drawn, every other place at a cell of that colour gets an ×.",
-    "area-colours":
-      "The same count works for any part of the board. If a part has as many dark cells as light ones, as many lines leave it at dark cells as at light ones; one dark cell more means two more lines at dark cells, two more mean four, and so on. It pays where the outline of the part is almost decided and only one or two of its sides are still open: try a small block, or a row between two grid lines with numbers.",
-    "what-if":
-      "Suppose that a side is a line, or that it has an ×, and fill in what follows from it with the easy techniques. If that soon breaks a rule, the opposite is true. Try it on a side that decides much around it. In the picture of such a hint the hollow marks are only a trial: “Apply” does not set them. It sets the opposite of the mark with the “?”.",
-    "deep-what-if":
-      "The same as “What if?”, but a rule is broken only after you have filled in what follows three or four times over. It is the last resort where nothing else helps, and only master puzzles need it.",
+    ],
+    "line-colours": [
+      "The cells are tinted like a checkerboard, and every line joins a dark cell and a light one.",
+      "Take a grid line with a number, and look only at the cells on one side of it. Every one of them has two line ends. A line between two of these cells uses one end at a dark cell and one at a light cell. The ends that are left over belong to the lines that cross the grid line, one end for each crossing. So every crossing is at a dark cell or at a light cell of this side.",
+      "If this side has the same number of dark and light cells, the same number of ends is left over at each colour: half of the crossings are at dark cells and half at light ones. If one colour has one cell more, there are two more crossings at that colour than at the other.",
+      "Then count the places on the grid line colour by colour. Once the crossings at one colour are all drawn, every other place at a cell of that colour gets an ×. And when the places still open at that colour are exactly as many as the crossings that are missing there, the loop crosses at every one of them.",
+    ],
+    "area-colours": [
+      "The same count works for any part of the board. If a part has the same number of dark and light cells, as many lines leave it at dark cells as at light ones. One dark cell more means two more lines at dark cells, two more mean four, and so on.",
+      "It is most useful for a part where nearly every side of the outline is a line or an × already, and only one or two are still open: try a small block, or a row between two grid lines with numbers.",
+    ],
+    "what-if": [
+      "Suppose that a side is a line, or that it has an ×, and fill in what follows from it with the easy techniques. If that soon breaks a rule, the opposite is true. Try it on a side that decides much around it.",
+      "In the picture of such a hint, the thin dashed lines and the thin × marks are only a trial, and their numbers give the order in which they follow. “Apply” sets none of them: it sets the opposite of the mark with the “?”.",
+    ],
+    "deep-what-if": [
+      "The same as “What if?”, but a rule is broken only after three or four rounds of filling in what follows. It is the last resort where nothing else helps, and only master puzzles need it.",
+    ],
   },
 };
 
@@ -554,6 +622,20 @@ const COLOUR_JA: Record<Colour, string> = { dark: "濃い", light: "薄い" };
 
 const markJa = (mark: StepMark) => (mark === "line" ? "線" : "×");
 
+/** 「線が2本」「線が1本と×が2か所」 */
+const marksJa = (lines: number, crosses: number) =>
+  [
+    ...(lines === 0 ? [] : [`線が${lines}本`]),
+    ...(crosses === 0 ? [] : [`×が${crosses}か所`]),
+  ].join("と");
+
+/** 「まちがっている線が1本、×が2か所あります」 */
+const wrongJa = (lines: number, crosses: number) =>
+  `まちがっている${[
+    ...(lines === 0 ? [] : [`線が${lines}本`]),
+    ...(crosses === 0 ? [] : [`×が${crosses}か所`]),
+  ].join("、")}あります`;
+
 /** What `count` places all are. */
 const placesJa = (count: number) =>
   count === 1
@@ -569,7 +651,7 @@ const brokenJa = (broken: Broken): string => {
     case "too-few-sides":
       return broken.left === 0
         ? `枠で囲んだ${broken.cell}のマスは、通れる辺がなくなります`
-        : `枠で囲んだ${broken.cell}のマスは、通れる辺が${broken.left}本だけになり、線を2本入れられなくなります`;
+        : `枠で囲んだ${broken.cell}のマスは、通れる辺が1本だけになり、輪が通り抜けられません`;
     case "count-exceeded":
       return `${broken.line}を${broken.drawn}回横切ることになり、数字より多くなってしまいます`;
     case "count-out-of-reach": {
@@ -611,7 +693,7 @@ const ja: HintTexts = {
   lineBetweenColumns: (left) => `${left}列目と${left + 1}列目の間の格子線`,
   lineBetweenRows: (upper) => `${upper}行目と${upper + 1}行目の間の格子線`,
   lineWithCount: (vertical, count) =>
-    `${vertical ? "上" : "左"}の数字${count}の格子線`,
+    `${vertical ? "上側" : "左側"}の数字${count}の格子線`,
   lineWithCountAt: (vertical, count, index) => {
     const unit = vertical ? "列" : "行";
     return `数字${count}の格子線（${index}${unit}目と${index + 1}${unit}目の間）`;
@@ -640,7 +722,7 @@ const ja: HintTexts = {
     area: (area) =>
       `枠で囲んだ範囲（${area}）を見てください。濃いマスと薄いマスを数えてみましょう。`,
     side: (side, assumed, deep) =>
-      `光っている辺（${side}）を見てください。ここが${markJa(assumed)}だと仮定して、決まるところをうめていきます。` +
+      `「?」の辺（${side}）を見てください。ここが${markJa(assumed)}だと仮定して、決まるところをうめていきます。` +
       (deep
         ? "これを何度かくり返すと、ルールに反するところが出ます。"
         : "すると、すぐにルールに反するところが出ます。"),
@@ -716,7 +798,7 @@ const ja: HintTexts = {
         ? `これで全部なので、${name}の中には線がありません。`
         : `残りの${2 * cells - outside}個は${name}の中の線の端で、1本に2個ずつなので、線は${joins}本です。`) +
       (end === "reached"
-        ? (joins === 0 ? "だから、" : "もう全部引いてあるので、") +
+        ? (joins === 0 ? "だから、" : `その${joins}本はもう引いてあるので、`) +
           `${name}の中の残りの場所（${open}か所）は×です。`
         : (drawn === 0
             ? "引ける場所も"
@@ -738,6 +820,7 @@ const ja: HintTexts = {
     half,
     dark,
     light,
+    black,
     colour,
     need,
     drawn,
@@ -749,12 +832,12 @@ const ja: HintTexts = {
     const name = COLOUR_JA[colour];
     const at = colour === "dark" ? [need, count - need] : [count - need, need];
     return (
-      `${line}の${BESIDE_JA[half]}側には、濃いマスが${dark}個、薄いマスが${light}個あります。` +
-      "どのマスにも線の端は2個あり、この中を通る線は濃いマスと薄いマスの端を1個ずつ使います。" +
+      `${line}の${BESIDE_JA[half]}側には、濃いマスが${dark}個、薄いマスが${light}個あります${black ? "（黒マスは数えません）" : ""}。` +
+      "この中のマスどうしを結ぶ線は、濃いマスと薄いマスを1個ずつつなぎます。" +
       (surplus === 0
-        ? "濃いマスと薄いマスは同じ数なので、残る端の数も同じです。"
-        : `${more}マスが${surplus}個多いので、残る端も${more}マスのほうが${2 * surplus}個多くなります。`) +
-      `この残りが格子線を横切る${count}回で、その内訳は、濃いマスから${at[0]}回、薄いマスから${at[1]}回です。` +
+        ? "同じ数なので、濃いマスから横切る回数と、薄いマスから横切る回数も同じです。"
+        : `${more}マスが${surplus}個多いので、${more}マスから横切る回数のほうが${2 * surplus}回多くなります。`) +
+      `つまり、${count}回のうち、濃いマスからが${at[0]}回、薄いマスからが${at[1]}回です。` +
       (end === "reached"
         ? (need === 0
             ? "だから、"
@@ -767,7 +850,7 @@ const ja: HintTexts = {
     );
   },
 
-  areaColours: (area, { dark, light }, leaving) => {
+  areaColours: (area, { dark, light, black }, leaving) => {
     const surplus = Math.abs(dark - light);
     const more = COLOUR_JA[dark > light ? "dark" : "light"];
     const { dark: atDark, light: atLight } = leaving;
@@ -797,7 +880,7 @@ const ja: HintTexts = {
           ];
     });
     return (
-      `枠で囲んだ範囲（${area}）には、濃いマスが${dark}個、薄いマスが${light}個あります。` +
+      `枠で囲んだ範囲（${area}）には、濃いマスが${dark}個、薄いマスが${light}個あります${black ? "（黒マスは数えません）" : ""}。` +
       "中の線は濃いマスと薄いマスをつなぐので、" +
       (surplus === 0
         ? "濃いマスから外へ出る線と薄いマスから外へ出る線は同じ本数です。"
@@ -812,28 +895,22 @@ const ja: HintTexts = {
   },
 
   whatIf: (side, assumed, rounds, broken) => {
-    const by = (techniques: readonly Technique[]) =>
-      techniques.map((technique) => `「${NAMES_JA[technique]}」`).join("と");
-    const [first, ...later] = rounds;
-    return (
+    const gain = ({ technique, lines, crosses, line }: Gain) =>
+      `${line === undefined ? "" : `${line}の`}「${NAMES_JA[technique]}」で${marksJa(lines, crosses)}`;
+    return [
       `「?」の辺（${side}）が${markJa(assumed)}だと仮定します。` +
-      (first === undefined
-        ? "すると、それだけで"
-        : `すると、番号1の線や×が${by(first)}で決まり` +
-          later
-            .map(
-              (techniques, i) =>
-                `、続いて番号${i + 2}が${by(techniques)}で決まり`,
-            )
-            .join("") +
-          "ます。その結果、") +
-      `${brokenJa(broken)}。だから、「?」の辺は${markJa(assumed === "line" ? "cross" : "line")}です。`
-    );
+        (rounds.length === 0 ? "" : "すると、番号の順に次のように決まります。"),
+      ...rounds.map(
+        (gains, i) => `${round(i)} ${gains.map(gain).join("、")}。`,
+      ),
+      `${rounds.length === 0 ? "すると、それだけで" : "その結果、"}${brokenJa(broken)}。`,
+      `だから、「?」の辺は${markJa(assumed === "line" ? "cross" : "line")}です。`,
+    ].join("\n");
   },
 
   mistakesName: "まちがいがあります",
-  mistakes: (marks) =>
-    `まちがっている線や×が${marks}か所あります（線は点線、×は点線の丸で示しています）。先に消しておきましょう。`,
+  mistakes: (lines, crosses) =>
+    `${wrongJa(lines, crosses)}（点線の丸で囲んであります）。先に消しておきましょう。`,
   revealName: "使える手筋がありません",
   reveal: (side, mark) =>
     `ここからは、どの手筋を使っても先へ進めません。代わりに、解答の${markJa(mark)}を1つだけお見せします（${side}）。`,
@@ -842,30 +919,51 @@ const ja: HintTexts = {
 
   techniquesTitle: "手筋",
   techniquesIntro:
-    "ヒントに出てくる手筋です。どの問題も、その難易度までの手筋だけで解けます。「やさしい」なら、はじめの4つで足ります。図の黄色いところはヒントで光るところで、中の抜けた線や×が、そこから決まるものです。",
+    "ヒントに出てくる手筋です。どの問題も、その難易度までの手筋だけで解けます。「やさしい」なら、はじめの4つで足ります。図の黄色く光っているところがヒントで見る場所で、濃い色でふちどった線や×が、そこから決まるものです。",
+  techniquesList: "難易度ごとの手筋",
   lessons: {
-    "full-cell":
+    "full-cell": [
       "輪はどのマスも1回しか通りません。線が2本入ったマスはもう完成なので、残りの辺はすべて×になります。「×を自動でつける」をオンにしておくと、この×は自動でつきます。",
-    "two-open-sides":
+    ],
+    "two-open-sides": [
       "盤面の端・壁・黒マス・×がある方向へは進めません。通れる辺が2本しか残っていないマスは、その2本とも線になります。まずは四隅を見てみましょう。",
-    "no-early-loop":
+    ],
+    "no-early-loop": [
       "輪を早く閉じすぎてはいけません。ひとつながりの線の両端がとなり合っているとき、そのあいだの辺は×です（その1本で輪全体が完成する場合を除きます）。",
-    "line-count":
-      "数字と同じ回数だけ横切った格子線は、もうほかの場所では横切れません。残りの場所はすべて×です。逆に、まだ横切れる場所の数が、足りない回数とちょうど同じなら、輪はその全部で横切ります。壁のある場所や、黒マスに接する場所は横切れないので、場所の数には入れません。",
-    "row-count":
-      "どのマスにも線は2本入るので、行（または列）にある線の端の数は、黒マス以外のマスの数の2倍です。そのうち、両側の格子線を横切る回数のぶんは、外へ出る線の端です。残りは行の中の線の端で、線1本に2個ずつあるので、行の中の線の本数がわかります。両側の格子線に数字があるときに使えます（盤面の端は0と数えます）。本数がわかれば、格子線の数字と同じように、行の中の場所を数えられます。",
-    "ways-through":
+    ],
+    "line-count": [
+      "数字と同じ回数だけ横切った格子線は、もうほかの場所では横切れません。残りの場所はすべて×です。",
+      "逆に、まだ横切れる場所の数が、足りない回数とちょうど同じなら、輪はその全部で横切ります。",
+      "壁のある場所や、黒マスに接する場所は横切れないので、場所の数には入れません。",
+    ],
+    "row-count": [
+      "ここでは、となり合う2マスを結ぶ線を「1本」と数えます。どのマスにも線は2本入るので、行（または列）にある線の端の数は、黒マス以外のマスの数の2倍です。",
+      "両側の格子線を1回横切るたびに、この端を1個使います。残った端は行の中の線のもので、線1本に2個ずつあるので、行の中に線が何本あるかがわかります。",
+      "両側の格子線に数字があるときに使えます（盤面の端は0回と数えます）。本数がわかれば、格子線の数字と同じように数えます。その本数がもう引いてあれば残りの場所は×で、足りない本数と引ける場所の数が同じなら、その全部が線です。",
+    ],
+    "ways-through": [
       "まだ線がなく、通れる辺が3本あるマスを探します。そのうち2本がひとつながりの線の両端につながっていたら、その両方を通ることはできません。輪が早く閉じてしまうからです。だから、残りの1本は必ず線になります。",
-    "two-ways-in":
+    ],
+    "two-ways-in": [
       "盤面のある部分が残りの部分と2本の辺でしかつながっていないとき、輪は片方から入ってもう片方から出るしかないので、その2本は線になります。壁・黒マス・×でほとんど囲まれた部分を探してみましょう。",
-    "line-colours":
-      "どの線も、市松模様の濃いマスと薄いマスをつなぎます。そこで、数字のある格子線の片側にあるマスを全部数えます。どのマスにも線の端は2個あり、片側の中だけを通る線は、濃いマスと薄いマスの端を1個ずつ使います。だから、濃いマスと薄いマスが同数なら、残る端の数も同じです。この残りが格子線を横切る線なので、横切る回数は、濃いマスからと薄いマスからで同じになります。どちらかの色が1個多ければ、その色のマスからの回数が2回多くなります。片方の色からの回数がそろったら、その色のマスから横切れる残りの場所はすべて×です。",
-    "area-colours":
-      "同じ数え方は、盤面のどんな範囲にも使えます。範囲の中の濃いマスと薄いマスが同数なら、外へ出る線の本数は、濃いマスからと薄いマスからで同じです。濃いマスが1個多ければ、濃いマスからのほうが2本多く、2個多ければ4本多くなります。輪郭がほとんど決まっていて、未定の辺が1、2本だけ残っている範囲で役に立ちます。小さなブロックや、数字のある2本の格子線にはさまれた行で試してみましょう。",
-    "what-if":
-      "ある辺を線（または×）だと仮定して、やさしい手筋で決まるところをうめていきます。すぐにルールに反するところが出たら、その辺は仮定の逆です。まわりがたくさん決まりそうな辺で試してみましょう。このヒントの図では、中の抜けた線や×は仮に置いてみたものです。「書き込む」を押すと、「?」の辺に仮定の逆（線なら×、×なら線）だけが入ります。",
-    "deep-what-if":
-      "考え方は「仮定」と同じですが、決まるところをうめる作業を3、4回くり返すと、ようやくルールに反するところが出ます。ほかの手筋では進めないときの最後の手段で、必要になるのは「マスター」の問題だけです。",
+    ],
+    "line-colours": [
+      "マスは市松模様に色分けされていて、どの線も濃いマスと薄いマスをつなぎます。",
+      "数字のある格子線を1本選び、その片側にあるマスだけを見ます。どのマスにも線の端は2個あります。片側のマスどうしを結ぶ線は、濃いマスの端と薄いマスの端を1個ずつ使います。残った端は、格子線を横切る線のものです。つまり、横切る線はどれも、片側の濃いマスか薄いマスのどちらかから出ています。",
+      "片側の濃いマスと薄いマスが同じ数なら、残る端の数も同じなので、濃いマスから横切る回数と、薄いマスから横切る回数は同じです。どちらかの色のマスが1個多ければ、その色のマスから横切る回数が、もう一方より2回多くなります。",
+      "あとは、格子線の上の場所を色ごとに数えます。片方の色のマスからの回数がもう引いてあれば、その色のマスから横切れる残りの場所は×です。足りない回数と残りの場所の数が同じなら、その全部が線です。",
+    ],
+    "area-colours": [
+      "同じ数え方は、盤面のどんな範囲にも使えます。範囲の中の濃いマスと薄いマスが同数なら、濃いマスから外へ出る線と、薄いマスから外へ出る線は同じ本数です。濃いマスが1個多ければ、濃いマスからのほうが2本多く、2個多ければ4本多くなります。",
+      "輪郭のほとんどがもう線か×で決まっていて、未定の辺が1〜2本だけ残っている範囲で役に立ちます。小さなブロックや、数字のある2本の格子線にはさまれた行で試してみましょう。",
+    ],
+    "what-if": [
+      "ある辺を線（または×）だと仮定して、やさしい手筋で決まるところをうめていきます。すぐにルールに反するところが出たら、その辺は仮定の逆です。まわりがたくさん決まりそうな辺で試してみましょう。",
+      "このヒントの図では、細い点線と細い×は、仮に置いてみたものです。番号は、決まっていく順番を表します。「書き込む」を押しても、これらは盤面に入りません。入るのは、「?」の辺の仮定の逆（線なら×、×なら線）だけです。",
+    ],
+    "deep-what-if": [
+      "考え方は「仮定」と同じですが、決まるところをうめる作業を3〜4回くり返して、ようやくルールに反するところが出ます。ほかの手筋では進めないときの最後の手段で、必要になるのは「マスター」の問題だけです。",
+    ],
   },
 };
 

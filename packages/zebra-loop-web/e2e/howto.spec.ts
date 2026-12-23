@@ -174,7 +174,7 @@ test("a hint leads to the lesson of its technique, and is still there after it",
         expect(isSeen, `${name}, ${difficulty}`).toBe(true);
         expect(below, name).toBeGreaterThanOrEqual(0);
         expect(below, name).toBeLessThan(200);
-        const text = lesson.getByText(HINT_TEXTS.en.lessons[technique]);
+        const text = lesson.getByText(HINT_TEXTS.en.lessons[technique][0]);
         expect((await placeOf(text)).isSeen, name).toBe(true);
         await page.keyboard.press("Escape");
         await expect(windowOf(page)).toHaveCount(0);

@@ -193,7 +193,8 @@ export function HintPanel({
           &times;
         </button>
       </div>
-      <p className="min-h-0 overflow-y-auto overscroll-contain px-3 pb-2 text-sm leading-snug">
+      {/* A text can have several lines: a what-if has one for each round. */}
+      <p className="min-h-0 overflow-y-auto overscroll-contain px-3 pb-2 text-sm leading-snug whitespace-pre-line">
         {text}
       </p>
     </section>
