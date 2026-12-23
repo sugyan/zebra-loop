@@ -146,12 +146,14 @@ describe("the picture of", () => {
       byColour: true,
       lines: [{ vertical: true, index: 3 }],
     });
-    // Its dark cells at the line are 8 and 18; the second one is black.
-    expect(full).toMatchObject({ ...place, sides: [6] });
+    // Its dark cells at the line are 8 and 18. The second one is black, and the
+    // place of the first one has the ghost.
+    expect(full).toMatchObject({ ...place, sides: [] });
+    expect(full.ghosts).toEqual([{ side: 6, mark: "cross" }]);
     // Above a line, with a place that has its line already.
     const above = picturesFor("line-colours", 1);
     expect(above.place.cells).toEqual([5, 6, 7, 8, 9]);
-    expect(above.full.sides).toEqual([25, 27, 29]);
+    expect(above.full.sides).toEqual([25, 29]);
   });
 
   it("line-colours leaves out the places that are crossed out or closed", () => {
@@ -159,7 +161,7 @@ describe("the picture of", () => {
     const hint: Hint = {
       kind: "step",
       technique: "line-colours",
-      marks: [[8, "line"]],
+      marks: [[2, "line"]],
       reason: {
         kind: "line-colours",
         line: { vertical: true, index: 3 },

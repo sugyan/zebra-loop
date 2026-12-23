@@ -382,10 +382,11 @@ const en: HintTexts = {
     const places = open === 1 ? "place" : "places";
     return (
       `There are ${dark} dark and ${light} light cells ${BESIDE_EN[half]} ${line}. ` +
-      "Every line between two of them joins a dark one and a light one. " +
+      "Every line between two of them joins a dark one and a light one" +
       (surplus === 0
-        ? `As there are as many of each, the ${count} crossings are shared equally: ${orNone(at.dark)} at dark cells and ${orNone(at.light)} at light ones. `
-        : `Each cell has two lines, so ${surplus} more ${more} ${surplus === 1 ? "cell means" : "cells mean"} ${2 * surplus} more crossings at ${more} cells than at ${fewer} ones: ${orNone(at.dark)} at dark cells and ${orNone(at.light)} at light ones. `) +
+        ? `. As there are as many of each, the ${count} crossings are shared equally: `
+        : `, and each has two lines. So ${surplus} more ${more} ${surplus === 1 ? "cell means" : "cells mean"} ${2 * surplus} more crossings at ${more} cells than at ${fewer} ones: `) +
+      `${orNone(at.dark)} at dark cells and ${orNone(at.light)} at light ones. ` +
       (end === "reached"
         ? (need === 0
             ? "So "
@@ -431,8 +432,8 @@ const en: HintTexts = {
       (once
         ? ", and at least 1 of each, since the loop has to get in and out"
         : "") +
-      `. At its edge there are ${soFar(atDark)} at dark cells, and ${soFar(atLight)} at light ones. ` +
-      `The only numbers that fit are ${many(atDark.need, "line")} at dark cells and ${orNone(atLight.need)} at light ones. ` +
+      `. Its edge has ${soFar(atDark)} at dark cells, and ${soFar(atLight)} at light ones. ` +
+      `Only ${many(atDark.need, "line")} at dark cells and ${orNone(atLight.need)} at light ones fit that. ` +
       `So ${decided.join(", and ")}.`
     );
   },
@@ -559,7 +560,7 @@ const ja: HintTexts = {
     area: (area) =>
       `枠で囲んだ範囲（${area}）を見てください。濃いマスと薄いマスを数えてみましょう。`,
     side: (side) =>
-      `光っている辺（${side}）を見てください。線か×か、どちらかを仮定して進めると、ルールに反するところが出ます。`,
+      `光っている辺（${side}）を見てください。線か×のどちらかは、仮定して進めるとルールに反します。`,
   },
 
   fullCell: (cell, open) =>
@@ -627,8 +628,8 @@ const ja: HintTexts = {
       `${row}の${cells}マスには線が2本ずつ入るので、線の端が全部で${2 * cells}個あります。` +
       `輪は${over}ので、そのうち${outside}個は外へ出る線の端です。` +
       (joins === 0
-        ? `これで全部なので、${name}の中のマスどうしをつなぐ線はありません。`
-        : `残りの${2 * cells - outside}個は${name}の中のマスどうしをつなぐ線の端で、1本に2個ずつなので、線は${joins}本です。`) +
+        ? `これで全部なので、${name}の中には線がありません。`
+        : `残りの${2 * cells - outside}個は${name}の中の線の端で、1本に2個ずつなので、線は${joins}本です。`) +
       (end === "reached"
         ? (joins === 0 ? "だから、" : "もう全部引いてあるので、") +
           `${name}の中の残りの場所（${open}か所）は×です。`
@@ -664,10 +665,9 @@ const ja: HintTexts = {
     const at = colour === "dark" ? [need, count - need] : [count - need, need];
     return (
       `${line}の${BESIDE_JA[half]}側には、濃いマスが${dark}個、薄いマスが${light}個あります。` +
-      "その中の線は、どれも濃いマスと薄いマスをつなぎます。" +
       (surplus === 0
-        ? `同じ数なので、格子線を横切る${count}回は、`
-        : `どのマスにも線は2本で、${more}マスが${surplus}個多いので、格子線を横切る回数は${more}マスからのほうが${2 * surplus}回多くなり、`) +
+        ? `その中の線は濃いマスと薄いマスをつなぎ、マスは同じ数なので、格子線を横切る${count}回は、`
+        : `その中の線は濃いマスと薄いマスをつなぎ、どのマスにも線は2本です。${more}マスが${surplus}個多いので、格子線を横切る回数も${more}マスからのほうが${2 * surplus}回多く、`) +
       `濃いマスから${at[0]}回、薄いマスから${at[1]}回です。` +
       (end === "reached"
         ? (need === 0
@@ -676,7 +676,7 @@ const ja: HintTexts = {
           `${name}マスから横切る残りの場所（${open}か所）は×です。`
         : (drawn === 0
             ? `${name}マスからまだ横切れる場所も`
-            : `${name}マスからはいま${drawn}回で、あと${need - drawn}回必要です。まだ横切れる場所も`) +
+            : `${name}マスからはいま${drawn}回、あと${need - drawn}回で、まだ横切れる場所も`) +
           `ちょうど${open}か所なので、${placesJa(open)}。`)
     );
   },
@@ -687,24 +687,24 @@ const ja: HintTexts = {
     const { dark: atDark, light: atLight } = leaving;
     const once = surplus === 0 && atDark.drawn === 0 && atLight.drawn === 0;
     const soFar = ({ drawn, open }: Leaving) =>
-      `線${drawn}本・残りの辺${open}本`;
+      `線${drawn}本と残りの辺${open}本`;
     const decided = (["dark", "light"] as const).flatMap((colour) => {
-      const { open, case: end } = leaving[colour];
+      const { case: end } = leaving[colour];
       return end === null
         ? []
         : [
-            `${COLOUR_JA[colour]}マス側の残りの辺（${open}本）は${end === "reached" ? "×" : "線"}`,
+            `${COLOUR_JA[colour]}マス側の残りの辺は${end === "reached" ? "×" : "線"}`,
           ];
     });
     return (
       `枠で囲んだ範囲（${area}）には、濃いマスが${dark}個、薄いマスが${light}個あります。` +
-      "中の線はどれも濃いマスと薄いマスをつなぐので、外へ出る線は、" +
+      "中の線は濃いマスと薄いマスをつなぐので、外へ出る線は、" +
       (surplus === 0
-        ? "濃いマスからと薄いマスからで同じ本数になります。"
+        ? "濃いマスからと薄いマスからで同じ本数です。"
         : `${more}マスからのほうが${2 * surplus}本多くなります。`) +
       (once ? "輪は必ず出入りするので、どちらも1本以上です。" : "") +
-      `範囲のふちにあるのは、濃いマス側が${soFar(atDark)}、薄いマス側が${soFar(atLight)}です。` +
-      `これに合うのは、濃いマスから${atDark.need}本、薄いマスから${atLight.need}本のときだけです。` +
+      `いま、濃いマス側は${soFar(atDark)}、薄いマス側は${soFar(atLight)}なので、` +
+      `合うのは濃いマス側が${atDark.need}本、薄いマス側が${atLight.need}本のときだけです。` +
       `だから、${decided.join("、")}です。`
     );
   },

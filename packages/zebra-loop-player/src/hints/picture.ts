@@ -116,12 +116,14 @@ function stepPicture(
     case "line-colours": {
       const { line, half, colour } = reason;
       // The places of the colour: where the loop crosses the grid line at such
-      // a cell, or still can.
+      // a cell, or still can. A ghost is enough to show one.
+      const offered = new Set(marks.map(([side]) => side));
       const places = grid.lineSides(line).filter((side) => {
         const [first, second] = grid.sideCells(side);
         const cell = half === "before" ? first : second;
         return (
           grid.isDark(cell) === (colour === "dark") &&
+          !offered.has(side) &&
           isPassable(puzzle, board, grid, side)
         );
       });
