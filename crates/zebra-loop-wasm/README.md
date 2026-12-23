@@ -273,3 +273,6 @@ puzzle has the same answer everywhere.
   ```bash
   node crates/zebra-loop-wasm/tests/node/wire.mjs
   ```
+
+The tests of this crate and of those below it also run as 32-bit WebAssembly, see
+[Development](../../README.md#development).

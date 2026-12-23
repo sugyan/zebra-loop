@@ -47,6 +47,17 @@ wasm-pack build --target web crates/zebra-loop-wasm
 node crates/zebra-loop-wasm/tests/node/wire.mjs
 ```
 
+The tests of the crates themselves run as 32-bit WebAssembly too, with Node (22 or later)
+as the runner of the test binaries. Tests that expect a panic are skipped there, since the
+target cannot unwind:
+
+```bash
+rustup target add wasm32-wasip1
+CARGO_TARGET_WASM32_WASIP1_RUNNER="node --no-warnings $PWD/scripts/wasi-test-runner.mjs" \
+  cargo test --target wasm32-wasip1 -p zebra-loop-core -p zebra-loop-sampler \
+  -p zebra-loop-solver -p zebra-loop-generator -p zebra-loop-wasm
+```
+
 The npm packages have their own checks, to be run in `packages/zebra-loop-player`
 and in `packages/zebra-loop-web`. The web package compiles the player from its
 source, so `npm ci` comes first in both:

@@ -40,3 +40,26 @@ jobs:
         run: rustup toolchain install 1.85.0 --profile minimal
       - name: Check
         run: cargo +1.85.0 check --workspace --all-targets --all-features
+
+  # The tests of the crates behind the web page as 32-bit WebAssembly, which is how they
+  # run in the browser.
+  wasm32:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-wasip1
+      - name: Set up Node
+        uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+        with:
+          node-version: lts/*
+      - name: Run tests
+        env:
+          CARGO_TARGET_WASM32_WASIP1_RUNNER: node --no-warnings ${{ github.workspace }}/scripts/wasi-test-runner.mjs
+        run: >-
+          cargo test --target wasm32-wasip1
+          -p zebra-loop-core -p zebra-loop-sampler -p zebra-loop-solver
+          -p zebra-loop-generator -p zebra-loop-wasm
