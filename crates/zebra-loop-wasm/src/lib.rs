@@ -91,10 +91,25 @@ fn read<T: DeserializeOwned>(argument: Argument, value: &JsValue) -> Result<T, J
 /// accept is an error in its words, whether it is an integer or not.
 fn board_size(n: f64) -> Result<usize, JsError> {
     let size = SIZES.into_iter().find(|&size| size as f64 == n);
-    size.ok_or_else(|| {
-        let (first, last) = (SIZES.start(), SIZES.end());
-        JsError::new(&format!(
-            "no puzzle: board size {n} is not in {first}..={last}"
-        ))
-    })
+    size.ok_or_else(|| JsError::new(&wrong_size(n)))
+}
+
+/// The message of [`GenerateError::Size`](zebra_loop_generator::GenerateError::Size), which
+/// holds an integer, for any number.
+fn wrong_size(n: f64) -> String {
+    let (first, last) = (SIZES.start(), SIZES.end());
+    format!("no puzzle: board size {n} is not in {first}..={last}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_wrong_size_has_the_words_of_the_generator() {
+        for n in [0_u32, 3, 13, u32::MAX] {
+            let error = api::generate_puzzle(n as usize, 1, None).unwrap_err();
+            assert_eq!(wrong_size(f64::from(n)), error.to_string());
+        }
+    }
 }

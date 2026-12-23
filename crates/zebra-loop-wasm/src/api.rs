@@ -2,7 +2,9 @@
 //!
 //! The functions take and return values of the library crates and the results
 //! defined here. [`from_json`] and [`to_json`] are the way between a value and its
-//! text. The exported functions of the crate do nothing but put the three together.
+//! text. The exported functions of the crate put the three together. Before that they
+//! check what only they see: that a number of JavaScript is a board size as it stands, and
+//! that a difficulty and the JSON texts are strings.
 
 use std::fmt;
 
