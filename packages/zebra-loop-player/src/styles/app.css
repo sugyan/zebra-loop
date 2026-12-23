@@ -166,9 +166,13 @@
     align-items: center;
     gap: 0.25rem;
 
-    /* What the rest of the player leaves of the height. */
+    /* What a note of `<PuzzleApp>` above the player leaves of the height. */
+    --zebra-height: calc(
+      var(--zebra-player-max-height) - var(--zebra-note-height, 0px)
+    );
+    /* What the rest of the player leaves of that. */
     --zebra-board-room: calc(
-      var(--zebra-player-max-height) - var(--zebra-rest-height, 20rem)
+      var(--zebra-height) - var(--zebra-rest-height, 20rem)
     );
 
     @variant zebra-beside {
@@ -178,7 +182,7 @@
       align-items: start;
       column-gap: 1rem;
 
-      --zebra-board-room: var(--zebra-player-max-height);
+      --zebra-board-room: var(--zebra-height);
     }
   }
 

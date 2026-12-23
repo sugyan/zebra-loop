@@ -16,6 +16,11 @@ export interface GenerateResult {
   solution: Solution;
   /** The lowest difficulty whose techniques solve the puzzle. */
   difficulty: Difficulty;
+  /**
+   * Whether that is the difficulty that was asked for. An engine that knows of
+   * no other case can leave it out.
+   */
+  exact?: boolean;
 }
 
 /**

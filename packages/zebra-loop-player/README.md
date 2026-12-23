@@ -236,7 +236,7 @@ interface ZebraLoopEngine {
     seed: bigint,
     difficulty?: Difficulty,
     options?: { signal?: AbortSignal },
-  ): Promise<GenerateResult>; // { puzzle, solution, difficulty }
+  ): Promise<GenerateResult>; // { puzzle, solution, difficulty, exact? }
   requestHint(
     puzzle: Puzzle,
     solution: Solution,
@@ -246,7 +246,7 @@ interface ZebraLoopEngine {
 }
 ```
 
-`difficulty` in the result is the one that the puzzle has. A seed is any 64-bit number, which a `number` cannot hold and `JSON.stringify` does not take: an engine that sends JSON should send it as a decimal string. `signal` aborts when nobody waits for the puzzle any more, for an engine that can stop its work; it then rejects with an `AbortError`, as `fetch` does. An engine that cannot stop may ignore it. `requestHint` gets the solution with the board, so that an engine can tell a wrong mark without solving the puzzle again. Its answer is a `Hint` as [`next_hint` of `zebra-loop-wasm`](../../crates/zebra-loop-wasm/README.md#next_hint) gives it, or `null` from an engine that has no hints.
+`difficulty` in the result is the one that the puzzle has. `exact` says whether that is the one that was asked for; missing means yes. With `false`, `<PuzzleApp>` tells the player so in a line above the puzzle. A seed is any 64-bit number, which a `number` cannot hold and `JSON.stringify` does not take: an engine that sends JSON should send it as a decimal string. `signal` aborts when nobody waits for the puzzle any more, for an engine that can stop its work; it then rejects with an `AbortError`, as `fetch` does. An engine that cannot stop may ignore it. `requestHint` gets the solution with the board, so that an engine can tell a wrong mark without solving the puzzle again. Its answer is a `Hint` as [`next_hint` of `zebra-loop-wasm`](../../crates/zebra-loop-wasm/README.md#next_hint) gives it, or `null` from an engine that has no hints.
 
 The types of a hint are written by hand, in [`src/engine/hint.ts`](src/engine/hint.ts). `npm run typecheck` and `npm test` first turn the golden file of the Rust side, `crates/zebra-loop-wasm/tests/data/wire.json`, into a TypeScript module that has to satisfy them. So a field that changes on one side only does not pass the type check.
 

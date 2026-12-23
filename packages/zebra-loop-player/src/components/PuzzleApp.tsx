@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { flushSync } from "react-dom";
 import type { GenerateResult, ZebraLoopEngine } from "../engine/types";
+import { useNoteHeight } from "../hooks/useNoteHeight";
 import { TEXTS, browserLang, type Lang } from "../i18n";
 import {
   DIFFICULTIES,
@@ -94,6 +95,8 @@ interface Pending extends PuzzleRequest {
 /** The puzzle on the screen, with the marks that were kept for it. */
 interface Game extends GenerateResult {
   board?: Board;
+  /** The difficulty that was asked for, if the puzzle has another one. */
+  missed?: Difficulty;
 }
 
 /**
@@ -140,6 +143,7 @@ export function PuzzleApp({
   const id = useId();
   const appRef = useRef<HTMLDivElement>(null);
   const generateRef = useRef<HTMLButtonElement>(null);
+  const noteRef = useNoteHeight();
   // Whether the focus has yet to follow from the form to the player, or back.
   const focusDueRef = useRef(false);
   // Whether the puzzle came by itself. Nobody is at the keys then, and a ring
@@ -171,7 +175,8 @@ export function PuzzleApp({
         focusDueRef.current = true;
         quietRef.current = asked === undefined;
         const board = keptBoard(hostRef.current.storage, result.puzzle);
-        setGame({ ...result, board });
+        const missed = result.exact === false ? difficulty : undefined;
+        setGame({ ...result, board, missed });
         if (asked) {
           callHost(hostRef.current.onGenerated, n, seed.toString(), asked);
         }
@@ -256,6 +261,20 @@ export function PuzzleApp({
     >
       {game ? (
         <>
+          {game.missed && (
+            // The space under it is a part of what is measured.
+            <div ref={noteRef} className="pb-1">
+              <p
+                role="status"
+                className="rounded-md bg-amber-100 px-3 py-1 text-center text-xs dark:bg-amber-900/30 dark:text-amber-100"
+              >
+                {texts.notExact(
+                  texts.difficulties[game.missed].toLowerCase(),
+                  texts.difficulties[game.difficulty].toLowerCase(),
+                )}
+              </p>
+            </div>
+          )}
           <Player
             puzzle={game.puzzle}
             solution={game.solution}

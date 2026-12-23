@@ -34,6 +34,11 @@ export interface Texts {
   lastSeed: (seed: string) => string;
   seedInvalid: string;
   generateFailed: string;
+  /**
+   * The puzzle has another difficulty than the one asked for. The names of both
+   * come in lower case.
+   */
+  notExact: (asked: string, has: string) => string;
 
   autoCrosses: string;
   autoCrossesNote: string;
@@ -193,6 +198,8 @@ export const TEXTS: Record<Lang, Texts> = {
     seedInvalid: `A seed is a whole number from 0 to ${MAX_SEED}. Leave the field empty for a random one.`,
     generateFailed:
       "The puzzle could not be generated. Try again, or change the size, the difficulty or the seed.",
+    notExact: (asked, has) =>
+      `No ${asked} puzzle was found for this seed; this one is ${has}.`,
 
     autoCrosses: "Auto ×",
     autoCrossesNote:
@@ -351,6 +358,8 @@ export const TEXTS: Record<Lang, Texts> = {
     seedInvalid: `シードは 0 から ${MAX_SEED} までの整数です。空欄にするとランダムに決まります。`,
     generateFailed:
       "問題を作れませんでした。もう一度試すか、サイズ・難易度・シードを変えてください。",
+    notExact: (asked, has) =>
+      `このシードでは「${asked}」の問題が見つかりませんでした。この問題は「${has}」です。`,
 
     autoCrosses: "×を自動でつける",
     autoCrossesNote:
