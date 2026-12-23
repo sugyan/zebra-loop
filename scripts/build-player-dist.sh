@@ -15,9 +15,12 @@
 #
 # The tree is that of the commit that is checked out, and the same commit gives
 # the same tree. So the script stops if a file of the package is changed or
-# untracked, and it works on a copy that is made from the commit: a file that
-# git ignores can get neither into the tree nor into the stylesheet, for which
-# Tailwind reads every source file that it finds.
+# untracked, or if a dependency is installed in another version than the lock
+# file of the commit names. It works on a copy that is made from the commit: a
+# file that git ignores can get neither into the tree nor into the stylesheet,
+# for which Tailwind reads every source file that it finds. The copy is a
+# repository of its own, so that no ignore file above the temporary directory
+# decides what Tailwind reads.
 #
 # The tree holds what `files` in the package's manifest names: the TypeScript
 # sources without their tests, with the Tailwind source of the styles, and the
@@ -50,6 +53,26 @@ changes="$(git -C "$REPO_ROOT" status --porcelain --untracked-files=all -- "$PAC
 [ -z "$changes" ] || fail "these files are not as in the commit that is checked out:
 $changes"
 
+# What is installed is what the lock file names: the stylesheet comes out of
+# Tailwind, and another version of it writes another one. A package that is not
+# installed is one for another platform. (The `${...}` in the program below are
+# those of JavaScript.)
+# shellcheck disable=SC2016
+stale="$(node -e '
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const [dir] = process.argv.slice(1);
+  const lock = JSON.parse(fs.readFileSync(path.join(dir, "package-lock.json"), "utf8"));
+  for (const [place, { version }] of Object.entries(lock.packages)) {
+    const manifest = path.join(dir, place, "package.json");
+    if (place === "" || version === undefined || !fs.existsSync(manifest)) continue;
+    const installed = JSON.parse(fs.readFileSync(manifest, "utf8")).version;
+    if (installed !== version) console.log(`${place}: ${installed}, not ${version}`);
+  }
+' "$REPO_ROOT/$PACKAGE")"
+[ -z "$stale" ] || fail "these dependencies are not those of package-lock.json: run \`npm ci\` in $PACKAGE
+$stale"
+
 OUT_DIR="${1:-}"
 if [ -z "$OUT_DIR" ]; then
   OUT_DIR="$(mktemp -d)"
@@ -63,6 +86,7 @@ OUT_DIR="$(cd "$OUT_DIR" && pwd)"
 COPY="$(mktemp -d)"
 trap 'rm -rf "$COPY"' EXIT
 git -C "$REPO_ROOT" archive "$SOURCE_COMMIT:$PACKAGE" | tar -x -C "$COPY"
+git init -q "$COPY"
 ln -s "$REPO_ROOT/$PACKAGE/node_modules" "$COPY/node_modules"
 (cd "$COPY" && npm run build:css >&2)
 

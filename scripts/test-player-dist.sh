@@ -159,7 +159,32 @@ refuses "a directory with files in it is refused" "is not empty" \
 
 rm "$SRC/$PACKAGE/node_modules"
 refuses "missing dependencies are named" "npm ci" "$SRC/scripts/build-player-dist.sh" "$WORK/none"
+
+# The dependencies as they are, but for Tailwind, which says that it is another
+# version than the lock file has.
+mkdir "$WORK/modules"
+for entry in "$REPO_ROOT/$PACKAGE/node_modules"/* "$REPO_ROOT/$PACKAGE/node_modules"/.[!.]*; do
+  [ ! -e "$entry" ] || ln -s "$entry" "$WORK/modules/"
+done
+rm "$WORK/modules/tailwindcss"
+mkdir "$WORK/modules/tailwindcss"
+sed 's/^  "version": ".*",$/  "version": "0.0.1",/' \
+  "$REPO_ROOT/$PACKAGE/node_modules/tailwindcss/package.json" > "$WORK/modules/tailwindcss/package.json"
+ln -s "$WORK/modules" "$SRC/$PACKAGE/node_modules"
+refuses "dependencies of another version stop the build" "node_modules/tailwindcss: 0.0.1" \
+  "$SRC/scripts/build-player-dist.sh" "$WORK/none"
+rm "$SRC/$PACKAGE/node_modules"
 ln -s "$REPO_ROOT/$PACKAGE/node_modules" "$SRC/$PACKAGE/node_modules"
+
+# A temporary directory that git ignores, by a file above it and by that of the
+# clone: Tailwind leaves out what git ignores.
+mkdir -p "$WORK/unseen/tmp" "$SRC/target/tmp"
+echo "*" > "$WORK/unseen/.gitignore"
+for tmp in "$WORK/unseen/tmp" "$SRC/target/tmp"; do
+  rm -rf "$WORK/elsewhere"
+  TMPDIR="$tmp" "$SRC/scripts/build-player-dist.sh" "$WORK/elsewhere" > /dev/null 2>&1
+  check "a temporary directory that git ignores changes nothing" diff -r "$WORK/tree-B" "$WORK/elsewhere"
+done
 
 echo "# publish"
 
@@ -171,9 +196,19 @@ first="$(git -C "$R" rev-parse player-dist)"
 check "the published files are those of the tree" \
   [ "$(git -C "$R" ls-tree -r --name-only player-dist | wc -l)" -eq "$(find "$WORK/tree-B" -type f | wc -l)" ]
 
+check "the tree is left as it was" absent "$WORK/publish/.git"
+
 check "the same commit again succeeds" publish B "$R"
 check "it says that there is nothing to do" says "nothing to publish"
 check "the branch is the same" [ "$(git -C "$R" rev-parse player-dist)" = "$first" ]
+
+# The branch is gone, as after a rewrite of the history, or behind: the commit
+# whose tag is there brings it up to its build.
+git -C "$R" update-ref -d refs/heads/player-dist
+check "a commit with its tag is published again" publish B "$R"
+check "the branch comes back with the build of the tag" \
+  [ "$(git -C "$R" rev-parse player-dist)" = "$first" ]
+check "the tag has not moved" [ "$(git -C "$R" rev-parse "$(tag_of "$B")")" = "$first" ]
 
 check "a later commit is published" publish D "$R"
 check "the branch moves on, over a commit without a build" points_to "$R" player-dist "$D"
@@ -213,6 +248,26 @@ check "a shallow clone publishes" "$WORK/shallow/scripts/publish-player-dist.sh"
 rm -rf "$tree"
 check "it gets its tag" points_to "$R" "$(tag_of "$D")" "$D"
 check "the branch stays" points_to "$R" player-dist "$B"
+shallow="$(git -C "$R" rev-parse "$(tag_of "$D")")"
+check "the whole history publishes the same commit again" publish D "$R"
+check "the branch moves up to the build of the tag" \
+  [ "$(git -C "$R" rev-parse player-dist)" = "$shallow" ]
+check "an older commit with its tag leaves the branch" publish B "$R"
+check "the branch is where it was" [ "$(git -C "$R" rev-parse player-dist)" = "$shallow" ]
+
+# A tag of that name that is no build of the commit.
+R="$(remote taken)"
+other="$(git -C "$R" commit-tree -m other "$(git -C "$R" mktree < /dev/null)")"
+git -C "$R" update-ref "$(tag_of "$B")" "$other"
+refuses "a tag that is another commit is an error" "is no build of $B" publish B "$R"
+check "nothing is pushed then" [ "$(git -C "$R" for-each-ref | wc -l)" -eq 1 ]
+
+# The remote by its name in the checkout.
+R="$(remote named)"
+git -C "$SRC" remote add there "$R"
+check "the name of a remote is enough" publish B there
+check "it is the same build" [ "$(git -C "$R" rev-parse player-dist)" = "$first" ]
+git -C "$SRC" remote remove there
 
 R="$(remote refused)"
 git -C "$SRC" checkout -q "$C"
@@ -220,21 +275,34 @@ refuses "a tree of another commit is refused" "was built from $B" \
   "$SRC/scripts/publish-player-dist.sh" "$WORK/tree-B" "$R"
 check "nothing is pushed then" [ -z "$(git -C "$R" for-each-ref)" ]
 
-R="$(remote ignoring)"
+# What a user has set for git: an ignore file that names dist/, tags that are
+# signed, and a hook that adds a line to every message.
+R="$(remote settings)"
 echo "dist/" > "$WORK/ignore"
+mkdir "$WORK/hooks"
+# (The `$1` is that of the hook.)
+# shellcheck disable=SC2016
+printf '#!/bin/sh\necho "Change-Id: 1" >> "$1"\n' > "$WORK/hooks/commit-msg"
+chmod +x "$WORK/hooks/commit-msg"
 git config --global core.excludesFile "$WORK/ignore"
-check "a user who ignores dist/ publishes" publish B "$R"
+git config --global core.hooksPath "$WORK/hooks"
+git config --global tag.gpgSign true
+check "a user with settings of their own publishes" publish B "$R"
 check "it is the same build" [ "$(git -C "$R" rev-parse player-dist)" = "$first" ]
 git config --global --unset core.excludesFile
+git config --global --unset core.hooksPath
+git config --global --unset tag.gpgSign
 
 # Somebody else pushes between the look at the remote and the push: `git` on the
 # path is one that does this before it pushes.
 mkdir "$WORK/bin"
 cat > "$WORK/bin/git" << 'EOF'
 #!/usr/bin/env bash
-if [ "$1" = push ]; then
-  "$REAL_GIT" -C "$RACE_REMOTE" update-ref "$RACE_REF" "$RACE_COMMIT"
-fi
+for argument in "$@"; do
+  if [ "$argument" = push ]; then
+    "$REAL_GIT" -C "$RACE_REMOTE" update-ref "$RACE_REF" "$RACE_COMMIT"
+  fi
+done
 exec "$REAL_GIT" "$@"
 EOF
 chmod +x "$WORK/bin/git"
@@ -255,6 +323,20 @@ for ref in player-dist "$(tag_of "$D")"; do
   check "the script fails then" [ "$raced" = refused ]
 done
 check "the branch stays when the tag is taken" points_to "$R" player-dist "$B"
+check "the tree is left as it was after a push that failed" absent "$WORK/publish/.git"
+
+# The same for a build that may not move the branch and pushes its tag alone.
+R="$(remote race-alone)"
+publish D "$R"
+other="$(git -C "$R" commit-tree -m other "$(git -C "$R" mktree < /dev/null)")"
+if RACE_REMOTE="$R" RACE_REF="$(tag_of "$C")" RACE_COMMIT="$other" PATH="$WORK/bin:$PATH" publish C "$R"; then
+  raced=published
+else
+  raced=refused
+fi
+check "a tag that somebody else takes is not overwritten by a push of the tag alone" \
+  [ "$(git -C "$R" rev-parse "$(tag_of "$C")")" = "$other" ]
+check "the script fails then" [ "$raced" = refused ]
 
 if [ "$failures" -gt 0 ]; then
   echo "$failures checks failed"
