@@ -1,7 +1,20 @@
-import { useLayoutEffect, useRef, type KeyboardEvent } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from "react";
 import type { Hint } from "../engine/hint";
 import type { Texts } from "../i18n";
-import { ignoreHeldKey, isDoubleClick } from "../utils/press";
+import { ignoreHeldKey } from "../utils/press";
+
+/**
+ * For how long the button of the panel takes no press after it has turned into
+ * another one, in ms: a second click or tap that comes sooner was meant for the
+ * button that stood there before.
+ */
+export const HINT_SETTLE_MS = 400;
 
 interface HintPanelProps {
   hint: Hint;
@@ -56,7 +69,11 @@ function AboutIcon() {
  * close it before it gives anything away.
  *
  * The buttons are beside the name, above the text: they stay where they are
- * when the text gets longer, and are there when it has to scroll.
+ * when the text gets longer, and are there when it has to scroll. "Apply" comes
+ * up where "Show why" was, so for a moment it takes no press: nobody sets the
+ * marks of a hint by a double click, a row of quick taps or a key that is held
+ * down, before the reason is on the screen. How a browser counts clicks has no
+ * part in that.
  *
  * Escape closes it and gives the focus back to what had it before the panel. An
  * Escape outside the panel is for the player.
@@ -113,6 +130,15 @@ export function HintPanel({
       : hint.kind === "solved"
         ? []
         : [texts.apply, onApply];
+  // The button that the panel opened with can be pressed at once: it is not
+  // where the press for the hint was.
+  const [settled, setSettled] = useState(label);
+  const settling = settled !== label;
+  useEffect(() => {
+    if (!settling) return;
+    const timer = setTimeout(() => setSettled(label), HINT_SETTLE_MS);
+    return () => clearTimeout(timer);
+  }, [settling, label]);
   return (
     <section
       ref={panelRef}
@@ -150,11 +176,9 @@ export function HintPanel({
           <button
             type="button"
             className={primary}
-            // The second click of a double click on "Show why", or that key
-            // held down, would set the marks before anybody has read what they
-            // are for.
-            onClick={(event) => {
-              if (!isDoubleClick(event)) act();
+            data-settling={settling ? "" : undefined}
+            onClick={() => {
+              if (!settling) act();
             }}
           >
             {label}

@@ -132,7 +132,7 @@ In the picture of "What if?" and "What if? (deep)" the ghosts are something else
 
 The name of the technique leads to its lesson in How to play, where the host shows that (`onShowHowToPlay`). The hint stays open behind the window, at the stage that it is at, and has the focus again when the window closes.
 
-Another press of Hint while a hint is open does the same as "Show why", and counts as no new use. Neither the second click of a double click nor a key that is held down is another press, so that no hint opens further, and no mark is set, before somebody has seen what is there. A third click in a row is a press again. Escape gives the focus back to what had it before the hint; if the board had it, it stays there.
+Another press of Hint while a hint is open does the same as "Show why", and counts as no new use. On Hint and Check, neither the second click of a double click nor a key that is held down is another press, so that no hint opens further than it was asked for; a third click in a row is a press again. The button of the panel takes no press at all for 0.4 s after it has turned from "Show why" into "Apply" or "Remove", however a browser counts the clicks: no mark is set before the reason is on the screen. Escape gives the focus back to what had it before the hint; if the board had it, it stays there.
 
 - If marks on the board contradict the solution, the hint says how many, shows them dashed as Check does, and offers to take them off, also in one step. It gives nothing else away.
 - If no technique has a step, which happens only in puzzles that the techniques do not solve, it says so and offers one mark of the solution.

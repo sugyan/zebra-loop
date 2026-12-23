@@ -398,13 +398,21 @@ function PuzzleSession({
     onKey: say,
   });
 
+  // Whether the Escape that is down was used in the player: by the board, by the
+  // panel of the hint, or here. It stays used while it is held, or its repeats
+  // would close a dialog of the host around the player.
+  const escapeUsedRef = useRef(false);
   const onKeyDown = (event: KeyboardEvent) => {
-    // An Escape that the board or the panel of the hint has taken is over, and so
-    // is one that is still held down.
-    if (event.key === "Escape" && hint) {
-      if (event.defaultPrevented || event.repeat) return;
-      event.preventDefault();
-      help.close();
+    if (event.key === "Escape") {
+      if (event.repeat) {
+        if (escapeUsedRef.current) event.preventDefault();
+        return;
+      }
+      escapeUsedRef.current = event.defaultPrevented || hint !== null;
+      if (hint && !event.defaultPrevented) {
+        event.preventDefault();
+        help.close();
+      }
       return;
     }
     if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
@@ -453,6 +461,9 @@ function PuzzleSession({
         lang={lang}
         className="zebra-player w-full dark:text-slate-100"
         onKeyDown={onKeyDown}
+        onKeyUp={(event) => {
+          if (event.key === "Escape") escapeUsedRef.current = false;
+        }}
       >
         <div
           ref={layoutRef}

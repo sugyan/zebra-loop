@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, StrictMode } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Hint } from "../engine/hint";
 import type { ZebraLoopEngine } from "../engine/types";
 import { Grid } from "../grid";
@@ -12,6 +12,7 @@ import { WIRE, comb4, puzzleOf, type GivenHint } from "../test-boards";
 import type { Board, Puzzle, Solution } from "../types";
 import { marksOf, boardOf } from "../utils/marks";
 import { WIRE_HINTS } from "../engine/wire.generated";
+import { HINT_SETTLE_MS } from "./HintPanel";
 import { Player, type PlayerProps } from "./Player";
 
 /*
@@ -27,9 +28,16 @@ import { Player, type PlayerProps } from "./Player";
 let container: HTMLDivElement;
 let root: Root;
 
+// The button of a hint takes no press for a moment after it has turned into
+// another one. The presses below come after that moment, unless they say so.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+});
+
 afterEach(() => {
   act(() => root.unmount());
   container.remove();
+  vi.useRealTimers();
 });
 
 interface Given extends GivenHint {
@@ -119,19 +127,27 @@ function button(name: string): HTMLButtonElement {
   if (!found) throw new Error(`no "${name}" button`);
   return found;
 }
-/** Presses a button, and lets the engine answer. */
-const press = (name: string, detail = 1) =>
-  act(async () => {
+/** Lets as much time pass as the button of a hint needs to take a press. */
+const settle = () => act(async () => vi.advanceTimersByTime(HINT_SETTLE_MS));
+/**
+ * Presses a button, and lets the engine answer. A press that is `atOnce` comes
+ * right after the one before it.
+ */
+const press = async (name: string, detail = 1, atOnce = false) => {
+  if (!atOnce) await settle();
+  await act(async () => {
     button(name).dispatchEvent(
       new MouseEvent("click", { bubbles: true, detail }),
     );
   });
+};
 /**
  * Presses Enter on a button that has the focus. As in a browser that is a click,
  * also for each repeat, unless something keeps the key from it.
  */
-const pressKey = (name: string, init: KeyboardEventInit = {}) =>
-  act(async () => {
+const pressKey = async (name: string, init: KeyboardEventInit = {}) => {
+  if (!init.repeat) await settle();
+  await act(async () => {
     const target = button(name);
     target.focus();
     const event = new KeyboardEvent("keydown", {
@@ -144,6 +160,7 @@ const pressKey = (name: string, init: KeyboardEventInit = {}) =>
       target.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     }
   });
+};
 /** Presses Escape where the focus is, and tells whether the page has used it. */
 async function escape(init: KeyboardEventInit = {}): Promise<boolean> {
   const event = new KeyboardEvent("keydown", {
@@ -275,25 +292,32 @@ describe("a step", () => {
     expect(panel()).toBeNull();
   });
 
-  it("is not applied by the second click of a double click", async () => {
+  it("is not applied by presses that come right after its reason", async () => {
     open(step);
     await press("Hint");
-    await press("Show why", 1);
-    await press("Apply", 2);
+    await press("Show why");
+    expect(button("Apply").hasAttribute("data-settling")).toBe(true);
+    // The rest of a double click, of a row of taps, and a click that a browser
+    // counts as the first one.
+    for (const detail of [2, 3, 1]) await press("Apply", detail, true);
     expect(actions).toEqual([]);
     expect(told()).toEqual([name, sentence]);
-    await press("Apply", 1);
+    await act(async () => vi.advanceTimersByTime(HINT_SETTLE_MS - 1));
+    await press("Apply", 1, true);
+    expect(actions).toEqual([]);
+    await act(async () => vi.advanceTimersByTime(1));
+    expect(button("Apply").hasAttribute("data-settling")).toBe(false);
+    // However the browser counts it by then.
+    await press("Apply", 4, true);
     expect(actions).toHaveLength(1);
   });
 
-  it("is applied by a third click in a row", async () => {
+  it("can be asked for its reason as soon as it is there", async () => {
     open(step);
     await press("Hint");
-    await press("Show why", 1);
-    await press("Apply", 2);
-    expect(actions).toEqual([]);
-    await press("Apply", 3);
-    expect(actions).toHaveLength(1);
+    expect(button("Show why").hasAttribute("data-settling")).toBe(false);
+    await press("Show why", 1, true);
+    expect(told()).toEqual([name, sentence]);
   });
 
   it("shows no more than its place after a double click on Hint", async () => {
@@ -804,6 +828,37 @@ describe("an open hint", () => {
     expect(panel()).not.toBeNull();
     await escape();
     expect(panel()).toBeNull();
+  });
+
+  it("keeps an Escape that it has used, for as long as that is held", async () => {
+    open(step);
+    const letGo = () =>
+      act(async () => {
+        document.activeElement!.dispatchEvent(
+          new KeyboardEvent("keyup", { key: "Escape", bubbles: true }),
+        );
+      });
+    // From the board, from the panel, and the one that ends the wait for a
+    // cross: a dialog of the host would close with a repeat that it gets.
+    for (const from of ["board", "panel", "wait"]) {
+      find<SVGSVGElement>(".zebra-playable")!.focus();
+      await press("Hint");
+      if (from === "panel") button("Close").focus();
+      if (from === "wait") await key("x");
+      expect(await escape(), from).toBe(true);
+      expect(await escape({ repeat: true }), from).toBe(true);
+      expect(await escape({ repeat: true }), from).toBe(true);
+      await letGo();
+      if (from === "wait") {
+        expect(panel()).not.toBeNull();
+        await press("Close");
+      }
+      expect(panel(), from).toBeNull();
+      // Without a hint the key is the host's, held or not.
+      expect(await escape(), from).toBe(false);
+      expect(await escape({ repeat: true }), from).toBe(false);
+      await letGo();
+    }
   });
 
   it("leaves the focus to the board when it goes", async () => {
