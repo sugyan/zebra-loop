@@ -723,8 +723,24 @@ describe("what the golden file does not show", () => {
         at_light: { need: 0, drawn: 0, open: 2, case: "reached" },
       }),
     ).toEqual([
-      "The framed area (rows 1 to 3, columns 1 to 3) has 5 dark and 3 light cells. Lines inside it join a dark cell and a light one, so 4 more lines leave it at dark cells than at light ones. At dark cells its edge has 1 line and 3 open sides, so 1 to 4 lines; at light cells no line yet and 2 open sides, so at most 2 lines. That leaves only one way: 4 lines at dark cells and 0 at light ones. So the 3 open sides at dark cells are lines, and the 2 open sides at light cells get an ×.",
+      "The framed area (rows 1 to 3, columns 1 to 3) has 5 dark and 3 light cells. Lines inside it join a dark cell and a light one, so 4 more lines leave it at dark cells than at light ones. At dark cells its edge has 1 line and 3 open sides, so 1 to 4 lines; at light cells no line yet and 2 open sides, so at most 2 lines. That leaves only one way: 4 lines at dark cells and none at light ones. So the 3 open sides at dark cells are lines, and the 2 open sides at light cells get an ×.",
       "枠で囲んだ範囲（1〜3行目の1〜3列目）には、濃いマスが5個、薄いマスが3個あります。中の線は濃いマスと薄いマスをつなぐので、外へ出る線は、濃いマスからのほうが4本多くなります。いま、濃いマス側は、線が1本、未定の辺が3本なので、1〜4本です。薄いマス側は、線がまだなく、未定の辺が2本なので、多くても2本です。濃いマス側が4本多くなるのは、濃いマス側が4本、薄いマス側が0本のときだけです。だから、濃いマス側の未定の辺は線、薄いマス側の未定の辺は×です。",
+    ]);
+  });
+
+  it("says an area with two more light cells, and no line at the dark ones", () => {
+    expect(
+      say({
+        kind: "area-colours",
+        area: { rectangle: { top: 0, left: 0, bottom: 2, right: 2 } },
+        dark: 3,
+        light: 5,
+        at_dark: { need: 0, drawn: 0, open: 2, case: "reached" },
+        at_light: { need: 4, drawn: 1, open: 3, case: "needs-all" },
+      }),
+    ).toEqual([
+      "The framed area (rows 1 to 3, columns 1 to 3) has 3 dark and 5 light cells. Lines inside it join a dark cell and a light one, so 4 more lines leave it at light cells than at dark ones. At dark cells its edge has no line yet and 2 open sides, so at most 2 lines; at light cells 1 line and 3 open sides, so 1 to 4 lines. That leaves only one way: no line at dark cells and 4 at light ones. So the 2 open sides at dark cells get an ×, and the 3 open sides at light cells are lines.",
+      "枠で囲んだ範囲（1〜3行目の1〜3列目）には、濃いマスが3個、薄いマスが5個あります。中の線は濃いマスと薄いマスをつなぐので、外へ出る線は、薄いマスからのほうが4本多くなります。いま、濃いマス側は、線がまだなく、未定の辺が2本なので、多くても2本です。薄いマス側は、線が1本、未定の辺が3本なので、1〜4本です。薄いマス側が4本多くなるのは、濃いマス側が0本、薄いマス側が4本のときだけです。だから、濃いマス側の未定の辺は×、薄いマス側の未定の辺は線です。",
     ]);
   });
 

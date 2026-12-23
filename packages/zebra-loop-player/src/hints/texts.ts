@@ -472,7 +472,7 @@ const en: HintTexts = {
         ? ", and at least 1 of each, since the loop has to get in and out"
         : "") +
       `. At dark cells its edge has ${soFar(atDark)}; at light cells ${soFar(atLight)}. ` +
-      `That leaves only one way: ${many(atDark.need, "line")} at dark cells and ${atLight.need} at light ones. ` +
+      `That leaves only one way: ${orNo(atDark.need, "line")} at dark cells and ${orNone(atLight.need)} at light ones. ` +
       `So ${decided.join(", and ")}.`
     );
   },
