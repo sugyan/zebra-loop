@@ -747,6 +747,7 @@ for (const lang of ["en", "ja"] as const) {
             return { left, top, right, bottom };
           }),
           scrolls: text.scrollTop,
+          outside: element.scrollHeight - element.clientHeight,
           overflow: getComputedStyle(text).overflowY,
           sideways: [root, element, text].map(
             (part) => part.scrollWidth - part.clientWidth,
@@ -763,6 +764,8 @@ for (const lang of ["en", "ja"] as const) {
         expect.soft(bottom, say("bottom")).toBeLessThanOrEqual(window[1]);
       }
       expect.soft(seen.scrolls, say("scrolls by")).toBeGreaterThan(100);
+      // The window itself does not scroll round the text that does.
+      expect.soft(seen.outside, say("the window itself")).toBe(0);
       expect.soft(seen.overflow, say("the text")).toBe("auto");
       expect
         .soft(Math.max(...seen.sideways), say("scrolls sideways"))
@@ -777,6 +780,27 @@ for (const lang of ["en", "ja"] as const) {
     }
   });
 }
+
+// The page keeps room for its scroll bar, which the veil cannot cover.
+test("the veil behind a window covers the page, and nothing moves under it", async ({
+  page,
+}, { project }) => {
+  test.skip(project.name !== "desktop", "a phone has no such room");
+  await page.goto(`/${searchOf(await generate(6, "73", "hard"))}`);
+  await expect(boardOf(page)).toBeVisible();
+  const rootWidth = () =>
+    page.evaluate(() => document.documentElement.getBoundingClientRect().width);
+  const [places, before] = [await placesOf(page), await rootWidth()];
+  expect(before).toBeLessThan(1280);
+  await buttonOf(page, TEXTS.en.howToPlay).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  expect(await rootWidth()).toBe(1280);
+  expect(await placesOf(page)).toEqual(places);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(await rootWidth()).toBe(before);
+  expect(await placesOf(page)).toEqual(places);
+});
 
 // A host may give the player the whole width of the window. The page of the demo
 // has a margin, in which a few pixels too many would not be noticed.

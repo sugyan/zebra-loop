@@ -53,9 +53,16 @@ export function ModalDialog({
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
+    // The page gives up the room of its scroll bar under the dialog, and keeps
+    // that much free at its edge, so that nothing on it moves.
+    const page = document.documentElement;
+    const widthOf = () => page.getBoundingClientRect().width;
+    const before = widthOf();
     dialog.showModal();
+    page.style.setProperty("--zebra-scroll-bar", `${widthOf() - before}px`);
     initialFocus.current?.focus();
     return () => {
+      page.style.removeProperty("--zebra-scroll-bar");
       if (!dialog.open) return;
       closedByCleanupRef.current = true;
       dialog.close();

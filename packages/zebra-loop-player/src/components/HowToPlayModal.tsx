@@ -38,7 +38,7 @@ export function HowToPlayModal({
       className="max-w-xl"
       onClose={onClose}
     >
-      <div className="flex max-h-[85dvh] flex-col rounded-lg bg-white text-gray-900 dark:bg-slate-800 dark:text-slate-100">
+      <div className="flex max-h-[min(85dvh,calc(100dvh-4.5rem))] flex-col rounded-lg bg-white text-gray-900 dark:bg-slate-800 dark:text-slate-100">
         <header className="flex items-center justify-between border-b border-gray-300 py-2 pr-2 pl-5 dark:border-slate-600">
           <h2 id={titleId} className="text-lg font-bold">
             {texts.howToPlay}

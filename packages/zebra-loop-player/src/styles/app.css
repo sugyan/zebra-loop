@@ -143,9 +143,13 @@
     }
   }
 
-  /* The page behind an open dialog does not scroll. */
+  /* The page behind an open dialog does not scroll. Room that it keeps for a
+     scroll bar would stay bright beside the veil, which cannot cover it, also
+     where a utility of the host asks for it. The dialog says how wide it was. */
   :root:has(.zebra-dialog[open]) {
     overflow: hidden;
+    scrollbar-gutter: auto !important;
+    padding-right: var(--zebra-scroll-bar, 0);
   }
 
   .zebra-board {
