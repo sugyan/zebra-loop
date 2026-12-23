@@ -1,0 +1,1009 @@
+{
+  "puzzle": {
+    "n": 5,
+    "black": [12],
+    "walls": [22, 33],
+    "vertical": [2, null, null, 4],
+    "horizontal": [null, 4, null, null]
+  },
+  "solution": {
+    "n": 5,
+    "lines": [
+      0, 1, 2, 3, 5, 6, 11, 13, 14, 15, 16, 17, 18, 19, 20, 24, 25, 26, 28, 29,
+      30, 31, 35, 39
+    ]
+  },
+  "plays": [
+    {
+      "name": "every action, from an empty board to the loop",
+      "start": { "lines": [], "crosses": [], "wrong": [], "completed": false },
+      "steps": [
+        {
+          "what": "nothing to undo",
+          "action": { "type": "UNDO" },
+          "after": {
+            "lines": [],
+            "crosses": [],
+            "wrong": [],
+            "completed": false
+          }
+        },
+        {
+          "what": "nothing to redo",
+          "action": { "type": "REDO" },
+          "after": {
+            "lines": [],
+            "crosses": [],
+            "wrong": [],
+            "completed": false
+          }
+        },
+        {
+          "what": "nothing to reset",
+          "action": { "type": "RESET" },
+          "after": {
+            "lines": [],
+            "crosses": [],
+            "wrong": [],
+            "completed": false
+          }
+        },
+        {
+          "what": "draws along three sides",
+          "action": { "type": "STROKE", "cells": [0, 1, 2, 3] },
+          "after": {
+            "lines": [0, 1, 2],
+            "crosses": [],
+            "wrong": [],
+            "completed": false
+          }
+        },
+        {
+          "what": "finds no mistake",
+          "action": { "type": "CHECK" },
+          "after": {
+            "lines": [0, 1, 2],
+            "crosses": [],
+            "wrong": [],
+            "completed": false
+          }
+        },
+        {
+          "what": "takes the stroke back, all of it",
+          "action": { "type": "UNDO" },
+          "after": {
+            "lines": [],
+            "crosses": [],
+            "wrong": [],
+            "completed": false
+          }
+        },
+        {
+          "what": "brings it back",
+          "action": { "type": "REDO" },
+          "after": {
+            "lines": [0, 1, 2],
+            "crosses": [],
+            "wrong": [],
+            "completed": false
+          }
+        },
+        {
+          "what": "erases along a line",
+          "action": { "type": "STROKE", "cells": [1, 2] },
+          "after": {
+            "lines": [0, 2],
+            "crosses": [],
+            "wrong": [],
+            "completed": false
+          }
+        },
+        {
+          "what": "the line again",
+          "action": { "type": "UNDO" },
+          "after": {
+            "lines": [0, 1, 2],
+            "crosses": [],
+            "wrong": [],
+            "completed": false
+          }
+        },
+        {
+          "what": "and gone again",
+          "action": { "type": "REDO" },
+          "after": {
+            "lines": [0, 2],
+            "crosses": [],
+            "wrong": [],
+            "completed": false
+          }
+        },
+        {
+          "what": "draws where one of its sides has no line",
+          "action": { "type": "STROKE", "cells": [0, 1, 2] },
+          "after": {
+            "lines": [0, 1, 2],
+            "crosses": [],
+            "wrong": [],
+            "completed": false
+          }
+        },
+        {
+          "what": "erases two lines, from the other end",
+          "action": { "type": "STROKE", "cells": [2, 1, 0] },
+          "after": {
+            "lines": [2],
+            "crosses": [],
+            "wrong": [],
+            "completed": false
+          }
+        },
+        {
+          "what": "draws there and back, which leaves a line",
+          "action": { "type": "STROKE", "cells": [4, 9, 4] },
+          "after": {
+            "lines": [2, 24],
+            "crosses": [],
+            "wrong": [],
+            "completed": false
+          }
+        },
+        {
+          "what": "goes there and back along that line, which erases it",
+          "action": { "type": "STROKE", "cells": [9, 4, 9] },
+          "after": {
+            "lines": [2],
+            "crosses": [],
+            "wrong": [],
+            "completed": false
+          }
+        },
+        {
+          "what": "is refused by a wall",
+          "action": { "type": "STROKE", "cells": [13, 18] },
+          "after": {
+            "lines": [2],
+            "crosses": [],
+            "wrong": [],
+            "completed": false
+          }
+        },
+        {
+          "what": "is refused by the black cell",
+          "action": { "type": "STROKE", "cells": [11, 12, 13] },
+          "after": {
+            "lines": [2],
+            "crosses": [],
+            "wrong": [],
+            "completed": false
+          }
+        },
+        {
+          "what": "draws behind the black cell only",
+          "action": { "type": "STROKE", "cells": [7, 12, 17, 18] },
+          "after": {
+            "lines": [2, 14],
+            "crosses": [],
+            "wrong": [],
+            "completed": false
+          }
+        },
+        {
+          "what": "draws on both sides of a wall",
+          "action": { "type": "STROKE", "cells": [3, 8, 13, 18, 23] },
+          "after": {
+            "lines": [2, 14, 23, 28, 38],
+            "crosses": [],
+            "wrong": [],
+            "completed": false
+          }
+        },
+        {
+          "what": "stays in one cell",
+          "action": { "type": "STROKE", "cells": [24] },
+          "after": {
+            "lines": [2, 14, 23, 28, 38],
+            "crosses": [],
+            "wrong": [],
+            "completed": false
+          }
+        },
+        {
+          "what": "jumps from row to row, over no side",
+          "action": { "type": "STROKE", "cells": [4, 5] },
+          "after": {
+            "lines": [2, 14, 23, 28, 38],
+            "crosses": [],
+            "wrong": [],
+            "completed": false
+          }
+        },
+        {
+          "what": "leaves the board, and draws as far as it is on it",
+          "action": { "type": "STROKE", "cells": [23, 24, 25, 30] },
+          "after": {
+            "lines": [2, 14, 19, 23, 28, 38],
+            "crosses": [],
+            "wrong": [],
+            "completed": false
+          }
+        },
+        {
+          "what": "sets a cross",
+          "action": { "type": "TOGGLE_CROSS", "side": 0 },
+          "after": {
+            "lines": [2, 14, 19, 23, 28, 38],
+            "crosses": [0],
+            "wrong": [],
+            "completed": false
+          }
+        },
+        {
+          "what": "no cross",
+          "action": { "type": "UNDO" },
+          "after": {
+            "lines": [2, 14, 19, 23, 28, 38],
+            "crosses": [],
+            "wrong": [],
+            "completed": false
+          }
+        },
+        {
+          "what": "the cross",
+          "action": { "type": "REDO" },
+          "after": {
+            "lines": [2, 14, 19, 23, 28, 38],
+            "crosses": [0],
+            "wrong": [],
+            "completed": false
+          }
+        },
+        {
+          "what": "takes the cross away",
+          "action": { "type": "TOGGLE_CROSS", "side": 0 },
+          "after": {
+            "lines": [2, 14, 19, 23, 28, 38],
+            "crosses": [],
+            "wrong": [],
+            "completed": false
+          }
+        },
+        {
+          "what": "the cross",
+          "action": { "type": "UNDO" },
+          "after": {
+            "lines": [2, 14, 19, 23, 28, 38],
+            "crosses": [0],
+            "wrong": [],
+            "completed": false
+          }
+        },
+        {
+          "what": "no cross",
+          "action": { "type": "REDO" },
+          "after": {
+            "lines": [2, 14, 19, 23, 28, 38],
+            "crosses": [],
+            "wrong": [],
+            "completed": false
+          }
+        },
+        {
+          "what": "sets a cross with overLine where there is no line",
+          "action": { "type": "TOGGLE_CROSS", "side": 0, "overLine": true },
+          "after": {
+            "lines": [2, 14, 19, 23, 28, 38],
+            "crosses": [0],
+            "wrong": [],
+            "completed": false
+          }
+        },
+        {
+          "what": "takes a cross away with overLine",
+          "action": { "type": "TOGGLE_CROSS", "side": 0, "overLine": true },
+          "after": {
+            "lines": [2, 14, 19, 23, 28, 38],
+            "crosses": [],
+            "wrong": [],
+            "completed": false
+          }
+        },
+        {
+          "what": "takes a line away",
+          "action": { "type": "TOGGLE_CROSS", "side": 14 },
+          "after": {
+            "lines": [2, 19, 23, 28, 38],
+            "crosses": [],
+            "wrong": [],
+            "completed": false
+          }
+        },
+        {
+          "what": "the line",
+          "action": { "type": "UNDO" },
+          "after": {
+            "lines": [2, 14, 19, 23, 28, 38],
+            "crosses": [],
+            "wrong": [],
+            "completed": false
+          }
+        },
+        {
+          "what": "puts a cross in place of a line with overLine",
+          "action": { "type": "TOGGLE_CROSS", "side": 14, "overLine": true },
+          "after": {
+            "lines": [2, 19, 23, 28, 38],
+            "crosses": [14],
+            "wrong": [],
+            "completed": false
+          }
+        },
+        {
+          "what": "the line",
+          "action": { "type": "UNDO" },
+          "after": {
+            "lines": [2, 14, 19, 23, 28, 38],
+            "crosses": [],
+            "wrong": [],
+            "completed": false
+          }
+        },
+        {
+          "what": "the cross",
+          "action": { "type": "REDO" },
+          "after": {
+            "lines": [2, 19, 23, 28, 38],
+            "crosses": [14],
+            "wrong": [],
+            "completed": false
+          }
+        },
+        {
+          "what": "takes the cross away without overLine",
+          "action": { "type": "TOGGLE_CROSS", "side": 14, "overLine": false },
+          "after": {
+            "lines": [2, 19, 23, 28, 38],
+            "crosses": [],
+            "wrong": [],
+            "completed": false
+          }
+        },
+        {
+          "what": "marks no wall",
+          "action": { "type": "TOGGLE_CROSS", "side": 22 },
+          "after": {
+            "lines": [2, 19, 23, 28, 38],
+            "crosses": [],
+            "wrong": [],
+            "completed": false
+          }
+        },
+        {
+          "what": "marks no side of the black cell",
+          "action": { "type": "TOGGLE_CROSS", "side": 27, "overLine": true },
+          "after": {
+            "lines": [2, 19, 23, 28, 38],
+            "crosses": [],
+            "wrong": [],
+            "completed": false
+          }
+        },
+        {
+          "what": "marks no side off the board",
+          "action": { "type": "TOGGLE_CROSS", "side": 40 },
+          "after": {
+            "lines": [2, 19, 23, 28, 38],
+            "crosses": [],
+            "wrong": [],
+            "completed": false
+          }
+        },
+        {
+          "what": "sets a cross where the loop runs",
+          "action": { "type": "TOGGLE_CROSS", "side": 1 },
+          "after": {
+            "lines": [2, 19, 23, 28, 38],
+            "crosses": [1],
+            "wrong": [],
+            "completed": false
+          }
+        },
+        {
+          "what": "finds two wrong lines and that cross",
+          "action": { "type": "CHECK" },
+          "after": {
+            "lines": [2, 19, 23, 28, 38],
+            "crosses": [1],
+            "wrong": [1, 23, 38],
+            "completed": false
+          }
+        },
+        {
+          "what": "finds the same again",
+          "action": { "type": "CHECK" },
+          "after": {
+            "lines": [2, 19, 23, 28, 38],
+            "crosses": [1],
+            "wrong": [1, 23, 38],
+            "completed": false
+          }
+        },
+        {
+          "what": "draws over the wrong cross",
+          "action": { "type": "STROKE", "cells": [1, 2] },
+          "after": {
+            "lines": [1, 2, 19, 23, 28, 38],
+            "crosses": [],
+            "wrong": [23, 38],
+            "completed": false
+          }
+        },
+        {
+          "what": "erases a wrong line",
+          "action": { "type": "STROKE", "cells": [3, 8] },
+          "after": {
+            "lines": [1, 2, 19, 28, 38],
+            "crosses": [],
+            "wrong": [38],
+            "completed": false
+          }
+        },
+        {
+          "what": "draws it again, which is no mistake that was found",
+          "action": { "type": "STROKE", "cells": [3, 8] },
+          "after": {
+            "lines": [1, 2, 19, 23, 28, 38],
+            "crosses": [],
+            "wrong": [38],
+            "completed": false
+          }
+        },
+        {
+          "what": "without it",
+          "action": { "type": "UNDO" },
+          "after": {
+            "lines": [1, 2, 19, 28, 38],
+            "crosses": [],
+            "wrong": [38],
+            "completed": false
+          }
+        },
+        {
+          "what": "with it, from before",
+          "action": { "type": "UNDO" },
+          "after": {
+            "lines": [1, 2, 19, 23, 28, 38],
+            "crosses": [],
+            "wrong": [38],
+            "completed": false
+          }
+        },
+        {
+          "what": "finds it now",
+          "action": { "type": "CHECK" },
+          "after": {
+            "lines": [1, 2, 19, 23, 28, 38],
+            "crosses": [],
+            "wrong": [23, 38],
+            "completed": false
+          }
+        },
+        {
+          "what": "takes everything away",
+          "action": { "type": "RESET" },
+          "after": {
+            "lines": [],
+            "crosses": [],
+            "wrong": [],
+            "completed": false
+          }
+        },
+        {
+          "what": "the marks again, and nothing found",
+          "action": { "type": "UNDO" },
+          "after": {
+            "lines": [1, 2, 19, 23, 28, 38],
+            "crosses": [],
+            "wrong": [],
+            "completed": false
+          }
+        },
+        {
+          "what": "finds the lines",
+          "action": { "type": "CHECK" },
+          "after": {
+            "lines": [1, 2, 19, 23, 28, 38],
+            "crosses": [],
+            "wrong": [23, 38],
+            "completed": false
+          }
+        },
+        {
+          "what": "puts marks of a hint on the board, not on a wall",
+          "action": {
+            "type": "APPLY_HINT",
+            "marks": [
+              { "side": 23, "mark": "cross" },
+              { "side": 0, "mark": "line" },
+              { "side": 22, "mark": "cross" },
+              { "side": 10, "mark": "line" }
+            ]
+          },
+          "after": {
+            "lines": [0, 1, 2, 19, 28, 38],
+            "crosses": [23],
+            "wrong": [38],
+            "completed": false
+          }
+        },
+        {
+          "what": "without the hint",
+          "action": { "type": "UNDO" },
+          "after": {
+            "lines": [1, 2, 19, 23, 28, 38],
+            "crosses": [],
+            "wrong": [38],
+            "completed": false
+          }
+        },
+        {
+          "what": "with it",
+          "action": { "type": "REDO" },
+          "after": {
+            "lines": [0, 1, 2, 19, 28, 38],
+            "crosses": [23],
+            "wrong": [38],
+            "completed": false
+          }
+        },
+        {
+          "what": "puts the same marks there",
+          "action": {
+            "type": "APPLY_HINT",
+            "marks": [
+              { "side": 0, "mark": "line" },
+              { "side": 23, "mark": "cross" }
+            ]
+          },
+          "after": {
+            "lines": [0, 1, 2, 19, 28, 38],
+            "crosses": [23],
+            "wrong": [38],
+            "completed": false
+          }
+        },
+        {
+          "what": "puts no marks there",
+          "action": { "type": "APPLY_HINT", "marks": [] },
+          "after": {
+            "lines": [0, 1, 2, 19, 28, 38],
+            "crosses": [23],
+            "wrong": [38],
+            "completed": false
+          }
+        },
+        {
+          "what": "without the hint",
+          "action": { "type": "UNDO" },
+          "after": {
+            "lines": [1, 2, 19, 23, 28, 38],
+            "crosses": [],
+            "wrong": [38],
+            "completed": false
+          }
+        },
+        {
+          "what": "draws, after which there is nothing to redo",
+          "action": { "type": "STROKE", "cells": [20, 21] },
+          "after": {
+            "lines": [1, 2, 16, 19, 23, 28, 38],
+            "crosses": [],
+            "wrong": [38],
+            "completed": false
+          }
+        },
+        {
+          "what": "nothing",
+          "action": { "type": "REDO" },
+          "after": {
+            "lines": [1, 2, 16, 19, 23, 28, 38],
+            "crosses": [],
+            "wrong": [38],
+            "completed": false
+          }
+        },
+        {
+          "what": "takes everything away",
+          "action": { "type": "RESET" },
+          "after": {
+            "lines": [],
+            "crosses": [],
+            "wrong": [],
+            "completed": false
+          }
+        },
+        {
+          "what": "a cross beside the loop",
+          "action": { "type": "TOGGLE_CROSS", "side": 21 },
+          "after": {
+            "lines": [],
+            "crosses": [21],
+            "wrong": [],
+            "completed": false
+          }
+        },
+        {
+          "what": "draws all of the loop but one side",
+          "action": {
+            "type": "STROKE",
+            "cells": [
+              0, 1, 2, 3, 4, 9, 14, 13, 8, 7, 6, 11, 16, 17, 18, 19, 24, 23, 22,
+              21, 20, 15, 10, 5
+            ]
+          },
+          "after": {
+            "lines": [
+              0, 1, 2, 3, 5, 6, 11, 13, 14, 15, 16, 17, 18, 19, 24, 25, 26, 28,
+              29, 30, 31, 35, 39
+            ],
+            "crosses": [21],
+            "wrong": [],
+            "completed": false
+          }
+        },
+        {
+          "what": "finds no mistake",
+          "action": { "type": "CHECK" },
+          "after": {
+            "lines": [
+              0, 1, 2, 3, 5, 6, 11, 13, 14, 15, 16, 17, 18, 19, 24, 25, 26, 28,
+              29, 30, 31, 35, 39
+            ],
+            "crosses": [21],
+            "wrong": [],
+            "completed": false
+          }
+        },
+        {
+          "what": "completes the loop",
+          "action": { "type": "STROKE", "cells": [5, 0] },
+          "after": {
+            "lines": [
+              0, 1, 2, 3, 5, 6, 11, 13, 14, 15, 16, 17, 18, 19, 20, 24, 25, 26,
+              28, 29, 30, 31, 35, 39
+            ],
+            "crosses": [21],
+            "wrong": [],
+            "completed": true
+          }
+        },
+        {
+          "what": "marks nothing any more",
+          "action": { "type": "TOGGLE_CROSS", "side": 21 },
+          "after": {
+            "lines": [
+              0, 1, 2, 3, 5, 6, 11, 13, 14, 15, 16, 17, 18, 19, 20, 24, 25, 26,
+              28, 29, 30, 31, 35, 39
+            ],
+            "crosses": [21],
+            "wrong": [],
+            "completed": true
+          }
+        },
+        {
+          "what": "erases nothing",
+          "action": { "type": "STROKE", "cells": [0, 1] },
+          "after": {
+            "lines": [
+              0, 1, 2, 3, 5, 6, 11, 13, 14, 15, 16, 17, 18, 19, 20, 24, 25, 26,
+              28, 29, 30, 31, 35, 39
+            ],
+            "crosses": [21],
+            "wrong": [],
+            "completed": true
+          }
+        },
+        {
+          "what": "puts nothing there",
+          "action": {
+            "type": "APPLY_HINT",
+            "marks": [{ "side": 21, "mark": "line" }]
+          },
+          "after": {
+            "lines": [
+              0, 1, 2, 3, 5, 6, 11, 13, 14, 15, 16, 17, 18, 19, 20, 24, 25, 26,
+              28, 29, 30, 31, 35, 39
+            ],
+            "crosses": [21],
+            "wrong": [],
+            "completed": true
+          }
+        },
+        {
+          "what": "finds nothing",
+          "action": { "type": "CHECK" },
+          "after": {
+            "lines": [
+              0, 1, 2, 3, 5, 6, 11, 13, 14, 15, 16, 17, 18, 19, 20, 24, 25, 26,
+              28, 29, 30, 31, 35, 39
+            ],
+            "crosses": [21],
+            "wrong": [],
+            "completed": true
+          }
+        },
+        {
+          "what": "opens the loop",
+          "action": { "type": "UNDO" },
+          "after": {
+            "lines": [
+              0, 1, 2, 3, 5, 6, 11, 13, 14, 15, 16, 17, 18, 19, 24, 25, 26, 28,
+              29, 30, 31, 35, 39
+            ],
+            "crosses": [21],
+            "wrong": [],
+            "completed": false
+          }
+        },
+        {
+          "what": "completes it again",
+          "action": { "type": "REDO" },
+          "after": {
+            "lines": [
+              0, 1, 2, 3, 5, 6, 11, 13, 14, 15, 16, 17, 18, 19, 20, 24, 25, 26,
+              28, 29, 30, 31, 35, 39
+            ],
+            "crosses": [21],
+            "wrong": [],
+            "completed": true
+          }
+        },
+        {
+          "what": "opens it by taking everything away",
+          "action": { "type": "RESET" },
+          "after": {
+            "lines": [],
+            "crosses": [],
+            "wrong": [],
+            "completed": false
+          }
+        },
+        {
+          "what": "completes it again",
+          "action": { "type": "UNDO" },
+          "after": {
+            "lines": [
+              0, 1, 2, 3, 5, 6, 11, 13, 14, 15, 16, 17, 18, 19, 20, 24, 25, 26,
+              28, 29, 30, 31, 35, 39
+            ],
+            "crosses": [21],
+            "wrong": [],
+            "completed": true
+          }
+        },
+        {
+          "what": "opens the loop",
+          "action": { "type": "UNDO" },
+          "after": {
+            "lines": [
+              0, 1, 2, 3, 5, 6, 11, 13, 14, 15, 16, 17, 18, 19, 24, 25, 26, 28,
+              29, 30, 31, 35, 39
+            ],
+            "crosses": [21],
+            "wrong": [],
+            "completed": false
+          }
+        },
+        {
+          "what": "completes it by a hint",
+          "action": {
+            "type": "APPLY_HINT",
+            "marks": [{ "side": 20, "mark": "line" }]
+          },
+          "after": {
+            "lines": [
+              0, 1, 2, 3, 5, 6, 11, 13, 14, 15, 16, 17, 18, 19, 20, 24, 25, 26,
+              28, 29, 30, 31, 35, 39
+            ],
+            "crosses": [21],
+            "wrong": [],
+            "completed": true
+          }
+        },
+        {
+          "what": "opens the loop",
+          "action": { "type": "UNDO" },
+          "after": {
+            "lines": [
+              0, 1, 2, 3, 5, 6, 11, 13, 14, 15, 16, 17, 18, 19, 24, 25, 26, 28,
+              29, 30, 31, 35, 39
+            ],
+            "crosses": [21],
+            "wrong": [],
+            "completed": false
+          }
+        },
+        {
+          "what": "closes it with a cross",
+          "action": {
+            "type": "APPLY_HINT",
+            "marks": [{ "side": 20, "mark": "cross" }]
+          },
+          "after": {
+            "lines": [
+              0, 1, 2, 3, 5, 6, 11, 13, 14, 15, 16, 17, 18, 19, 24, 25, 26, 28,
+              29, 30, 31, 35, 39
+            ],
+            "crosses": [20, 21],
+            "wrong": [],
+            "completed": false
+          }
+        },
+        {
+          "what": "finds the cross",
+          "action": { "type": "CHECK" },
+          "after": {
+            "lines": [
+              0, 1, 2, 3, 5, 6, 11, 13, 14, 15, 16, 17, 18, 19, 24, 25, 26, 28,
+              29, 30, 31, 35, 39
+            ],
+            "crosses": [20, 21],
+            "wrong": [20],
+            "completed": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "from a kept board",
+      "board": { "lines": [22, 0, 99], "crosses": [1, 21] },
+      "start": {
+        "lines": [0],
+        "crosses": [1, 21],
+        "wrong": [],
+        "completed": false
+      },
+      "steps": [
+        {
+          "what": "nothing to undo",
+          "action": { "type": "UNDO" },
+          "after": {
+            "lines": [0],
+            "crosses": [1, 21],
+            "wrong": [],
+            "completed": false
+          }
+        },
+        {
+          "what": "finds the wrong cross",
+          "action": { "type": "CHECK" },
+          "after": {
+            "lines": [0],
+            "crosses": [1, 21],
+            "wrong": [1],
+            "completed": false
+          }
+        },
+        {
+          "what": "takes everything away",
+          "action": { "type": "RESET" },
+          "after": {
+            "lines": [],
+            "crosses": [],
+            "wrong": [],
+            "completed": false
+          }
+        },
+        {
+          "what": "the kept marks again, and nothing found",
+          "action": { "type": "UNDO" },
+          "after": {
+            "lines": [0],
+            "crosses": [1, 21],
+            "wrong": [],
+            "completed": false
+          }
+        },
+        {
+          "what": "draws the whole loop over them",
+          "action": {
+            "type": "STROKE",
+            "cells": [
+              0, 1, 2, 3, 4, 9, 14, 13, 8, 7, 6, 11, 16, 17, 18, 19, 24, 23, 22,
+              21, 20, 15, 10, 5, 0
+            ]
+          },
+          "after": {
+            "lines": [
+              0, 1, 2, 3, 5, 6, 11, 13, 14, 15, 16, 17, 18, 19, 20, 24, 25, 26,
+              28, 29, 30, 31, 35, 39
+            ],
+            "crosses": [21],
+            "wrong": [],
+            "completed": true
+          }
+        },
+        {
+          "what": "the kept marks again",
+          "action": { "type": "UNDO" },
+          "after": {
+            "lines": [0],
+            "crosses": [1, 21],
+            "wrong": [],
+            "completed": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "from a board that is completed",
+      "board": {
+        "lines": [
+          39, 35, 31, 30, 29, 28, 26, 25, 24, 20, 19, 18, 17, 16, 15, 14, 13,
+          11, 6, 5, 3, 2, 1, 0
+        ],
+        "crosses": []
+      },
+      "start": {
+        "lines": [
+          0, 1, 2, 3, 5, 6, 11, 13, 14, 15, 16, 17, 18, 19, 20, 24, 25, 26, 28,
+          29, 30, 31, 35, 39
+        ],
+        "crosses": [],
+        "wrong": [],
+        "completed": true
+      },
+      "steps": [
+        {
+          "what": "erases nothing",
+          "action": { "type": "STROKE", "cells": [0, 1] },
+          "after": {
+            "lines": [
+              0, 1, 2, 3, 5, 6, 11, 13, 14, 15, 16, 17, 18, 19, 20, 24, 25, 26,
+              28, 29, 30, 31, 35, 39
+            ],
+            "crosses": [],
+            "wrong": [],
+            "completed": true
+          }
+        },
+        {
+          "what": "marks nothing",
+          "action": { "type": "TOGGLE_CROSS", "side": 0, "overLine": true },
+          "after": {
+            "lines": [
+              0, 1, 2, 3, 5, 6, 11, 13, 14, 15, 16, 17, 18, 19, 20, 24, 25, 26,
+              28, 29, 30, 31, 35, 39
+            ],
+            "crosses": [],
+            "wrong": [],
+            "completed": true
+          }
+        },
+        {
+          "what": "opens the board",
+          "action": { "type": "RESET" },
+          "after": {
+            "lines": [],
+            "crosses": [],
+            "wrong": [],
+            "completed": false
+          }
+        },
+        {
+          "what": "completes it again",
+          "action": { "type": "UNDO" },
+          "after": {
+            "lines": [
+              0, 1, 2, 3, 5, 6, 11, 13, 14, 15, 16, 17, 18, 19, 20, 24, 25, 26,
+              28, 29, 30, 31, 35, 39
+            ],
+            "crosses": [],
+            "wrong": [],
+            "completed": true
+          }
+        }
+      ]
+    }
+  ]
+}

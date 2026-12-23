@@ -9,6 +9,7 @@
     "dist",
     "src",
     "!src/**/*.test.{ts,tsx}",
+    "!src/state/golden-plays.json",
     "!src/test-boards.ts"
   ],
   "main": "./src/index.ts",
