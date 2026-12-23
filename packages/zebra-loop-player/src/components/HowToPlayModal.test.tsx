@@ -6,6 +6,7 @@ import { black8, tutorial6 } from "../fixtures";
 import { LADDER, type Technique } from "../engine/hint";
 import { HINT_TEXTS } from "../hints/texts";
 import { TEXTS, type Lang } from "../i18n";
+import { DIFFICULTIES } from "../types";
 import { HowToPlayModal } from "./HowToPlayModal";
 
 // Lets React know that the updates below are wrapped in act().
@@ -226,6 +227,59 @@ describe.each<Lang>(["en", "ja"])("the techniques in %s", (lang) => {
       const caption = part.querySelector("figcaption")!.textContent;
       expect(caption.length, technique).toBeGreaterThan(20);
     }
+  });
+
+  const list = () =>
+    container.querySelector(
+      `nav[aria-label="${HINT_TEXTS[lang].techniquesList}"]`,
+    )!;
+
+  it("have a list of their names by difficulty, before the first of them", () => {
+    const [first] = open(false);
+    const { names } = HINT_TEXTS[lang];
+    expect(
+      [...list().querySelectorAll("[role=group]")].map((group) => [
+        document.getElementById(group.getAttribute("aria-labelledby")!)!
+          .textContent,
+        ...[...group.querySelectorAll("a")].map((link) => link.textContent),
+      ]),
+    ).toEqual(
+      DIFFICULTIES.map((difficulty) => [
+        TEXTS[lang].difficulties[difficulty],
+        ...LADDER.filter((rung) => rung.difficulty === difficulty).map(
+          ({ technique }) => names[technique],
+        ),
+      ]),
+    );
+    expect(
+      list().compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).not.toBe(0);
+  });
+
+  it("are unfolded by their names in the list, and get the focus", () => {
+    const parts = open(false);
+    const links = [...list().querySelectorAll("a")];
+    expect(links).toHaveLength(parts.length);
+    links.forEach((link, i) => {
+      expect(link.getAttribute("href")).toBe(`#${parts[i].id}`);
+      const click = new MouseEvent("click", {
+        bubbles: true,
+        cancelable: true,
+      });
+      act(() => link.dispatchEvent(click));
+      // The address stays as it is.
+      expect(click.defaultPrevented).toBe(true);
+      expect(document.activeElement).toBe(
+        parts[i].querySelector("h5, summary"),
+      );
+      // This one is open now, and those after it are as they were.
+      expect(
+        parts.map((part) => !(part instanceof HTMLDetailsElement) || part.open),
+      ).toEqual(parts.map((_, k) => k <= Math.max(i, 3)));
+    });
+    // Also when the host renders the window again.
+    act(() => root.render(<HowToPlayModal lang={lang} onClose={() => {}} />));
+    expect(parts.at(-1)!.matches("[open]")).toBe(true);
   });
 
   it("are folded on a phone but for the easy ones", () => {

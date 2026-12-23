@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { LADDER, type Technique } from "../../engine/hint";
 import { EXAMPLES } from "../../hints/examples";
 import { hintPicture } from "../../hints/picture";
@@ -25,18 +25,28 @@ export function TechniquesSection({
   lang,
   titleId,
   technique: wanted,
+  onTechnique,
 }: {
   texts: Texts;
   lang: Lang;
   titleId: string;
   technique?: Technique;
+  /** Leads to the lesson of a technique. */
+  onTechnique: (technique: Technique) => void;
 }) {
   const [open] = useState(() => window.matchMedia(WIDE).matches);
+  const lessonId = (technique: Technique) => `${titleId}-${technique}`;
   const { techniquesTitle, techniquesIntro } = HINT_TEXTS[lang];
   return (
     <section>
       <SectionTitle id={titleId}>{techniquesTitle}</SectionTitle>
       <p>{techniquesIntro}</p>
+      <TechniquesList
+        texts={texts}
+        lang={lang}
+        lessonId={lessonId}
+        onTechnique={onTechnique}
+      />
       {DIFFICULTIES.map((difficulty, i) => (
         <div key={difficulty} className="mt-4">
           <h4 className="mb-1.5 border-b border-gray-300 pb-0.5 text-xs font-bold text-gray-600 dark:border-slate-600 dark:text-slate-400">
@@ -45,8 +55,12 @@ export function TechniquesSection({
           {LADDER.filter((rung) => rung.difficulty === difficulty).map(
             ({ technique }) =>
               i === 0 ? (
-                <div key={technique} data-technique={technique}>
-                  <h5 className="py-1.5 font-semibold">
+                <div
+                  key={technique}
+                  id={lessonId(technique)}
+                  data-technique={technique}
+                >
+                  <h5 tabIndex={-1} className={`${lessonTitle} py-1.5`}>
                     {techniqueName(technique, lang)}
                   </h5>
                   <Lesson technique={technique} texts={texts} lang={lang} />
@@ -54,10 +68,13 @@ export function TechniquesSection({
               ) : (
                 <details
                   key={technique}
+                  id={lessonId(technique)}
                   data-technique={technique}
                   open={open || technique === wanted}
                 >
-                  <summary className="cursor-pointer touch-manipulation py-2.5 font-semibold">
+                  <summary
+                    className={`${lessonTitle} cursor-pointer touch-manipulation py-2.5`}
+                  >
                     {techniqueName(technique, lang)}
                   </summary>
                   <Lesson technique={technique} texts={texts} lang={lang} />
@@ -67,6 +84,68 @@ export function TechniquesSection({
         </div>
       ))}
     </section>
+  );
+}
+
+const ring =
+  "rounded-sm focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-600 dark:focus-visible:outline-blue-400";
+const lessonTitle = `${ring} font-semibold`;
+
+/**
+ * The names of all techniques, by difficulty. Each leads to its lesson. On a
+ * phone the names go on under their difficulty where a row is full: a column of
+ * its own would take the list more rows than half of a small window has.
+ */
+function TechniquesList({
+  texts,
+  lang,
+  lessonId,
+  onTechnique,
+}: {
+  texts: Texts;
+  lang: Lang;
+  /** The id of the lesson of a technique. */
+  lessonId: (technique: Technique) => string;
+  onTechnique: (technique: Technique) => void;
+}) {
+  const listId = useId();
+  return (
+    <nav
+      aria-label={HINT_TEXTS[lang].techniquesList}
+      className="mt-2 -mx-1 text-[13px]"
+    >
+      {DIFFICULTIES.map((difficulty) => (
+        <div
+          key={difficulty}
+          role="group"
+          aria-labelledby={`${listId}-${difficulty}`}
+          className="flex flex-wrap items-center gap-x-1"
+        >
+          <span
+            id={`${listId}-${difficulty}`}
+            className="pl-1 text-xs font-bold text-gray-600 sm:w-20 dark:text-slate-400"
+          >
+            {texts.difficulties[difficulty]}
+          </span>
+          {LADDER.filter((rung) => rung.difficulty === difficulty).map(
+            ({ technique }) => (
+              <a
+                key={technique}
+                href={`#${lessonId(technique)}`}
+                // The address of the page is that of the host.
+                onClick={(event) => {
+                  event.preventDefault();
+                  onTechnique(technique);
+                }}
+                className={`${ring} flex min-h-10 min-w-10 touch-manipulation items-center px-1 text-blue-700 underline hover:text-blue-900 dark:text-blue-400 dark:hover:text-blue-300`}
+              >
+                {techniqueName(technique, lang)}
+              </a>
+            ),
+          )}
+        </div>
+      ))}
+    </nav>
   );
 }
 

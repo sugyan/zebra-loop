@@ -84,7 +84,7 @@ The tests in [`e2e/`](e2e) open the production build in Chromium, with the real 
 - `play.spec.ts`: the browser makes the puzzles that the native code makes, for those of the [golden file](../../crates/zebra-loop-wasm/README.md#wire-format) that have a size on offer; a game of each size from its link to the solved puzzle, a reload, and back to the form; and from a solved puzzle to the next one.
 - `form.spec.ts`: seeds and difficulties in the form.
 - `hint.spec.ts`: a hint from its place to its marks on the board, games that the hints alone solve, a mistake, hints after Cancel and after a reload, the marks that alone have an edge in the picture of a hint, and that picture in the dark look.
-- `howto.spec.ts`: the contents of How to play, its part about the keyboard, and the way from a hint to the lesson of its technique and back.
+- `howto.spec.ts`: the contents of How to play and the list of its techniques, its part about the keyboard, and the way from a hint to the lesson of its technique and back.
 - `loading.spec.ts`: Cancel while the package loads and while a puzzle is being computed, and what happens when the package or the worker does not load.
 - `link.spec.ts`: links of another version and with wrong values, the language, How to play, and a sandboxed frame.
 - `layout.spec.ts`: the form, How to play, and the board with its numbers, its controls and the longest hints, at fifteen window sizes; that the board and the buttons keep their places from the empty board to the solved one and while a hint is open; and whether every text can be read in the dark look.

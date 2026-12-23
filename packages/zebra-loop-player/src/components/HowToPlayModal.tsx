@@ -25,6 +25,8 @@ interface SectionProps {
   /** The id of its heading, which the contents lead to. */
   titleId: string;
   technique?: Technique;
+  /** Brings the lesson of a technique into view, unfolded, with the focus. */
+  onTechnique: (technique: Technique) => void;
 }
 
 /** The sections of the window, in their order. Each knows nothing of the rest. */
@@ -74,10 +76,21 @@ export function HowToPlayModal({
     return part;
   };
 
+  const lessonOf = (technique: Technique) => `[data-technique="${technique}"]`;
+
   // The effect of the dialog, which opens it, has run before.
   useEffect(() => {
-    if (technique) bringIntoView(`[data-technique="${technique}"]`, 0);
+    if (technique) bringIntoView(lessonOf(technique), 0);
   }, [technique]);
+
+  const goToLesson = (technique: Technique) => {
+    const lesson = contentRef.current?.querySelector(lessonOf(technique));
+    // Before it is brought into view: folded, the last ones are too near the end.
+    if (lesson?.matches("details")) lesson.setAttribute("open", "");
+    bringIntoView(lessonOf(technique), 0)
+      ?.querySelector<HTMLElement>("h5, summary")
+      ?.focus({ preventScroll: true });
+  };
 
   const titleIdOf = (section: number) => `${titleId}-${section}`;
   return (
@@ -139,6 +152,7 @@ export function HowToPlayModal({
               lang={lang}
               titleId={titleIdOf(i)}
               technique={technique}
+              onTechnique={goToLesson}
             />
           ))}
           <button

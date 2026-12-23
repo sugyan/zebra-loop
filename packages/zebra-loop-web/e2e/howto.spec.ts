@@ -18,8 +18,8 @@ import {
 } from "./support";
 
 /*
- * Finding one's way in How to play: by its contents, and from a hint to the
- * lesson of its technique.
+ * Finding one's way in How to play: by its contents, by the list of the
+ * techniques, and from a hint to the lesson of its technique.
  */
 
 const windowOf = (page: Page) => page.getByRole("dialog");
@@ -84,6 +84,94 @@ for (const lang of ["en", "ja"] as const) {
   });
 }
 
+for (const lang of ["en", "ja"] as const) {
+  test(`the list of the techniques leads to every lesson, ${lang}`, async ({
+    page,
+    hasTouch,
+  }) => {
+    await page.goto(`/?lang=${lang}`);
+    const address = page.url();
+    const { howToPlay, contents, difficulties } = TEXTS[lang];
+    const { techniquesList, techniquesTitle, lessons } = HINT_TEXTS[lang];
+    const press = (part: Locator) => (hasTouch ? part.tap() : part.click());
+    await press(buttonOf(page, howToPlay));
+    const content = contentOf(page);
+    const toList = page
+      .getByRole("navigation", { name: contents, exact: true })
+      .getByRole("link", { name: techniquesTitle, exact: true });
+    const list = content.getByRole("navigation", {
+      name: techniquesList,
+      exact: true,
+    });
+    for (const difficulty of DIFFICULTIES) {
+      const group = list.getByRole("group", {
+        name: difficulties[difficulty],
+        exact: true,
+      });
+      await expect(group.getByRole("link")).toHaveText(
+        LADDER.filter((rung) => rung.difficulty === difficulty).map(
+          ({ technique }) => techniqueName(technique, lang),
+        ),
+      );
+    }
+
+    // It is short, and still a finger hits each name and no other.
+    await press(toList);
+    const { height } = (await list.boundingBox())!;
+    expect(height).toBeLessThan(page.viewportSize()!.height * 0.45);
+    const links = list.getByRole("link");
+    const names = await links.evaluateAll((all) =>
+      all.map((link) => {
+        const { left, right, top, bottom } = link.getBoundingClientRect();
+        const text = document.createRange();
+        text.selectNodeContents(link);
+        const words = text.getBoundingClientRect();
+        const lines = text.getClientRects().length;
+        return {
+          box: { left, right, top, bottom },
+          words: { left: words.left, right: words.right, top: words.top },
+          lines,
+        };
+      }),
+    );
+    const room = (await content.boundingBox())!;
+    for (const [i, { box, words, lines }] of names.entries()) {
+      expect(box.bottom - box.top).toBeGreaterThanOrEqual(39.95);
+      expect(box.right - box.left).toBeGreaterThanOrEqual(39.95);
+      expect(lines).toBe(1);
+      expect(box.right).toBeLessThanOrEqual(room.x + room.width);
+      const next = names[i + 1];
+      if (next?.words.top === words.top) {
+        expect(next.words.left - words.right).toBeGreaterThanOrEqual(8);
+        expect(next.box.left).toBeGreaterThan(box.right);
+      }
+    }
+
+    for (const { technique } of LADDER) {
+      const name = techniqueName(technique, lang);
+      await press(toList);
+      await press(list.getByRole("link", { name, exact: true }));
+      const lesson = content.locator(`[data-technique=${technique}]`);
+      const title = lesson.locator("h5, summary").first();
+      await expect(title).toHaveText(name);
+      await expect(title).toBeFocused();
+      const { below, isSeen } = await placeOf(title);
+      expect(isSeen, name).toBe(true);
+      expect(below, name).toBeGreaterThanOrEqual(0);
+      // Only the last lessons may stand lower, where the window ends.
+      const end = await content.evaluate(
+        ({ scrollHeight, clientHeight, scrollTop }) =>
+          scrollHeight - clientHeight - scrollTop,
+      );
+      expect(below, name).toBeLessThan(end > 1 ? 8 : 200);
+      const text = lesson.getByText(lessons[technique][0]);
+      await expect(text).toBeVisible();
+      expect((await placeOf(text)).isSeen, name).toBe(true);
+    }
+    expect(page.url()).toBe(address);
+  });
+}
+
 test("the keys go to a section, and on from there", async ({ page }) => {
   await page.goto("/");
   await buttonOf(page, TEXTS.en.howToPlay).press("Enter");
@@ -95,10 +183,23 @@ test("the keys go to a section, and on from there", async ({ page }) => {
   await expect(title).toBeFocused();
   // What the focus goes to next is not under the contents.
   const summaries = content.locator("[data-technique] > summary");
+  const names = content
+    .getByRole("navigation", { name: HINT_TEXTS.en.techniquesList })
+    .getByRole("link");
   const { below } = await placeOf(title);
   expect(below).toBeGreaterThanOrEqual(0);
+  for (let i = 0; i < LADDER.length; i++) {
+    await page.keyboard.press("Tab");
+    await expect(names.nth(i)).toBeFocused();
+  }
   await page.keyboard.press("Tab");
   await expect(summaries.first()).toBeFocused();
+  // From the last name to its lesson, and back from there into the list.
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Enter");
+  await expect(summaries.last()).toBeFocused();
+  expect((await placeOf(summaries.last())).below).toBeGreaterThanOrEqual(0);
+  await summaries.first().focus();
   await page.keyboard.press("Tab");
   await page.keyboard.press("Shift+Tab");
   expect((await placeOf(summaries.first())).below).toBeGreaterThanOrEqual(0);
