@@ -22,7 +22,7 @@ was chosen. The engine and the player are being built on it.
 | [zebra-loop-cli](crates/zebra-loop-cli/README.md) | The `zebra-loop` command: generates, solves and rates puzzles and gives hints in a terminal. |
 | [zebra-loop-analysis](crates/zebra-loop-analysis/README.md) | For development only: measurements of the generator and the logic solver, which write the tables of [`docs/logic-solver-analysis.md`](docs/logic-solver-analysis.md). |
 | [zebra-loop-player](packages/zebra-loop-player/README.md) | npm package: React components for playing a puzzle, with a pluggable engine for generating puzzles and giving hints. |
-| [zebra-loop-web](packages/zebra-loop-web/README.md) | npm package: the demo app, a web page around the player. |
+| [zebra-loop-web](packages/zebra-loop-web/README.md) | npm package: the demo app, a web page that generates puzzles in the browser and plays them. |
 | [lab/](lab/README.md) | The research code behind the choice of the rules. The product does not depend on it. |
 
 ## Development
@@ -61,7 +61,8 @@ CARGO_TARGET_WASM32_WASIP1_RUNNER="node --no-warnings $PWD/scripts/wasi-test-run
 
 The npm packages have their own checks, to be run in `packages/zebra-loop-player`
 and in `packages/zebra-loop-web`. The web package compiles the player from its
-source, so `npm ci` comes first in both:
+source, so `npm ci` comes first in both. It also depends on the WebAssembly package,
+which has to be built before that, as above:
 
 ```bash
 npm ci
@@ -70,6 +71,10 @@ npm run format:check
 npm run typecheck
 npm test
 ```
+
+In `packages/zebra-loop-web`, `npm run e2e` builds the demo and tests it in Chromium,
+which [Playwright](packages/zebra-loop-web/README.md#browser-tests) needs to be
+installed once.
 
 ## License
 

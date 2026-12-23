@@ -55,10 +55,36 @@ npm run lint           # ESLint
 npm run format:check   # Prettier
 npm run typecheck      # tsc
 npm test               # Vitest
+npm run e2e            # Playwright, see below
 ```
 
 `BASE_PATH` sets the path that the site is served under:
 
+| `BASE_PATH`           | The build works                                 |
+| --------------------- | ----------------------------------------------- |
+| not set, which is `/` | at the root of a host.                          |
+| `/zebra-loop/`        | under that path; it begins and ends with a `/`. |
+| `./`                  | in any directory of a host.                     |
+
 ```bash
 BASE_PATH=/zebra-loop/ npm run build
+```
+
+The files have to come from a server: a page that is opened as a `file:` can load neither the scripts nor the worker.
+
+### Browser tests
+
+The tests in [`e2e/`](e2e) open the production build in Chromium, with the real worker and the real WebAssembly package. `npm run e2e` makes the build and serves it on port 4173. There are two projects, a desktop window of 1280×800 with a mouse and a phone of 360×640 with a finger; `npm run e2e -- --project phone` runs one of them.
+
+- `play.spec.ts`: the browser makes the puzzles that the native code makes, for those of the [golden file](../../crates/zebra-loop-wasm/README.md#wire-format) that have a size on offer; a game of each size from its link to the solved puzzle, a reload, and back to the form.
+- `form.spec.ts`: seeds and difficulties in the form.
+- `loading.spec.ts`: Cancel, and what happens when the package or the worker does not load.
+- `link.spec.ts`: links of another version and with wrong values, the language, How to play, and a sandboxed frame.
+- `layout.spec.ts`: the board, the numbers and the controls at fourteen window sizes.
+- `base.spec.ts`: a sub-path and a relative base path.
+
+`@playwright/test` is pinned to one version, because each version wants its own build of Chromium. This installs it:
+
+```bash
+npx playwright install chromium
 ```
