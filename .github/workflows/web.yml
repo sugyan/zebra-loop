@@ -34,6 +34,14 @@ on:
 permissions:
   contents: read
 
+# One run at a time on a branch, and no run is stopped halfway: the page of an older
+# commit is then never deployed after that of a newer one. Of the runs that wait,
+# GitHub keeps only the newest, so when pushes come faster than runs, the commits in
+# between get no run of their own.
+concurrency:
+  group: web-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   check:
     runs-on: ubuntu-latest
