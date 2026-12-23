@@ -91,7 +91,7 @@ function App() {
               lang={other}
               aria-pressed={other === lang}
               onClick={() => choose(other)}
-              className="min-h-10 min-w-10 cursor-pointer touch-manipulation px-2 text-xs text-blue-700 underline aria-pressed:font-semibold aria-pressed:text-gray-900 aria-pressed:no-underline"
+              className="min-h-10 min-w-10 cursor-pointer touch-manipulation px-2 text-xs text-blue-700 underline aria-pressed:font-semibold aria-pressed:text-gray-900 aria-pressed:no-underline dark:text-blue-400 dark:aria-pressed:text-slate-100"
             >
               {name}
             </button>
@@ -102,7 +102,7 @@ function App() {
         {noPuzzle && (
           <p
             role="status"
-            className="mx-auto mb-3 max-w-md rounded-md bg-amber-100 px-3 py-2 text-center text-sm"
+            className="mx-auto mb-3 max-w-md rounded-md bg-amber-100 px-3 py-2 text-center text-sm dark:bg-amber-900/30 dark:text-amber-100"
           >
             {texts.noPuzzle}
           </p>
@@ -120,7 +120,7 @@ function App() {
           onCleared={takePuzzleFromUrl}
         />
       </main>
-      <footer className="mx-auto mt-6 max-w-md pb-4 text-center text-xs [word-break:auto-phrase] text-gray-600">
+      <footer className="mx-auto mt-6 max-w-md pb-4 text-center text-xs [word-break:auto-phrase] text-gray-600 dark:text-slate-400">
         {texts.standIn}
       </footer>
     </div>
