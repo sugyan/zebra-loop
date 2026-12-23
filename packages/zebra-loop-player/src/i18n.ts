@@ -361,8 +361,7 @@ export const TEXTS: Record<Lang, Texts> = {
     newPuzzle: "新しい問題",
     nextPuzzle: "次の問題",
     board: (n) => `盤面（${n}×${n}）`,
-    tallyNote:
-      "「2/4」のような数字は、4回のうち2回横切っているという意味です。",
+    tallyNote: "「2/4」は、4回のうち2回横切ったという意味です。",
 
     size: "サイズ",
     difficulty: "難易度",
