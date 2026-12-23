@@ -173,6 +173,22 @@ it("has the colour of the marks of a hint on nothing else that a hint lights up"
   expect(edged).toEqual([".zebra-ghosts", ".zebra-ghost-label[data-assumed]"]);
 });
 
+it("has the colour of a broken rule on every part that is marked as broken", () => {
+  const red = [...css.matchAll(/\n {2}([.@:][^{}]*?) \{([^}]*)/g)]
+    .filter(([, , rule]) => rule.includes("var(--_zebra-warning)"))
+    .flatMap(([, selectors]) => selectors.split(/,\s*/))
+    .filter((selector) => selector.includes("[data-broken]"));
+  expect(red).toEqual([
+    ".zebra-lit-cell[data-broken]",
+    ".zebra-line[data-broken]",
+    ".zebra-lit-line[data-broken]",
+    ".zebra-lit-chain[data-broken]",
+    ".zebra-lit-frame[data-broken]",
+    ".zebra-lit-end[data-broken]",
+    ".zebra-lit[data-broken] .zebra-lit-count",
+  ]);
+});
+
 it("has the values that the README gives", () => {
   const readme = readFileSync(
     new URL("../../README.md", import.meta.url),
