@@ -381,6 +381,48 @@ describe("the words of a hint", () => {
   });
 });
 
+describe("the words of a hint that is no step", () => {
+  const say = (kind: string) => {
+    const { hint, puzzle, board } = WIRE.find((w) => w.hint.kind === kind)!;
+    return LANGS.map((lang) =>
+      Object.values(hintWords(hint, puzzle, board, lang)),
+    );
+  };
+
+  it("reveal a mark", () => {
+    expect(say("reveal")).toEqual([
+      [
+        "No technique helps here",
+        null,
+        "None of the techniques leads on from here. This is one mark of the solution: a line in row 2 between columns 2 and 3.",
+      ],
+      [
+        "使える手筋がありません",
+        null,
+        "ここからは、どの手筋を使っても先へ進めません。代わりに、解答の線を1つだけお見せします（2行目の2列と3列の間）。",
+      ],
+    ]);
+  });
+
+  it("count mistakes", () => {
+    expect(say("mistakes")).toEqual([
+      [
+        "Mistakes",
+        null,
+        "2 marks on the board contradict the solution (shown dashed). Take them off before you go on.",
+      ],
+      [
+        "食い違い",
+        null,
+        "解答と食い違う線・×が2か所あります（点線で表示）。先に消しておきましょう。",
+      ],
+    ]);
+    expect(HINT_TEXTS.en.mistakes(1)).toBe(
+      "1 mark on the board contradicts the solution (shown dashed). Take it off before you go on.",
+    );
+  });
+});
+
 describe("what the golden file does not show", () => {
   const puzzle = puzzleOf(6, {
     black: [8],

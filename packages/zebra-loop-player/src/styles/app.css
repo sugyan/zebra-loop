@@ -204,7 +204,7 @@
      column beside the board it can only scroll, but its lines are short there. */
   .zebra-hint {
     max-height: max(
-      8.5rem,
+      7.5rem,
       var(--zebra-player-max-height) - var(--zebra-fixed-height, 20rem) -
         min(100cqw, var(--zebra-board-min-width)) / var(--zebra-board-ratio)
     );

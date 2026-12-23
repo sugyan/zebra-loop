@@ -464,7 +464,7 @@ const en: HintTexts = {
       : `${marks} marks on the board contradict the solution (shown dashed). Take them off before you go on.`,
   revealName: "No technique helps here",
   reveal: (side, mark) =>
-    `None of the techniques leads any further on this board. Here is one mark of the solution instead: ${markEn(mark)} ${side}.`,
+    `None of the techniques leads on from here. This is one mark of the solution: ${markEn(mark)} ${side}.`,
   solvedName: "Solved",
   solved: "The loop is complete.",
 
@@ -760,7 +760,7 @@ const ja: HintTexts = {
     `解答と食い違う線・×が${marks}か所あります（点線で表示）。先に消しておきましょう。`,
   revealName: "使える手筋がありません",
   reveal: (side, mark) =>
-    `この盤面では、どの手筋を使っても先へ進めません。代わりに、解答の${markJa(mark)}を1つだけお見せします（${side}）。`,
+    `ここからは、どの手筋を使っても先へ進めません。代わりに、解答の${markJa(mark)}を1つだけお見せします（${side}）。`,
   solvedName: "完成",
   solved: "輪は完成しています。",
 
