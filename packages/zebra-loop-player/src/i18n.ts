@@ -262,8 +262,8 @@ export const TEXTS: Record<Lang, Texts> = {
     ruleBroken: "Red shows a broken rule.",
     ruleCrowded: (cells) =>
       cells === 1
-        ? "The cell tinted red has a line too many."
-        : "The cells tinted red have a line too many.",
+        ? "The cell tinted red has too many lines."
+        : "The cells tinted red have too many lines.",
     ruleEarly: "A loop closes before every cell is visited.",
     ruleNumberOver: (lines) =>
       lines === 1
@@ -443,7 +443,7 @@ export const TEXTS: Record<Lang, Texts> = {
       "輪はできていますが、ルールに合わないところがあります（赤で表示）。",
 
     ruleBroken: "赤はルール違反の印です。",
-    ruleCrowded: () => "赤いマスの線が多すぎます。赤い線のどれかが余分です。",
+    ruleCrowded: () => "赤いマスの線が多すぎます（2本までです）。",
     ruleEarly: "すべてのマスを通る前に輪が閉じています。",
     ruleNumberOver: () => "数字より多く横切っている格子線があります。",
     ruleNumberShort: () => "場所が足りず、数字に届かない格子線があります。",

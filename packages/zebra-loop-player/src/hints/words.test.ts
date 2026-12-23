@@ -478,11 +478,11 @@ describe("the words of a hint", () => {
   it("say row-count", () => {
     expect(wordsFor("row-count", 0, "en")).toEqual([
       "Look at row 3 and the grid lines above and below it.",
-      "Two lines meet in each of the 4 cells of row 3, which makes 8 line ends. The loop has to cross the grid line above twice and the one below twice, which takes 4 of these ends. The other 4 belong to lines inside the row. Each of those has two ends, so there are 2 lines. Exactly 2 places are still open there, so both are lines.",
+      "Two lines meet in each of the 4 cells of row 3 (black cells do not count), which makes 8 line ends. The loop has to cross the grid line above twice and the one below twice, which takes 4 of these ends. The other 4 belong to lines inside the row. Each of those has two ends, so there are 2 lines. Exactly 2 places are still open there, so both are lines.",
     ]);
     expect(wordsFor("row-count", 0, "ja")).toEqual([
       "3行目と、その上下の格子線を見てください。",
-      "3行目の4マスには線が2本ずつ入るので、線の端が全部で8個あります。輪は上の格子線を2回、下の格子線を2回横切るので、そのうち4個は外へ出る線の端です。残りの4個は行の中の線の端で、1本に2個ずつなので、線は2本です。引ける場所もちょうど2か所なので、その両方が線です。",
+      "3行目の4マス（黒マスは数えません）には線が2本ずつ入るので、線の端が全部で8個あります。輪は上の格子線を2回、下の格子線を2回横切るので、そのうち4個は外へ出る線の端です。残りの4個は行の中の線の端で、1本に2個ずつなので、線は2本です。引ける場所もちょうど2か所なので、その両方が線です。",
     ]);
     expect(wordsFor("row-count", 1, "en")).toEqual([
       "Look at column 3 and the grid lines to the left and right of it.",
@@ -777,8 +777,8 @@ describe("what the golden file does not show", () => {
         case: "needs-all",
       }),
     ).toEqual([
-      "Two lines meet in each of the 5 cells of row 2, which makes 10 line ends. The loop has to cross the grid line above twice and the one below 4 times, which takes 6 of these ends. The other 4 belong to lines inside the row. Each of those has two ends, so there are 2 lines. So far 1 is drawn, and 1 is missing. Exactly 1 place is still open there, so it is a line.",
-      "2行目の5マスには線が2本ずつ入るので、線の端が全部で10個あります。輪は上の格子線を2回、下の格子線を4回横切るので、そのうち6個は外へ出る線の端です。残りの4個は行の中の線の端で、1本に2個ずつなので、線は2本です。いま1本あり、あと1本必要で、引ける場所もちょうど1か所なので、そこが線です。",
+      "Two lines meet in each of the 5 cells of row 2 (black cells do not count), which makes 10 line ends. The loop has to cross the grid line above twice and the one below 4 times, which takes 6 of these ends. The other 4 belong to lines inside the row. Each of those has two ends, so there are 2 lines. So far 1 is drawn, and 1 is missing. Exactly 1 place is still open there, so it is a line.",
+      "2行目の5マス（黒マスは数えません）には線が2本ずつ入るので、線の端が全部で10個あります。輪は上の格子線を2回、下の格子線を4回横切るので、そのうち6個は外へ出る線の端です。残りの4個は行の中の線の端で、1本に2個ずつなので、線は2本です。いま1本あり、あと1本必要で、引ける場所もちょうど1か所なので、そこが線です。",
     ]);
   });
 
@@ -797,8 +797,8 @@ describe("what the golden file does not show", () => {
         case: "reached",
       }),
     ).toEqual([
-      "Two lines meet in each of the 5 cells of row 2, which makes 10 line ends. The loop has to cross the grid line above 6 times and the one below 4 times, which takes 10 of these ends. None is left for a line inside the row, so the 2 places still open there get an ×.",
-      "2行目の5マスには線が2本ずつ入るので、線の端が全部で10個あります。輪は上の格子線を6回、下の格子線を4回横切るので、そのうち10個は外へ出る線の端です。これで全部なので、行の中には線がありません。だから、行の中の残りの場所（2か所）は×です。",
+      "Two lines meet in each of the 5 cells of row 2 (black cells do not count), which makes 10 line ends. The loop has to cross the grid line above 6 times and the one below 4 times, which takes 10 of these ends. None is left for a line inside the row, so the 2 places still open there get an ×.",
+      "2行目の5マス（黒マスは数えません）には線が2本ずつ入るので、線の端が全部で10個あります。輪は上の格子線を6回、下の格子線を4回横切るので、そのうち10個は外へ出る線の端です。これで全部なので、行の中には線がありません。だから、行の中の残りの場所（2か所）は×です。",
     ]);
   });
 
@@ -817,8 +817,8 @@ describe("what the golden file does not show", () => {
         case: "needs-all",
       }),
     ).toEqual([
-      "Two lines meet in each of the 5 cells of column 6, which makes 10 line ends. The loop has to cross the grid line on the left twice and never crosses the edge of the board on the right, which takes 2 of these ends. The other 8 belong to lines inside the column. Each of those has two ends, so there are 4 lines. So far 1 is drawn, and 3 are missing. Exactly 3 places are still open there, so all are lines.",
-      "6列目の5マスには線が2本ずつ入るので、線の端が全部で10個あります。輪は左の格子線を2回横切り、盤面の右の端は横切らないので、そのうち2個は外へ出る線の端です。残りの8個は列の中の線の端で、1本に2個ずつなので、線は4本です。いま1本あり、あと3本必要で、引ける場所もちょうど3か所なので、その全部が線です。",
+      "Two lines meet in each of the 5 cells of column 6 (black cells do not count), which makes 10 line ends. The loop has to cross the grid line on the left twice and never crosses the edge of the board on the right, which takes 2 of these ends. The other 8 belong to lines inside the column. Each of those has two ends, so there are 4 lines. So far 1 is drawn, and 3 are missing. Exactly 3 places are still open there, so all are lines.",
+      "6列目の5マス（黒マスは数えません）には線が2本ずつ入るので、線の端が全部で10個あります。輪は左の格子線を2回横切り、盤面の右の端は横切らないので、そのうち2個は外へ出る線の端です。残りの8個は列の中の線の端で、1本に2個ずつなので、線は4本です。いま1本あり、あと3本必要で、引ける場所もちょうど3か所なので、その全部が線です。",
     ]);
   });
 
@@ -837,8 +837,8 @@ describe("what the golden file does not show", () => {
         case: "reached",
       }),
     ).toEqual([
-      "Two lines meet in each of the 5 cells of row 2, which makes 10 line ends. The loop never crosses the grid line above and has to cross the grid line below 4 times, which takes 4 of these ends. The other 6 belong to lines inside the row. Each of those has two ends, so there are 3 lines. All are drawn already, so the place still open there gets an ×.",
-      "2行目の5マスには線が2本ずつ入るので、線の端が全部で10個あります。輪は上の格子線を横切らず、下の格子線を4回横切るので、そのうち4個は外へ出る線の端です。残りの6個は行の中の線の端で、1本に2個ずつなので、線は3本です。その3本はもう引いてあるので、行の中の残りの場所（1か所）は×です。",
+      "Two lines meet in each of the 5 cells of row 2 (black cells do not count), which makes 10 line ends. The loop never crosses the grid line above and has to cross the grid line below 4 times, which takes 4 of these ends. The other 6 belong to lines inside the row. Each of those has two ends, so there are 3 lines. All are drawn already, so the place still open there gets an ×.",
+      "2行目の5マス（黒マスは数えません）には線が2本ずつ入るので、線の端が全部で10個あります。輪は上の格子線を横切らず、下の格子線を4回横切るので、そのうち4個は外へ出る線の端です。残りの6個は行の中の線の端で、1本に2個ずつなので、線は3本です。その3本はもう引いてあるので、行の中の残りの場所（1か所）は×です。",
     ]);
   });
 

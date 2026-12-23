@@ -166,6 +166,8 @@ export function sentenceText(
       return texts.rowCount({
         ...reason,
         row: texts.row(column, index + 1),
+        // The reason counts the open cells of the row.
+        black: reason.cells < puzzle.n,
         crossed: [
           [first, times(before)],
           [second, times(after)],

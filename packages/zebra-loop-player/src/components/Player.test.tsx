@@ -1931,7 +1931,7 @@ describe("the status line", () => {
     const early = "A loop closes before every cell is visited.";
     expect(status()[1]).toBe(`${lead} ${early}`);
     drag([6, 10]);
-    const crowded = "The cell tinted red has a line too many.";
+    const crowded = "The cell tinted red has too many lines.";
     // The closed path runs through the crowded cell, which is the fault now.
     expect(status()[1]).toBe(`${lead} ${crowded}`);
     drag([8, 12, 13, 9, 8]);
@@ -1944,7 +1944,7 @@ describe("the status line", () => {
       ...container.querySelectorAll("[data-slot=notes] .invisible"),
     ].map((state) => state.children[1].textContent);
     expect(room).toContain(
-      `${lead} The cells tinted red have a line too many. ${early} 2 red grid lines are crossed too often. 2 red grid lines have too few places left for their numbers.`,
+      `${lead} The cells tinted red have too many lines. ${early} 2 red grid lines are crossed too often. 2 red grid lines have too few places left for their numbers.`,
     );
     // Under what Check says as well.
     press("Check");

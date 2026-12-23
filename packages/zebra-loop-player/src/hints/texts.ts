@@ -116,6 +116,8 @@ export interface HintTexts {
       row: string;
       column: boolean;
       cells: number;
+      /** Whether the row has black cells, which `cells` leaves out. */
+      black: boolean;
       crossed: readonly (readonly [Beside, number | null])[];
       joins: number;
     } & Tally,
@@ -407,6 +409,7 @@ const en: HintTexts = {
     row,
     column,
     cells,
+    black,
     crossed,
     joins,
     drawn,
@@ -429,7 +432,7 @@ const en: HintTexts = {
     const both = crossed.every(([, count]) => count);
     const places = open === 1 ? "place" : "places";
     return (
-      `Two lines meet in each of the ${cells} cells of ${row}, which makes ${2 * cells} line ends. ` +
+      `Two lines meet in each of the ${cells} cells of ${row}${black ? " (black cells do not count)" : ""}, which makes ${2 * cells} line ends. ` +
       `The loop ${over.whole} and ${both ? under.short : under.whole}, which takes ${outside} of these ends. ` +
       (joins === 0
         ? `None is left for a line inside the ${name}, so `
@@ -804,6 +807,7 @@ const ja: HintTexts = {
     row,
     column,
     cells,
+    black,
     crossed,
     joins,
     drawn,
@@ -829,7 +833,7 @@ const ja: HintTexts = {
           ? `${first}を${before}回横切り、${second}は横切らない`
           : `${first}を${before}回、${second}を${after}回横切る`;
     return (
-      `${row}の${cells}マスには線が2本ずつ入るので、線の端が全部で${2 * cells}個あります。` +
+      `${row}の${cells}マス${black ? "（黒マスは数えません）" : ""}には線が2本ずつ入るので、線の端が全部で${2 * cells}個あります。` +
       `輪は${over}ので、そのうち${outside}個は外へ出る線の端です。` +
       (joins === 0
         ? `これで全部なので、${name}の中には線がありません。`
