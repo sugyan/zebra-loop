@@ -22,16 +22,18 @@ println!("{}", found.puzzle);
 | `generate(n, seed, difficulty, &params)` | A puzzle of size `n` in `SIZES` (4 to 12). Without a difficulty, whatever the first board gives under the whole ladder. |
 | `Generated` | The puzzle, its solution, its difficulty, whether that is the one asked for (`exact`), and how many attempts were made. |
 | `Params` | The terrain (`Auto`), the most attempts (100) and a [band](#how-even-a-difficulty-is) (none), with their defaults. |
-| `Terrain` | Which cells are black: `Auto`, `Open`, `Scattered(k)` or `Rocks(k)`. `FromStr` reads what `Display` writes: `auto`, `open`, `scattered-4`, `rocks-6`. |
+| `Terrain` | Which cells are black: `Auto`, `Open`, `Scattered(k)` or `Rocks(k)`. `FromStr` reads what `Display` writes and nothing else: `auto`, `open`, `scattered-4`, `rocks-6`. |
 | `GenerateError` | A size, a number of attempts or a terrain that gives no puzzle. |
 | `full_clues`, `thin` | Two steps of the method, for programs that measure it. |
 | `bottlenecks`, `proposed_band` | How hard a puzzle is inside its difficulty, in [steps, not in rounds](#how-even-a-difficulty-is). |
 | `GENERATOR_VERSION` | Goes up whenever a seed would give another puzzle. |
 
 A difficulty that no attempt gives is not an error: the hardest puzzle found comes back
-with `exact` false. So it does if the terrain is so crowded that an attempt finds no board
-with a loop, which ends the call; only if the first attempt does, there is no puzzle to
-return, and the error is `NoLoop`.
+with `exact` false. If the terrain is so crowded that an attempt finds no board with a
+loop, the call ends there and returns the hardest puzzle found before; only if the first
+attempt does, there is none to return, and the error is `NoLoop`. `exact` speaks of the
+difficulty only: with a [band](#how-even-a-difficulty-is) it can be true in both cases, for
+a puzzle outside the band.
 
 ## Method
 
@@ -372,8 +374,9 @@ On the most crowded of these terrains some attempts give up without a loop, whic
 [ends the call](#method): 15 of the 200 at size 6, 3 of the 8 on `scattered-34`. With still
 more black cells more of them do, 47 of 100 on `scattered-20` at size 6 and all of 6 on
 `scattered-36` at size 12, and sooner: there the sampler soon has 100,000 failures in a
-row. Rocks give up after 10,000 sets, in some 50 ms: 7 of 40 attempts did on `rocks-36`,
-and 16 of 20 on `rocks-44`.
+row. Rocks give up after 10,000 sets, in some 50 ms: none of 400 attempts did on
+`rocks-30`, 1 of 400 on `rocks-32`, 20 of 300 on `rocks-34`, 7 of 40 on `rocks-36`, and 16
+of 20 on `rocks-44`.
 
 ## How even a difficulty is
 
@@ -455,11 +458,15 @@ of `proposed_band` and everything below are about steps.
   mean difference is below 1. So a band should not be narrow.
 
 `Params::band` keeps a call to puzzles whose bottlenecks are in a range; a puzzle outside
-counts as a failed attempt. `exact` still speaks of the difficulty only. The bands of
-`proposed_band` have an upper end of twice the lower one: 2 to 4 for medium; for hard 2 to
-4 up to size 8, 3 to 6 for 9 and 10, 4 to 8 above; for expert and master 2 to 4 up to size
-10, 3 to 6 above. This is what they cost;
-`within` counts exact puzzles in the band.
+counts as a failed attempt. If no attempt gives one inside, the call returns a puzzle
+outside the band. `Generated` does not say so, since `exact` still speaks of the difficulty
+only: a caller who has to know whether the band was met counts the `bottlenecks` of the
+result.
+
+The bands of `proposed_band` have an upper end of twice the lower one: 2 to 4 for medium;
+for hard 2 to 4 up to size 8, 3 to 6 for 9 and 10, 4 to 8 above; for expert and master 2 to
+4 up to size 10, 3 to 6 above. This is what they cost; `within` counts exact puzzles in the
+band.
 
 `cargo run --release -p zebra-loop-analysis -- bands -n 6,8,10,12 --seeds 300`
 

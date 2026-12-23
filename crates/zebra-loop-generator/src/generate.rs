@@ -33,6 +33,10 @@ pub struct Params {
     /// range; one outside counts as a failed attempt, like one of a lower difficulty.
     /// These are the steps of its own difficulty in its trace, not the rounds that the
     /// solver's `BottleneckProfile` calls by the same name.
+    ///
+    /// If no attempt gives a puzzle in the range, the call returns one outside it, and
+    /// nothing in [`Generated`] says so: a caller who has to know counts the
+    /// [`bottlenecks`] of the result.
     pub band: Option<RangeInclusive<usize>>,
 }
 
@@ -48,6 +52,9 @@ impl Default for Params {
 }
 
 /// A puzzle with exactly one solution, as [`generate`] returns it.
+///
+/// It does not tell whether the puzzle is in the [`band`](Params::band) that was asked
+/// for: `exact` can be true for one outside. Its number of [`bottlenecks`] does.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Generated {
@@ -58,7 +65,7 @@ pub struct Generated {
     /// The lowest difficulty whose techniques solve the puzzle.
     pub difficulty: Difficulty,
     /// Whether that is the difficulty that was asked for. Always true when none
-    /// was asked for.
+    /// was asked for. A band has no part in it.
     pub exact: bool,
     /// How many attempts were made: up to the one that gave this puzzle if it is what
     /// was asked for. If not, [`Params::max_attempts`], or fewer if one of them, which is

@@ -47,8 +47,9 @@ pub enum Terrain {
     /// is black already. A draw off the board or of a black cell is taken again.
     ///
     /// They are cheap to draw, so that a crowded board costs hardly more time than
-    /// others. But from a quarter of black cells on a 12×12 board an attempt may find
-    /// none that leaves a loop, see [`NoLoop`](crate::GenerateError::NoLoop).
+    /// others. But on a 12×12 board with 32 black cells or more an attempt may find none
+    /// that leaves a loop, see [`NoLoop`](crate::GenerateError::NoLoop): 1 of 400 did
+    /// with 32, 20 of 300 with 34.
     Rocks(usize),
 }
 
