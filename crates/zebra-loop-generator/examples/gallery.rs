@@ -11,14 +11,51 @@
 //! technique of the puzzle's own difficulty, at how many places of the board that
 //! technique had a step.
 
-mod support;
-
 use std::error::Error;
 
-use support::{Bottleneck, way_through};
-use zebra_loop_core::{Difficulty, Puzzle, Solution};
+use zebra_loop_core::{Board, Difficulty, Puzzle, Solution};
 use zebra_loop_generator::{Params, Terrain, generate};
-use zebra_loop_solver::logic::LADDER;
+use zebra_loop_solver::logic::{LADDER, Technique, all_steps, trace};
+
+/// A step of a trace that takes a technique of the puzzle's own difficulty.
+struct Bottleneck {
+    technique: Technique,
+    /// How many places of the technique have a step at that moment.
+    places: usize,
+}
+
+/// The way of the logic solver through a puzzle.
+struct Way {
+    /// The number of steps of each technique, in the order of the ladder.
+    steps: Vec<usize>,
+    bottlenecks: Vec<Bottleneck>,
+}
+
+/// Follows the trace of a puzzle that the ladder solves.
+fn way_through(puzzle: &Puzzle) -> Way {
+    let trace = trace(puzzle);
+    let difficulty = trace.difficulty.expect("the ladder solves the puzzle");
+    let mut board = Board::new(puzzle);
+    let mut bottlenecks = Vec::new();
+    for step in &trace.steps {
+        if step.technique.difficulty() == difficulty {
+            let places = all_steps(puzzle, &board, step.technique)
+                .expect("the puzzle has a solution")
+                .len();
+            bottlenecks.push(Bottleneck {
+                technique: step.technique,
+                places,
+            });
+        }
+        for &(side, mark) in &step.marks {
+            board.set(side, mark).expect("steps mark open sides");
+        }
+    }
+    Way {
+        steps: trace.counts.iter().map(|count| count.steps).collect(),
+        bottlenecks,
+    }
+}
 
 fn terrain(name: &str) -> Option<Terrain> {
     match name.split_once('-') {

@@ -121,8 +121,9 @@ master just misses it, with 94.5%.
   all scattered ones at the cap master.
 
 The last point in numbers. Each entry has the percentages of 200 seeds that gave an exact
-puzzle at once and within 5 attempts, from the runs of `study terrains` for these sizes and
-difficulties:
+puzzle at once and within 5 attempts. They come from the command `terrains` of
+[`zebra-loop-analysis`](../zebra-loop-analysis/README.md), as the tables below, run for these
+sizes and difficulties:
 
 | Terrain | 6 expert | 6 master | 8 expert | 8 master | 10 expert | 10 master |
 |---|---:|---:|---:|---:|---:|---:|
@@ -147,7 +148,7 @@ difficulties:
 In full for medium, one row per terrain; *tries* are the sets of black cells it took to
 find one with a loop. `exact at once`, `within 5` and `within 20` are percentages of the seeds.
 
-`cargo run --release -p zebra-loop-generator --example study -- terrains 6 medium 200`
+`cargo run --release -p zebra-loop-analysis -- terrains -n 6 -d medium --seeds 200`
 
 | Terrain | tries: median, 95%, max | exact at once | within 5 | within 20 | attempts | ms: median, 95% | terrain, table, thinning |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -159,7 +160,7 @@ find one with a loop. `exact at once`, `within 5` and `within 20` are percentage
 | rocks-4 | 3, 9, 19 | 9.0 | 43.5 | 91.0 | 8.16 | 2.3, 9.6 | 0.0, 0.1, 2.1 |
 | rocks-6 | 6, 24, 64 | 4.0 | 30.0 | 75.5 | 11.20 | 3.7, 9.7 | 0.1, 0.2, 3.2 |
 
-`cargo run --release -p zebra-loop-generator --example study -- terrains 8 medium 200`
+`cargo run --release -p zebra-loop-analysis -- terrains -n 8 -d medium --seeds 200`
 
 | Terrain | tries: median, 95%, max | exact at once | within 5 | within 20 | attempts | ms: median, 95% | terrain, table, thinning |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -180,19 +181,19 @@ the [bottlenecks](#how-even-a-difficulty-is) with their quartiles:
 
 | Terrain | walls | counts | lines with a count, % | steps | bottlenecks | places |
 |---|---:|---:|---:|---|---|---:|
-| open | 5 | 9 | 63 | 20 35 7 7 1 1 0 0 0 0 | 1 1 2 2 7 | 1 |
-| scattered-2 | 2 | 8 | 59 | 19 35 5 7 1 1 0 0 0 0 | 1 1 2 3 6 | 1 |
-| scattered-4 | 1 | 7 | 48 | 18 35 5 6 1 1 0 0 0 0 | 1 1 1 2 8 | 1 |
-| scattered-6 | 0 | 6 | 41 | 17 34 5 5 0 1 0 0 0 0 | 1 1 2 2 5 | 1 |
-| scattered-8 | 0 | 4 | 31 | 16 34 4 4 0 1 0 0 0 0 | 1 1 1 2 6 | 1 |
-| scattered-10 | 0 | 4 | 26 | 16 34 4 3 0 1 0 0 0 0 | 1 1 1 2 5 | 1 |
-| rocks-2 | 3 | 9 | 60 | 18 35 6 7 1 1 0 0 0 0 | 1 1 1 2 7 | 1 |
-| rocks-4 | 2 | 8 | 56 | 18 34 6 6 1 1 0 0 0 0 | 1 1 2 2 6 | 1 |
-| rocks-6 | 2 | 7 | 50 | 17 33 6 6 1 1 0 0 0 0 | 1 1 2 3 7 | 1 |
-| rocks-8 | 1 | 7 | 46 | 16 33 5 5 1 1 0 0 0 0 | 1 1 1 2 9 | 1 |
-| rocks-10 | 1 | 6 | 41 | 16 32 5 5 1 1 0 0 0 0 | 1 1 2 2 7 | 1 |
+| open | 5 | 9 | 63 | 20 35 7 7 1 1 0 0 0 0 0 | 1 1 2 2 7 | 1 |
+| scattered-2 | 2 | 8 | 59 | 19 35 5 7 1 1 0 0 0 0 0 | 1 1 2 3 6 | 1 |
+| scattered-4 | 1 | 7 | 48 | 18 35 5 6 1 1 0 0 0 0 0 | 1 1 1 2 8 | 1 |
+| scattered-6 | 0 | 6 | 41 | 17 34 5 5 0 1 0 0 0 0 0 | 1 1 2 2 5 | 1 |
+| scattered-8 | 0 | 4 | 31 | 16 34 4 4 0 1 0 0 0 0 0 | 1 1 1 2 6 | 1 |
+| scattered-10 | 0 | 4 | 26 | 16 34 4 3 0 1 0 0 0 0 0 | 1 1 1 2 5 | 1 |
+| rocks-2 | 3 | 9 | 60 | 18 35 6 7 1 1 0 0 0 0 0 | 1 1 1 2 7 | 1 |
+| rocks-4 | 2 | 8 | 56 | 18 34 6 6 1 1 0 0 0 0 0 | 1 1 2 2 6 | 1 |
+| rocks-6 | 2 | 7 | 50 | 17 33 6 6 1 1 0 0 0 0 0 | 1 1 2 3 7 | 1 |
+| rocks-8 | 1 | 7 | 46 | 16 33 5 5 1 1 0 0 0 0 0 | 1 1 1 2 9 | 1 |
+| rocks-10 | 1 | 6 | 41 | 16 32 5 5 1 1 0 0 0 0 0 | 1 1 2 2 7 | 1 |
 
-`cargo run --release -p zebra-loop-generator --example study -- terrains 10 medium 200`
+`cargo run --release -p zebra-loop-analysis -- terrains -n 10 -d medium --seeds 200`
 
 | Terrain | tries: median, 95%, max | exact at once | within 5 | within 20 | attempts | ms: median, 95% | terrain, table, thinning |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -216,25 +217,25 @@ the [bottlenecks](#how-even-a-difficulty-is) with their quartiles:
 
 | Terrain | walls | counts | lines with a count, % | steps | bottlenecks | places |
 |---|---:|---:|---:|---|---|---:|
-| open | 11 | 12 | 68 | 31 55 10 10 1 1 0 0 0 0 | 1 1 3 3 10 | 1 |
-| scattered-2 | 8 | 12 | 66 | 31 54 9 10 1 1 0 0 0 0 | 1 1 2 4 9 | 1 |
-| scattered-4 | 5 | 11 | 60 | 31 54 9 9 1 1 0 0 0 0 | 1 1 2 3 7 | 1 |
-| scattered-6 | 4 | 10 | 57 | 29 53 8 9 1 1 0 0 0 0 | 1 1 2 3 10 | 1 |
-| scattered-8 | 2 | 10 | 52 | 29 52 8 8 1 1 0 0 0 0 | 1 1 2 3 8 | 1 |
-| scattered-10 | 2 | 9 | 48 | 28 52 6 8 1 1 0 0 0 0 | 1 1 2 3 10 | 1 |
-| scattered-12 | 1 | 8 | 43 | 28 51 7 7 1 1 0 0 0 0 | 1 1 2 3 10 | 1 |
-| scattered-14 | 0 | 7 | 39 | 26 51 7 6 0 1 0 0 0 0 | 1 1 2 3 7 | 1 |
-| scattered-16 | 0 | 6 | 34 | 25 51 6 5 0 1 0 0 0 0 | 1 1 2 3 7 | 1 |
-| rocks-2 | 8 | 12 | 66 | 31 54 10 10 1 1 0 0 0 0 | 1 1 2 3 10 | 1 |
-| rocks-4 | 7 | 11 | 64 | 29 54 10 10 1 1 0 0 0 0 | 1 1 2 3 10 | 1 |
-| rocks-6 | 6 | 11 | 62 | 30 52 9 10 1 1 0 0 0 0 | 1 1 2 3 12 | 1 |
-| rocks-8 | 5 | 11 | 59 | 29 52 9 9 1 1 0 0 0 0 | 1 1 2 3 9 | 1 |
-| rocks-10 | 4 | 10 | 57 | 27 52 9 9 1 1 0 0 0 0 | 1 1 2 3 7 | 1 |
-| rocks-12 | 3 | 10 | 56 | 26 50 8 9 1 1 0 0 0 0 | 1 1 2 3 8 | 1 |
-| rocks-14 | 3 | 9 | 52 | 26 49 8 8 1 1 0 0 0 0 | 1 1 2 3 9 | 1 |
-| rocks-16 | 2 | 9 | 50 | 25 49 8 8 1 1 0 0 0 0 | 1 1 2 3 11 | 1 |
+| open | 11 | 12 | 68 | 31 55 10 10 1 1 0 0 0 0 0 | 1 1 3 3 10 | 1 |
+| scattered-2 | 8 | 12 | 66 | 31 54 9 10 1 1 0 0 0 0 0 | 1 1 2 4 9 | 1 |
+| scattered-4 | 5 | 11 | 60 | 31 54 9 9 1 1 0 0 0 0 0 | 1 1 2 3 7 | 1 |
+| scattered-6 | 4 | 10 | 57 | 29 53 8 9 1 1 0 0 0 0 0 | 1 1 2 3 10 | 1 |
+| scattered-8 | 2 | 10 | 52 | 29 52 8 8 1 1 0 0 0 0 0 | 1 1 2 3 8 | 1 |
+| scattered-10 | 2 | 9 | 48 | 28 52 6 8 1 1 0 0 0 0 0 | 1 1 2 3 10 | 1 |
+| scattered-12 | 1 | 8 | 43 | 28 51 7 7 1 1 0 0 0 0 0 | 1 1 2 3 10 | 1 |
+| scattered-14 | 0 | 7 | 39 | 26 51 7 6 0 1 0 0 0 0 0 | 1 1 2 3 7 | 1 |
+| scattered-16 | 0 | 6 | 34 | 25 51 6 5 0 1 0 0 0 0 0 | 1 1 2 3 7 | 1 |
+| rocks-2 | 8 | 12 | 66 | 31 54 10 10 1 1 0 0 0 0 0 | 1 1 2 3 10 | 1 |
+| rocks-4 | 7 | 11 | 64 | 29 54 10 10 1 1 0 0 0 0 0 | 1 1 2 3 10 | 1 |
+| rocks-6 | 6 | 11 | 62 | 30 52 9 10 1 1 0 0 0 0 0 | 1 1 2 3 12 | 1 |
+| rocks-8 | 5 | 11 | 59 | 29 52 9 9 1 1 0 0 0 0 0 | 1 1 2 3 9 | 1 |
+| rocks-10 | 4 | 10 | 57 | 27 52 9 9 1 1 0 0 0 0 0 | 1 1 2 3 7 | 1 |
+| rocks-12 | 3 | 10 | 56 | 26 50 8 9 1 1 0 0 0 0 0 | 1 1 2 3 8 | 1 |
+| rocks-14 | 3 | 9 | 52 | 26 49 8 8 1 1 0 0 0 0 0 | 1 1 2 3 9 | 1 |
+| rocks-16 | 2 | 9 | 50 | 25 49 8 8 1 1 0 0 0 0 0 | 1 1 2 3 11 | 1 |
 
-`cargo run --release -p zebra-loop-generator --example study -- terrains 12 medium 100`
+`cargo run --release -p zebra-loop-analysis -- terrains -n 12 -d medium --seeds 100`
 (the first of its two tables)
 
 | Terrain | tries: median, 95%, max | exact at once | within 5 | within 20 | attempts | ms: median, 95% | terrain, table, thinning |
@@ -272,7 +273,7 @@ time. `MB` is the largest loop table on boards with no more black cells than the
 needs; building it takes about a tenth more. The table is what makes large boards
 expensive, and black cells make it smaller. A call needs little memory beyond it.
 
-`cargo run --release -p zebra-loop-generator --example study -- auto 200 4 5 6 7 8 9 10 11 12`
+`cargo run --release -p zebra-loop-analysis -- cost -n 4,5,6,7,8,9,10,11,12 --seeds 200`
 
 | n | Difficulty | exact at once | within 5 | within 20 | within 100 | attempts: mean, max | ms: median, 95%, max | MB |
 |---:|---|---:|---:|---:|---:|---:|---:|---:|
@@ -339,7 +340,7 @@ of the puzzle's own difficulty is a *bottleneck*: nothing easier was left anywhe
 `bottlenecks` counts them, and the table also has how many *places* on the board had a
 step of that technique at that moment. (For an easy puzzle every step is one.)
 
-`cargo run --release -p zebra-loop-generator --example study -- spread 300 6 8 10 12`
+`cargo run --release -p zebra-loop-analysis -- spread -n 6,8,10,12 --seeds 300`
 
 | n | Difficulty | bottlenecks: min, quartiles, max | places: quartiles | one place, % | steps: min, quartiles, max | same transposed, % | mean difference |
 |---:|---|---|---|---:|---|---:|---:|
@@ -412,7 +413,7 @@ counts as a failed attempt. `exact` still speaks of the difficulty only. The ban
 10, 3 to 6 above. This is what they cost;
 `within` counts exact puzzles in the band.
 
-`cargo run --release -p zebra-loop-generator --example study -- bands 300 6 8 10 12`
+`cargo run --release -p zebra-loop-analysis -- bands -n 6,8,10,12 --seeds 300`
 
 | n | Difficulty | band | in it without | within 5 | within 20 | within 100 | attempts: without, with | ms: median, 95%, without | with |
 |---:|---|---|---:|---:|---:|---:|---:|---:|---:|
