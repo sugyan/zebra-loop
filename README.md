@@ -38,6 +38,15 @@ The second run of clippy and of the tests covers the code behind the `serde`
 features. Without `--workspace`, cargo works on the crates of the product only and
 leaves the lab out.
 
+In the browser the crates run as 32-bit WebAssembly. `wasm-pack` 0.14 makes the package,
+and a script runs it in Node and compares it with the native code:
+
+```bash
+rustup target add wasm32-unknown-unknown
+wasm-pack build --target web crates/zebra-loop-wasm
+node crates/zebra-loop-wasm/tests/node/wire.mjs
+```
+
 The npm packages have their own checks, to be run in `packages/zebra-loop-player`
 and in `packages/zebra-loop-web`. The web package compiles the player from its
 source, so `npm ci` comes first in both:

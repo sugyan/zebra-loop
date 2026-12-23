@@ -209,7 +209,44 @@ A new technique, hint, status or variant of a reason needs a call that shows it,
 test fails. The calls are listed in `tests/support/mod.rs`; a hint is given there by a
 puzzle in its compact form and the number of steps that the solver has taken.
 
-## The limit of `solve_puzzle`
+## Building
+
+```bash
+rustup target add wasm32-unknown-unknown
+wasm-pack build --target web crates/zebra-loop-wasm
+```
+
+makes the npm package in `pkg/`, which git ignores. The module has 349 kB, 146 kB
+gzipped. It carries no debug information, although the release profile of the workspace
+keeps some for native profiles: `wasm-bindgen` leaves it out of what it writes, and the
+script in `tests/node` checks that. `wasm-opt`, which `wasm-pack` runs at the end, takes the
+module from 496 kB to its size. Optimizing for size would save another fifth and make
+everything about half as slow again; link-time optimization saves 4%. Neither is turned on.
+
+`wasm-pack` fetches both tools when it runs for the first time and does not find them on the
+`PATH`. With `--no-opt` it does without `wasm-opt`.
+
+## Cost
+
+`generate_puzzle` in Node 22 on a 4-core x86-64 machine that had other work to do at the
+time: median and maximum in milliseconds over 100 seeds each, as `tests/node/wire.mjs 100`
+prints them. The README of the generator has the
+[native times](../zebra-loop-generator/README.md#cost).
+
+| n | easy | medium | hard | expert | master |
+|---:|---:|---:|---:|---:|---:|
+| 6 | 0.3, 0.9 | 2.0, 12.6 | 1.0, 7.4 | 3.5, 25.8 | 6.6, 68.0 |
+| 7 | 0.5, 2.0 | 2.4, 14.7 | 1.0, 6.2 | 5.7, 36.8 | 11.4, 68.1 |
+| 8 | 1.2, 1.8 | 2.5, 13.0 | 1.8, 6.9 | 9.6, 28.8 | 15.1, 77.6 |
+| 9 | 2.3, 6.4 | 3.6, 23.3 | 3.0, 5.7 | 12.8, 53.3 | 21.5, 84.9 |
+| 10 | 2.5, 10.3 | 4.3, 17.8 | 4.5, 15.1 | 21.2, 88.1 | 36.8, 157.2 |
+| 11 | 4.6, 13.7 | 7.9, 32.4 | 8.5, 28.3 | 39.0, 121.0 | 55.9, 217.4 |
+| 12 | 16.4, 80.8 | 17.7, 97.9 | 17.3, 67.8 | 63.0, 178.4 | 116.7, 465.5 |
+
+A hint mostly takes less than a tenth of a millisecond, and a long what-if on a board of
+size 12 up to 15. `rate_puzzle` takes 2 milliseconds there, and 8 at most.
+
+### The limit of `solve_puzzle`
 
 The exact search can take very long on a puzzle that has hardly any clue, so it is given up
 after `MAX_NODES`, 5000 nodes. That is a limit on the work and not on the time, so that a
@@ -228,3 +265,11 @@ puzzle has the same answer everywhere.
 - `tests/api.rs`: every function against the library crates, and every error.
 - `tests/wire.rs`: the golden file is what the code gives, it shows everything that can
   cross, and the examples above are in it.
+- `tests/node/wire.mjs`: the built package, in Node. Every call of the golden file has to
+  return the same text as natively, and wrong arguments have to throw an `Error`. This is
+  what shows that a seed gives the same puzzle on both sides. It takes the package as
+  `wasm-pack` left it:
+
+  ```bash
+  node crates/zebra-loop-wasm/tests/node/wire.mjs
+  ```
