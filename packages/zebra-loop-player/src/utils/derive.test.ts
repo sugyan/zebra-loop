@@ -196,11 +196,54 @@ describe("broken lines", () => {
   const ring = [v(0, 0), h(0, 1), v(1, 0), h(0, 0)];
 
   it("are all lines of a cell where three or more meet", () => {
-    const { broken, crowded, early } = look(comb4.puzzle, {
+    const { broken, crowdedCells, crowded, early } = look(comb4.puzzle, {
       lines: [h(0, 1), v(1, 1), h(1, 1), v(1, 2)],
     });
     expect(sorted(broken)).toEqual(sorted([h(0, 1), v(1, 1), h(1, 1)]));
+    expect(crowdedCells).toEqual([at(1, 1)]);
     expect([crowded, early]).toEqual([true, false]);
+  });
+
+  it("are, across the complete loop, only those at the two cells that a line joins", () => {
+    // ┌┐┌┐
+    // ││││
+    // │└┘│
+    // └──┘, and one more line between the second and the third row.
+    const { solution, puzzle } = comb4;
+    const chord = h(2, 1);
+    const { broken, crowdedCells, crowded, early, closed } = look(puzzle, {
+      lines: [...solution.lines, chord],
+    });
+    expect(crowdedCells).toEqual([at(2, 1), at(3, 1)]);
+    expect(sorted(broken)).toEqual(
+      sorted([chord, h(1, 1), v(2, 1), v(3, 0), v(3, 1)]),
+    );
+    expect([crowded, early, closed]).toEqual([true, false, false]);
+  });
+
+  it("are those at the cell where a tail leaves a loop, until the tail is gone", () => {
+    const tail = [h(1, 1), h(2, 1)];
+    const { broken, crowdedCells, crowded, early } = look(comb4.puzzle, {
+      lines: [...ring, ...tail],
+    });
+    expect(crowdedCells).toEqual([at(1, 1)]);
+    expect(sorted(broken)).toEqual(sorted([h(0, 1), v(1, 0), h(1, 1)]));
+    expect([crowded, early]).toEqual([true, false]);
+
+    const without = look(comb4.puzzle, { lines: [...ring, h(2, 1)] });
+    expect(without.crowdedCells).toEqual([]);
+    expect(sorted(without.broken)).toEqual(sorted(ring));
+    expect([without.crowded, without.early]).toEqual([false, true]);
+  });
+
+  it("are those of a small loop, but not the unfinished lines beside it", () => {
+    const { broken, crowdedCells, crowded, early, closed } = look(
+      comb4.puzzle,
+      { lines: [...ring, v(3, 0), v(3, 1), h(2, 2)] },
+    );
+    expect(sorted(broken)).toEqual(sorted(ring));
+    expect(crowdedCells).toEqual([]);
+    expect([crowded, early, closed]).toEqual([false, true, false]);
   });
 
   it("are those of a loop that closes before every cell is in it", () => {
@@ -228,14 +271,25 @@ describe("broken lines", () => {
     expect([early, closed]).toEqual([true, false]);
   });
 
-  it("are not those of a line between two loops", () => {
+  it("are those at both ends of a line between two loops, and of a loop apart", () => {
     const second = [v(3, 2), h(2, 3), v(2, 2), h(2, 2)];
-    const lines = [...ring, h(1, 1), h(2, 1), v(3, 1), ...second];
-    const { broken, crowded, early } = look(comb4.puzzle, { lines });
-    expect(sorted(broken)).toEqual(
-      sorted(lines.filter((side) => side !== h(2, 1))),
+    const joined = [...ring, h(1, 1), h(2, 1), v(3, 1), ...second];
+    const both = look(comb4.puzzle, { lines: joined });
+    expect(both.crowdedCells).toEqual([at(1, 1), at(3, 2)]);
+    expect(sorted(both.broken)).toEqual(
+      sorted([h(0, 1), v(1, 0), h(1, 1), v(3, 1), v(3, 2), h(2, 2)]),
     );
-    expect([crowded, early]).toEqual([true, true]);
+    expect([both.crowded, both.early]).toEqual([true, false]);
+
+    // A line gone between them, and the first is a loop on its own.
+    const apart = look(comb4.puzzle, {
+      lines: joined.filter((side) => side !== h(1, 1)),
+    });
+    expect(apart.crowdedCells).toEqual([at(3, 2)]);
+    expect(sorted(apart.broken)).toEqual(
+      sorted([...ring, v(3, 1), v(3, 2), h(2, 2)]),
+    );
+    expect([apart.crowded, apart.early]).toEqual([true, true]);
   });
 
   it.each(fixtures)("are none along the loop of %s", (_, fixture) => {
@@ -243,8 +297,10 @@ describe("broken lines", () => {
     const path = tour(solution);
     for (const cells of [path.slice(0, -1), path]) {
       const lines = sidesAlong(puzzle.n, cells);
-      const { broken, crowded, early, closed } = look(puzzle, { lines });
+      const derived = look(puzzle, { lines });
+      const { broken, crowdedCells, crowded, early, closed } = derived;
       expect([broken.size, crowded, early]).toEqual([0, false, false]);
+      expect(crowdedCells).toEqual([]);
       expect(closed).toBe(cells === path);
     }
   });

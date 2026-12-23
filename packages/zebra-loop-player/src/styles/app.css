@@ -356,6 +356,11 @@
     stroke: var(--_zebra-line);
   }
 
+  /* The cell where more than two lines meet, under them. */
+  .zebra-crowded {
+    fill: color-mix(in srgb, var(--_zebra-warning) 40%, transparent);
+  }
+
   .zebra-line[data-broken] {
     stroke: var(--_zebra-warning);
   }

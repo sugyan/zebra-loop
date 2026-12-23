@@ -222,6 +222,22 @@ describe.each(LOOKS)("in the %s look", (look) => {
     expect(tooClose(look, marks, litCells(look), 2.2)).toEqual([]);
   });
 
+  it("has a red tint for a crowded cell, lit or not, that its lines show on", () => {
+    const [, percent] = css.match(
+      /\.zebra-crowded \{\s*fill: color-mix\(in srgb, var\(--_zebra-warning\) (\d+)%, transparent\);/,
+    )!;
+    const [r, g, b] = colour(look, "warning");
+    const tint = `rgb(${r} ${g} ${b} / ${Number(percent) / 100})`;
+    for (const [ground, under] of [...cells(look), ...litCells(look)]) {
+      const crowded = paint(tint, under);
+      const fromRed = Math.min(hue(crowded), 360 - hue(crowded));
+      expect(fromRed, ground).toBeLessThan(25);
+      expect(Math.max(...crowded) - Math.min(...crowded)).toBeGreaterThan(50);
+      // The lines have a rim beside.
+      expect(contrast([r, g, b], crowded), ground).toBeGreaterThan(1.6);
+    }
+  });
+
   it("has lit cells that are yellow, and keep their two colours apart", () => {
     const [, , dark, light] = litCells(look).map(([name, value]) => {
       const [r, , b] = value;

@@ -1928,8 +1928,9 @@ describe("the status line", () => {
     expect(status()[1]).toBe(`${lead} ${early}`);
     drag([6, 10]);
     const crowded = "A cell, tinted red, has more than two lines.";
-    expect(status()[1]).toBe(`${lead} ${crowded} ${early}`);
-    drag([12, 13]);
+    // The closed path runs through the crowded cell, which is the fault now.
+    expect(status()[1]).toBe(`${lead} ${crowded}`);
+    drag([8, 12, 13, 9, 8]);
     // It stands in the place of the help.
     const over = "A grid line is crossed more often than its number says.";
     expect(status()).toEqual(["", `${lead} ${crowded} ${early} ${over}`]);

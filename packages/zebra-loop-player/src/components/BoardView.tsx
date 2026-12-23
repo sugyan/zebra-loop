@@ -96,7 +96,8 @@ export interface BoardViewProps {
   loop?: Solution;
   /**
    * What `derive` gives for the marks: the automatic crosses, the tallies of
-   * the counts, and what breaks a rule, which is drawn in the warning colour.
+   * the counts, and what breaks a rule, which is drawn in the warning colour:
+   * lines, the cells that have too many of them, and counts.
    */
   derived?: Derived;
   /** The sides whose marks are wrong. They are drawn dashed. */
@@ -133,9 +134,10 @@ export function BoardView(props: BoardViewProps) {
  *
  * The top left corner of the board is the origin of the drawing, and a cell is
  * 100 units wide. The layers are groups with a `data-layer`, from the bottom:
- * `background`, `shading`, `lit-cells`, `grid`, `black`, `frame`, `lit`, `walls`,
- * `marks`, `ghosts`, `labels`, `refused`, `cursor`. Those of a hint, `lit-cells`,
- * `lit` and `ghosts`, are there only with something in them. Cells have a
+ * `background`, `shading`, `lit-cells`, `crowded`, `grid`, `black`, `frame`,
+ * `lit`, `walls`, `marks`, `ghosts`, `labels`, `refused`, `cursor`. `crowded` and
+ * those of a hint, `lit-cells`, `lit` and `ghosts`, are there only with something
+ * in them. Cells have a
  * `data-cell`, walls, lines and crosses a `data-side`, grid lines and their counts
  * a `data-line` (`v1` for the vertical line 1, `h1` for the horizontal one) and,
  * with `derived`, a `data-state`. The root has the compact form of the puzzle as its
@@ -274,6 +276,18 @@ export function BoardDrawing({
           ))}
       </g>
       <LitCells grid={grid} highlight={highlight} />
+      {!loop && derived && derived.crowdedCells.length > 0 && (
+        <g data-layer="crowded">
+          {derived.crowdedCells.map((cell) => (
+            <rect
+              key={cell}
+              data-cell={cell}
+              className="zebra-crowded"
+              {...cellBox(grid, cell)}
+            />
+          ))}
+        </g>
+      )}
       <g data-layer="grid">
         {grid.lines().map((line) => (
           <line

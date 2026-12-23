@@ -1,4 +1,6 @@
 import { expect, test } from "@playwright/test";
+import { Grid } from "../../zebra-loop-player/src/grid";
+import { closedSides } from "../../zebra-loop-player/src/utils/marks";
 import {
   TEXTS,
   boardOf,
@@ -10,6 +12,7 @@ import {
   generate,
   headerOf,
   nativePuzzles,
+  openAt,
   puzzleOn,
   search,
   searchOf,
@@ -94,4 +97,41 @@ test("a solved puzzle leads to the next one, of the same size and difficulty", a
   const next = await generate(8, seed, "hard");
   expect(await puzzleOn(page)).toEqual(next.puzzle);
   expect(errors).toEqual([]);
+});
+
+test("one line too many across the whole loop is red at its two cells only", async ({
+  page,
+}) => {
+  const texts = TEXTS.en;
+  const game = await generate(8, "103", "hard");
+  const { puzzle, solution } = game;
+  const grid = new Grid(puzzle.n);
+  const closed = closedSides(puzzle);
+  const surplus = closed.findIndex(
+    (isClosed, side) => !isClosed && !solution.lines.includes(side),
+  );
+  const lines = [...solution.lines, surplus].sort((a, b) => a - b);
+  await openAt(page, game, { lines, crosses: [] });
+  const cells = grid.sideCells(surplus);
+
+  const crowded = boardOf(page).locator(".zebra-crowded");
+  await expect(crowded).toHaveCount(2);
+  for (const [i, cell] of cells.entries()) {
+    await expect(crowded.nth(i)).toHaveAttribute("data-cell", String(cell));
+    await expect(crowded.nth(i)).not.toHaveCSS("fill", "rgb(0, 0, 0)");
+  }
+  const red = await boardOf(page)
+    .locator(".zebra-segment[data-broken]")
+    .evaluateAll((segments) =>
+      segments.map((segment) => Number((segment as SVGElement).dataset.side)),
+    );
+  expect(red).toEqual(
+    lines.filter((side) =>
+      grid.sideCells(side).some((cell) => cells.includes(cell)),
+    ),
+  );
+  expect(red).toHaveLength(5);
+  const line = page.getByText(texts.ruleBroken).filter({ visible: true });
+  await expect(line).toContainText(texts.ruleCrowded);
+  await expect(line).not.toContainText(texts.ruleEarly);
 });

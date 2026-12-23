@@ -29,11 +29,19 @@ export interface Derived {
    * has two lines. Empty where the automatic crosses are switched off.
    */
   autoCrosses: readonly number[];
-  /** The sides whose lines break the rule of the loop as they stand. */
+  /**
+   * The sides whose lines break the rule of the loop as they stand: those of the
+   * crowded cells, and those of a loop that is closed too early.
+   */
   broken: ReadonlySet<number>;
+  /** The cells with more than two lines, ascending. */
+  crowdedCells: readonly number[];
   /** Whether a cell has more than two lines. */
   crowded: boolean;
-  /** Whether a loop is closed that does not pass through every open cell. */
+  /**
+   * Whether a loop is closed that does not pass through every open cell. A
+   * closed path through a crowded cell is no such loop: the fault is that cell.
+   */
   early: boolean;
   /** Whether the lines are one closed loop through every open cell. */
   closed: boolean;
@@ -108,65 +116,59 @@ function judgeLoops(
   grid: Grid,
   marks: Marks,
   degree: readonly number[],
-): Pick<Derived, "broken" | "crowded" | "early" | "closed"> {
-  const { pieces, onLoop } = walkLines(grid, marks, degree);
-  const lines = marks.flatMap((mark, side) => (mark === "line" ? [side] : []));
-  const atCrowdedCell = lines.filter((side) =>
-    grid.sideCells(side).some((cell) => degree[cell] > 2),
+): Pick<Derived, "broken" | "crowdedCells" | "crowded" | "early" | "closed"> {
+  const crowdedCells = degree.flatMap((lines, cell) =>
+    lines > 2 ? [cell] : [],
   );
-
-  // One piece that has a line for every open cell and no crowded cell is the
-  // loop through all of them, which is the one loop that breaks nothing.
-  const closed =
-    pieces === 1 &&
-    atCrowdedCell.length === 0 &&
-    lines.length === grid.nCells - puzzle.black.length;
+  const loops = closedLoops(grid, marks, degree);
+  const nOpen = grid.nCells - puzzle.black.length;
+  const closed = loops.some((loop) => loop.length === nOpen);
+  const early = !closed && loops.length > 0;
   return {
-    broken: new Set(closed ? [] : [...atCrowdedCell, ...onLoop]),
-    crowded: atCrowdedCell.length > 0,
-    early: !closed && onLoop.length > 0,
+    broken: new Set(
+      [...crowdedCells, ...(early ? loops.flat() : [])].flatMap((cell) =>
+        linesAt(grid, marks, cell),
+      ),
+    ),
+    crowdedCells,
+    crowded: crowdedCells.length > 0,
+    early,
     closed,
   };
 }
 
+/** The sides of a cell that have a line. */
+function linesAt(grid: Grid, marks: Marks, cell: number): number[] {
+  return DIRS.flatMap((d) => {
+    const side = grid.cellSide(cell, d);
+    return side !== null && marks[side] === "line" ? [side] : [];
+  });
+}
+
 /**
- * How many pieces the lines form, and which of them lie on a closed loop: a
- * line does when its two cells stay joined without it. A walk through each
- * piece finds these. `low` is the earliest cell of the walk that a cell, or
- * what was reached through it, joins back to.
+ * The closed loops among the lines, each as its cells: the pieces in which every
+ * cell has exactly two lines.
  */
-function walkLines(
+function closedLoops(
   grid: Grid,
   marks: Marks,
   degree: readonly number[],
-): { pieces: number; onLoop: number[] } {
-  const order = Array<number>(grid.nCells).fill(-1);
-  const low = Array<number>(grid.nCells).fill(-1);
-  const onLoop: number[] = [];
-  let reached = 0;
-  let pieces = 0;
-
-  const walk = (cell: number, from: number | null) => {
-    order[cell] = low[cell] = reached++;
-    for (const d of DIRS) {
-      const side = grid.cellSide(cell, d);
-      const next = grid.neighbor(cell, d);
-      if (side === null || next === null) continue;
-      if (side === from || marks[side] !== "line") continue;
-      if (order[next] < 0) {
-        walk(next, side);
-        low[cell] = Math.min(low[cell], low[next]);
-        if (low[next] <= order[cell]) onLoop.push(side);
-      } else if (order[next] < order[cell]) {
-        low[cell] = Math.min(low[cell], order[next]);
-        onLoop.push(side);
+): number[][] {
+  const seen = new Set<number>();
+  return degree.flatMap((_, start) => {
+    if (degree[start] !== 2 || seen.has(start)) return [];
+    const piece = [start];
+    seen.add(start);
+    // The list grows while it is read.
+    for (const cell of piece) {
+      for (const side of linesAt(grid, marks, cell)) {
+        for (const next of grid.sideCells(side)) {
+          if (seen.has(next)) continue;
+          seen.add(next);
+          piece.push(next);
+        }
       }
     }
-  };
-  degree.forEach((lines, cell) => {
-    if (lines === 0 || order[cell] >= 0) return;
-    pieces++;
-    walk(cell, null);
+    return piece.every((cell) => degree[cell] === 2) ? [piece] : [];
   });
-  return { pieces, onLoop };
 }
