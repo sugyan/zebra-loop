@@ -26,6 +26,11 @@ struct Call {
 }
 
 /// Does what `generate` does and takes the time of each part.
+///
+/// Only for terrains on which every attempt finds a board with a loop. `generate` gives an
+/// attempt up after 10,000 sets of black cells, while this goes on until one leaves a
+/// loop. [`terrains`] stays far below the boards where that makes a difference: it goes up
+/// to a sixth of black cells.
 fn call(n: usize, seed: u64, difficulty: Difficulty, params: &Params) -> Result<Call> {
     let generated = generate(n, seed, Some(difficulty), params)?;
     let mut tries = Vec::new();
