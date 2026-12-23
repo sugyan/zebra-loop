@@ -69,8 +69,36 @@ const board = JSON.stringify(hint.board);
 const refused = [
   [() => wasm.generate_puzzle(3, 1n), "no puzzle: board size 3 "],
   [() => wasm.generate_puzzle(13, 1n, "easy"), "no puzzle: board size 13 "],
-  [() => wasm.generate_puzzle(-1, 1n), "no puzzle: board size 4294967295 "],
+  // Numbers that are no size, two of them 8 in their lowest 32 bits.
+  ...[-1, 8.9, 2 ** 32 + 8, 8 - 2 ** 32, NaN].map((n) => [
+    () => wasm.generate_puzzle(n, 1n, "easy"),
+    `no puzzle: board size ${n} is not in 4..=12`,
+  ]),
+  [() => wasm.generate_puzzle(Infinity, 1n), "no puzzle: board size "],
+  [() => wasm.generate_puzzle(undefined, 1n), "no puzzle: board size NaN "],
   [() => wasm.generate_puzzle(6, 1n, "Easy"), 'unknown difficulty "Easy": '],
+  [() => wasm.generate_puzzle(6, 1n, ""), 'unknown difficulty "": '],
+  ...[5, 0, {}, false].map((difficulty) => [
+    () => wasm.generate_puzzle(6, 1n, difficulty),
+    "wrong difficulty: expected a string",
+  ]),
+  // The values themselves in place of their text, and other things without one.
+  ...[hint.puzzle, undefined, null, 5, [], ["a"], new String(puzzle)].flatMap(
+    (value) =>
+      [
+        () => wasm.rate_puzzle(value),
+        () => wasm.solve_puzzle(value),
+        () => wasm.next_hint(value, solution, board),
+      ].map((call) => [call, "wrong puzzle: expected JSON text, "]),
+  ),
+  [
+    () => wasm.next_hint(puzzle, hint.solution, board),
+    "wrong solution: expected JSON text, ",
+  ],
+  [
+    () => wasm.next_hint(puzzle, solution, hint.board),
+    "wrong board: expected JSON text, ",
+  ],
   [() => wasm.next_hint("{", solution, board), "wrong puzzle: "],
   [() => wasm.next_hint(puzzle, puzzle, board), "wrong solution: "],
   [() => wasm.next_hint(puzzle, solution, "[]"), "wrong board: "],

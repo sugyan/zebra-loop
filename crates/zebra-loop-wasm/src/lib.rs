@@ -2,10 +2,16 @@
 
 pub mod api;
 
-use wasm_bindgen::JsError;
+use serde::de::DeserializeOwned;
 use wasm_bindgen::prelude::wasm_bindgen;
+use wasm_bindgen::{JsError, JsValue};
+use zebra_loop_generator::SIZES;
 
 use api::{Argument, from_json, to_json};
+
+// The arguments come as they are and are checked here. For a parameter of the type
+// `&str` the glue code would take the length of whatever it gets and read memory out of
+// bounds, and for a `usize` it would cut a number down to 32 bits.
 
 /// Makes a puzzle of size `n` (4 to 12) from a seed.
 ///
@@ -13,21 +19,34 @@ use api::{Argument, from_json, to_json};
 /// one a puzzle of any difficulty will do. Returns the JSON text of
 /// `{ puzzle, solution, difficulty, exact, attempts, version }`.
 #[wasm_bindgen]
-pub fn generate_puzzle(n: usize, seed: u64, difficulty: Option<String>) -> Result<String, JsError> {
-    Ok(to_json(&api::generate_puzzle(
-        n,
-        seed,
-        difficulty.as_deref(),
-    )?))
+pub fn generate_puzzle(
+    n: f64,
+    seed: u64,
+    #[wasm_bindgen(unchecked_optional_param_type = "string | null")] difficulty: JsValue,
+) -> Result<String, JsError> {
+    let n = board_size(n)?;
+    let difficulty = match difficulty {
+        none if none.is_undefined() || none.is_null() => None,
+        name => match name.as_string() {
+            Some(name) => Some(name),
+            None => return Err(JsError::new("wrong difficulty: expected a string")),
+        },
+    };
+    let difficulty = difficulty.as_deref();
+    Ok(to_json(&api::generate_puzzle(n, seed, difficulty)?))
 }
 
 /// What helps a player who has marked `board`. Takes the JSON texts of a puzzle,
 /// its solution and the marks; returns that of a hint, `{ kind, ... }`.
 #[wasm_bindgen]
-pub fn next_hint(puzzle: &str, solution: &str, board: &str) -> Result<String, JsError> {
-    let puzzle = from_json(Argument::Puzzle, puzzle)?;
-    let solution = from_json(Argument::Solution, solution)?;
-    let board = from_json(Argument::Board, board)?;
+pub fn next_hint(
+    #[wasm_bindgen(unchecked_param_type = "string")] puzzle: JsValue,
+    #[wasm_bindgen(unchecked_param_type = "string")] solution: JsValue,
+    #[wasm_bindgen(unchecked_param_type = "string")] board: JsValue,
+) -> Result<String, JsError> {
+    let puzzle = read(Argument::Puzzle, &puzzle)?;
+    let solution = read(Argument::Solution, &solution)?;
+    let board = read(Argument::Board, &board)?;
     Ok(to_json(&api::next_hint(&puzzle, &solution, &board)?))
 }
 
@@ -35,16 +54,20 @@ pub fn next_hint(puzzle: &str, solution: &str, board: &str) -> Result<String, Js
 /// that of `{ status: "unique", solution }`, or of `{ status }` with `"none"`,
 /// `"several"`, or `"unknown"` if the search would take too long.
 #[wasm_bindgen]
-pub fn solve_puzzle(puzzle: &str) -> Result<String, JsError> {
-    let puzzle = from_json(Argument::Puzzle, puzzle)?;
+pub fn solve_puzzle(
+    #[wasm_bindgen(unchecked_param_type = "string")] puzzle: JsValue,
+) -> Result<String, JsError> {
+    let puzzle = read(Argument::Puzzle, &puzzle)?;
     Ok(to_json(&api::solve_puzzle(&puzzle)))
 }
 
 /// Rates a puzzle. Takes the JSON text of a puzzle; returns that of
 /// `{ difficulty }`, which is `null` if the techniques do not solve it.
 #[wasm_bindgen]
-pub fn rate_puzzle(puzzle: &str) -> Result<String, JsError> {
-    let puzzle = from_json(Argument::Puzzle, puzzle)?;
+pub fn rate_puzzle(
+    #[wasm_bindgen(unchecked_param_type = "string")] puzzle: JsValue,
+) -> Result<String, JsError> {
+    let puzzle = read(Argument::Puzzle, &puzzle)?;
     Ok(to_json(&api::rate_puzzle(&puzzle)))
 }
 
@@ -53,4 +76,25 @@ pub fn rate_puzzle(puzzle: &str) -> Result<String, JsError> {
 #[wasm_bindgen]
 pub fn generator_version() -> String {
     to_json(&api::generator_version())
+}
+
+/// Reads a structured argument, which has to be a string.
+fn read<T: DeserializeOwned>(argument: Argument, value: &JsValue) -> Result<T, JsError> {
+    let Some(text) = value.as_string() else {
+        let message = format!("wrong {argument}: expected JSON text, the result of JSON.stringify");
+        return Err(JsError::new(&message));
+    };
+    Ok(from_json(argument, &text)?)
+}
+
+/// The board size that a number of JavaScript stands for. What the generator does not
+/// accept is an error in its words, whether it is an integer or not.
+fn board_size(n: f64) -> Result<usize, JsError> {
+    let size = SIZES.into_iter().find(|&size| size as f64 == n);
+    size.ok_or_else(|| {
+        let (first, last) = (SIZES.start(), SIZES.end());
+        JsError::new(&format!(
+            "no puzzle: board size {n} is not in {first}..={last}"
+        ))
+    })
 }

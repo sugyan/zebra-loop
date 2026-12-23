@@ -30,7 +30,9 @@ const hint = JSON.parse(
 
 - `puzzle`, `solution` and `board` are strings of JSON, the result of `JSON.stringify`.
   Every result is a string of JSON, for `JSON.parse`; that of `generator_version` too.
-- `n` is a number and `seed` a `bigint`, of which the lowest 64 bits count.
+- `n` is a number that has to be one of the sizes as it stands: nothing is rounded or cut
+  off, so 8.9 and 2^32 + 8 are refused. `seed` is a `bigint`, of which the lowest 64 bits
+  count.
 - `difficulty` is `"easy"`, `"medium"`, `"hard"`, `"expert"` or `"master"`. With
   `undefined` or `null` a puzzle of any difficulty will do.
 - What a function cannot use makes it throw an `Error` whose message gives the reason:
@@ -39,11 +41,13 @@ const hint = JSON.parse(
   |---|---|
   | `no puzzle: board size 3 is not in 4..=12` | The generator does not make boards of this size. |
   | `unknown difficulty "Easy": expected …` | The names are in lower case. |
+  | `wrong difficulty: expected a string` | It is no string, and not `undefined` or `null` either. |
+  | `wrong puzzle: expected JSON text, …`, and so for `solution` and `board` | It is not a string but the value itself, which has to go through `JSON.stringify`. |
   | `wrong puzzle: …`, `wrong solution: …`, `wrong board: …` | The text is not JSON, or not the form shown below, or what it says is not possible: an odd count, lines that are not one loop, a mark on a wall. |
   | `no hint: the solution does not solve the puzzle` | The two do not belong together. |
 
 The functions are synchronous. A page calls them from a Web Worker, since a large
-puzzle can take half a second to make, and a search that is given up longer.
+puzzle can take half a second to make, and a search that is given up some seconds.
 
 ## Wire format
 
@@ -176,7 +180,8 @@ field, `rectangle` or `cells`.
 
 A `what-if` has the mark that is refuted, the rounds with what follows from it (one or two;
 three or four for a `deep-what-if`), and the conflict they lead to, whose `kind` is one of
-five. The `technique` of a consequence is one of the four easy ones.
+five. The `technique` of a consequence is one of the four easy ones. The `cells` of an
+`early-loop` are in the order in which the loop passes through them, from the lowest one on.
 
 ```json
 [
@@ -216,11 +221,11 @@ rustup target add wasm32-unknown-unknown
 wasm-pack build --target web crates/zebra-loop-wasm
 ```
 
-makes the npm package in `pkg/`, which git ignores. The module has 349 kB, 146 kB
+makes the npm package in `pkg/`, which git ignores. The module has 352 kB, 147 kB
 gzipped. It carries no debug information, although the release profile of the workspace
 keeps some for native profiles: `wasm-bindgen` leaves it out of what it writes, and the
 script in `tests/node` checks that. `wasm-opt`, which `wasm-pack` runs at the end, takes the
-module from 496 kB to its size. Optimizing for size would save another fifth and make
+module from 505 kB to its size. Optimizing for size would save another fifth and make
 everything about half as slow again; link-time optimization saves 4%. Neither is turned on.
 
 `wasm-pack` fetches both tools when it runs for the first time and does not find them on the
