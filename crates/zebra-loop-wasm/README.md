@@ -260,8 +260,8 @@ puzzle has the same answer everywhere.
 - It has room for the puzzles that people play. Of 12 500 generated ones, 500 of each
   difficulty on the sizes 6, 8, 10, 11 and 12, none took more than 1515 nodes. Of 1200
   others in which a clue had been changed, added or left out, none took more either. The
-  puzzle with the 1515 nodes takes less than 0.2 s of CPU time in WebAssembly under Node, and most
-  take less than a millisecond.
+  puzzle with the 1515 nodes takes less than 0.2 s of CPU time in WebAssembly under Node,
+  and most take less than a millisecond.
 - Other puzzles can take much longer before the search ends or is given up, for a node costs
   more on a larger board and where the search is in trouble. The slowest boards that a hunt
   for slow ones came upon took about 1 s of CPU time on 10×10, 2 s on 12×12 and 6 to 9 s on
