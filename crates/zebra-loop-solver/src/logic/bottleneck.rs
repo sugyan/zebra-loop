@@ -13,9 +13,10 @@
 //! what the round was good for.
 //!
 //! The techniques are sound and monotone (see the [module documentation](super)), so
-//! none of this depends on the order of the steps, and the rounds are never more
-//! than the steps of top techniques in the [`trace`](super::trace): a trace needs at
-//! least one of them for every round.
+//! the rounds and their cascades do not depend on the order of the steps. (A width
+//! can: where steps overlap, those that come first in canonical order count.) And the
+//! rounds are never more than the steps of top techniques in the
+//! [`trace`](super::trace): a trace needs at least one of them for every round.
 
 use zebra_loop_core::{Difficulty, Mark, Puzzle};
 
