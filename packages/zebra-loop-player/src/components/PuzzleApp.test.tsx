@@ -194,6 +194,16 @@ describe("the form", () => {
     expect(text()).not.toContain("Last seed");
   });
 
+  it("needs no submit event, which a sandboxed frame does not send", () => {
+    const { engine, asked } = engineOf();
+    open(engine);
+    const submitted = vi.fn();
+    container.addEventListener("submit", submitted);
+    press("Generate");
+    expect(asked).toHaveLength(1);
+    expect(submitted).not.toHaveBeenCalled();
+  });
+
   it("asks the engine with a random seed when none is typed", () => {
     const { engine, asked } = engineOf();
     open(engine);

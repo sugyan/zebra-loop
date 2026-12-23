@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type SyntheticEvent } from "react";
 import { flushSync } from "react-dom";
 import type { GenerateResult, ZebraLoopEngine } from "../engine/types";
 import { useNoteHeight } from "../hooks/useNoteHeight";
@@ -220,7 +220,8 @@ export function PuzzleApp({
     generateRef.current?.focus({ preventScroll: true });
   };
 
-  const submit = (event: FormEvent) => {
+  const submit = (event: SyntheticEvent) => {
+    // The page stays, and the form is not submitted by a click.
     event.preventDefault();
     if (pending) return;
     let seed: bigint | null;
@@ -374,6 +375,9 @@ export function PuzzleApp({
                 key="generate"
                 ref={generateRef}
                 type="submit"
+                // A frame that may not submit forms does not even send the event
+                // of the form, but it does the click, also for Enter in a field.
+                onClick={submit}
                 disabled={pending !== null}
                 className="col-span-2 mt-1 min-h-11 cursor-pointer touch-manipulation rounded-md border border-blue-700 bg-blue-700 px-4 font-semibold text-white enabled:hover:bg-blue-800 dark:border-blue-500 dark:bg-blue-600 dark:enabled:hover:bg-blue-700 disabled:cursor-progress disabled:opacity-60"
               >
