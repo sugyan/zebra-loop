@@ -37,6 +37,12 @@ const ABOVE: (u64, &str) = (
     "z1.10.AAAAAAAAAAAAAAAAAA.AAAAAAAAAAAgAAAAAAAAAAAAAAAAAAA.AAAwFAAYAAAAAAAA",
 );
 
+/// The same on a smaller board, where the search hardly ever takes that long.
+const ABOVE_ON_9: (u64, &str) = (
+    9639,
+    "z1.9.AAAAAAAAAAACAAA.AAAAAAAAAAAAAAAAAAAAAAAA.AAAgAAAAAAAAAA",
+);
+
 /// The message of an error, which has the reason at its end.
 fn message<T: std::fmt::Debug>(result: Result<T, ApiError>) -> String {
     let error = result.unwrap_err();
@@ -237,8 +243,11 @@ fn a_long_search_is_given_up() {
 /// promise.
 #[test]
 fn the_limit_is_where_the_readme_says() {
-    for ((nodes, compact), answer) in [(BELOW, SolveResult::Several), (ABOVE, SolveResult::Unknown)]
-    {
+    for ((nodes, compact), answer) in [
+        (BELOW, SolveResult::Several),
+        (ABOVE, SolveResult::Unknown),
+        (ABOVE_ON_9, SolveResult::Unknown),
+    ] {
         let puzzle = puzzle(compact);
         let found = solve_within(&puzzle, 2, 10_000).unwrap();
         assert_eq!((found.solutions.len(), found.nodes), (2, nodes));

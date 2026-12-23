@@ -32,7 +32,9 @@ const hint = JSON.parse(
   Every result is a string of JSON, for `JSON.parse`; that of `generator_version` too.
 - `n` is a number that has to be one of the sizes as it stands: nothing is rounded or cut
   off, so 8.9 and 2^32 + 8 are refused. `seed` is a `bigint`, of which the lowest 64 bits
-  count.
+  count. JavaScript converts some values of other types before the module sees them: `""`,
+  `[]` and `false` become the seed 0, and `"8"` becomes 8, as a seed and as a size.
+  TypeScript refuses such a call, plain JavaScript does not.
 - `difficulty` is `"easy"`, `"medium"`, `"hard"`, `"expert"` or `"master"`. With
   `undefined` or `null` a puzzle of any difficulty will do.
 - What a function cannot use makes it throw an `Error` whose message gives the reason:
@@ -226,7 +228,8 @@ gzipped. It carries no debug information, although the release profile of the wo
 keeps some for native profiles: `wasm-bindgen` leaves it out of what it writes, and the
 script in `tests/node` checks that. `wasm-opt`, which `wasm-pack` runs at the end, takes the
 module from 510 kB to its size. Optimizing for size would save another fifth and make
-everything about half as slow again; link-time optimization saves 4%. Neither is turned on.
+everything about half as slow again. A single codegen unit would save 5%, and 6% together
+with link-time optimization, which saves nothing alone. None of them is turned on.
 
 `wasm-pack` fetches both tools when it runs for the first time and does not find them on the
 `PATH`. With `--no-opt` it does without `wasm-opt`.
@@ -248,8 +251,12 @@ prints them. The README of the generator has the
 | 11 | 4.6, 13.7 | 7.9, 32.4 | 8.5, 28.3 | 39.0, 121.0 | 55.9, 217.4 |
 | 12 | 16.4, 80.8 | 17.7, 97.9 | 17.3, 67.8 | 63.0, 178.4 | 116.7, 465.5 |
 
-A hint mostly takes less than a tenth of a millisecond, and a long what-if on a board of
-size 12 up to 15. `rate_puzzle` takes 2 milliseconds there, and 8 at most.
+`next_hint` and `rate_puzzle` were measured on puzzles of size 12, those of the seeds 0 to 99
+for each difficulty, on such a machine too. Each call was made three times and the fastest
+of them counts; the maximum is what this sample gave and not a bound. The hints are all
+those from the empty board to the solution, 76 593 of them. Half took less than 0.04 ms,
+and the longest, a what-if in a master puzzle, took 19 ms. A rating of a master puzzle took
+3.4 ms in the median and 9 ms at most, and those of the other difficulties took less.
 
 ### The limit of `solve_puzzle`
 
@@ -267,16 +274,21 @@ puzzle has the same answer everywhere.
   for slow ones came upon took about 1 s of CPU time on 10×10, 2 s on 12×12 and 6 to 9 s on
   16×16, on a machine that had other work to do. That is what was found and not a bound.
   These boards have no black cell, 13 to 24 walls and 5 to 13 counts; boards with hardly any
-  clue are given up as well, but sooner. None that was tried below size 10 was given up.
+  clue are given up as well, but sooner. On smaller boards that is rare: of some 90 000 9×9
+  boards with random clues two were given up, and none of 160 000 8×8 boards.
 
 ## Tests
 
-- `tests/api.rs`: every function against the library crates, and every error.
+- `tests/api.rs`: every function of `api` against the library crates, and every error of
+  that module. A test in `src/lib.rs` holds the message about a wrong size to that of the
+  generator.
 - `tests/wire.rs`: the golden file is what the code gives, it shows everything that can
   cross, and the examples above are in it.
 - `tests/node/wire.mjs`: the built package, in Node. Every call of the golden file has to
   return the same text as natively, and wrong arguments have to throw an `Error`. This is
-  what shows that a seed gives the same puzzle on both sides. It takes the package as
+  what shows that a seed gives the same puzzle on both sides, and the only test of the two
+  messages about arguments that are no string, `wrong difficulty: expected a string` and
+  `expected JSON text, …`. It takes the package as
   `wasm-pack` left it:
 
   ```bash

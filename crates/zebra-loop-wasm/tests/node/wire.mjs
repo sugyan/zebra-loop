@@ -6,10 +6,11 @@
 //
 // Every call of tests/data/wire.json is made through the exported functions and has to
 // return the same text as the native code. Then come arguments that the functions
-// cannot use, which have to throw an Error and leave the module in order. At the end the
-// script prints the size of the module, how long `generate_puzzle` takes with so many
-// seeds (5 without an argument) per board size and difficulty, and how long
-// `solve_puzzle` takes to give up. The times are not checked.
+// cannot use, which have to throw an Error and leave the module in order, and a few that
+// JavaScript converts before the module sees them. At the end the script prints the size
+// of the module, how long `generate_puzzle` takes with so many seeds (5 without an
+// argument) per board size and difficulty, and how long `solve_puzzle` takes to give up.
+// The times are not checked.
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -135,6 +136,14 @@ for (const [call, start] of refused) {
 // The module still answers, and as before.
 replay();
 console.log(`${refused.length} calls with wrong arguments throw an Error`);
+
+// What JavaScript itself makes of a seed or a size of another type.
+const zero = wasm.generate_puzzle(8, 0n, "easy");
+for (const seed of ["", [], false]) {
+  assert.equal(wasm.generate_puzzle(8, seed, "easy"), zero);
+}
+const eight = wasm.generate_puzzle(8, 8n, "easy");
+assert.equal(wasm.generate_puzzle("8", "8", "easy"), eight);
 
 // The release profile of the workspace keeps debug information for native profiles. It
 // is several times the size of the code and must not get into the package.
