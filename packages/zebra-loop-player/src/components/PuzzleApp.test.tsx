@@ -585,7 +585,7 @@ describe("a generated puzzle", () => {
     ["en", "No master puzzle was found for this seed; this one is hard."],
     [
       "ja",
-      "このシードでは「達人級」の問題が見つかりませんでした。この問題は「難しい」です。",
+      "このシードでは「極限」の問題が見つかりませんでした。この問題は「難しい」です。",
     ],
   ])(
     "says that it is not of the difficulty asked for, until it is left: %s",
