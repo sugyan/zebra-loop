@@ -39,11 +39,175 @@ const hint = JSON.parse(
   |---|---|
   | `no puzzle: board size 3 is not in 4..=12` | The generator does not make boards of this size. |
   | `unknown difficulty "Easy": expected …` | The names are in lower case. |
-  | `wrong puzzle: …`, `wrong solution: …`, `wrong board: …` | The text is not JSON, or not the serde form of its kind, or what it says is not possible: an odd count, lines that are not one loop, a mark on a wall. |
+  | `wrong puzzle: …`, `wrong solution: …`, `wrong board: …` | The text is not JSON, or not the form shown below, or what it says is not possible: an odd count, lines that are not one loop, a mark on a wall. |
   | `no hint: the solution does not solve the puzzle` | The two do not belong together. |
 
 The functions are synchronous. A page calls them from a Web Worker, since a large
 puzzle can take half a second to make, and a search that is given up longer.
+
+## Wire format
+
+[`tests/data/wire.json`](tests/data/wire.json) is the golden file of the format, for other
+implementations and for types that are written by hand:
+
+- `ladder`: the techniques in their order, each with its difficulty;
+- `calls`: a list of `{ "function", "arguments", "result" }`, with the arguments by name
+  and the parsed result. The `seed` is a string in decimal there, since a JSON number is
+  not exact beyond 2^53 in JavaScript. There is a call for every shape that can come out of
+  a function: every technique, every variant of what a reason is made of, every kind of
+  hint and every status;
+- `steps`: steps that no call returns although their type allows them. It is one,
+  `row-count` next to the frame, for the boundary `"frame"`: along the frame `line-count`
+  always comes first.
+
+Every JSON block below is a list of examples from that file. Cells, sides, rows and
+columns are numbered from 0 and grid lines from 1, as in
+[`zebra-loop-core`](../zebra-loop-core/README.md#conventions). All numbers are integers,
+and all lists of cells and sides are ascending unless it says otherwise.
+
+### Puzzles, solutions, boards
+
+An item of the ladder; a puzzle, whose `vertical` and `horizontal` hold the count or `null`
+per grid line; its solution, the sides that the loop crosses; and the marks of a player,
+which can be listed in any order when they are handed in:
+
+```json
+[
+  { "technique": "full-cell", "difficulty": "easy" },
+  { "n": 5, "black": [12], "walls": [7],
+    "vertical": [null, null, null, null], "horizontal": [null, 2, 2, 4] },
+  { "n": 5, "lines": [0, 1, 3, 4, 6, 8, 11, 13, 15, 16, 18, 19, 20, 22, 23, 24, 26, 29,
+                      30, 33, 35, 36, 37, 39] },
+  { "lines": [0, 3, 5, 13, 16, 18, 19, 20, 22, 24, 28, 34, 35, 39], "crosses": [6, 26, 27] }
+]
+```
+
+### `generate_puzzle`
+
+`exact` tells whether `difficulty` is the one that was asked for. If it is not, all
+`attempts` have been used up. From size 6 on that does not happen in practice; expert and
+master puzzles are rare on boards of size 5, and boards of size 4 have none and no medium
+ones, as here:
+
+```json
+[
+  {
+    "puzzle": { "n": 4, "black": [], "walls": [],
+                "vertical": [2, null, 2], "horizontal": [null, null, 2] },
+    "solution": { "n": 4, "lines": [0, 2, 7, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 23] },
+    "difficulty": "easy", "exact": false, "attempts": 100, "version": 1
+  }
+]
+```
+
+### `solve_puzzle` and `rate_puzzle`
+
+`none` and `several` are certain. `unknown` means that the search was
+[given up](#the-limit-of-solve_puzzle). A puzzle with one solution can have the difficulty
+`null`, if the techniques do not lead to it.
+
+```json
+[
+  { "status": "unique",
+    "solution": { "n": 5, "lines": [0, 2, 3, 5, 8, 10, 12, 16, 17, 19, 20, 21, 22, 24, 25,
+                                    29, 31, 32, 33, 34, 35, 37, 38, 39] } },
+  { "status": "none" },
+  { "status": "several" },
+  { "status": "unknown" },
+  { "difficulty": "expert" },
+  { "difficulty": null }
+]
+```
+
+### `next_hint`
+
+The `kind` of a hint is `"solved"`, `"mistakes"` with the sides that are marked wrongly,
+`"reveal"` with one line of the solution, or `"step"` with the fields of a step:
+
+- `technique`, its id in the ladder;
+- `marks`, pairs of a side and `"line"` or `"cross"`;
+- `reason`, an object whose `kind` tells its shape. That is the id of the technique, but
+  `"what-if"` for `deep-what-if` as well.
+
+```json
+[
+  { "kind": "solved" },
+  { "kind": "mistakes", "sides": [0, 2] },
+  { "kind": "reveal", "side": 5, "mark": "line" },
+  { "kind": "step", "technique": "two-open-sides", "marks": [[0, "line"], [20, "line"]],
+    "reason": { "kind": "two-open-sides", "cell": 0 } }
+]
+```
+
+The other reasons follow. What the fields mean is documented at `Reason` in
+[`zebra-loop-solver`](../zebra-loop-solver/README.md#steps-and-reasons). A `chain` is in
+the order of its lines. `case` is `"reached"` or `"needs-all"`; at `at_dark` and `at_light`
+it can also be `null`. `before` and `after` of a `row-count` are numbers or `"frame"`.
+`half` is `"before"` or `"after"`, `colour` is `"dark"` or `"light"`. An `area` has one
+field, `rectangle` or `cells`.
+
+```json
+[
+  { "kind": "full-cell", "cell": 1 },
+  { "kind": "no-early-loop", "side": 4, "ends": [5, 6], "chain": [5, 0, 1, 6] },
+  { "kind": "line-count", "line": { "vertical": false, "index": 4 },
+    "count": 2, "drawn": 2, "open": 2, "case": "reached" },
+  { "kind": "row-count", "column": false, "index": 2, "cells": 4, "before": 2, "after": 2,
+    "joins": 2, "drawn": 0, "open": 2, "case": "needs-all" },
+  { "kind": "row-count", "column": false, "index": 0, "cells": 4, "before": "frame",
+    "after": 2, "joins": 3, "drawn": 0, "open": 3, "case": "needs-all" },
+  { "kind": "ways-through", "cell": 7, "side": 37, "ends": [1, 6], "chain": [1, 0, 6] },
+  { "kind": "two-ways-in", "sides": [2, 25], "part": [0, 1, 2, 5, 6, 7] },
+  { "kind": "line-colours", "line": { "vertical": true, "index": 3 }, "count": 2,
+    "half": "after", "dark": 4, "light": 5, "colour": "dark",
+    "need": 0, "drawn": 0, "open": 1, "case": "reached" },
+  { "kind": "area-colours",
+    "area": { "rectangle": { "top": 0, "left": 1, "bottom": 1, "right": 2 } },
+    "dark": 2, "light": 2,
+    "at_dark": { "need": 2, "drawn": 1, "open": 1, "case": "needs-all" },
+    "at_light": { "need": 2, "drawn": 2, "open": 1, "case": "reached" } },
+  { "kind": "area-colours",
+    "area": { "cells": [3, 4, 5, 9, 10, 11, 16, 17] },
+    "dark": 4, "light": 4,
+    "at_dark": { "need": 1, "drawn": 0, "open": 2, "case": null },
+    "at_light": { "need": 1, "drawn": 0, "open": 1, "case": "needs-all" } }
+]
+```
+
+A `what-if` has the mark that is refuted, the rounds with what follows from it (one or two;
+three or four for a `deep-what-if`), and the conflict they lead to, whose `kind` is one of
+five. The `technique` of a consequence is one of the four easy ones.
+
+```json
+[
+  { "kind": "what-if", "side": 12, "assumed": "cross",
+    "rounds": [
+      [{ "side": 22, "mark": "line", "technique": "line-count" },
+       { "side": 45, "mark": "line", "technique": "two-open-sides" }],
+      [{ "side": 18, "mark": "cross", "technique": "full-cell" },
+       { "side": 46, "mark": "cross", "technique": "no-early-loop" }]
+    ],
+    "conflict": { "kind": "too-few-sides", "cell": 22, "left": 1 } },
+  { "kind": "too-many-lines", "cell": 15, "lines": 3 },
+  { "kind": "count-exceeded", "line": { "vertical": true, "index": 5 }, "count": 4, "drawn": 5 },
+  { "kind": "count-out-of-reach", "line": { "vertical": false, "index": 1 },
+    "count": 4, "drawn": 2, "open": 1 },
+  { "kind": "early-loop", "cells": [11, 12, 19, 26, 25, 18] }
+]
+```
+
+### When the format changes
+
+A test fails when the code gives something else than the file. After a change that is meant,
+this writes the file again:
+
+```bash
+cargo run -p zebra-loop-wasm --example wire > crates/zebra-loop-wasm/tests/data/wire.json
+```
+
+A new technique, hint, status or variant of a reason needs a call that shows it, or another
+test fails. The calls are listed in `tests/support/mod.rs`; a hint is given there by a
+puzzle in its compact form and the number of steps that the solver has taken.
 
 ## The limit of `solve_puzzle`
 
@@ -62,3 +226,5 @@ puzzle has the same answer everywhere.
 ## Tests
 
 - `tests/api.rs`: every function against the library crates, and every error.
+- `tests/wire.rs`: the golden file is what the code gives, it shows everything that can
+  cross, and the examples above are in it.
