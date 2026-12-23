@@ -82,8 +82,7 @@
     --_zebra-hint-cell: var(--zebra-hint-cell, rgb(255 206 40 / 0.42));
     --_zebra-hint-dark: var(--zebra-hint-dark, rgb(226 160 0 / 0.56));
     --_zebra-hint-light: var(--zebra-hint-light, rgb(255 226 110 / 0.42));
-    /* The tally of a count, and a count that is met. */
-    --_zebra-tally: var(--zebra-tally, #596270);
+    /* A count that is met, with its tally. */
     --_zebra-count-met: var(--zebra-count-met, #a9b0bc);
     /* The rim that keeps a line or a cross clear of what lies under it. */
     --_zebra-casing: var(--zebra-casing, rgb(255 255 255 / 0.85));
@@ -113,7 +112,6 @@
       --_zebra-hint-cell: var(--zebra-hint-cell, rgb(128 100 10 / 0.6));
       --_zebra-hint-dark: var(--zebra-hint-dark, rgb(74 54 0 / 0.7));
       --_zebra-hint-light: var(--zebra-hint-light, rgb(124 97 10 / 0.8));
-      --_zebra-tally: var(--zebra-tally, #a7b3c4);
       --_zebra-count-met: var(--zebra-count-met, #617089);
       --_zebra-casing: var(--zebra-casing, rgb(15 23 43 / 0.85));
     }
@@ -294,24 +292,21 @@
     font-variant-numeric: tabular-nums;
   }
 
+  /* It has the colour of its count, whatever that is. */
   .zebra-tally {
-    fill: var(--_zebra-tally);
     font-weight: 400;
   }
 
-  .zebra-count[data-state="started"] .zebra-tally {
-    fill: var(--_zebra-count);
-  }
-
-  .zebra-count[data-state="met"],
-  .zebra-count[data-state="met"] .zebra-tally {
+  .zebra-count[data-state="met"] {
     fill: var(--_zebra-count-met);
   }
 
-  .zebra-count[data-state="broken"],
-  .zebra-count[data-state="broken"] .zebra-tally {
+  .zebra-count[data-state="broken"] {
     fill: var(--_zebra-warning);
-    font-weight: 700;
+
+    .zebra-tally {
+      font-weight: 700;
+    }
   }
 
   .zebra-casing,
@@ -394,9 +389,8 @@
     fill: var(--_zebra-hint-fill);
   }
 
-  /* On this ground the faint colours of a count would be lost. */
-  .zebra-lit .zebra-count:not([data-state="broken"]),
-  .zebra-lit .zebra-count:not([data-state="broken"]) .zebra-tally {
+  /* On this ground the faint colour of a count that is met would be lost. */
+  .zebra-lit .zebra-count:not([data-state="broken"]) {
     fill: var(--_zebra-count);
   }
 

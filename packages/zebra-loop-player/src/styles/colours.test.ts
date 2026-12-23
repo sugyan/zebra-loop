@@ -172,9 +172,7 @@ it("has the values that the README gives", () => {
 
 describe.each(LOOKS)("in the %s look", (look) => {
   it("has numbers that can be read", () => {
-    expect(
-      tooClose(look, ["count", "tally", "warning"], PAGES[look], 4.5),
-    ).toEqual([]);
+    expect(tooClose(look, ["count", "warning"], PAGES[look], 4.5)).toEqual([]);
   });
 
   it("has marks that stand out from both kinds of cell", () => {
@@ -234,10 +232,10 @@ describe.each(LOOKS)("in the %s look", (look) => {
       expect(auto, `an automatic cross on ${ground}`).toBeLessThan(own / 1.5);
     }
     for (const [ground, under] of PAGES[look]) {
-      const [met, tally] = ["count-met", "tally"].map((name) =>
+      const [met, count] = ["count-met", "count"].map((name) =>
         contrast(colour(look, name), under),
       );
-      expect(met, `a met count on ${ground}`).toBeLessThan(tally / 1.5);
+      expect(met, `a met count on ${ground}`).toBeLessThan(count / 1.5);
     }
   });
 
