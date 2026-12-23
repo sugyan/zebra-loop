@@ -56,6 +56,11 @@ export interface PuzzleAppProps {
   /** The language of the texts. By default that of the browser. */
   lang?: Lang;
   /**
+   * Whether the form and the player have the name of the puzzle as their
+   * heading, an `<h1>`, which they have by default.
+   */
+  showTitle?: boolean;
+  /**
    * Called with what the player asked for once the puzzle is generated, so
    * that the host can record it. It is not called for `initialRequest`, which
    * the host knows.
@@ -100,6 +105,7 @@ export function PuzzleApp({
   initialForm,
   storage,
   lang = browserLang(),
+  showTitle = true,
   onGenerated,
   onCleared,
 }: PuzzleAppProps) {
@@ -233,6 +239,7 @@ export function PuzzleApp({
             difficulty={game.difficulty}
             engine={engine}
             lang={lang}
+            showTitle={showTitle}
             autoCrosses={autoCrosses}
             onAutoCrossesChange={(on) => {
               setAutoCrosses(on);
@@ -249,7 +256,7 @@ export function PuzzleApp({
         </>
       ) : (
         <>
-          <h1 className="text-2xl font-bold">{texts.title}</h1>
+          {showTitle && <h1 className="text-2xl font-bold">{texts.title}</h1>}
           <button
             type="button"
             onClick={() => setShowHowToPlay(true)}

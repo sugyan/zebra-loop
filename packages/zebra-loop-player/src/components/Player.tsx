@@ -65,6 +65,11 @@ export interface PlayerProps {
   /** The language of the texts. By default that of the browser. */
   lang?: Lang;
   /**
+   * Whether the header has the name of the puzzle as its heading, an `<h1>`,
+   * which it has by default. For a host whose page has a heading of its own.
+   */
+  showTitle?: boolean;
+  /**
    * Shows a "New puzzle" link that calls it. While the board has marks and is
    * not completed, the player is asked first.
    */
@@ -154,6 +159,7 @@ function PuzzleSession({
   difficulty,
   assist = "hint",
   lang = browserLang(),
+  showTitle = true,
   onNewPuzzle,
   onShowHowToPlay,
   onComplete,
@@ -362,9 +368,11 @@ function PuzzleSession({
             data-slot="header"
             className="flex w-full max-w-md flex-wrap items-center gap-x-2 whitespace-nowrap zebra-beside:gap-x-1"
           >
-            <h1 className="text-xl font-bold zebra-beside:text-base">
-              {texts.title}
-            </h1>
+            {showTitle && (
+              <h1 className="text-xl font-bold zebra-beside:text-base">
+                {texts.title}
+              </h1>
+            )}
             {difficulty && (
               <span className="rounded-sm bg-gray-200 px-2 py-0.5 text-xs dark:bg-slate-700">
                 {texts.difficulties[difficulty]}

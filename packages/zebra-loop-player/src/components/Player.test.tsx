@@ -1052,6 +1052,38 @@ describe("the controls", () => {
   });
 });
 
+describe("the title in the header", () => {
+  const props: Partial<PlayerProps> = {
+    difficulty: "hard",
+    onNewPuzzle: () => {},
+    onShowHowToPlay: () => {},
+  };
+  const parts = () =>
+    [...find("header").children].map((part) => part.outerHTML);
+
+  it("is the name of the puzzle, the only heading", () => {
+    open(comb4, props);
+    expect(container.querySelectorAll("h1, h2, h3")).toHaveLength(1);
+    expect(find("header > h1").textContent).toBe("Zebra Loop");
+  });
+
+  it("goes without the rest of the header or the game", () => {
+    open(comb4, props);
+    tap(v(0, 0));
+    const [title, ...rest] = parts();
+    expect(title).toMatch(/^<h1/);
+    expect(rest).toHaveLength(3);
+    const header = find("header").cloneNode(false);
+
+    open(comb4, { ...props, showTitle: false });
+    expect(container.querySelector("h1")).toBeNull();
+    expect(container.textContent).not.toContain("Zebra Loop");
+    expect(parts()).toEqual(rest);
+    expect(find("header").cloneNode(false)).toEqual(header);
+    expect(crosses()).toEqual([v(0, 0)]);
+  });
+});
+
 describe("the question before something is thrown away", () => {
   it("comes before Reset, and only its answer resets the board", () => {
     const onAction = vi.fn();

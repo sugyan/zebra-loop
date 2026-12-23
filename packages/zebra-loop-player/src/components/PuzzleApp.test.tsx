@@ -131,6 +131,34 @@ function markBoard() {
   }
 }
 
+describe("the title", () => {
+  it("stands over the form and in the player", async () => {
+    const { engine, answer } = engineOf();
+    open(engine);
+    const titles = () =>
+      [...container.querySelectorAll("h1")].map((title) => title.textContent);
+    expect(titles()).toEqual(["Zebra Loop"]);
+    press("Generate");
+    await answer();
+    expect(titles()).toEqual(["Zebra Loop"]);
+  });
+
+  it("can be left out of both, and nothing else goes with it", async () => {
+    const { engine, answer } = engineOf();
+    open(engine);
+    const withTitle = text();
+    open(engine, { showTitle: false });
+    expect(container.querySelector("h1")).toBeNull();
+    expect(`Zebra Loop${text()}`).toBe(withTitle);
+    press("Generate");
+    await answer();
+    expect(container.querySelector("h1")).toBeNull();
+    expect(container.querySelector("header")!.textContent).toBe(
+      "Easy?New puzzle",
+    );
+  });
+});
+
 describe("the form", () => {
   it("offers three sizes and the five difficulties, from the easiest puzzle", () => {
     open(engineOf().engine);
