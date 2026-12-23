@@ -18,6 +18,8 @@ The workflow [`Web`](../../.github/workflows/web.yml) runs for pushes and pull r
 
 A URL with `n` and `seed` opens that puzzle. One that has only a part of this, or a value that there is not, opens the form with what is valid and says that it leads to no puzzle; what is not valid leaves the URL. The app writes the four parameters of the puzzle when it generates one and takes them away when the player leaves it. The switch in the header writes `lang`.
 
+A seed that the app chooses itself, for the form without one and for "Next puzzle", has at most nine digits, so that it can be read out and written down. That is a thousand million puzzles for each size and difficulty. The form and the links take every seed below 2^64.
+
 A seed gives another puzzle once the generator has changed, and its version changes with that. A link with a `v` that is not the present version opens the puzzle that this version makes, and with it comes a line that says that it may not be the one that was shared. The line belongs to that puzzle: it is there while the puzzle with the size, the seed and the difficulty of the link is on the screen, also when that was generated only at a second try, and it goes with the puzzle or when it is closed. `v` becomes the present version as soon as that puzzle is there, since the URL of a puzzle on the screen is that of this puzzle; so a reload no longer shows the line. (While the form stands in for a puzzle of a link that was cancelled or could not be made, the URL still names that puzzle, for a reload.) A link without `v` is taken as it is.
 
 Where the page may not write its URL or has no storage, as in a sandboxed frame, a link or a reload does not bring the puzzle back, and everything else works.
@@ -82,7 +84,7 @@ The files have to come from a server: a page that is opened as a `file:` can loa
 The tests in [`e2e/`](e2e) open the production build in Chromium, with the real worker and the real WebAssembly package. `npm run e2e` makes the build and serves it on port 4173. There are two projects, a desktop window of 1280×800 with a mouse and a phone of 360×640 with a finger; `npm run e2e -- --project phone` runs one of them.
 
 - `play.spec.ts`: the browser makes the puzzles that the native code makes, for those of the [golden file](../../crates/zebra-loop-wasm/README.md#wire-format) that have a size on offer; a game of each size from its link to the solved puzzle, a reload, and back to the form; and from a solved puzzle to the next one.
-- `form.spec.ts`: seeds and difficulties in the form.
+- `form.spec.ts`: seeds and difficulties in the form, and the length of a seed that the app chooses.
 - `hint.spec.ts`: a hint from its place to its marks on the board, games that the hints alone solve, a mistake, hints after Cancel and after a reload, the marks that alone have an edge in the picture of a hint, and that picture in the dark look.
 - `howto.spec.ts`: the contents of How to play and the list of its techniques, its part about the keyboard, and the way from a hint to the lesson of its technique and back.
 - `loading.spec.ts`: Cancel while the package loads and while a puzzle is being computed, and what happens when the package or the worker does not load.

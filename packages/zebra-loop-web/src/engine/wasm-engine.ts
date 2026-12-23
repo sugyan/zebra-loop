@@ -23,6 +23,9 @@ interface Waiting {
  */
 const HINT_LIMIT_MS = 10_000;
 
+/** Seeds that the page draws itself are below this. */
+const RANDOM_SEEDS = 1_000_000_000n;
+
 /** When a call ends without an answer. */
 interface Limits {
   signal?: AbortSignal;
@@ -84,8 +87,14 @@ export class WasmEngine implements ZebraLoopEngine {
     return JSON.parse(await this.#ask({ kind: "version" }));
   }
 
+  /**
+   * A seed of at most nine digits, which can be read out and written down. The
+   * generator takes any 64-bit number, and so do the form and the links. The
+   * remainder of 64 random bits is even enough: no seed is likelier than another
+   * by more than one part in ten thousand million.
+   */
   randomSeed(): bigint {
-    return crypto.getRandomValues(new BigUint64Array(1))[0];
+    return crypto.getRandomValues(new BigUint64Array(1))[0] % RANDOM_SEEDS;
   }
 
   /** Sends a call to the worker, and gives the text that the package returns. */

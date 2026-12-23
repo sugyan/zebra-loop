@@ -9,7 +9,7 @@ test("without a seed a puzzle comes, and its seed is shown", async ({
   for (let k = 0; k < 2; k++) {
     await page.getByRole("button", { name: "Generate" }).click();
     await expect(boardOf(page)).toBeFocused();
-    const line = await page.getByText(/^Seed: \d+$/).textContent();
+    const line = await page.getByText(/^Seed: \d{1,9}$/).textContent();
     const seed = line!.replace("Seed: ", "");
     await expect
       .poll(() => search(page))

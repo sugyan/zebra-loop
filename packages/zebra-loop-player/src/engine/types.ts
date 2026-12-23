@@ -51,5 +51,11 @@ export interface ZebraLoopEngine {
     solution: Solution,
     board: Board,
   ): Promise<Hint | null>;
+  /**
+   * A seed for a puzzle that the player asks for without one. Any that
+   * `generatePuzzle` takes will do, but it is shown under the puzzle, and players
+   * tell it to others and write it down: a short one, of nine digits say, is
+   * kinder to them than one of 64 random bits.
+   */
   randomSeed(): bigint;
 }

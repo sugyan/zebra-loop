@@ -158,13 +158,14 @@ describe("the engine", () => {
     expect(await asked).toEqual({ kind: "mistakes", sides: [0] });
   });
 
-  it("draws seeds of 64 bits", () => {
+  it("draws seeds of at most nine digits", () => {
     const engine = new WasmEngine();
     const seeds = Array.from({ length: 64 }, () => engine.randomSeed());
-    expect(new Set(seeds).size).toBe(64);
-    expect(seeds.every((seed) => seed >= 0n && seed < 2n ** 64n)).toBe(true);
-    // The chance that none of them needs the highest bit is 2^-64.
-    expect(seeds.some((seed) => seed >= 2n ** 63n)).toBe(true);
+    expect(seeds.every((seed) => seed >= 0n && seed < 10n ** 9n)).toBe(true);
+    // Two of them are equal once in 500 000 runs, and three pairs never.
+    expect(new Set(seeds).size).toBeGreaterThan(61);
+    // The chance that none of them has nine digits is 10^-64.
+    expect(seeds.some((seed) => seed >= 10n ** 8n)).toBe(true);
   });
 });
 
