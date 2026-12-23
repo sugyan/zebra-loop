@@ -35,6 +35,25 @@ export type { Derived, Tally, TallyState } from "./utils/derive";
 // implementation.
 export type { GenerateResult, ZebraLoopEngine } from "./engine/types";
 
+// What an engine answers when it is asked for a hint, in the wire format of the
+// logic solver, and the techniques of that solver in their order.
+export type {
+  Area,
+  Boundary,
+  Case,
+  Colour,
+  Conflict,
+  Consequence,
+  Crossings,
+  Half,
+  Hint,
+  Reason,
+  Step,
+  StepMark,
+  Technique,
+} from "./engine/hint";
+export { LADDER } from "./engine/hint";
+
 // The wire format of puzzles, solutions and boards.
 export type { Board, Difficulty, Puzzle, Solution } from "./types";
 export {

@@ -9,6 +9,7 @@
     "dist",
     "src",
     "!src/**/*.test.{ts,tsx}",
+    "!src/**/*.generated.ts",
     "!src/state/golden-plays.json",
     "!src/test-boards.ts"
   ],
@@ -31,9 +32,10 @@
   "scripts": {
     "lint": "eslint .",
     "format:check": "prettier --check .",
-    "test": "vitest run",
+    "wire": "node scripts/wire.mjs",
+    "test": "npm run wire && vitest run",
     "build:css": "tailwindcss -i ./src/styles/app.css -o ./dist/styles.css",
-    "typecheck": "tsc -b"
+    "typecheck": "npm run wire && tsc -b"
   },
   "peerDependencies": {
     "react": "^19.0.0",

@@ -1,4 +1,5 @@
 import type { Board, Difficulty, Puzzle, Solution } from "../types";
+import type { Hint } from "./hint";
 
 export interface GenerateResult {
   puzzle: Puzzle;
@@ -25,14 +26,14 @@ export interface ZebraLoopEngine {
     difficulty?: Difficulty,
   ): Promise<GenerateResult>;
   /**
-   * A hint for `board`. The engine gets the solution with it, so that it can
-   * tell a wrong mark without solving the puzzle again. The type of a hint comes
-   * with the logic solver, which defines it.
+   * A hint for `board`; `null` from an engine that has none. The engine gets the
+   * solution with it, so that it can tell a wrong mark without solving the puzzle
+   * again.
    */
   requestHint(
     puzzle: Puzzle,
     solution: Solution,
     board: Board,
-  ): Promise<unknown>;
+  ): Promise<Hint | null>;
   randomSeed(): bigint;
 }

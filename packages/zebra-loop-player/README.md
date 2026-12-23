@@ -225,12 +225,14 @@ interface ZebraLoopEngine {
     puzzle: Puzzle,
     solution: Solution,
     board: Board,
-  ): Promise<unknown>;
+  ): Promise<Hint | null>;
   randomSeed(): bigint;
 }
 ```
 
-`difficulty` in the result is the one that the puzzle has. A seed is any 64-bit number, which a `number` cannot hold and `JSON.stringify` does not take: an engine that sends JSON should send it as a decimal string. `requestHint` gets the solution with the board, so that an engine can tell a wrong mark without solving the puzzle again. Its answer is not read yet.
+`difficulty` in the result is the one that the puzzle has. A seed is any 64-bit number, which a `number` cannot hold and `JSON.stringify` does not take: an engine that sends JSON should send it as a decimal string. `requestHint` gets the solution with the board, so that an engine can tell a wrong mark without solving the puzzle again. Its answer is a `Hint` as [`next_hint` of `zebra-loop-wasm`](../../crates/zebra-loop-wasm/README.md#next_hint) gives it, or `null` from an engine that has no hints. The player does not show it yet.
+
+The types of a hint are written by hand, in [`src/engine/hint.ts`](src/engine/hint.ts). `npm run typecheck` and `npm test` first turn the golden file of the Rust side, `crates/zebra-loop-wasm/tests/data/wire.json`, into a TypeScript module that has to satisfy them. So a field that changes on one side only does not pass the type check.
 
 ## Styling
 
