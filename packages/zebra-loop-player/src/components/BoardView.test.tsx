@@ -165,6 +165,26 @@ describe("the drawing of a board", () => {
     expect(shaded(".zebra-dark")).toContain(0);
   });
 
+  it("draws a line inside the border of each black cell, over it", () => {
+    const layer = draw({ puzzle: black8.puzzle }).querySelector(
+      "[data-layer=black]",
+    )!;
+    const boxes = (name: string) =>
+      all(layer, name).map((e) => numbers(e, "x", "y", "width", "height"));
+    expect(boxes(".zebra-black")).toEqual([
+      [300, 0, 100, 100],
+      [200, 600, 100, 100],
+    ]);
+    const edges = all(layer, ".zebra-black-edge");
+    const [width] = numbers(edges[0], "stroke-width");
+    const [[x, y, w, h]] = boxes(".zebra-black-edge");
+    expect(edges).toHaveLength(2);
+    expect(x - width / 2).toBeGreaterThan(300);
+    expect(y - width / 2).toBeGreaterThan(0);
+    expect([2 * (x - 300) + w, 2 * y + h]).toEqual([100, 100]);
+    expect(layer.lastElementChild).toBe(edges[1]);
+  });
+
   it("draws a wall along its side, up to the outer edge of the frame", () => {
     const walled: Puzzle = {
       n: 3,

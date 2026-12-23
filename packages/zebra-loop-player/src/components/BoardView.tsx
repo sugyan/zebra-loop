@@ -23,6 +23,9 @@ import { CELL, TICK, TICK_GAP, layOut } from "../utils/geometry";
 const FRAME_W = 6;
 const WALL_W = 12;
 const LOOP_W = 19;
+/** The line inside the border of a black cell: how far in, and how wide. */
+const EDGE_INSET = 9;
+const EDGE_W = 5;
 /** What a light casing adds to the width of the stroke it lies under. */
 const CASING = 5;
 /** Half the width of a cross, and the width of its strokes. */
@@ -262,6 +265,14 @@ export function BoardDrawing({
             data-cell={cell}
             className="zebra-black"
             {...cellBox(grid, cell)}
+          />
+        ))}
+        {puzzle.black.map((cell) => (
+          <rect
+            key={cell}
+            className="zebra-black-edge"
+            strokeWidth={EDGE_W}
+            {...cellBox(grid, cell, EDGE_INSET)}
           />
         ))}
       </g>
@@ -525,9 +536,16 @@ function lineId({ vertical, index }: Line): string {
   return `${vertical ? "v" : "h"}${index}`;
 }
 
-function cellBox(grid: Grid, cell: number) {
+/** The square of a cell, or one inside of it that is `inset` away from it. */
+function cellBox(grid: Grid, cell: number, inset = 0) {
   const [r, c] = grid.cellRC(cell);
-  return { x: c * CELL, y: r * CELL, width: CELL, height: CELL };
+  const size = CELL - 2 * inset;
+  return {
+    x: c * CELL + inset,
+    y: r * CELL + inset,
+    width: size,
+    height: size,
+  };
 }
 
 /** The part of a grid line from `from` to `to`, measured from the frame. */

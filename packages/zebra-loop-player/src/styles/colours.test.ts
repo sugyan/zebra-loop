@@ -1,0 +1,236 @@
+/// <reference types="node" />
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+
+// An import of it would be empty: the style sheets are left out of the tests.
+const css = readFileSync(new URL("./app.css", import.meta.url), "utf8");
+
+/*
+ * The colours of the board in its two looks, as the style sheet has them. The
+ * contrast is that of WCAG 2: 1 for two equal colours, 21 for black on white.
+ */
+
+type Rgb = [number, number, number];
+type Look = "light" | "dark";
+const LOOKS: Look[] = ["light", "dark"];
+
+/** Per look, the value of each colour by the name after `--zebra-`. */
+const values: Record<Look, Map<string, string>> = {
+  light: new Map(),
+  dark: new Map(),
+};
+const [, inLight, inDark] =
+  css.match(/\n {2}\.zebra-board \{(.*?)@variant dark \{(.*?)\n {4}\}/s) ?? [];
+for (const [look, block] of [
+  ["light", inLight],
+  ["dark", inDark],
+] as const) {
+  for (const [, own, name, value] of block.matchAll(
+    /--_zebra-([\w-]+): var\(--zebra-([\w-]+), (.+)\);/g,
+  )) {
+    if (own !== name) throw new Error(`--_zebra-${own} takes --zebra-${name}`);
+    values[look].set(name, value);
+  }
+}
+
+/** A colour over what lies under it. */
+function paint(value: string, under: Rgb): Rgb {
+  if (value === "transparent") return under;
+  const hex = /^#(..)(..)(..)$/.exec(value);
+  const rgb = /^rgb\((\d+) (\d+) (\d+) \/ ([\d.]+)\)$/.exec(value);
+  if (!hex && !rgb) throw new Error(`cannot read the colour ${value}`);
+  const parts = hex
+    ? hex.slice(1).map((digits) => parseInt(digits, 16))
+    : rgb!.slice(1, 4).map(Number);
+  const alpha = hex ? 1 : Number(rgb![4]);
+  return parts.map((part, i) => part * alpha + under[i] * (1 - alpha)) as Rgb;
+}
+
+function luminance(colour: Rgb): number {
+  const [r, g, b] = colour.map((part) => {
+    const c = part / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function contrast(a: Rgb, b: Rgb): number {
+  const [low, high] = [luminance(a), luminance(b)].sort((x, y) => x - y);
+  return (high + 0.05) / (low + 0.05);
+}
+
+/** The lightness of CIELAB, in which equal steps look equally large. */
+function lightness(colour: Rgb): number {
+  const y = luminance(colour);
+  return y > 0.008856 ? 116 * Math.cbrt(y) - 16 : 903.3 * y;
+}
+
+/** The hue in degrees: red is 0, green 120 and blue 240. */
+function hue([r, g, b]: Rgb): number {
+  const max = Math.max(r, g, b);
+  const range = max - Math.min(r, g, b);
+  const sixths =
+    max === r
+      ? (g - b) / range
+      : max === g
+        ? (b - r) / range + 2
+        : (r - g) / range + 4;
+  return (sixths * 60 + 360) % 360;
+}
+
+const WHITE: Rgb = [255, 255, 255];
+/**
+ * What the board may stand on, where the numbers are: a white page or dialog
+ * and the stone-100 of the demo page; the slate-900 of a dark page and the
+ * slate-800 of a dark dialog.
+ */
+const PAGES: Record<Look, [name: string, colour: Rgb][]> = {
+  light: [
+    ["a white page", WHITE],
+    ["the demo page", [245, 245, 244]],
+  ],
+  dark: [
+    ["a dark page", [15, 23, 43]],
+    ["a dark dialog", [29, 41, 61]],
+  ],
+};
+
+/** A colour of the board, which has none but the cells under it. */
+function colour(look: Look, name: string): Rgb {
+  const value = values[look].get(name);
+  if (value === undefined) throw new Error(`no --zebra-${name} in ${look}`);
+  const under =
+    name === "dark" || name === "light" ? colour(look, "background") : WHITE;
+  return paint(value, under);
+}
+const cells = (look: Look): [name: string, colour: Rgb][] => [
+  ["a dark cell", colour(look, "dark")],
+  ["a light cell", colour(look, "light")],
+];
+
+/** Every pair with less contrast than `least`, in words. */
+function tooClose(
+  look: Look,
+  names: string[],
+  on: [name: string, colour: Rgb][],
+  least: number,
+): string[] {
+  return names.flatMap((name) =>
+    on.flatMap(([ground, under]) => {
+      const ratio = contrast(colour(look, name), under);
+      return ratio < least
+        ? [
+            `--zebra-${name} on ${ground} in the ${look} look: ${ratio.toFixed(2)}, not ${least}`,
+          ]
+        : [];
+    }),
+  );
+}
+
+it("has every colour of the board in both looks, and paints with no other", () => {
+  const names = [...values.light.keys()];
+  expect(names.length).toBeGreaterThan(15);
+  expect([...values.dark.keys()]).toEqual(names);
+  const used = new Set(
+    [...css.matchAll(/var\(--_zebra-([\w-]+)\)/g)].map(([, name]) => name),
+  );
+  expect([...used].sort()).toEqual([...names].sort());
+  // Anything else would keep its colour in the other look.
+  const rest = css.slice(css.indexOf(inDark) + inDark.length);
+  expect(rest.match(/#[0-9a-f]{3,8}\b|(rgb|hsl|oklch)\(/gi)).toBeNull();
+});
+
+describe.each(LOOKS)("in the %s look", (look) => {
+  it("has numbers that can be read", () => {
+    expect(
+      tooClose(look, ["count", "tally", "warning"], PAGES[look], 4.5),
+    ).toEqual([]);
+  });
+
+  it("has marks that stand out from both kinds of cell", () => {
+    const marks = [
+      "line",
+      "line-solved",
+      "cross",
+      "warning",
+      "frame",
+      "cursor",
+    ];
+    expect(tooClose(look, marks, cells(look), 3)).toEqual([]);
+    // The ticks of the frame and the ring of the focus lie outside of it.
+    expect(tooClose(look, ["frame", "line"], PAGES[look], 3)).toEqual([]);
+  });
+
+  it("keeps an automatic cross and a met count behind the others", () => {
+    for (const [ground, under] of cells(look)) {
+      const [auto, own] = ["cross-auto", "cross"].map((name) =>
+        contrast(colour(look, name), under),
+      );
+      expect(auto, `an automatic cross on ${ground}`).toBeLessThan(own / 1.5);
+    }
+    for (const [ground, under] of PAGES[look]) {
+      const [met, tally] = ["count-met", "tally"].map((name) =>
+        contrast(colour(look, name), under),
+      );
+      expect(met, `a met count on ${ground}`).toBeLessThan(tally / 1.5);
+    }
+  });
+
+  it("has dark cells that are darker than the light ones, and darker black cells", () => {
+    const [black, dark, light] = ["black", "dark", "light"].map((name) =>
+      lightness(colour(look, name)),
+    );
+    expect(dark).toBeLessThan(light);
+    // Twice the step from a light cell to a dark one.
+    expect(dark - black).toBeGreaterThan(2 * 8);
+    expect(
+      contrast(colour(look, "black"), colour(look, "dark")),
+      "a black cell beside a dark one",
+    ).toBeGreaterThan(1.5);
+    for (const [ground, under] of PAGES[look]) {
+      expect(black, `a black cell on ${ground}`).toBeLessThan(lightness(under));
+    }
+  });
+
+  it("has red for the warning only, and green for the solved loop", () => {
+    const red = [...values[look].keys()].filter((name) => {
+      const value = colour(look, name);
+      const fromRed = Math.min(hue(value), 360 - hue(value));
+      return Math.max(...value) - Math.min(...value) > 60 && fromRed < 40;
+    });
+    expect(red).toEqual(["warning"]);
+    expect(hue(colour(look, "line-solved"))).toBeGreaterThan(120);
+    expect(hue(colour(look, "line-solved"))).toBeLessThan(160);
+  });
+});
+
+describe("the dark look beside the light one", () => {
+  it("has cells as far apart", () => {
+    const step = (look: Look) =>
+      lightness(colour(look, "light")) - lightness(colour(look, "dark"));
+    expect(step("light")).toBeGreaterThan(8);
+    expect(step("dark")).toBeGreaterThanOrEqual(step("light"));
+  });
+
+  it("has automatic crosses and met counts that are seen as well", () => {
+    const least = (look: Look, name: string, on: [string, Rgb][]) =>
+      Math.min(...on.map(([, under]) => contrast(colour(look, name), under)));
+    for (const cell of [0, 1]) {
+      const auto = (look: Look) =>
+        least(look, "cross-auto", [cells(look)[cell]]);
+      expect(auto("dark"), cells("dark")[cell][0]).toBeGreaterThanOrEqual(
+        auto("light"),
+      );
+    }
+    expect(least("dark", "count-met", PAGES.dark)).toBeGreaterThanOrEqual(
+      least("light", "count-met", PAGES.light),
+    );
+  });
+
+  it("has a line in a black cell that tells it from a hole", () => {
+    expect(
+      contrast(colour("dark", "black-edge"), colour("dark", "black")),
+    ).toBeGreaterThan(2);
+    expect(values.light.get("black-edge")).toBe("transparent");
+  });
+});

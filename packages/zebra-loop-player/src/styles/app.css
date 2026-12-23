@@ -21,8 +21,8 @@
 }
 
 /*
- * The look of the board. A host restyles it by setting any of these variables
- * outside a layer, on `:root` or on an element around the board.
+ * The sizes of the board. A host changes one by setting it outside a layer, on
+ * `:root` or on an element around the player.
  */
 @layer base {
   :root {
@@ -35,41 +35,90 @@
     --zebra-player-max-height: 100svh;
     /* The board does not get narrower than this for the sake of the height. */
     --zebra-board-min-width: 280px;
-
-    --zebra-background: #ffffff;
-    /* The checkerboard: two faint greys, the darker one where row and column
-       add up to an even number. */
-    --zebra-dark: rgb(90 99 120 / 0.18);
-    --zebra-light: rgb(90 99 120 / 0.03);
-    --zebra-grid: #d6d9e0;
-    /* A grid line with a count is stronger than the others, so that the count
-       is seen to belong to a line and not to a row of cells. */
-    --zebra-grid-counted: #a4abb8;
-    /* The frame, its ticks, the walls and the black cells. */
-    --zebra-frame: #252a34;
-    --zebra-count: #20242c;
-    --zebra-line: #2160d4;
-    --zebra-line-solved: #16864a;
-    --zebra-cross: #4a5361;
-    /* An automatic cross, lighter than one of the player. */
-    --zebra-cross-auto: #858d9b;
-    /* What breaks a rule, and nothing else but what refuses a stroke. */
-    --zebra-warning: #d7301f;
-    /* The cell that the keys act on. */
-    --zebra-cursor: #a3189b;
-    /* The tally of a count, and a count that is met. */
-    --zebra-tally: #596270;
-    --zebra-count-met: #a9b0bc;
-    /* The rim that keeps a line or a cross clear of what lies under it. */
-    --zebra-casing: rgb(255 255 255 / 0.85);
   }
 }
 
 @layer components {
+  /*
+   * The colours of the board, for the light look and for the dark one, which
+   * is on wherever the `dark` variant of the host is.
+   *
+   * A host changes one by setting the variable `--zebra-…` on `:root` or on any
+   * element around the board. The board takes what it finds there, else the
+   * colour of its look, and paints with `--_zebra-…`. Nothing sets the first
+   * kind here: a value on `:root` would not follow a `dark` class further
+   * inside, and one on the board would win over that of the host.
+   */
+  .zebra-board {
+    --_zebra-background: var(--zebra-background, #ffffff);
+    /* The checkerboard: two faint greys over the background, the darker one
+       where row and column add up to an even number. */
+    --_zebra-dark: var(--zebra-dark, rgb(90 99 120 / 0.18));
+    --_zebra-light: var(--zebra-light, rgb(90 99 120 / 0.03));
+    /* A black cell, and the line inside its border. */
+    --_zebra-black: var(--zebra-black, #252a34);
+    --_zebra-black-edge: var(--zebra-black-edge, transparent);
+    --_zebra-grid: var(--zebra-grid, #d6d9e0);
+    /* A grid line with a count is stronger than the others, so that the count
+       is seen to belong to a line and not to a row of cells. */
+    --_zebra-grid-counted: var(--zebra-grid-counted, #a4abb8);
+    /* The frame, its ticks and the walls. */
+    --_zebra-frame: var(--zebra-frame, #252a34);
+    --_zebra-count: var(--zebra-count, #20242c);
+    --_zebra-line: var(--zebra-line, #2160d4);
+    --_zebra-line-solved: var(--zebra-line-solved, #16864a);
+    --_zebra-cross: var(--zebra-cross, #4a5361);
+    /* An automatic cross, fainter than one of the player. */
+    --_zebra-cross-auto: var(--zebra-cross-auto, #858d9b);
+    /* What breaks a rule, and nothing else but what refuses a stroke. */
+    --_zebra-warning: var(--zebra-warning, #d42f1e);
+    /* The cell that the keys act on. */
+    --_zebra-cursor: var(--zebra-cursor, #a3189b);
+    /* The tally of a count, and a count that is met. */
+    --_zebra-tally: var(--zebra-tally, #596270);
+    --_zebra-count-met: var(--zebra-count-met, #a9b0bc);
+    /* The rim that keeps a line or a cross clear of what lies under it. */
+    --_zebra-casing: var(--zebra-casing, rgb(255 255 255 / 0.85));
+
+    /* What is drawn on the cells turns light, but the cells keep their order:
+       the dark ones of the checkerboard stay the darker ones, and a black cell
+       is darker than everything around it. The line in it says that it is a
+       block and no hole. */
+    @variant dark {
+      --_zebra-background: var(--zebra-background, #1d293d);
+      --_zebra-dark: var(--zebra-dark, rgb(148 163 184 / 0.06));
+      --_zebra-light: var(--zebra-light, rgb(148 163 184 / 0.27));
+      --_zebra-black: var(--zebra-black, #04060b);
+      --_zebra-black-edge: var(--zebra-black-edge, #3a475d);
+      --_zebra-grid: var(--zebra-grid, #4b5870);
+      --_zebra-grid-counted: var(--zebra-grid-counted, #7a889f);
+      --_zebra-frame: var(--zebra-frame, #dbe3ee);
+      --_zebra-count: var(--zebra-count, #e8edf5);
+      --_zebra-line: var(--zebra-line, #5ea2ff);
+      --_zebra-line-solved: var(--zebra-line-solved, #3ecf7a);
+      --_zebra-cross: var(--zebra-cross, #c3ccd9);
+      --_zebra-cross-auto: var(--zebra-cross-auto, #8f9cb1);
+      --_zebra-warning: var(--zebra-warning, #ff645a);
+      --_zebra-cursor: var(--zebra-cursor, #ee82f5);
+      --_zebra-tally: var(--zebra-tally, #a7b3c4);
+      --_zebra-count-met: var(--zebra-count-met, #617089);
+      --_zebra-casing: var(--zebra-casing, rgb(15 23 43 / 0.85));
+    }
+  }
+
   /* Japanese breaks its lines between phrases where the browser can tell
      them, so that no line begins inside a word. */
   :is(.zebra-app, .zebra-player, .zebra-dialog):lang(ja) {
     word-break: auto-phrase;
+  }
+
+  /* The controls that the browser draws, and the scroll bars. */
+  :is(.zebra-app, .zebra-player, .zebra-dialog) {
+    color-scheme: light;
+
+    @variant dark {
+      color-scheme: dark;
+    }
   }
 
   /* The page behind an open dialog does not scroll. */
@@ -133,15 +182,15 @@
   }
 
   .zebra-background {
-    fill: var(--zebra-background);
+    fill: var(--_zebra-background);
   }
 
   .zebra-dark {
-    fill: var(--zebra-dark);
+    fill: var(--_zebra-dark);
   }
 
   .zebra-light {
-    fill: var(--zebra-light);
+    fill: var(--_zebra-light);
   }
 
   /* The thin lines keep their width on the screen at every size. */
@@ -151,57 +200,61 @@
   }
 
   .zebra-grid {
-    stroke: var(--zebra-grid);
+    stroke: var(--_zebra-grid);
     stroke-width: 1px;
   }
 
   .zebra-grid.zebra-counted {
-    stroke: var(--zebra-grid-counted);
+    stroke: var(--_zebra-grid-counted);
     stroke-width: 1.6px;
   }
 
   .zebra-grid[data-state="broken"] {
-    stroke: color-mix(in srgb, var(--zebra-warning) 62%, transparent);
+    stroke: color-mix(in srgb, var(--_zebra-warning) 62%, transparent);
     stroke-width: 3px;
   }
 
   .zebra-tick {
-    stroke: var(--zebra-frame);
+    stroke: var(--_zebra-frame);
     stroke-width: 1.5px;
   }
 
   .zebra-black {
-    fill: var(--zebra-frame);
+    fill: var(--_zebra-black);
+  }
+
+  .zebra-black-edge {
+    stroke: var(--_zebra-black-edge);
   }
 
   .zebra-frame,
   .zebra-wall {
-    stroke: var(--zebra-frame);
+    stroke: var(--_zebra-frame);
   }
 
   .zebra-count {
-    fill: var(--zebra-count);
+    fill: var(--_zebra-count);
     font-weight: 700;
     font-variant-numeric: tabular-nums;
   }
 
   .zebra-tally {
-    fill: var(--zebra-tally);
+    fill: var(--_zebra-tally);
     font-weight: 400;
   }
 
   .zebra-count[data-state="started"] .zebra-tally {
-    fill: var(--zebra-count);
+    fill: var(--_zebra-count);
   }
 
   .zebra-count[data-state="met"],
   .zebra-count[data-state="met"] .zebra-tally {
-    fill: var(--zebra-count-met);
+    fill: var(--_zebra-count-met);
   }
 
   .zebra-count[data-state="broken"],
   .zebra-count[data-state="broken"] .zebra-tally {
-    fill: var(--zebra-warning);
+    fill: var(--_zebra-warning);
     font-weight: 700;
   }
 
@@ -213,11 +266,11 @@
   }
 
   .zebra-line {
-    stroke: var(--zebra-line);
+    stroke: var(--_zebra-line);
   }
 
   .zebra-line[data-broken] {
-    stroke: var(--zebra-warning);
+    stroke: var(--_zebra-warning);
   }
 
   /* What Check found has a marker that is no colour: dashes. So a line can be
@@ -228,24 +281,24 @@
   }
 
   .zebra-board[data-solved] .zebra-line {
-    stroke: var(--zebra-line-solved);
+    stroke: var(--_zebra-line-solved);
   }
 
   .zebra-cross {
-    stroke: var(--zebra-cross);
+    stroke: var(--_zebra-cross);
   }
 
   .zebra-cross.zebra-auto {
-    stroke: var(--zebra-cross-auto);
+    stroke: var(--_zebra-cross-auto);
   }
 
   .zebra-ring {
-    stroke: var(--zebra-count);
+    stroke: var(--_zebra-count);
     stroke-linecap: butt;
   }
 
   .zebra-casing {
-    stroke: var(--zebra-casing);
+    stroke: var(--_zebra-casing);
   }
 
   /* A stroke that runs into a wall or a black cell draws nothing there. What
@@ -256,11 +309,11 @@
   }
 
   line.zebra-refused {
-    stroke: var(--zebra-warning);
+    stroke: var(--_zebra-warning);
   }
 
   rect.zebra-refused {
-    fill: var(--zebra-warning);
+    fill: var(--_zebra-warning);
   }
 
   @keyframes zebra-refused {
@@ -285,14 +338,14 @@
 
   .zebra-cursor {
     display: none;
-    stroke: var(--zebra-cursor);
+    stroke: var(--_zebra-cursor);
     stroke-linejoin: round;
     stroke-linecap: round;
   }
 
   .zebra-arrow {
-    fill: var(--zebra-cursor);
-    stroke: var(--zebra-casing);
+    fill: var(--_zebra-cursor);
+    stroke: var(--_zebra-casing);
     paint-order: stroke;
   }
 
@@ -312,7 +365,7 @@
      pointer draws they would only be in the way, though the board may have had
      the focus before. */
   .zebra-playable:focus:is(:focus-visible, [data-keys]):not([data-quiet]) {
-    outline: 2px solid var(--zebra-line);
+    outline: 2px solid var(--_zebra-line);
     outline-offset: 2px;
 
     .zebra-cursor {
