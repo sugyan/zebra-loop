@@ -263,8 +263,9 @@ fn write(
     writeln!(
         out,
         "The same puzzles again, by the top-tier steps of the trace and by the bottleneck count, \
-         its\nrounds. A puzzle never has more rounds than steps. The columns with `:` and those \
-         after them\ncount puzzles.\n"
+         its\nrounds. A puzzle never has more rounds than steps. The columns from `1 step: 1 round` \
+         to\n`3 or more` count puzzles. The last four are percentages of the puzzles, the third of \
+         them of\nthose with 2 or more steps.\n"
     )?;
     write_cross_head(out)?;
     write_rows(out, &tables.cross)?;

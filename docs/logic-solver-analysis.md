@@ -51,7 +51,8 @@ The README of the solver has them in full. Three things matter for reading the t
 
 - Every technique is sound and monotone: more marks never take a deduction away. So what a
   set of techniques reaches does not depend on the order of the steps, and "solved without
-  this technique" is a property of the puzzle.
+  this technique" is a property of the puzzle. Both hold as long as the four easy techniques
+  are in the set, for some of the others need them to be monotone.
 - `area-colours` is tried before `what-if`. A trace has a `what-if` only where counting
   colours has come to its end; where both would do, `area-colours` gets the credit.
 - `what-if` and `deep-what-if` are one technique with two limits. If `what-if` is switched
@@ -456,8 +457,9 @@ cascades are those of all their rounds.
 ## Puzzles with a single bottleneck
 
 The same puzzles again, by the top-tier steps of the trace and by the bottleneck count, its
-rounds. A puzzle never has more rounds than steps. The columns with `:` and those after them
-count puzzles.
+rounds. A puzzle never has more rounds than steps. The columns from `1 step: 1 round` to
+`3 or more` count puzzles. The last four are percentages of the puzzles, the third of them of
+those with 2 or more steps.
 
 | n | Difficulty | puzzles | 1 step: 1 round | 2 steps: 1 round | 2 rounds | 3 or more steps: 1 round | 2 rounds | 3 or more | 1 step, % | 1 round, % | 1 round among 2 or more steps, % | 1 exhaustive round, % |
 |---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|

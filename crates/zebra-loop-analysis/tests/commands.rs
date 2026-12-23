@@ -47,6 +47,24 @@ fn the_same_arguments_print_the_same_bytes() {
     }
 }
 
+/// What a small run of `spread` printed when it was last looked at. To write it again
+/// after a change that is meant to be:
+///
+/// ```text
+/// cargo run --release -p zebra-loop-analysis -- spread -n 6 --seeds 12 \
+///     > crates/zebra-loop-analysis/tests/data/spread.md
+/// ```
+const SMALL_SPREAD: &str = include_str!("data/spread.md");
+
+#[test]
+fn a_small_spread_is_the_pinned_one() {
+    let spread = stdout("spread -n 6 --seeds 12");
+    for (line, expected) in spread.lines().zip(SMALL_SPREAD.lines()) {
+        assert_eq!(line, expected);
+    }
+    assert_eq!(spread, SMALL_SPREAD);
+}
+
 /// These print times too, so only their tables are looked at.
 #[test]
 fn the_commands_with_times_have_a_row_for_everything() {

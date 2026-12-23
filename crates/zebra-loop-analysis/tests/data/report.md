@@ -301,8 +301,9 @@ cascades are those of all their rounds.
 ## Puzzles with a single bottleneck
 
 The same puzzles again, by the top-tier steps of the trace and by the bottleneck count, its
-rounds. A puzzle never has more rounds than steps. The columns with `:` and those after them
-count puzzles.
+rounds. A puzzle never has more rounds than steps. The columns from `1 step: 1 round` to
+`3 or more` count puzzles. The last four are percentages of the puzzles, the third of them of
+those with 2 or more steps.
 
 | n | Difficulty | puzzles | 1 step: 1 round | 2 steps: 1 round | 2 rounds | 3 or more steps: 1 round | 2 rounds | 3 or more | 1 step, % | 1 round, % | 1 round among 2 or more steps, % | 1 exhaustive round, % |
 |---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|

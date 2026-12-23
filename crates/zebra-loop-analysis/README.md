@@ -108,4 +108,6 @@ The metrics are tested on traces and counts made by hand, with one, several or n
 hard steps; techniques switched off on puzzles of every difficulty. The rounds themselves
 are tested in `zebra-loop-solver`, on boards of two independent halves and against a second
 implementation. `tests/commands.rs` runs the program: every command twice, for the same
-bytes, and what it says to arguments that make no sense.
+bytes, a small `spread` against a pinned one
+([`tests/data/spread.md`](tests/data/spread.md)), and what it says to arguments that make no
+sense.
