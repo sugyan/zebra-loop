@@ -650,6 +650,31 @@ for (const lang of ["en", "ja"] as const) {
   });
 }
 
+// A host may give the player the whole width of the window. The page of the demo
+// has a margin, in which a few pixels too many would not be noticed.
+test("the player is no wider than a window without a margin", async ({ page }, {
+  project,
+}) => {
+  test.skip(project.name !== "phone", "the windows of a phone");
+  const texts = TEXTS.en;
+  await page.goto(`/${searchOf(await generate(6, "73", "hard"))}`);
+  await expect(boardOf(page)).toBeVisible();
+  await page.addStyleTag({
+    content: ":has(> main) { padding-inline: 0 !important }",
+  });
+  // The counts of their uses stand at the corners of these buttons.
+  await buttonOf(page, texts.check).click();
+  await buttonOf(page, texts.hint).click();
+  await expect(hintOf(page)).toBeVisible();
+  for (const width of [360, 390]) {
+    await page.setViewportSize({ width, height: 740 });
+    const wide = await page.evaluate(
+      () => document.documentElement.scrollWidth,
+    );
+    expect(wide, `a window of ${width} px`).toBe(width);
+  }
+});
+
 test.describe("in the dark look", () => {
   test.use({ colorScheme: "dark" });
 
