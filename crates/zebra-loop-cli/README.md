@@ -109,8 +109,9 @@ $ zebra-loop solve puzzle.txt
   [below](#json).
 - `--limit <NODES>`: the number of nodes after which the search gives up (default 20000,
   0 for no limit). The puzzles of the generator take far fewer: of 2000 puzzles up to size
-  12, none took more than 1361. Boards with few clues can reach the default, after about
-  a second up to size 12 and after some seconds on a board of size 16.
+  12, none took more than 1361. Other puzzles can reach the default. The slowest that a hunt
+  for slow ones came upon took 6 s of CPU time on a board of size 12 and 21 s on one of size
+  16, which is no bound.
 - `--logic`: solve the way a person does, step by step. Each step has the name of its
   [technique](../zebra-loop-solver/README.md#logic-solver) and the reason why it holds;
   `r2c3` is the cell in row 2 and column 3.

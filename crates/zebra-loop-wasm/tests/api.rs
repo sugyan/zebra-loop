@@ -26,6 +26,16 @@ const LONG: &str = "z1.12.AAAAAgAAAAACAAAAAAAAAAAA.\
 /// The open 10x10 board whose middle vertical line is crossed twice. It has solutions,
 /// but the search takes more than a million nodes to the first of them.
 const BUSY: &str = "z1.10.AAAAAAAAAAAAAAAAAA.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA.AAABAAAAAAAAAAAA";
+/// 10x10 puzzles with several solutions of which the search has found two after so many
+/// nodes: a few less than the limit, and a few more.
+const BELOW: (u64, &str) = (
+    4959,
+    "z1.10.AAAAAAAAAAAAAAAAAA.AAAAAQAAAAAgAAAAAAAAAAAAAQAAgAA.AAQAAKQAAAIQgAAA",
+);
+const ABOVE: (u64, &str) = (
+    5027,
+    "z1.10.AAAAAAAAAAAAAAAAAA.AAAAAAAAAAAgAAAAAAAAAAAAAAAAAAA.AAAwFAAYAAAAAAAA",
+);
 
 /// The message of an error, which has the reason at its end.
 fn message<T: std::fmt::Debug>(result: Result<T, ApiError>) -> String {
@@ -221,6 +231,19 @@ fn a_long_search_is_given_up() {
     assert_eq!(solve_puzzle(&busy), SolveResult::Unknown);
     let OutOfNodes(found) = solve_within(&busy, 2, MAX_NODES).unwrap_err();
     assert_eq!(found.nodes, MAX_NODES);
+}
+
+/// The limit decides between an answer and none, so it is part of what the functions
+/// promise.
+#[test]
+fn the_limit_is_where_the_readme_says() {
+    for ((nodes, compact), answer) in [(BELOW, SolveResult::Several), (ABOVE, SolveResult::Unknown)]
+    {
+        let puzzle = puzzle(compact);
+        let found = solve_within(&puzzle, 2, 10_000).unwrap();
+        assert_eq!((found.solutions.len(), found.nodes), (2, nodes));
+        assert_eq!(solve_puzzle(&puzzle), answer, "{nodes} nodes");
+    }
 }
 
 /// Of 12 500 generated puzzles this one took the search longest, 1515 nodes. The limit

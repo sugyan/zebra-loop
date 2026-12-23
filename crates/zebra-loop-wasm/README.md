@@ -253,17 +253,21 @@ size 12 up to 15. `rate_puzzle` takes 2 milliseconds there, and 8 at most.
 
 ### The limit of `solve_puzzle`
 
-The exact search can take very long on a puzzle that has hardly any clue, so it is given up
-after `MAX_NODES`, 5000 nodes. That is a limit on the work and not on the time, so that a
+The exact search can take very long on a puzzle whose clues leave much open, so it is given
+up after `MAX_NODES`, 5000 nodes. That is a limit on the work and not on the time, so that a
 puzzle has the same answer everywhere.
 
 - It has room for the puzzles that people play. Of 12 500 generated ones, 500 of each
   difficulty on the sizes 6, 8, 10, 11 and 12, none took more than 1515 nodes. Of 1200
-  others in which a clue had been changed, added or left out, none took more either.
-- The boards that take longest have hardly any clue: some black cells, and up to seven
-  walls or three counts. None of 300 random ones per size was given up below size 10. The
-  longest search, given up or not, took 0.3 s on 10×10, 0.7 s on 12×12 and 1.6 s on 16×16
-  boards, in WebAssembly under Node.
+  others in which a clue had been changed, added or left out, none took more either. The
+  puzzle with the 1515 nodes takes less than 0.2 s of CPU time in WebAssembly under Node, and most
+  take less than a millisecond.
+- Other puzzles can take much longer before the search ends or is given up, for a node costs
+  more on a larger board and where the search is in trouble. The slowest boards that a hunt
+  for slow ones came upon took about 1 s of CPU time on 10×10, 2 s on 12×12 and 6 to 9 s on
+  16×16, on a machine that had other work to do. That is what was found and not a bound.
+  These boards have no black cell, 13 to 24 walls and 5 to 13 counts; boards with hardly any
+  clue are given up as well, but sooner. None that was tried below size 10 was given up.
 
 ## Tests
 

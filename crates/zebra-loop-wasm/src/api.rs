@@ -15,10 +15,11 @@ use zebra_loop_solver::logic::{Hint, HintError, hint, rating};
 
 /// The number of nodes after which [`solve_puzzle`] gives up.
 ///
-/// It bounds the time: on the boards that keep a search busy longest, so many nodes
-/// take about a second in WebAssembly. And it leaves room for the puzzles that people
-/// play: of 12 500 generated ones none took more than 1515 nodes. The README of the
-/// crate has the measurements.
+/// It bounds the work, so that a puzzle has the same answer everywhere, and with it the
+/// time, though loosely: the slowest boards that were found take about a second in
+/// WebAssembly at size 10 and some seconds at size 16. And it leaves room for the
+/// puzzles that people play: of 12 500 generated ones none took more than 1515 nodes.
+/// The README of the crate has the measurements.
 pub const MAX_NODES: u64 = 5_000;
 
 /// A puzzle with its solution, the answer of [`generate_puzzle`].
