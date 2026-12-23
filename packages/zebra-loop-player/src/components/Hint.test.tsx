@@ -259,6 +259,25 @@ describe("a step", () => {
     expect(actions).toEqual([]);
   });
 
+  it("has a line for each round of a what-if, in one paragraph with the whole sentence", async () => {
+    const whatIf = given("what-if");
+    const { sentence } = wordsOf(whatIf);
+    const lines = sentence.split("\n");
+    expect(lines.length).toBeGreaterThan(3);
+    open(whatIf);
+    await press("Hint");
+    await press("Show why");
+    expect(told()![1]).toBe(sentence);
+    const [text, ...more] = panel()!.querySelectorAll("p");
+    expect(more).toEqual([]);
+    expect([...text.children].map((line) => line.textContent)).toEqual(lines);
+    const rounds = [...text.querySelectorAll("[data-round]")];
+    expect(rounds.map((line) => line.textContent)).toEqual(lines.slice(1, -2));
+    expect(rounds.map((line) => line.firstElementChild!.textContent)).toEqual(
+      ["① ", "② ", "③ ", "④ "].slice(0, rounds.length),
+    );
+  });
+
   it("has a name that leads to its lesson, at both stages", async () => {
     const onShowHowToPlay = vi.fn();
     open(step, { onShowHowToPlay });

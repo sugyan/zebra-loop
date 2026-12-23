@@ -488,6 +488,28 @@ async function checkHint(panel: Locator, window: Window, say: string) {
       left: box.left,
       right: box.right,
       height: box.height,
+      aboveButtons: Math.min(
+        ...buttons.map(
+          (button) => button.getBoundingClientRect().top - box.top,
+        ),
+      ),
+      rounds: [...text.querySelectorAll("[data-round]")].map((round) => {
+        const boxesOf = (text: Node, length: number) => {
+          const range = document.createRange();
+          range.setStart(text, 0);
+          range.setEnd(text, length);
+          return [...range.getClientRects()];
+        };
+        const [{ firstChild: number }, words] = round.childNodes;
+        // The space after the number may reach under the words.
+        const digits = number!.nodeValue!.trimEnd().length;
+        return {
+          number: boxesOf(number!, digits)[0].right,
+          lines: boxesOf(words, words.nodeValue!.length).map(
+            ({ left }) => left,
+          ),
+        };
+      }),
       outside: [name, text, ...buttons]
         .filter((part) => {
           const { left, top, right, bottom } = part.getBoundingClientRect();
@@ -532,6 +554,16 @@ async function checkHint(panel: Locator, window: Window, say: string) {
     // The page scrolls to the end of the text, and not the text in the panel.
     expect.soft(seen.hidden, `${say}: a part is hidden`).toBe(false);
   }
+  expect
+    .soft(seen.aboveButtons, `${say}: space over the buttons`)
+    .toBeGreaterThanOrEqual(6);
+  // Every line of a round begins at one place, to the right of the number.
+  for (const { number, lines } of seen.rounds) {
+    for (const left of lines) {
+      expect.soft(left, `${say}: a line of a round`).toBeCloseTo(lines[0], 0);
+      expect.soft(left, `${say}: beside the number`).toBeGreaterThan(number);
+    }
+  }
   expect.soft(seen.outside, `${say}: outside of the panel`).toEqual([]);
   expect.soft(seen.cut, `${say}: cut off`).toEqual([]);
   expect.soft(seen.rest, `${say}: the end of the text`).toBeLessThan(1);
@@ -540,6 +572,7 @@ async function checkHint(panel: Locator, window: Window, say: string) {
     expect.soft(seen.linesSeen, `${say}: lines`).toBeGreaterThan(3);
   }
   expect.soft(seen.outOfReach, `${say}: buttons`).toEqual([]);
+  return seen;
 }
 
 for (const lang of ["en", "ja"] as const) {
@@ -563,6 +596,8 @@ for (const lang of ["en", "ja"] as const) {
       hintWords(hint, game.puzzle, board, lang).sentence.length;
     const longest = (some: Told[]) =>
       some.reduce((a, b) => (lengthOf(b) > lengthOf(a) ? b : a));
+    // Whether a round of a what-if took more than one line anywhere.
+    let wrapped = false;
     for (const { game, board, hint } of [
       longest(hints),
       longest(hints.filter(({ hint }) => hint.technique === "deep-what-if")),
@@ -603,7 +638,17 @@ for (const lang of ["en", "ja"] as const) {
             if (end === texts.close) {
               const about = `${lang}, ${hint.technique}, ${stage}`;
               await check(page, window, about);
-              await checkHint(panel, window, `${window.join("×")}, ${about}`);
+              const at = `${window.join("×")}, ${about}`;
+              const { rounds } = await checkHint(panel, window, at);
+              if (stage === "whole" && hint.reason.kind === "what-if") {
+                expect(rounds, at).toHaveLength(hint.reason.rounds.length);
+                // What one copies has the lines and spaces of the sentence.
+                const words = hintWords(hint, game.puzzle, board, lang);
+                expect(await panel.locator("p").innerText(), at).toBe(
+                  words.sentence,
+                );
+                wrapped ||= rounds.some(({ lines }) => lines.length > 1);
+              }
             }
             if (stage === "place") {
               await buttonOf(panel, texts.showWhy).click();
@@ -624,6 +669,7 @@ for (const lang of ["en", "ja"] as const) {
         await checkPlaces(window, "in a window that has changed");
       }
     }
+    expect(wrapped).toBe(true);
     expect(errors).toEqual([]);
   });
 }

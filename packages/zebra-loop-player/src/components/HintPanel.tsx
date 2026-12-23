@@ -8,6 +8,7 @@ import {
 import type { Hint } from "../engine/hint";
 import type { Texts } from "../i18n";
 import { ignoreHeldKey } from "../utils/press";
+import { TextLines } from "./TextLines";
 
 /**
  * For how long the button of the panel takes no press after it has turned into
@@ -193,9 +194,8 @@ export function HintPanel({
           &times;
         </button>
       </div>
-      {/* A text can have several lines: a what-if has one for each round. */}
-      <p className="min-h-0 overflow-y-auto overscroll-contain px-3 pb-2 text-sm leading-snug whitespace-pre-line">
-        {text}
+      <p className="min-h-0 overflow-y-auto overscroll-contain px-3 pb-2 text-sm leading-snug">
+        <TextLines text={text} />
       </p>
     </section>
   );

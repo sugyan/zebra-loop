@@ -4,7 +4,9 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { black8, tutorial6 } from "../fixtures";
 import { LADDER, type Technique } from "../engine/hint";
+import { EXAMPLES } from "../hints/examples";
 import { HINT_TEXTS } from "../hints/texts";
+import { sentenceText } from "../hints/words";
 import { TEXTS, type Lang } from "../i18n";
 import { DIFFICULTIES } from "../types";
 import { HowToPlayModal } from "./HowToPlayModal";
@@ -224,8 +226,17 @@ describe.each<Lang>(["en", "ja"])("the techniques in %s", (lang) => {
         part.querySelectorAll("[data-layer=ghosts] path[data-side]").length,
         technique,
       ).toBeGreaterThan(0);
-      const caption = part.querySelector("figcaption")!.textContent;
-      expect(caption.length, technique).toBeGreaterThan(20);
+      const { step, puzzle, board } = EXAMPLES[technique as Technique];
+      const sentence = sentenceText(step, puzzle, board, lang);
+      const caption = part.querySelector("figcaption")!;
+      expect(caption.textContent, technique).toBe(sentence);
+      // The rounds of a what-if hang on their numbers.
+      expect(
+        [...caption.querySelectorAll("[data-round]")].map(
+          (line) => line.textContent,
+        ),
+        technique,
+      ).toEqual(sentence.split("\n").slice(1, -2));
     }
   });
 

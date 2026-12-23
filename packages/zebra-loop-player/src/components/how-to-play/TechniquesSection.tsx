@@ -9,6 +9,7 @@ import { DIFFICULTIES } from "../../types";
 import { derive } from "../../utils/derive";
 import { marksOf } from "../../utils/marks";
 import { BoardView } from "../BoardView";
+import { TextLines } from "../TextLines";
 import { SectionTitle } from "./SectionTitle";
 
 /** A window that is no phone, whichever way that is held. */
@@ -179,9 +180,8 @@ function Lesson({
             label={texts.board(puzzle.n)}
           />
         </div>
-        {/* The text of a what-if has a line for each round. */}
-        <figcaption className="text-xs leading-snug whitespace-pre-line text-gray-600 dark:text-slate-400">
-          {sentenceText(step, puzzle, board, lang)}
+        <figcaption className="text-xs leading-snug text-gray-600 dark:text-slate-400">
+          <TextLines text={sentenceText(step, puzzle, board, lang)} />
         </figcaption>
       </figure>
     </div>
