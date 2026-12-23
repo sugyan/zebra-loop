@@ -85,8 +85,13 @@ export interface Texts {
   sentenceGap: string;
   nameGap: string;
 
+  /** The accessible name of the button on the name of a technique. */
+  aboutTechnique: (name: string) => string;
+
   close: string;
   gotIt: string;
+  /** The accessible name of the links to the sections of How to play. */
+  contents: string;
   /** The rules in How to play. */
   rules: {
     title: string;
@@ -249,8 +254,11 @@ export const TEXTS: Record<Lang, Texts> = {
     sentenceGap: " ",
     nameGap: ": ",
 
+    aboutTechnique: (name) => `About “${name}”`,
+
     close: "Close",
     gotIt: "Got it",
+    contents: "Contents",
     rules: {
       title: "Rules",
       loop: "Draw one closed loop that passes through every cell exactly once. The line runs from the centre of a cell to the centre of a neighbouring cell: up, down, left or right.",
@@ -418,8 +426,11 @@ export const TEXTS: Record<Lang, Texts> = {
     sentenceGap: "",
     nameGap: "：",
 
+    aboutTechnique: (name) => `「${name}」の説明`,
+
     close: "閉じる",
     gotIt: "わかりました",
+    contents: "目次",
     rules: {
       title: "ルール",
       loop: "すべてのマスをちょうど1回ずつ通る、1本の輪を描きます。線はマスの中心から、上下左右のとなりのマスの中心へ進みます。",

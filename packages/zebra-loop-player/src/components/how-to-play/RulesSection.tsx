@@ -2,14 +2,21 @@ import { black8, tutorial6 } from "../../fixtures";
 import type { Texts } from "../../i18n";
 import type { Puzzle, Solution } from "../../types";
 import { BoardView } from "../BoardView";
+import { SectionTitle } from "./SectionTitle";
 
 /** The rules, with a puzzle before and after it is solved. */
-export function RulesSection({ texts }: { texts: Texts }) {
+export function RulesSection({
+  texts,
+  titleId,
+}: {
+  texts: Texts;
+  titleId: string;
+}) {
   const { rules } = texts;
   const { puzzle, solution } = tutorial6;
   return (
     <section>
-      <h3 className="mb-2 text-base font-semibold">{rules.title}</h3>
+      <SectionTitle id={titleId}>{rules.title}</SectionTitle>
       <ul className="flex list-disc flex-col gap-1.5 pl-5">
         {[rules.loop, rules.wall, rules.count, rules.noCount, rules.unique].map(
           (rule) => (

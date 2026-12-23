@@ -9,6 +9,7 @@ import { DIFFICULTIES } from "../../types";
 import { derive } from "../../utils/derive";
 import { marksOf } from "../../utils/marks";
 import { BoardView } from "../BoardView";
+import { SectionTitle } from "./SectionTitle";
 
 /** A window that is no phone, whichever way that is held. */
 const WIDE = "(min-width: 40rem) and (min-height: 600px)";
@@ -16,20 +17,25 @@ const WIDE = "(min-width: 40rem) and (min-height: 600px)";
 /**
  * The techniques that the hints name, by the lowest difficulty that may need
  * them. The easy ones are open to everybody. The others are folded on a phone,
- * where they would make the window very long.
+ * where they would make the window very long, but for the one that the window
+ * opens at.
  */
 export function TechniquesSection({
   texts,
   lang,
+  titleId,
+  technique: wanted,
 }: {
   texts: Texts;
   lang: Lang;
+  titleId: string;
+  technique?: Technique;
 }) {
   const [open] = useState(() => window.matchMedia(WIDE).matches);
   const { techniquesTitle, techniquesIntro } = HINT_TEXTS[lang];
   return (
     <section>
-      <h3 className="mb-2 text-base font-semibold">{techniquesTitle}</h3>
+      <SectionTitle id={titleId}>{techniquesTitle}</SectionTitle>
       <p>{techniquesIntro}</p>
       {DIFFICULTIES.map((difficulty, i) => (
         <div key={difficulty} className="mt-4">
@@ -46,7 +52,11 @@ export function TechniquesSection({
                   <Lesson technique={technique} texts={texts} lang={lang} />
                 </div>
               ) : (
-                <details key={technique} data-technique={technique} open={open}>
+                <details
+                  key={technique}
+                  data-technique={technique}
+                  open={open || technique === wanted}
+                >
                   <summary className="cursor-pointer touch-manipulation py-2.5 font-semibold">
                     {techniqueName(technique, lang)}
                   </summary>

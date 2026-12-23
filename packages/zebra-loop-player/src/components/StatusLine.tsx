@@ -136,7 +136,7 @@ const small = "text-xs leading-tight not-empty:pt-0.5";
 const COARSE = "(pointer: coarse)";
 
 /** Whether the main pointer is a finger. */
-function useCoarsePointer(): boolean {
+export function useCoarsePointer(): boolean {
   return useSyncExternalStore(
     onPointerChange,
     () => window.matchMedia(COARSE).matches,

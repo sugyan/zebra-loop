@@ -3,7 +3,7 @@ import { StrictMode, act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { black8, tutorial6 } from "../fixtures";
-import { LADDER } from "../engine/hint";
+import { LADDER, type Technique } from "../engine/hint";
 import { HINT_TEXTS } from "../hints/texts";
 import { TEXTS, type Lang } from "../i18n";
 import { HowToPlayModal } from "./HowToPlayModal";
@@ -33,6 +33,19 @@ const button = (name: string) =>
   [...container.querySelectorAll("button")].find(
     (b) => (b.getAttribute("aria-label") ?? b.textContent) === name,
   )!;
+
+/** Makes the window as large, and the main pointer as coarse, as a test wants. */
+function pretend({ wide = true, coarse = false }) {
+  const matchMedia = vi
+    .spyOn(window, "matchMedia")
+    .mockImplementation((query) => {
+      const matches = query.includes("coarse") ? coarse : wide;
+      return Object.assign(new EventTarget(), {
+        matches,
+      }) as unknown as MediaQueryList;
+    });
+  onTestFinished(() => matchMedia.mockRestore());
+}
 
 /**
  * Presses the pointer on one element and lets go on another. The browser sends
@@ -84,6 +97,63 @@ describe.each<Lang>(["en", "ja"])("the window in %s", (lang) => {
       ]),
     );
     expect(texts.controls.autoCrossText).toContain(texts.autoCrosses);
+    // What the small number on them means.
+    const { hintText } = texts.controls;
+    expect(hintText).toMatch(/The small number|小さな数字/);
+  });
+
+  it("has contents that lead to its sections and give them the focus", () => {
+    render(<HowToPlayModal lang={lang} onClose={() => {}} />);
+    const contents = container.querySelector("nav")!;
+    expect(contents.getAttribute("aria-label")).toBe(texts.contents);
+    // They come first in what scrolls, which they stay on top of.
+    expect(contents.parentElement!.getAttribute("role")).toBe("region");
+    expect(contents.previousElementSibling).toBeNull();
+    const titles = [...container.querySelectorAll("section > h3")];
+    const links = [...contents.querySelectorAll("a")];
+    expect(links.map((link) => link.textContent)).toEqual(
+      titles.map((title) => title.textContent),
+    );
+    links.forEach((link, i) => {
+      expect(link.getAttribute("href")).toBe(`#${titles[i].id}`);
+      const click = new MouseEvent("click", {
+        bubbles: true,
+        cancelable: true,
+      });
+      act(() => link.dispatchEvent(click));
+      // The address stays as it is.
+      expect(click.defaultPrevented).toBe(true);
+      expect(document.activeElement).toBe(titles[i]);
+    });
+  });
+
+  it("has the keys under a heading that is folded where the pointer is a finger", () => {
+    const { controls } = texts;
+    const keyboard = (coarse: boolean) => {
+      pretend({ coarse });
+      render(<HowToPlayModal lang={lang} onClose={() => {}} />);
+      return container.querySelector<HTMLDetailsElement>(
+        "[data-part=keyboard]",
+      )!;
+    };
+    const open = keyboard(false);
+    expect(open.open).toBe(true);
+    act(() => root.unmount());
+    const folded = keyboard(true);
+    expect(folded.open).toBe(false);
+    expect(folded.querySelector("summary")!.textContent).toBe(controls.keys);
+    expect(
+      [...folded.querySelectorAll("dt")].map((name) => name.textContent),
+    ).toEqual([
+      controls.moveKeys,
+      controls.lineKeys,
+      controls.crossKeys,
+      controls.escapeKeys,
+      controls.undoKeys,
+    ]);
+    for (const text of [controls.keysText, controls.undoKeysText]) {
+      expect(folded.textContent).toContain(text);
+    }
   });
 });
 
@@ -119,12 +189,11 @@ describe("the pictures", () => {
 
 describe.each<Lang>(["en", "ja"])("the techniques in %s", (lang) => {
   /** Opens the window on a screen that is as large as a query says, or not. */
-  function open(wide: boolean) {
-    const matchMedia = vi
-      .spyOn(window, "matchMedia")
-      .mockReturnValue({ matches: wide } as MediaQueryList);
-    onTestFinished(() => matchMedia.mockRestore());
-    render(<HowToPlayModal lang={lang} onClose={() => {}} />);
+  function open(wide: boolean, technique?: Technique) {
+    pretend({ wide });
+    render(
+      <HowToPlayModal lang={lang} technique={technique} onClose={() => {}} />,
+    );
     return [...container.querySelectorAll("[data-technique]")];
   }
 
@@ -166,6 +235,24 @@ describe.each<Lang>(["en", "ja"])("the techniques in %s", (lang) => {
     expect(folded(parts)).toEqual(parts.slice(4));
     act(() => root.unmount());
     expect(folded(open(true))).toEqual([]);
+  });
+
+  it("are folded on a phone but for the one that the window opens at", () => {
+    const unfolded = (parts: Element[]) =>
+      parts
+        .filter((part) => part instanceof HTMLDetailsElement && part.open)
+        .map((part) => part.getAttribute("data-technique"));
+    for (const { technique } of LADDER.slice(4)) {
+      expect(unfolded(open(false, technique))).toEqual([technique]);
+      act(() => root.unmount());
+    }
+    expect(unfolded(open(false, "line-count"))).toEqual([]);
+    // The name and the focus of the window are as they are without one.
+    const name = dialog().getAttribute("aria-labelledby")!;
+    expect(document.getElementById(name)!.textContent).toBe(
+      TEXTS[lang].howToPlay,
+    );
+    expect(document.activeElement!.getAttribute("role")).toBe("region");
   });
 });
 
