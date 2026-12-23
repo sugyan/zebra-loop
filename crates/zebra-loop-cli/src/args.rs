@@ -44,7 +44,7 @@ pub struct GenerateArgs {
     pub difficulty: Option<Difficulty>,
 
     /// Black cells: auto, open, scattered-K or rocks-K for K black cells
-    #[arg(long, default_value = "auto", value_parser = parse_terrain)]
+    #[arg(long, default_value = "auto")]
     pub terrain: Terrain,
 
     /// How to print the puzzle
@@ -129,18 +129,4 @@ fn parse_size(text: &str) -> Result<usize, String> {
     } else {
         Err(GenerateError::Size(n).to_string())
     }
-}
-
-/// Reads what `Terrain` displays.
-fn parse_terrain(text: &str) -> Result<Terrain, String> {
-    let terrain = match text.split_once('-') {
-        None if text == "auto" => Some(Terrain::Auto),
-        None if text == "open" => Some(Terrain::Open),
-        Some(("scattered", k)) => k.parse().ok().map(Terrain::Scattered),
-        Some(("rocks", k)) => k.parse().ok().map(Terrain::Rocks),
-        _ => None,
-    };
-    terrain.ok_or_else(|| {
-        "expected a terrain: `auto`, `open`, `scattered-K` or `rocks-K` with a number K".to_string()
-    })
 }

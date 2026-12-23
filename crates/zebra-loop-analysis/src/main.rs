@@ -51,7 +51,7 @@ struct Cli {
 #[derive(Args)]
 struct Making {
     /// Black cells: auto, open, scattered-K or rocks-K
-    #[arg(short, long, default_value = "auto", value_parser = args::terrain)]
+    #[arg(short, long, default_value = "auto")]
     terrain: Terrain,
 
     /// Boards to try at most for each seed
@@ -140,7 +140,7 @@ enum Command {
         seeds: u64,
 
         /// Black cells: auto, open, scattered-K or rocks-K
-        #[arg(short, long, default_value = "auto", value_parser = args::terrain)]
+        #[arg(short, long, default_value = "auto")]
         terrain: Terrain,
     },
 

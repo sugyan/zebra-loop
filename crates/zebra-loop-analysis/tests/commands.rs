@@ -144,7 +144,11 @@ fn what_cannot_be_done_is_said() {
             "not a technique",
         ),
         ("explain -n 8 --seed 1 --difficulty cruel", 2, "cruel"),
-        ("explain -n 8 --seed 1 --terrain sea", 2, "expected auto"),
+        (
+            "explain -n 8 --seed 1 --terrain sea",
+            2,
+            "expected a terrain",
+        ),
         ("target-yield -n 6 -d hard --samples 0", 2, "0 is not in"),
         (
             "explain -n 8 --seed 1 --terrain rocks-3",
