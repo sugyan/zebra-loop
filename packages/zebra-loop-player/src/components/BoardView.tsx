@@ -132,9 +132,11 @@ export function BoardView(props: BoardViewProps) {
  * The top left corner of the board is the origin of the drawing, and a cell is
  * 100 units wide. The layers are groups with a `data-layer`, from the bottom:
  * `background`, `shading`, `lit-cells`, `grid`, `black`, `frame`, `lit`, `walls`,
- * `marks`, `ghosts`, `labels`, `refused`, `cursor`. Cells have a `data-cell`, walls, lines and crosses a `data-side`,
- * grid lines and their counts a `data-line` (`v1` for the vertical line 1, `h1`
- * for the horizontal one) and, with `derived`, a `data-state`.
+ * `marks`, `ghosts`, `labels`, `refused`, `cursor`. Those of a hint, `lit-cells`,
+ * `lit` and `ghosts`, are there only with something in them. Cells have a
+ * `data-cell`, walls, lines and crosses a `data-side`, grid lines and their counts
+ * a `data-line` (`v1` for the vertical line 1, `h1` for the horizontal one) and,
+ * with `derived`, a `data-state`.
  */
 export function BoardDrawing({
   puzzle,

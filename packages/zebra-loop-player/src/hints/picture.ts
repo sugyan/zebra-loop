@@ -12,7 +12,7 @@ export interface GhostMark {
 
 /** What a board lights up to point at something. */
 export interface Highlight {
-  /** Cells with a tint, or with a stronger one for the dark ones of them. */
+  /** Cells with a tint. */
   cells?: readonly number[];
   /** Whether the tint tells the dark cells from the light ones. */
   byColour?: boolean;
