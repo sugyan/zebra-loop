@@ -51,12 +51,17 @@ impl Facts<'_> {
 
     /// The lines and the open sides that decide something, `place` between them.
     fn tally(&mut self, drawn: usize, open: usize, case: Case, place: &str) {
-        let lines = match (drawn, case) {
-            (0, Case::NeedsAll) => format!("is no line {place} yet"),
-            (1, _) => format!("is 1 line {place}"),
-            _ => format!("are {drawn} lines {place}"),
-        };
-        self.say(format!("There {lines}"));
+        self.say(match (drawn, case) {
+            (0, Case::NeedsAll) => format!("There is no line {place} yet"),
+            (0, Case::Reached) => format!("No line is needed {place} so"),
+            (1, _) => format!("There is 1 line {place}"),
+            _ => format!("There are {drawn} lines {place}"),
+        });
+        self.decided(open, case);
+    }
+
+    /// What the open sides are.
+    fn decided(&mut self, open: usize, case: Case) {
         self.say(match (case, open) {
             (Case::Reached, 1) => "the open side is a cross".to_string(),
             (Case::Reached, _) => format!("the {open} open sides are crosses"),
@@ -66,7 +71,16 @@ impl Facts<'_> {
     }
 
     fn dark_and_light(&mut self, dark: usize, light: usize) {
-        self.say(format!("has {dark} dark and {light} light cells"));
+        let number = |count: usize| match count {
+            0 => "no".to_string(),
+            _ => count.to_string(),
+        };
+        let cells = match (dark, light) {
+            (_, 1) | (1, 0) => "cell",
+            _ => "cells",
+        };
+        let (dark, light) = (number(dark), number(light));
+        self.say(format!("has {dark} dark and {light} light {cells} Every"));
     }
 }
 
@@ -149,8 +163,17 @@ fn facts(puzzle: &Puzzle, step: &Step) -> Vec<String> {
                     }
                 });
             }
-            facts.say(format!("{} inside the {name}", several(*joins, "line")));
-            facts.tally(*drawn, *open, *case, "there");
+            match joins {
+                0 => {
+                    facts.say(format!("So no line belongs inside the {name} and the"));
+                    facts.decided(*open, *case);
+                }
+                1 => facts.say(format!("So 1 line belongs inside the {name}")),
+                _ => facts.say(format!("So {joins} lines belong inside the {name}")),
+            }
+            if *joins > 0 {
+                facts.tally(*drawn, *open, *case, "there");
+            }
         }
         Reason::WaysThrough {
             cell,
@@ -248,10 +271,16 @@ fn facts(puzzle: &Puzzle, step: &Step) -> Vec<String> {
                 "{} at its light ones",
                 counted(at_light.drawn, at_light.open)
             ));
+            let at_dark = match at_dark.need {
+                0 => "no line".to_string(),
+                need => several(need, "line"),
+            };
+            let at_light = match at_light.need {
+                0 => "none".to_string(),
+                need => need.to_string(),
+            };
             facts.say(format!(
-                "takes {} at dark cells and {} at light ones",
-                several(at_dark.need, "line"),
-                at_light.need
+                "takes {at_dark} at dark cells and {at_light} at light ones"
             ));
         }
         Reason::WhatIf {
@@ -367,7 +396,7 @@ fn one_sentence_of_each_technique() {
         (
             ROW_COUNT,
             "The 6 open cells in row 3 have two lines each, and the loop crosses the grid line \
-             above it 2 times and crosses the grid line below it 2 times. So there are 4 lines \
+             above it 2 times and crosses the grid line below it 2 times. So 4 lines belong \
              inside the row. There is no line there yet, and 4 open sides are left, so the 4 open \
              sides are lines.",
         ),
@@ -472,21 +501,21 @@ fn a_row_or_column_has_two_sides() {
         (
             row_count(true, 1, two, four),
             "The 5 open cells in column 2 have two lines each, and the loop crosses the grid line \
-             on its left 2 times and crosses the grid line on its right 4 times. So there are 2 \
-             lines inside the column. There are 2 lines there already, so the open side is a \
+             on its left 2 times and crosses the grid line on its right 4 times. So 2 lines \
+             belong inside the column. There are 2 lines there already, so the open side is a \
              cross.",
         ),
         (
             row_count(false, 2, two, four),
             "The 5 open cells in row 3 have two lines each, and the loop crosses the grid line \
-             above it 2 times and crosses the grid line below it 4 times. So there are 2 lines \
+             above it 2 times and crosses the grid line below it 4 times. So 2 lines belong \
              inside the row. There are 2 lines there already, so the open side is a cross.",
         ),
         (
             row_count(true, 0, Boundary::Frame, two),
             "The 5 open cells in column 1 have two lines each, and the loop never crosses the \
-             frame on its left and crosses the grid line on its right 2 times. So there are 2 \
-             lines inside the column. There are 2 lines there already, so the open side is a \
+             frame on its left and crosses the grid line on its right 2 times. So 2 lines \
+             belong inside the column. There are 2 lines there already, so the open side is a \
              cross.",
         ),
         (
@@ -502,10 +531,157 @@ fn a_row_or_column_has_two_sides() {
                 case: Case::NeedsAll,
             },
             "The 1 open cell in row 6 has two lines each, and the loop crosses the grid line above \
-             it 1 time and never crosses the frame below it. So there is 1 line inside the row. \
+             it 1 time and never crosses the frame below it. So 1 line belongs inside the row. \
              There is no line there yet, and 1 open side is left, so the open side is a line.",
         ),
     ]);
+}
+
+#[test]
+fn a_row_or_column_may_have_no_line_inside() {
+    let row_count = |column, open| Reason::RowCount {
+        column,
+        index: 1,
+        cells: 3,
+        before: Boundary::Crossed(3),
+        after: Boundary::Crossed(3),
+        joins: 0,
+        drawn: 0,
+        open,
+        case: Case::Reached,
+    };
+    assert_sentences([
+        (
+            row_count(true, 2),
+            "The 3 open cells in column 2 have two lines each, and the loop crosses the grid line \
+             on its left 3 times and crosses the grid line on its right 3 times. So no line \
+             belongs inside the column, and the 2 open sides are crosses.",
+        ),
+        (
+            row_count(false, 1),
+            "The 3 open cells in row 2 have two lines each, and the loop crosses the grid line \
+             above it 3 times and crosses the grid line below it 3 times. So no line belongs \
+             inside the row, and the open side is a cross.",
+        ),
+    ]);
+}
+
+#[test]
+fn where_no_line_is_needed_none_is_counted() {
+    let line_count = |line, open| Reason::LineCount {
+        line,
+        count: 0,
+        drawn: 0,
+        open,
+        case: Case::Reached,
+    };
+    let line_colours = |colour, open| Reason::LineColours {
+        line: vertical(2),
+        count: 2,
+        half: Half::Before,
+        dark: 4,
+        light: 5,
+        colour,
+        need: 0,
+        drawn: 0,
+        open,
+        case: Case::Reached,
+    };
+    assert_sentences([
+        (
+            line_count(vertical(1), 3),
+            "The vertical grid line between columns 1 and 2 has the count 0. No line is needed on \
+             it, so the 3 open sides are crosses.",
+        ),
+        (
+            line_count(horizontal(4), 1),
+            "The horizontal grid line between rows 4 and 5 has the count 0. No line is needed on \
+             it, so the open side is a cross.",
+        ),
+        (
+            line_colours(Colour::Dark, 1),
+            "The part of the board left of the vertical grid line between columns 2 and 3 has 4 \
+             dark and 5 light cells. Every line joins a dark cell and a light one, so 0 of the 2 \
+             crossings of that grid line are at the dark cells there. No line is needed at them, \
+             so the open side is a cross.",
+        ),
+    ]);
+}
+
+/// An area of one cell has none of the other colour, and so may a row in which black
+/// cells lie between the open ones.
+#[test]
+fn an_area_may_have_no_cell_of_a_colour() {
+    let area_colours = |dark, light| {
+        let (none, two) = (
+            Crossings {
+                need: 0,
+                drawn: 0,
+                open: 0,
+                case: None,
+            },
+            Crossings {
+                need: 2,
+                drawn: 1,
+                open: 1,
+                case: Some(Case::NeedsAll),
+            },
+        );
+        Reason::AreaColours {
+            area: Area::Cells(vec![0]),
+            dark,
+            light,
+            at_dark: if dark > light { two } else { none },
+            at_light: if dark > light { none } else { two },
+        }
+    };
+    assert_sentences([
+        (
+            area_colours(1, 0),
+            "The part of the board with r1c1 has 1 dark and no light cell. Every line joins a dark \
+             cell and a light one, so 2 more lines leave it at dark cells than at light ones. With \
+             1 line and 1 open side at its dark cells and no line and no open side left at its \
+             light ones, that takes 2 lines at dark cells and none at light ones, so the open side \
+             at the dark cells is a line.",
+        ),
+        (
+            area_colours(0, 1),
+            "The part of the board with r1c1 has no dark and 1 light cell. Every line joins a dark \
+             cell and a light one, so 2 more lines leave it at light cells than at dark ones. With \
+             no line and no open side left at its dark cells and 1 line and 1 open side at its \
+             light ones, that takes no line at dark cells and 2 at light ones, so the open side \
+             at the light cells is a line.",
+        ),
+    ]);
+    let line_colours = |dark, light| Reason::LineColours {
+        line: vertical(1),
+        count: 5,
+        half: Half::Before,
+        dark,
+        light,
+        colour: Colour::Dark,
+        need: 4,
+        drawn: 1,
+        open: 3,
+        case: Case::NeedsAll,
+    };
+    let has = |dark, light| {
+        let sentence = describe(
+            &Step {
+                technique: Technique::LineColours,
+                marks: Vec::new(),
+                reason: line_colours(dark, light),
+            },
+            &board(),
+        );
+        let (_, cells) = sentence.split_once(" has ").unwrap();
+        cells.split_once('.').unwrap().0.to_string()
+    };
+    assert_eq!(has(2, 0), "2 dark and no light cells");
+    assert_eq!(has(0, 2), "no dark and 2 light cells");
+    assert_eq!(has(2, 1), "2 dark and 1 light cell");
+    assert_eq!(has(1, 1), "1 dark and 1 light cell");
+    assert_eq!(has(1, 2), "1 dark and 2 light cells");
 }
 
 #[test]
@@ -584,7 +760,7 @@ fn an_area_has_more_cells_of_one_colour() {
             "The rectangle from r1c2 to r3c4 has 5 dark and 3 light cells. Every line joins a dark \
              cell and a light one, so 4 more lines leave it at dark cells than at light ones. With \
              1 line and 3 open sides at its dark cells and no line yet and 2 open sides at its \
-             light ones, that takes 4 lines at dark cells and 0 at light ones, so the 3 open sides \
+             light ones, that takes 4 lines at dark cells and none at light ones, so the 3 open sides \
              at the dark cells are lines and the 2 open sides at the light cells are crosses.",
         ),
         (
@@ -627,7 +803,7 @@ fn an_area_has_more_cells_of_one_colour() {
             "The rectangle from r1c2 to r3c4 has 3 dark and 4 light cells. Every line joins a dark \
              cell and a light one, so 2 more lines leave it at light cells than at dark ones. With \
              no line and no open side left at its dark cells and no line yet and 2 open sides at \
-             its light ones, that takes 0 lines at dark cells and 2 at light ones, so the 2 open \
+             its light ones, that takes no line at dark cells and 2 at light ones, so the 2 open \
              sides at the light cells are lines.",
         ),
     ]);

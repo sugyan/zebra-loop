@@ -73,15 +73,25 @@ pub fn describe(step: &Step, puzzle: &Puzzle) -> String {
                 }
             };
             let have = if *cells == 1 { "has" } else { "have" };
+            // The lines that the loop needs: some of them may be drawn, or none.
+            let inside = match *joins {
+                0 => {
+                    let crosses = open_sides(*open, "the", *case);
+                    format!("no line belongs inside the {name}, and {crosses}.")
+                }
+                joins => {
+                    let belong = if joins == 1 { "belongs" } else { "belong" };
+                    let so_far = tally(*drawn, *open, *case, "there");
+                    let lines = count_of(joins, "line");
+                    format!("{lines} {belong} inside the {name}. {so_far}")
+                }
+            };
             format!(
-                "The {} in {name} {} {have} two lines each, and the loop {} and {}. So there {} inside \
-                 the {name}. {}",
+                "The {} in {name} {} {have} two lines each, and the loop {} and {}. So {inside}",
                 count_of(*cells, "open cell"),
                 index + 1,
                 crossed(before, sides[0]),
                 crossed(after, sides[1]),
-                are(*joins, "line"),
-                tally(*drawn, *open, *case, "there")
             )
         }
         Reason::WaysThrough {
@@ -129,10 +139,11 @@ pub fn describe(step: &Step, puzzle: &Puzzle) -> String {
                 (Half::After, false) => "below",
             };
             format!(
-                "The part of the board {half} the {} has {dark} dark and {light} light cells. \
-                 Every line joins a dark cell and a light one, so {need} of the {count} crossings \
-                 of that grid line {} at the {colour} cells there. {}",
+                "The part of the board {half} the {} has {}. Every line joins a dark cell and a \
+                 light one, so {need} of the {count} crossings of that grid line {} at the \
+                 {colour} cells there. {}",
                 line_name(*line),
+                dark_and_light(*dark, *light),
                 if *need == 1 { "is" } else { "are" },
                 tally(*drawn, *open, *case, "at them"),
                 colour = colour_name(*colour),
@@ -229,14 +240,25 @@ fn area_colours(grid: Grid, area: &Area, cells: [usize; 2], at: [Crossings; 2]) 
             Some(what.replacen(verb, &format!(" at the {colour} cells{verb}"), 1))
         })
         .collect();
+    let needed = [
+        match at_dark.need {
+            0 => "no line".to_string(),
+            need => count_of(need, "line"),
+        },
+        match at_light.need {
+            0 => "none".to_string(),
+            need => need.to_string(),
+        },
+    ];
     format!(
-        "{area} has {dark} dark and {light} light cells. Every line joins a dark cell and a light \
-         one, so {rule}. With {} at its dark cells and {} at its light ones, \
-         that takes {} at dark cells and {} at light ones, so {}.",
+        "{area} has {}. Every line joins a dark cell and a light one, so {rule}. With {} at its \
+         dark cells and {} at its light ones, that takes {} at dark cells and {} at light ones, \
+         so {}.",
+        dark_and_light(dark, light),
         so_far(at_dark),
         so_far(at_light),
-        count_of(at_dark.need, "line"),
-        at_light.need,
+        needed[0],
+        needed[1],
         decided.join(" and ")
     )
 }
@@ -314,6 +336,18 @@ fn count_of(count: usize, what: &str) -> String {
     format!("{count} {what}{s}")
 }
 
+/// "3 dark and 4 light cells", "no dark and 1 light cell".
+fn dark_and_light(dark: usize, light: usize) -> String {
+    let number = |count| match count {
+        0 => "no".to_string(),
+        _ => count.to_string(),
+    };
+    // The noun goes with the number next to it, or with the only one there is.
+    let one = light == 1 || (dark, light) == (1, 0);
+    let cells = if one { "cell" } else { "cells" };
+    format!("{} dark and {} light {cells}", number(dark), number(light))
+}
+
 /// "is 1 line", "are 2 lines".
 fn are(count: usize, what: &str) -> String {
     let verb = if count == 1 { "is" } else { "are" };
@@ -351,11 +385,13 @@ fn lines_and_open_sides(drawn: usize, open: usize) -> String {
     }
 }
 
-/// The lines so far and the open sides in some place, and what they come to.
+/// The lines so far and the open sides in some place, and what they come to. If all
+/// lines are there and there are none, then none is needed.
 fn tally(drawn: usize, open: usize, case: Case, place: &str) -> String {
     let lines = are(drawn, "line");
     let left = count_of(open, "open side");
     let so_far = match (case, drawn) {
+        (Case::Reached, 0) => format!("No line is needed {place}"),
         (Case::Reached, _) => format!("There {lines} {place} already"),
         (Case::NeedsAll, 0) => {
             let verb = if open == 1 { "is" } else { "are" };
