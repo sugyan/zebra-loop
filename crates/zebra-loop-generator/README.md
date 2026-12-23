@@ -38,7 +38,9 @@ return, and the error is `NoLoop`.
 Each attempt has a random number generator of its own, `Rng64::new(sub_seed(seed,
 attempt))` with attempts from 0, and does this:
 
-1. **Terrain.** Black cells are drawn until they leave a loop.
+1. **Terrain.** Black cells are drawn until they leave a loop. An attempt that gives up on
+   that, after 10,000 sets or because the sampler has none, is the last one of the call:
+   the others would [cost](#crowded-terrain) as much again. It is counted in `attempts`.
 2. **Solution.** One loop is drawn uniformly from all loops of that board, with the
    `LoopTable` of [`zebra-loop-sampler`](../zebra-loop-sampler/README.md).
 3. **All clues.** The count of every grid line, and a wall on every side between two open
@@ -331,9 +333,47 @@ and 95 ms, and up to 0.3 s.
 
 A difficulty that never comes up costs all attempts. For expert and master on 4×4 boards
 that is 20 ms. No other size but 5×5 had such a call, which takes 40 ms there. If a
-[band](#how-even-a-difficulty-is) or a terrain rules out every puzzle, 100 attempts at the
-cap master take about 0.1 s on 6×6 boards, 1 s on 8×8, 3 s on 10×10 and 10 s on 12×12
-boards. Give fewer `max_attempts` where that matters.
+[band](#how-even-a-difficulty-is) rules out every puzzle, 100 attempts at the cap master
+take about 0.1 s on 6×6 boards, 1 s on 8×8, 3 s on 10×10 and 10 s on 12×12 boards, with
+the terrains of `Auto`. Give fewer `max_attempts` where that matters.
+
+### Crowded terrain
+
+The more cells are black, the fewer sets of black cells leave a loop, and each attempt
+draws sets until one does. On a crowded board nearly all the time goes into that, and not
+into the puzzle. `Auto` never draws such a terrain: in 1000 boards for each entry of its
+lists it never took more than 166 sets of black cells to find a loop, and 21 on average
+where it takes the most, with `rocks-16` at size 12.
+
+It is the scattered cells that cost. `sample_black` draws random cells until each open
+cell has two open neighbours and the open cells hang together, up to 100,000 times for one
+set, and `generate` looks at up to 10,000 of these sets for one that leaves a loop. The
+table has the number of *random* sets in an attempt, the number of those that were *tried*
+for a loop, the time that this took, and the time of the whole attempt at the cap master.
+It is the CPU time of a release build, on a machine with other work to do.
+
+| n | Terrain | attempts | random: mean, max | tried: mean, max | black cells, ms: mean, max | whole attempt, ms: mean, max |
+|---:|---|---:|---:|---:|---:|---:|
+| 12 | scattered-16 (`Auto`) | 100 | 71, 296 | 8, 32 | 3, 12 | 45, 140 |
+| 12 | scattered-24 | 100 | 13 000, 64 000 | 112, 539 | 22, 100 | 42, 150 |
+| 12 | scattered-30 | 20 | 890 000, 2.9 million | 520, 1800 | 1100, 3600 | 1100, 3600 |
+| 12 | scattered-32 | 12 | 6.2 million, 18 million | 1300, 3900 | 7500, 21 000 | 7800, 22 000 |
+| 12 | scattered-34 | 8 | 11 million, 24 million | 840, 1800 | 14 000, 30 000 | 14 000, 30 000 |
+| 12 | rocks-16 (`Auto`) | 50 | | 21, 109 | 9, 36 | 84, 180 |
+| 12 | rocks-32 | 40 | | 1460, 8300 | 8, 42 | 42, 110 |
+| 6 | scattered-18 | 200 | 72 000, 350 000 | 3, 12 | 41, 240 | 42, 230 |
+
+So a call for a 12×12 puzzle on `scattered-32` that uses up the default 100 attempts takes
+more than ten minutes, and it may well use them up: black cells make the higher
+difficulties [rare](#terrain). With a crowded terrain, lower `max_attempts`: the call then
+returns the hardest puzzle of fewer boards.
+
+On the most crowded of these terrains some attempts give up without a loop, which
+[ends the call](#method): 15 of the 200 at size 6, 3 of the 8 on `scattered-34`. With still
+more black cells more of them do, 47 of 100 on `scattered-20` at size 6 and all of 6 on
+`scattered-36` at size 12, and sooner: there the sampler soon has 100,000 failures in a
+row. Rocks give up after 10,000 sets, in some 50 ms: 7 of 40 attempts did on `rocks-36`,
+and 16 of 20 on `rocks-44`.
 
 ## How even a difficulty is
 

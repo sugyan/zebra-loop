@@ -34,11 +34,21 @@ pub enum Terrain {
     /// cannot do without: the same as `Scattered(1)`.
     Open,
     /// So many black cells, every set that leaves a loop equally likely.
+    ///
+    /// On a crowded board it takes long to find such a set. On 12×12 boards an attempt
+    /// of [`generate`](crate::generate()) takes 0.04 s of CPU time on average with 24
+    /// black cells, but 1 s with 30 and 8 s with 32, and single ones more than 20 s. With
+    /// 34 it may give up, see [`NoLoop`](crate::GenerateError::NoLoop).
+    /// So give a small `max_attempts` with a crowded terrain. The README has the numbers.
     Scattered(usize),
     /// So many black cells, grown as clusters: the first one is drawn from all
     /// cells. Each further one is, 15 times in 100, drawn from all cells too;
     /// otherwise it is the neighbour, in a random direction, of a random cell that
     /// is black already. A draw off the board or of a black cell is taken again.
+    ///
+    /// They are cheap to draw, so that a crowded board costs hardly more time than
+    /// others. But from a quarter of black cells on a 12×12 board an attempt may find
+    /// none that leaves a loop, see [`NoLoop`](crate::GenerateError::NoLoop).
     Rocks(usize),
 }
 
