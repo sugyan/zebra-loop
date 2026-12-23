@@ -133,6 +133,29 @@ fn a_scan_counts_what_it_lists() {
     assert_eq!(number(&necessity, "used a disabled one:"), on_target);
 }
 
+/// The progress of a long run and the message of an error are not worth its output or its
+/// exit code.
+#[test]
+#[cfg(target_os = "linux")]
+fn messages_that_cannot_be_written_change_nothing_else() {
+    for (args, code) in [
+        ("report -n 5,6 --samples 2", 0),
+        ("explain -n 5 --seed 1 --terrain scattered-2", 1),
+    ] {
+        let args: Vec<&str> = args.split(' ').collect();
+        let full = std::fs::File::create("/dev/full").unwrap();
+        let output = Command::new(env!("CARGO_BIN_EXE_zebra-loop-analysis"))
+            .args(&args)
+            .stderr(full)
+            .output()
+            .unwrap();
+        assert_eq!(output.status.code(), Some(code), "{args:?}");
+        let heard = run(&args);
+        assert!(!heard.stderr.is_empty(), "{args:?}");
+        assert!(output.stdout == heard.stdout, "{args:?}");
+    }
+}
+
 #[test]
 fn what_cannot_be_done_is_said() {
     for (args, code, message) in [

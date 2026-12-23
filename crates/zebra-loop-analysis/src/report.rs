@@ -6,7 +6,6 @@ use zebra_loop_core::Difficulty;
 use zebra_loop_generator::{GenerateError, Params, Terrain};
 use zebra_loop_solver::logic::{Technique, Trace};
 
-use crate::Result;
 use crate::batch::{Totals, write_ratings, write_usage};
 use crate::bottlenecks::{Counted, count_row, cross_row, write_count_head, write_cross_head};
 use crate::makeup::{expert_row, master_row, write_expert_head, write_master_head};
@@ -14,6 +13,7 @@ use crate::necessity::Tally;
 use crate::puzzles::{Rated, exact, rated};
 use crate::texture::{self, Rows, summary_row, write_extremes, write_summary_head};
 use crate::yields;
+use crate::{Result, say};
 
 /// The difficulties that have an easier one below them. All steps of an easy puzzle are
 /// of its top tier, so there is nothing to say about how they are spread.
@@ -71,7 +71,7 @@ impl Plan {
 
     /// The puzzles of one size and terrain for every difficulty.
     fn make(&self, n: usize, terrain: Terrain) -> Result<Vec<Vec<Rated>>, GenerateError> {
-        eprintln!("{n}x{n}, terrain {terrain}");
+        say(format_args!("{n}x{n}, terrain {terrain}"));
         let params = self.params(terrain);
         Difficulty::ALL
             .into_iter()
@@ -98,7 +98,7 @@ pub fn report(out: &mut dyn Write, plan: &Plan) -> Result {
     let mut batches = Vec::new();
     let mut listed: Vec<(Difficulty, Rows)> = Vec::new();
     for &n in &plan.sizes {
-        eprintln!("{n}x{n}, any difficulty");
+        say(format_args!("{n}x{n}, any difficulty"));
         let puzzles = rated(n, plan.samples(n), None, &plan.params(Terrain::Auto))?;
         batches.push((n, Totals::of(&puzzles)));
 
@@ -115,7 +115,7 @@ pub fn report(out: &mut dyn Write, plan: &Plan) -> Result {
         add_makeup(&mut tables, n, Terrain::Auto, &auto);
 
         let auto: Vec<Vec<Rated>> = auto.into_iter().map(exact).collect();
-        eprintln!("{n}x{n}, techniques switched off");
+        say(format_args!("{n}x{n}, techniques switched off"));
         for (rows, disabled) in tables.necessity.iter_mut().zip(DISABLED) {
             let cells: Vec<String> = TIERS
                 .iter()
@@ -123,7 +123,7 @@ pub fn report(out: &mut dyn Write, plan: &Plan) -> Result {
                 .collect();
             rows.push(format!("| {n} | {} |", cells.join(" | ")));
         }
-        eprintln!("{n}x{n}, textures and bottlenecks");
+        say(format_args!("{n}x{n}, textures and bottlenecks"));
         for tier in TIERS {
             let puzzles = &auto[tier as usize];
             let rows = texture::rows(puzzles);
