@@ -745,6 +745,48 @@ describe("what a hint lights up", () => {
     expect(svg.querySelector("[data-layer=ghosts]")).toBeNull();
   });
 
+  it("marks what is broken, but not the glows and halos beside it", () => {
+    const highlight: Highlight = {
+      cells: [0, 1],
+      byColour: true,
+      framed: [0, 1],
+      lines: [{ vertical: true, index: 3 }],
+      sides: [3],
+      spots: [9],
+      crossings: [4],
+      chain: [4, 5, 6],
+    };
+    const red = (svg: Element) =>
+      all(svg, "[data-broken]").map((part) => part.getAttribute("class"));
+    const svg = lit({ ...highlight, broken: true });
+    expect(red(svg)).toEqual([
+      "zebra-lit-cell",
+      "zebra-lit-cell",
+      "zebra-lit-line",
+      "zebra-lit-frame",
+      "zebra-lit-chain",
+      "zebra-lit-end",
+      "zebra-lit-end",
+      "zebra-lit",
+    ]);
+    // The band is paler inside, between two rims.
+    const [band, inside] = all(svg, ".zebra-lit-chain, .zebra-lit-inside");
+    expect(inside.getAttribute("d")).toBe(band.getAttribute("d"));
+    expect(numbers(inside, "stroke-width")[0]).toBeLessThan(
+      numbers(band, "stroke-width")[0],
+    );
+    act(() => root?.unmount());
+    const other = lit(highlight);
+    expect(red(other)).toEqual([]);
+    expect(other.querySelector(".zebra-lit-inside")).toBeNull();
+  });
+
+  it("has the round glow of a side over the band of a chain that goes through it", () => {
+    const svg = lit({ chain: [0, 1, 5, 4, 0], spots: [0], broken: true });
+    const [last] = all(svg, "[data-layer=lit] > *").slice(-1);
+    expect(last.getAttribute("class")).toBe("zebra-lit-spot");
+  });
+
   it("has a cross that is supposed with arms out of its glow, and numbered ones that keep clear of each other", () => {
     const trial = true;
     const svg = lit({

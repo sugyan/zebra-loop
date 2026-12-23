@@ -361,6 +361,66 @@ for (const look of ["light", "dark"] as const) {
   });
 }
 
+for (const look of ["light", "dark"] as const) {
+  test(`a what-if is red where it breaks a rule, ${look}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: look });
+    const red = await colourOf(page, look, "warning");
+    const board = boardOf(page);
+    /** The colour of what is lit and is no glow, and of the glows. */
+    const colourOn = (selector: string, property: "fill" | "stroke") =>
+      board
+        .locator(selector)
+        .first()
+        .evaluate((part, name) => getComputedStyle(part)[name], property);
+    const conflicts = [
+      ["105", "count-exceeded"],
+      ["21", "too-few-sides"],
+      ["21", "early-loop"],
+    ] as const;
+    for (const [seed, kind] of conflicts) {
+      const game = await generate(8, seed, "master");
+      const position = followHints(game).find(
+        ({ hint: { reason } }) =>
+          reason.kind === "what-if" && reason.conflict.kind === kind,
+      )!;
+      await openAt(page, game, position.board);
+      await hintButton(page).click();
+      await expect(hintOf(page)).toHaveAttribute(STAGE, "place");
+      await expect(board.locator("[data-broken]")).toHaveCount(0);
+      await inHint(page, texts.showWhy).click();
+      await expect(hintOf(page)).toHaveAttribute(STAGE, "whole");
+
+      const glow = await colourOf(page, look, "hint-glow");
+      expect(await colourOn(".zebra-lit-spot", "fill")).toBe(glow);
+      if (kind === "count-exceeded") {
+        expect(await colourOn(".zebra-lit-line", "stroke")).toBe(red);
+        expect(await colourOn(".zebra-lit-count", "fill")).toBe(red);
+        expect(await colourOn(".zebra-lit .zebra-count", "fill")).toBe(
+          await colourOf(page, look, "background"),
+        );
+        const { crossings } = hintPicture(
+          position.hint,
+          game.puzzle,
+          position.board,
+        );
+        expect(crossings).not.toHaveLength(0);
+        await expect(board.locator(".zebra-lit-crossing")).toHaveCount(
+          crossings!.length,
+        );
+        expect(await colourOn(".zebra-lit-crossing", "stroke")).toBe(glow);
+      } else if (kind === "too-few-sides") {
+        expect(await colourOn(".zebra-lit-frame", "stroke")).toBe(red);
+        // The tint is none of the yellow ones.
+        expect(await colourOn(".zebra-lit-cell", "fill")).not.toBe(
+          await colourOf(page, look, "hint-cell"),
+        );
+      } else {
+        expect(await colourOn(".zebra-lit-chain", "stroke")).toBe(red);
+      }
+    }
+  });
+}
+
 test.describe("in the dark look", () => {
   test.use({ colorScheme: "dark" });
 

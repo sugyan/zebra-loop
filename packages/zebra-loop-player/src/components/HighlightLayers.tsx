@@ -15,12 +15,16 @@ import {
  * dark edge, so that by their shape too they are none of the player's. Those that
  * a what-if only tries have the colour of that edge and no filling: a thin dashed
  * line, a thin cross. Nothing else has either look: what a hint only points at is
- * a tint or a glow, without an edge. The widths are in units of the viewBox, see
- * `BoardView.tsx`.
+ * a tint or a glow, without an edge. Where a rule breaks in the end it is red, and
+ * without a glow: a grid line and a frame are of the full red, and inside of a
+ * frame, or of the band under a loop, is a paler one that lines and trials show
+ * on. The widths are in units of the viewBox, see `BoardView.tsx`.
  */
 const LINE_W = 20;
 const FRAME_W = 14;
 const CHAIN_W = 46;
+/** The red rim of a chain that breaks a rule, on either side. */
+const CHAIN_RIM = 6;
 /** The disc behind an end of a chain, which is wider than the chain. */
 const END_R = 35;
 /**
@@ -77,10 +81,10 @@ interface LayerProps {
 
 /** The tint of the cells, under everything that is drawn on them. */
 export function LitCells({ grid, highlight }: LayerProps) {
-  const { cells = [], byColour = false } = highlight;
+  const { cells = [], byColour = false, broken } = highlight;
   if (cells.length === 0) return null;
   const tint = (cell: number) =>
-    byColour
+    byColour && !broken
       ? grid.isDark(cell)
         ? "zebra-lit-dark"
         : "zebra-lit-light"
@@ -91,6 +95,7 @@ export function LitCells({ grid, highlight }: LayerProps) {
         <rect
           key={cell}
           data-cell={cell}
+          data-broken={broken ? "" : undefined}
           className={tint(cell)}
           {...cellBox(grid, cell)}
         />
@@ -109,7 +114,10 @@ export function LitPlaces({ grid, highlight }: LayerProps) {
     framed = [],
     gaps,
     chain = [],
+    broken,
   } = highlight;
+  // The glows and the halos are never where the rule breaks.
+  const red = broken ? "" : undefined;
   if (
     [lines, sides, spots, crossings, framed, chain].every(
       (lit) => lit.length === 0,
@@ -119,6 +127,7 @@ export function LitPlaces({ grid, highlight }: LayerProps) {
   }
   const ends =
     chain[0] === chain.at(-1) ? [] : [chain[0], chain[chain.length - 1]];
+  const chainPath = `M${chain.map((cell) => cellCentre(grid, cell).join(" ")).join("L")}`;
   const point = (id: number) => {
     const [r, c] = grid.pointRC(id);
     return `${c * CELL} ${r * CELL}`;
@@ -128,6 +137,7 @@ export function LitPlaces({ grid, highlight }: LayerProps) {
       {lines.map((line) => (
         <line
           key={`${line.vertical} ${line.index}`}
+          data-broken={red}
           className="zebra-lit-line"
           strokeWidth={LINE_W}
           {...along(line, 0, grid.n * CELL)}
@@ -135,6 +145,7 @@ export function LitPlaces({ grid, highlight }: LayerProps) {
       ))}
       {framed.length > 0 && (
         <path
+          data-broken={red}
           className="zebra-lit-frame"
           strokeWidth={FRAME_W}
           d={outlineOf(grid, framed, gaps)
@@ -142,6 +153,36 @@ export function LitPlaces({ grid, highlight }: LayerProps) {
             .join("")}
         />
       )}
+      {chain.length > 0 && (
+        <path
+          data-broken={red}
+          className="zebra-lit-chain"
+          strokeWidth={CHAIN_W}
+          d={chainPath}
+        />
+      )}
+      {ends.map((cell) => {
+        const [cx, cy] = cellCentre(grid, cell);
+        return (
+          <circle
+            key={cell}
+            data-end={cell}
+            data-broken={red}
+            className="zebra-lit-end"
+            cx={cx}
+            cy={cy}
+            r={END_R}
+          />
+        );
+      })}
+      {broken && chain.length > 0 && (
+        <path
+          className="zebra-lit-inside"
+          strokeWidth={CHAIN_W - 2 * CHAIN_RIM}
+          d={chainPath}
+        />
+      )}
+      {/* The glows lie over the band, which can lead through the side of one. */}
       {sides.map((side) => (
         <g key={side} data-side={side} className="zebra-lit-side">
           {GLOW.map(({ width, opacity }) => (
@@ -173,26 +214,6 @@ export function LitPlaces({ grid, highlight }: LayerProps) {
           {...acrossSide(grid, side, HALO_L)}
         />
       ))}
-      {chain.length > 0 && (
-        <path
-          className="zebra-lit-chain"
-          strokeWidth={CHAIN_W}
-          d={`M${chain.map((cell) => cellCentre(grid, cell).join(" ")).join("L")}`}
-        />
-      )}
-      {ends.map((cell) => {
-        const [cx, cy] = cellCentre(grid, cell);
-        return (
-          <circle
-            key={cell}
-            data-end={cell}
-            className="zebra-lit-end"
-            cx={cx}
-            cy={cy}
-            r={END_R}
-          />
-        );
-      })}
     </g>
   );
 }

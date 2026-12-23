@@ -39,13 +39,19 @@ export interface Highlight {
    */
   chain?: readonly number[];
   ghosts?: readonly GhostMark[];
+  /**
+   * Whether the cells, the frame, the grid lines with their numbers and the chain
+   * are where a rule breaks, and not where to look. They are red then.
+   */
+  broken?: boolean;
 }
 
 /**
  * The full picture of a hint: what it rests on, and the marks that it offers as
  * ghosts. The ghosts of a what-if are trials: the mark of the assumption, `?`, and
- * those that follow from it, by the number of the round. `board` holds the marks
- * that the hint was given for.
+ * those that follow from it, by the number of the round. What it lights besides is
+ * where they break a rule in the end. `board` holds the marks that the hint was
+ * given for.
  */
 export function hintPicture(
   hint: Hint,
@@ -183,19 +189,26 @@ function stepPicture(
           })),
         ),
       ];
+      const trial = { ghosts, spots, broken: true };
       switch (conflict.kind) {
         case "too-many-lines":
         case "too-few-sides": {
           const cells = [conflict.cell];
-          return { ghosts, spots, cells, framed: cells };
+          return { ...trial, cells, framed: cells };
         }
         case "count-exceeded":
-        case "count-out-of-reach":
-          return { ghosts, spots, lines: [conflict.line] };
+        case "count-out-of-reach": {
+          // The lines that the board has there count with those of the trial.
+          const across = new Set(grid.lineSides(conflict.line));
+          return {
+            ...trial,
+            lines: [conflict.line],
+            crossings: board.lines.filter((side) => across.has(side)),
+          };
+        }
         case "early-loop":
           return {
-            ghosts,
-            spots,
+            ...trial,
             chain: [...conflict.cells, conflict.cells[0]],
           };
       }

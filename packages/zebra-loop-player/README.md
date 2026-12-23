@@ -126,9 +126,13 @@ The board and the buttons do not move while one plays, and do not change their s
 
 ### Hints
 
-Hint asks the engine for the cheapest next step from the board as it is, and shows it in two stages. First it names the technique and says where to look, and the board lights the place up. "Show why" then gives the reason with its numbers, and the board shows what it rests on and the marks that follow, as ghosts. A ghost is yellow with an edge, and nothing else in the picture is: what a hint only points at has a tint or a glow. Cells are tinted; whole grid lines, a chain of lines, a single side and the frame round an area glow. A line that a colour count has counted gets a halo, where it crosses the grid line or the edge of the area. "Apply" sets these marks in one step of the history. A player who only wants to know where to look closes the hint after the first stage, with its × or with Escape.
+Hint asks the engine for the cheapest next step from the board as it is, and shows it in two stages. First it names the technique and says where to look, and the board lights the place up. "Show why" then gives the reason with its numbers, and the board shows what it rests on and the marks that follow, as ghosts. A ghost is yellow with an edge, and nothing else in the picture is: what a hint only points at has a tint or a glow. Cells are tinted; whole grid lines, a chain of lines, a single side and the frame round an area glow. A line that the player drew and that a count goes by gets a halo, where it crosses the grid line or the edge of the area. "Apply" sets these marks in one step of the history. A player who only wants to know where to look closes the hint after the first stage, with its × or with Escape.
 
-In the picture of "What if?" and "What if? (deep)" the ghosts are something else, and look different: they are trials, thin and in the colour of the edge alone, a line dashed. They are the mark that is supposed, with a "?" on it, and the marks that would follow from it, with the numbers of their rounds. The first one is there from the first stage on, over a round glow on its side; if it is a cross, its arms reach out of that glow. "Apply" sets none of them. What it sets is the opposite of the mark with the "?". The reason has a line for the assumption, one for each round, which says what each technique gives there, one for the rule that is broken and one for the result. The lines of the rounds hang on their numbers, the ones that their marks carry in the picture. All of it is one `<p>`, whose `textContent` is the sentence with its line breaks.
+In the picture of "What if?" and "What if? (deep)" the ghosts are something else, and look different: they are trials, thin and in the colour of the edge alone, a line dashed. They are the mark that is supposed, with a "?" on it, and the marks that would follow from it, with the numbers of their rounds. The first one is there from the first stage on, over a round glow on its side; if it is a cross, its arms reach out of that glow. "Apply" sets none of them. What it sets is the opposite of the mark with the "?".
+
+What the picture lights up besides is where these marks break a rule in the end, and that is red, in the colour that the board has for a broken rule: a grid line with its number, a cell with a frame, or a band under a loop that closes too early. The lines that were drawn across that grid line before have a halo, since they count with the trials. The lessons of the two techniques have the same pictures.
+
+The reason of a what-if has a line for the assumption, one for each round, which says what each technique gives there, one for the rule that is broken and one for the result. The lines of the rounds hang on their numbers, the ones that their marks carry in the picture. All of it is one `<p>`, whose `textContent` is the sentence with its line breaks.
 
 The name of the technique leads to its lesson in How to play, where the host shows that (`onShowHowToPlay`). The hint stays open behind the window, at the stage that it is at, and has the focus again when the window closes.
 
@@ -191,18 +195,19 @@ A game that began with an `initialBoard` is rebuilt from `createInitialState(puz
 
 The fields of a `Highlight` are all optional:
 
-| Field       | What it lights up                                                                                                                                   |
-| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `cells`     | Cells with a tint; with `byColour`, one tint for the dark cells and another for the light ones.                                                     |
-| `framed`    | Cells with one frame round all of them, which is open at the sides in `gaps`.                                                                       |
-| `lines`     | Whole grid lines, with their numbers.                                                                                                               |
-| `sides`     | Sides with a glow along them: places on a grid line.                                                                                                |
-| `spots`     | Sides with a round glow at their middle.                                                                                                            |
-| `crossings` | Sides with a halo round the line that crosses them.                                                                                                 |
-| `chain`     | A path of cells with a band under its lines, and a disc at each end.                                                                                |
-| `ghosts`    | Marks that are not on the board, each a `GhostMark`: its `side`, its `mark`, a `label` of one character, and `trial` for a mark that is only tried. |
+| Field       | What it lights up                                                                                                                                           |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cells`     | Cells with a tint; with `byColour`, one tint for the dark cells and another for the light ones.                                                             |
+| `framed`    | Cells with one frame round all of them, which is open at the sides in `gaps`.                                                                               |
+| `lines`     | Whole grid lines, with their numbers.                                                                                                                       |
+| `sides`     | Sides with a glow along them: places on a grid line.                                                                                                        |
+| `spots`     | Sides with a round glow at their middle.                                                                                                                    |
+| `crossings` | Sides with a halo round the line that crosses them.                                                                                                         |
+| `chain`     | A path of cells with a band under its lines, and a disc at each end.                                                                                        |
+| `ghosts`    | Marks that are not on the board, each a `GhostMark`: its `side`, its `mark`, a `label` of one character, and `trial` for a mark that is only tried.         |
+| `broken`    | Whether the `cells`, `framed`, `lines` and `chain` are where a rule breaks. They are red then, whatever `byColour` says, and the others keep their colours. |
 
-For styles that the [variables](#light-and-dark) do not reach, the parts have classes: `.zebra-crowded` is the tint of a cell with too many lines, `.zebra-ring` the ring round a wrong mark, `.zebra-lit-spot` the round glow, and a ghost that is a trial has the attribute `data-trial`.
+For styles that the [variables](#light-and-dark) do not reach, the parts have classes: `.zebra-crowded` is the tint of a cell with too many lines, `.zebra-ring` the ring round a wrong mark, `.zebra-lit-spot` the round glow, and `.zebra-lit-crossing` the halo of a line that counts. A line that breaks a rule has the attribute `data-broken`, and so has what a `broken` highlight paints red; a wrong mark has `data-wrong`, and a ghost that is a trial `data-trial`.
 
 A board in the wire format holds all that this needs. `marksOf` turns it into the marks that `derive` takes, and `boardOf` turns marks into a board again:
 
@@ -344,7 +349,7 @@ Each colour of the board is a CSS variable as well:
 
 | Variable               | Light                     | Dark                      | What it paints                                                                            |
 | ---------------------- | ------------------------- | ------------------------- | ----------------------------------------------------------------------------------------- |
-| `--zebra-background`   | `#ffffff`                 | `#1d293d`                 | The board under its cells                                                                 |
+| `--zebra-background`   | `#ffffff`                 | `#1d293d`                 | The board under its cells, and the number of a grid line on the red of a "What if?"       |
 | `--zebra-dark`         | `rgb(90 99 120 / 0.18)`   | `rgb(148 163 184 / 0.06)` | The dark cells of the checkerboard, over the background                                   |
 | `--zebra-light`        | `rgb(90 99 120 / 0.03)`   | `rgb(148 163 184 / 0.27)` | The light cells                                                                           |
 | `--zebra-black`        | `#252a34`                 | `#04060b`                 | The black cells                                                                           |
@@ -358,7 +363,7 @@ Each colour of the board is a CSS variable as well:
 | `--zebra-line-solved`  | `#16864a`                 | `#3ecf7a`                 | The loop of a solved puzzle                                                               |
 | `--zebra-cross`        | `#4a5361`                 | `#c3ccd9`                 | The crosses of the player                                                                 |
 | `--zebra-cross-auto`   | `#858d9b`                 | `#8f9cb1`                 | The automatic crosses                                                                     |
-| `--zebra-warning`      | `#d42f1e`                 | `#ff645a`                 | What breaks a rule, and what refuses a stroke                                             |
+| `--zebra-warning`      | `#d42f1e`                 | `#ff645a`                 | What breaks a rule, on the board and in a "What if?", and what refuses a stroke           |
 | `--zebra-cursor`       | `#a3189b`                 | `#ee82f5`                 | The cursor of the keys                                                                    |
 | `--zebra-hint`         | `#856100`                 | `#ffd24a`                 | The edge of the marks that a hint proposes, and the marks that a "What if?" tries         |
 | `--zebra-hint-fill`    | `#ffd84d`                 | `#8a6b00`                 | Their filling, and the grid lines, chains and numbers that a hint lights up               |

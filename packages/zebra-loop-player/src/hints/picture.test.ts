@@ -73,6 +73,17 @@ describe("every hint of the golden file", () => {
     }
   });
 
+  it("lights up in red where a what-if breaks a rule, and nothing of another hint", () => {
+    for (const { hint, puzzle, board } of steps) {
+      const { reason, technique } = hint;
+      const { broken } = hintPicture(hint, puzzle, board);
+      expect(broken, technique).toBe(
+        reason.kind === "what-if" ? true : undefined,
+      );
+      expect(stepPlace(reason, puzzle).broken, technique).toBeUndefined();
+    }
+  });
+
   it("lights up nothing that the board does not have", () => {
     for (const { hint, puzzle, board } of WIRE) {
       const grid = new Grid(puzzle.n);
@@ -289,10 +300,14 @@ describe("the picture of", () => {
       return rest;
     });
     expect(broken).toEqual([
-      { chain: [11, 12, 19, 26, 25, 18, 11] },
-      { cells: [22], framed: [22] },
-      { lines: [{ vertical: true, index: 5 }] },
-      { cells: [15], framed: [15] },
+      { broken: true, chain: [11, 12, 19, 26, 25, 18, 11] },
+      { broken: true, cells: [22], framed: [22] },
+      {
+        broken: true,
+        lines: [{ vertical: true, index: 5 }],
+        crossings: [4, 29],
+      },
+      { broken: true, cells: [15], framed: [15] },
     ]);
   });
 
@@ -320,7 +335,7 @@ describe("the numbers of a conflict", () => {
       closedSides(puzzle).forEach((closed, side) => {
         if (closed) marks[side] = "closed";
       });
-      const { ghosts = [] } = hintPicture(hint, puzzle, board);
+      const { ghosts = [], crossings = [] } = hintPicture(hint, puzzle, board);
       for (const { side, mark } of ghosts) {
         expect(marks[side], `side ${side}`).toBe("unknown");
         marks[side] = mark;
@@ -347,6 +362,15 @@ describe("the numbers of a conflict", () => {
             const { kind, line } = conflict;
             const count = countOf(puzzle, line)!;
             const drawn = among(grid.lineSides(line), "line");
+            // Each of them can be seen: it is a trial, or has a halo.
+            const tried = ghosts.filter(
+              ({ side, mark }) =>
+                mark === "line" && grid.lineSides(line).includes(side),
+            );
+            expect(crossings).toEqual(
+              board.lines.filter((side) => grid.lineSides(line).includes(side)),
+            );
+            expect(crossings.length + tried.length).toBe(drawn);
             const open = among(grid.lineSides(line), "unknown");
             if (kind === "count-exceeded") {
               expect(drawn).toBeGreaterThan(count);

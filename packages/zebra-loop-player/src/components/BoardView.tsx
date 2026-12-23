@@ -112,7 +112,7 @@ export interface BoardViewProps {
   wrong?: ReadonlySet<number>;
   /**
    * What a hint points at, and the marks it offers: cells, grid lines, a chain of
-   * cells and ghosts, all in the colours of a hint.
+   * cells and ghosts, all in the colours of a hint, but for what is `broken`.
    */
   highlight?: Highlight;
   /** The accessible name of the board. */
@@ -445,7 +445,11 @@ export function BoardDrawing({
           );
           if (!isLit(line)) return text;
           return (
-            <g key={lineId(line)} className="zebra-lit">
+            <g
+              key={lineId(line)}
+              data-broken={highlight.broken ? "" : undefined}
+              className="zebra-lit"
+            >
               <rect
                 className="zebra-lit-count"
                 {...countBox(drawing, line, count, tally?.drawn ?? 0)}

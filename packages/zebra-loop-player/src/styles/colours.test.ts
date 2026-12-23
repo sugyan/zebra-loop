@@ -122,6 +122,18 @@ const litCells = (look: Look): [name: string, colour: Rgb][] =>
     paint(values[look].get(tint)!, colour(look, cell)),
   ]);
 
+/** The red of a rule in the style sheet that mixes it with something else. */
+function tintOf(name: string, into: string): (look: Look) => string {
+  const [, percent] = css.match(
+    new RegExp(
+      `\\n  \\.${name}[^{;]*\\{\\s*(?:fill|stroke): color-mix\\(\\s*` +
+        `in srgb,\\s*var\\(--_zebra-warning\\) (\\d+)%,\\s*${into}\\s*\\);`,
+    ),
+  )!;
+  return (look) =>
+    `rgb(${colour(look, "warning").join(" ")} / ${Number(percent) / 100})`;
+}
+
 /** Every pair with less contrast than `least`, in words. */
 function tooClose(
   look: Look,
@@ -222,12 +234,40 @@ describe.each(LOOKS)("in the %s look", (look) => {
     expect(tooClose(look, marks, litCells(look), 2.2)).toEqual([]);
   });
 
-  it("has a red tint for a crowded cell, lit or not, that its lines show on", () => {
-    const [, percent] = css.match(
-      /\.zebra-crowded \{\s*fill: color-mix\(in srgb, var\(--_zebra-warning\) (\d+)%, transparent\);/,
+  it("has a number that can be read on the red of a rule that breaks", () => {
+    const [, name] = css.match(
+      /\.zebra-lit\[data-broken\] \.zebra-count \{\s*fill: var\(--_zebra-([\w-]+)\);/,
     )!;
+    const red: [string, Rgb][] = [["the warning", colour(look, "warning")]];
+    expect(tooClose(look, [name], red, 4.5)).toEqual([]);
+  });
+
+  it("has a red inside of a frame and of a band where a rule breaks, that trials show on", () => {
+    const cell = tintOf("zebra-crowded", "transparent");
+    const band = tintOf("zebra-lit-inside", "var\\(--_zebra-background\\)");
+    const red: [string, Rgb][] = [
+      ...cells(look).map(([name, under]): [string, Rgb] => [
+        `the red on ${name}`,
+        paint(cell(look), under),
+      ]),
+      ["the band", paint(band(look), colour(look, "background"))],
+    ];
+    for (const [name, value] of red) {
+      const fromRed = Math.min(hue(value), 360 - hue(value));
+      expect(fromRed, name).toBeLessThan(15);
+      expect(Math.max(...value) - Math.min(...value), name).toBeGreaterThan(50);
+    }
+    expect(tooClose(look, ["hint"], red, 2.4)).toEqual([]);
+    expect(tooClose(look, ["line"], red, 2.2)).toEqual([]);
+    // The rim round it is seen on the cells and against the inside.
+    expect(tooClose(look, ["warning"], [...red, ...cells(look)], 1.8)).toEqual(
+      [],
+    );
+  });
+
+  it("has a red tint for a crowded cell, lit or not, that its lines show on", () => {
     const [r, g, b] = colour(look, "warning");
-    const tint = `rgb(${r} ${g} ${b} / ${Number(percent) / 100})`;
+    const tint = tintOf("zebra-crowded", "transparent")(look);
     for (const [ground, under] of [...cells(look), ...litCells(look)]) {
       const crowded = paint(tint, under);
       const fromRed = Math.min(hue(crowded), 360 - hue(crowded));

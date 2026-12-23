@@ -91,7 +91,8 @@
        and a chain in the colour of the filling; a side, a crossing that counts, a
        frame and the ends of a chain in one that shows on those and on lit cells
        too. A cell has one tint, or another for each colour of the checkerboard.
-       The yellow keeps clear of the red of the warning. */
+       The yellow keeps clear of the red of the warning, which is what shows where
+       the marks of a what-if break a rule. */
     --_zebra-hint: var(--zebra-hint, #856100);
     --_zebra-hint-fill: var(--zebra-hint-fill, #ffd84d);
     --_zebra-hint-glow: var(--zebra-hint-glow, #ffbb0a);
@@ -358,7 +359,8 @@
   }
 
   /* The cell where more than two lines meet, under them. */
-  .zebra-crowded {
+  .zebra-crowded,
+  .zebra-lit-cell[data-broken] {
     fill: color-mix(in srgb, var(--_zebra-warning) 40%, transparent);
   }
 
@@ -411,7 +413,8 @@
     stroke-linecap: round;
   }
 
-  .zebra-lit-chain {
+  .zebra-lit-chain,
+  .zebra-lit-inside {
     stroke: var(--_zebra-hint-fill);
     stroke-linecap: round;
     stroke-linejoin: round;
@@ -426,9 +429,35 @@
     fill: var(--_zebra-hint-fill);
   }
 
+  /* Where the marks of a what-if break a rule in the end. The tint of such a cell
+     is that of a crowded one, above. */
+  .zebra-lit-line[data-broken],
+  .zebra-lit-chain[data-broken],
+  .zebra-lit-frame[data-broken] {
+    stroke: var(--_zebra-warning);
+  }
+
+  .zebra-lit-inside {
+    stroke: color-mix(
+      in srgb,
+      var(--_zebra-warning) 40%,
+      var(--_zebra-background)
+    );
+  }
+
+  .zebra-lit-end[data-broken],
+  .zebra-lit[data-broken] .zebra-lit-count {
+    fill: var(--_zebra-warning);
+  }
+
   /* On this ground the faint colour of a count that is met would be lost. */
   .zebra-lit .zebra-count:not([data-state="broken"]) {
     fill: var(--_zebra-count);
+  }
+
+  /* The number is as light, or as dark, as the board there. */
+  .zebra-lit[data-broken] .zebra-count {
+    fill: var(--_zebra-background);
   }
 
   .zebra-ghosts {
