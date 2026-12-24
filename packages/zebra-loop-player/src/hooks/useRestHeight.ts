@@ -5,7 +5,9 @@ import { useLayoutEffect, type RefObject } from "react";
  * to fit the whole into the window. `--zebra-rest-height` is what stands above
  * and under the board in a single column, and limits the board: without the
  * footer, which may be below the window, and with the notes as high as they are
- * while no hint covers them. So a hint has no part in the size of the board.
+ * while no hint covers them, but no higher than the room that they keep. So
+ * neither a hint nor an answer that is longer than that has a part in the size
+ * of the board.
  * `--zebra-fixed-height` is what a hint in the column beside the board leaves
  * to the rest of that column, and limits the hint.
  */
@@ -28,9 +30,14 @@ export function useRestHeight(layoutRef: RefObject<HTMLElement | null>) {
       // The notes come first in their slot, and a hint over them.
       const notes = layout.querySelector("[data-slot=notes]");
       const fixed = rest - heightOf(notes);
+      const room = notes?.querySelector("[data-slot=room]");
+      const over = room ? heightOf(room.parentElement) - heightOf(room) : 0;
       const set = (name: string, height: number) =>
         layout.style.setProperty(name, `${Math.ceil(height)}px`);
-      set("--zebra-rest-height", fixed + heightOf(notes?.firstElementChild));
+      set(
+        "--zebra-rest-height",
+        fixed + heightOf(notes?.firstElementChild) - over,
+      );
       set("--zebra-fixed-height", fixed + footer);
     };
     measure();

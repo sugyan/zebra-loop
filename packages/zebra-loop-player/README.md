@@ -123,7 +123,7 @@ The board itself shows, without looking at the solution: how many of the lines t
 
 Two notes explain what is on the board, each only while there is something to explain: how to read a tally such as `2/4`, while a count that is not met shows one, and what the faint crosses are, while there is one. A solved board has neither.
 
-The board and the buttons do not move while one plays, and do not change their size: under them, the line that says what is going on and the notes keep room for what they can show. Only an open hint, and what Check says of a board with something red, can need more room than that. They then move what is under them, which is the switch for the automatic crosses.
+The board and the buttons do not move while one plays, and do not change their size: under them, the line that says what is going on and the notes keep room for what they can show. Only an open hint, and what Check says of a board with something red, can need more room than that. They then move what is under them, which is the switch for the automatic crosses, and not the board.
 
 ### Hints
 
