@@ -2067,10 +2067,11 @@ describe("a tap on a number outside the grid", () => {
   };
   const above: At = [2, -0.6];
   const beside: At = [-0.6, 1];
+  // The name of the grid line is for a screen reader; the eye has the band.
   const DOWN =
-    "The grid line with the 2 between columns 2 and 3: ● 1 where the left cell is dark (0 drawn), ○ 1 where it is light (0 drawn).";
+    "The grid line with the 2 between columns 2 and 3, by colour: ● dark cell on the left: 0/1 ○ light cell on the left: 0/1";
   const ACROSS =
-    "The grid line with the 4 between rows 1 and 2: ● 2 where the upper cell is dark (0 drawn), ○ 2 where it is light (0 drawn).";
+    "The grid line with the 4 between rows 1 and 2, by colour: ● dark cell above: 0/2 ○ light cell above: 0/2";
   /** The markers: their sides, by kind, with a "+" where a line is drawn. */
   const places = () =>
     [...container.querySelectorAll<SVGElement>(".zebra-place")].map(
@@ -2147,15 +2148,36 @@ describe("a tap on a number outside the grid", () => {
     expect(status()[0]).toBe(ACROSS);
   });
 
+  it("writes its tallies like those beside the board, with the note about them", () => {
+    open(counted);
+    const note = () => find("[data-slot=tally-note]")?.textContent ?? null;
+    expect(note()).toBeNull();
+    tapAt(above);
+    // No line is drawn, so the board itself shows no tally.
+    expect(container.querySelector(".zebra-tally")).toBeNull();
+    expect(note()).toBe(TEXTS.en.tallyNote);
+    // The name of the grid line is not for the eye, and a kind is one piece.
+    const said = find("[role=status]");
+    const [lead, ...kinds] = [...said.children];
+    expect(lead.className).toBe("sr-only");
+    expect(kinds.map((kind) => kind.textContent)).toEqual([
+      "● dark cell on the left: 0/1",
+      "○ light cell on the left: 0/1",
+    ]);
+    for (const kind of kinds) expect(kind.className).toContain("inline-block");
+    tapAt(above);
+    expect(note()).toBeNull();
+  });
+
   it("says it in Japanese", () => {
     open(counted, { lang: "ja" });
     tapAt(above);
     expect(status()[0]).toBe(
-      "数字2の格子線（2列目と3列目の間）：● 左が濃いマスの場所で1回（いま0回）、○ 左が薄いマスの場所で1回（いま0回）。",
+      "数字2の格子線（2列目と3列目の間）の色ごとの内訳： ● 左が濃いマス：0/1 ○ 左が薄いマス：0/1",
     );
     tapAt(beside);
     expect(status()[0]).toBe(
-      "数字4の格子線（1行目と2行目の間）：● 上が濃いマスの場所で2回（いま0回）、○ 上が薄いマスの場所で2回（いま0回）。",
+      "数字4の格子線（1行目と2行目の間）の色ごとの内訳： ● 上が濃いマス：0/2 ○ 上が薄いマス：0/2",
     );
   });
 
@@ -2164,7 +2186,10 @@ describe("a tap on a number outside the grid", () => {
     tapAt(above);
     pointer("down", centre(4, 9));
     pointer("move", centre(4, 10));
-    const drawn = DOWN.replace("light (0 drawn)", "light (1 drawn)");
+    const drawn = DOWN.replace(
+      "light cell on the left: 0/1",
+      "light cell on the left: 1/1",
+    );
     expect(status()[0]).toBe(drawn);
     expect(places()[2]).toBe(`light ${v(2, 1)}+`);
     pointer("up", centre(4, 10));
@@ -2197,7 +2222,7 @@ describe("a tap on a number outside the grid", () => {
     expect(status()[0]).toBe("");
     tapAt(above);
     expect(status()).toEqual([
-      "The grid line with the 2 between columns 2 and 3: ● 1 where the left cell is dark (1 drawn), ○ 1 where it is light (2 drawn).",
+      "The grid line with the 2 between columns 2 and 3, by colour: ● dark cell on the left: 1/1 ○ light cell on the left: 2/1",
       red,
     ]);
     // Also under a closed loop, which has a line of its own else.

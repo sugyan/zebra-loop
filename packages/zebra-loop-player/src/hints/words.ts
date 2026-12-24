@@ -347,23 +347,30 @@ function areaName(area: Area, texts: HintTexts): string {
   return texts.rectangle(top + 1, bottom + 1, left + 1, right + 1);
 }
 
-/**
- * How the crossings of a grid line split by colour, for the status line. The
- * grid line has the name that a hint gives it.
- */
-export function splitWords(split: ColourSplit, lang: Lang): string {
-  const { line, count, dark, light } = split;
+/** How the crossings of a grid line split by colour, in words. */
+export interface SplitWords {
+  /** Names the grid line, with the name that a hint gives it. */
+  lead: string;
+  /**
+   * The kind `dark` and then the kind `light`: what stands before its tally,
+   * and the tally, the lines that are drawn of those that there are.
+   */
+  kinds: readonly { label: string; tally: string }[];
+}
+
+/** How the crossings of a grid line split by colour, for the status line. */
+export function splitWords(split: ColourSplit, lang: Lang): SplitWords {
+  const { line, count } = split;
   const { vertical, index } = line;
   const name = HINT_TEXTS[lang].lineWithCountAt(vertical, count, index);
   const texts = TEXTS[lang];
-  const say = vertical ? texts.splitOfColumns : texts.splitOfRows;
-  return say(
-    name[0].toUpperCase() + name.slice(1),
-    dark.need,
-    dark.drawn,
-    light.need,
-    light.drawn,
-  );
+  return {
+    lead: texts.splitLead(name[0].toUpperCase() + name.slice(1)),
+    kinds: (["dark", "light"] as const).map((kind) => ({
+      label: texts.splitKind(vertical, kind === "dark"),
+      tally: `${split[kind].drawn}/${split[kind].need}`,
+    })),
+  };
 }
 
 const besideRow = (column: boolean): [Beside, Beside] =>

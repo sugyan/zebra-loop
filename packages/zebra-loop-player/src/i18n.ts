@@ -11,14 +11,6 @@ export function browserLang(): Lang {
   return language?.toLowerCase().startsWith("ja") ? "ja" : "en";
 }
 
-type SplitText = (
-  line: string,
-  dark: number,
-  darkDrawn: number,
-  light: number,
-  lightDrawn: number,
-) => string;
-
 /** Everything the player says, in one language. */
 export interface Texts {
   title: string;
@@ -87,12 +79,14 @@ export interface Texts {
 
   /**
    * How the count of a grid line is shared between its places after a dark cell
-   * and those after a light one: how often the loop crosses it there, and how
-   * many of these lines are drawn. `line` is the name of the grid line, at the
-   * start of the sentence.
+   * and those after a light one. `splitLead` names the grid line for whoever
+   * does not see the board, where the band shows it. `splitKind` is what stands
+   * before the tally of a kind, which is written like the one beside the
+   * board, `1/3`: the cell before a place is left of a vertical grid line and
+   * above a horizontal one.
    */
-  splitOfColumns: SplitText;
-  splitOfRows: SplitText;
+  splitLead: (line: string) => string;
+  splitKind: (vertical: boolean, dark: boolean) => string;
 
   /**
    * What is red, and which rule it breaks: how many cells have more than two
@@ -278,10 +272,9 @@ export const TEXTS: Record<Lang, Texts> = {
     takeOff: "Remove",
     loopBroken: "The loop is closed, but it breaks a rule (shown in red).",
 
-    splitOfColumns: (line, dark, darkDrawn, light, lightDrawn) =>
-      `${line}: ● ${dark} where the left cell is dark (${darkDrawn} drawn), ○ ${light} where it is light (${lightDrawn} drawn).`,
-    splitOfRows: (line, dark, darkDrawn, light, lightDrawn) =>
-      `${line}: ● ${dark} where the upper cell is dark (${darkDrawn} drawn), ○ ${light} where it is light (${lightDrawn} drawn).`,
+    splitLead: (line) => `${line}, by colour:`,
+    splitKind: (vertical, dark) =>
+      `${dark ? "● dark" : "○ light"} cell ${vertical ? "on the left" : "above"}: `,
 
     ruleBroken: "Red shows a broken rule.",
     ruleCrowded: (cells) =>
@@ -469,10 +462,9 @@ export const TEXTS: Record<Lang, Texts> = {
     loopBroken:
       "輪はできていますが、ルールに合わないところがあります（赤で表示）。",
 
-    splitOfColumns: (line, dark, darkDrawn, light, lightDrawn) =>
-      `${line}：● 左が濃いマスの場所で${dark}回（いま${darkDrawn}回）、○ 左が薄いマスの場所で${light}回（いま${lightDrawn}回）。`,
-    splitOfRows: (line, dark, darkDrawn, light, lightDrawn) =>
-      `${line}：● 上が濃いマスの場所で${dark}回（いま${darkDrawn}回）、○ 上が薄いマスの場所で${light}回（いま${lightDrawn}回）。`,
+    splitLead: (line) => `${line}の色ごとの内訳：`,
+    splitKind: (vertical, dark) =>
+      `${dark ? "●" : "○"} ${vertical ? "左" : "上"}が${dark ? "濃い" : "薄い"}マス：`,
 
     ruleBroken: "赤はルール違反の印です。",
     ruleCrowded: () => "赤いマスの線が多すぎます（2本までです）。",

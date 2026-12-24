@@ -1,4 +1,5 @@
-import { useSyncExternalStore, type ReactNode } from "react";
+import { Fragment, useSyncExternalStore, type ReactNode } from "react";
+import type { SplitWords } from "../hints/words";
 import type { Texts } from "../i18n";
 import type { GameState } from "../state/types";
 import type { Derived } from "../utils/derive";
@@ -14,7 +15,7 @@ interface StatusLineProps {
   derived: Derived;
   notice: Notice;
   /** How the count of the grid line that is inspected splits by colour. */
-  split: string | null;
+  split: SplitWords | null;
   /** What stands beside "Solved!". */
   next: ReactNode;
   texts: Texts;
@@ -24,7 +25,8 @@ interface StatusLineProps {
  * What the player says about the board: how to draw, how a count splits by
  * colour, what a control has done, that the puzzle is solved. Where something is
  * red it says which rule is broken, in the place of the help or under the others.
- * Under that it says how to read the tally of a count, while the board shows one.
+ * Under that it says how to read the tally of a count, while the board or the
+ * split shows one.
  *
  * It has the room for the longest of these from the start, `data-slot="room"`, so
  * that the board above it keeps its size and nothing under it moves. Only what
@@ -87,8 +89,23 @@ export function StatusLine({
   } else if (notice === "noHint") {
     said = texts.noHint;
   } else if (split !== null) {
-    // It was asked for, so it stands over what is red as well.
-    said = split;
+    // It was asked for, so it stands over what is red as well. The band on the
+    // board shows which grid line it is; who does not see it hears its name.
+    // Each kind stays in one piece where the line breaks.
+    said = (
+      <>
+        <span className="sr-only">{split.lead}</span>
+        {split.kinds.map(({ label, tally }, i) => (
+          <Fragment key={i}>
+            {" "}
+            <span className="mx-1.5 inline-block">
+              {label}
+              <strong className="tabular-nums">{tally}</strong>
+            </span>
+          </Fragment>
+        ))}
+      </>
+    );
   } else if (derived.closed && rules.length > 0) {
     said = (
       <strong className="text-red-700 dark:text-red-400">
@@ -152,7 +169,7 @@ export function StatusLine({
         <p role="status" className={`${small} text-red-700 dark:text-red-400`}>
           {rules.length > 0 && join([...lead, ...rules])}
         </p>
-        {tallied && !completed && (
+        {(tallied || split !== null) && !completed && (
           <p
             data-slot="tally-note"
             className={`${small} text-gray-600 dark:text-slate-400`}
