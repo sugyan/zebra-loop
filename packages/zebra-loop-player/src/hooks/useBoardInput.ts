@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import type { BoardHandlers, Refusal } from "../components/BoardView";
-import { Grid, type Dir } from "../grid";
+import { Grid, type Dir, type Line } from "../grid";
 import { hasWall, isBlack, type Puzzle } from "../types";
-import { CELL, layOut, sideAt } from "../utils/geometry";
+import { CELL, countAt, layOut, sideAt } from "../utils/geometry";
 import { closedSides } from "../utils/marks";
 
 /** How far a pointer moves before it is a drag: a share of a cell, in px. */
@@ -37,6 +37,12 @@ interface Stroke {
   cells: readonly number[];
 }
 
+/** A pointer that went down on a count and is not up yet. */
+interface CountPress {
+  id: number;
+  line: Line;
+}
+
 export interface BoardInputOptions {
   puzzle: Puzzle;
   /** Whether the board takes no input. */
@@ -45,6 +51,8 @@ export interface BoardInputOptions {
   onStroke: (cells: readonly number[]) => void;
   /** Called for a tap on a side, and with `overLine` for a right-click. */
   onToggleCross: (side: number, overLine: boolean) => void;
+  /** Called for a tap on a count, with its grid line. It marks nothing. */
+  onTapCount: (line: Line) => void;
   /** Called with the cell in which a stroke, a tap or a right-click ended. */
   onEnd: (cell: number) => void;
   /**
@@ -82,17 +90,22 @@ const NO_CELLS: readonly number[] = [];
  * A stroke can be taken back as it is drawn: a step back into the cell before
  * the last one takes the last step off its path. A step into an earlier cell
  * of the path is a step like any other, so that one stroke can close a loop.
+ *
+ * The counts stand around the board, where a stroke may start as well. A press
+ * on one is a tap on it if it ends there too and has stepped into no other cell.
  */
 export function useBoardInput({
   puzzle,
   disabled,
   onStroke,
   onToggleCross,
+  onTapCount,
   onEnd,
   completes,
 }: BoardInputOptions): BoardInput {
   const grid = new Grid(puzzle.n);
   const strokeRef = useRef<Stroke | null>(null);
+  const countRef = useRef<CountPress | null>(null);
   // The fingers on the board, by their pointer ids.
   const fingersRef = useRef(new Set<number>());
   const [cells, setCells] = useState(NO_CELLS);
@@ -126,6 +139,7 @@ export function useBoardInput({
       if (event.isPrimary) fingers.clear();
       fingers.add(event.pointerId);
       if (fingers.size > 1) {
+        countRef.current = null;
         if (before && fingers.has(before.id)) finish(before);
         return;
       }
@@ -138,6 +152,11 @@ export function useBoardInput({
     const at = positionOf(event, event.currentTarget, puzzle);
     if (!at) return;
     const { x, y } = at;
+    const main = event.button === 0 && !event.ctrlKey;
+    const line = main ? countAt(puzzle, x, y) : null;
+    countRef.current = line && { id: event.pointerId, line };
+    // It may be too far out for a stroke, but is followed like one.
+    if (line) capture(event);
     const far = grid.n + OUTSIDE;
     if (Math.min(x, y) < -OUTSIDE || Math.max(x, y) > far) return;
     const start = grid.cell(within(grid, y), within(grid, x));
@@ -152,11 +171,7 @@ export function useBoardInput({
       return;
     }
     if (event.button !== 0) return;
-    try {
-      event.currentTarget.setPointerCapture(event.pointerId);
-    } catch {
-      // The pointer is up already. A stroke works without the capture.
-    }
+    if (!line) capture(event);
     strokeRef.current = {
       id: event.pointerId,
       x,
@@ -206,12 +221,32 @@ export function useBoardInput({
       const refusal = refusalOf(puzzle, cell, next);
       if (refusal) refuse(refusal);
       stroke.cells = [...stroke.cells, next];
+      countRef.current = null;
       if (completes(stroke.cells)) return true;
     }
   };
 
   const end = (event: PointerEvent<SVGSVGElement>, cancelled: boolean) => {
     fingersRef.current.delete(event.pointerId);
+    endStroke(event, cancelled);
+    const press = countRef.current;
+    if (press?.id !== event.pointerId) return;
+    countRef.current = null;
+    if (cancelled || disabled) return;
+    const at = positionOf(event, event.currentTarget, puzzle);
+    const line = at && countAt(puzzle, at.x, at.y);
+    if (
+      line?.vertical === press.line.vertical &&
+      line.index === press.line.index
+    ) {
+      onTapCount(line);
+    }
+  };
+
+  const endStroke = (
+    event: PointerEvent<SVGSVGElement>,
+    cancelled: boolean,
+  ) => {
     const stroke = strokeRef.current;
     if (!stroke || stroke.id !== event.pointerId) return;
     if (disabled) {
@@ -256,6 +291,15 @@ export function refusalOf(
   if (side !== null && hasWall(puzzle, side)) return { kind: "wall", side };
   const black = [to, from].find((cell) => isBlack(puzzle, cell));
   return black === undefined ? null : { kind: "cell", cell: black };
+}
+
+/** Keeps a pointer with the board until it is up, wherever it goes. */
+function capture(event: PointerEvent<SVGSVGElement>) {
+  try {
+    event.currentTarget.setPointerCapture(event.pointerId);
+  } catch {
+    // The pointer is up already. A stroke works without the capture.
+  }
 }
 
 /** What is lit at the moment, and how to light something up. */

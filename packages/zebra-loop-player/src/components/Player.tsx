@@ -13,16 +13,18 @@ import {
 } from "react";
 import type { Technique } from "../engine/hint";
 import type { ZebraLoopEngine } from "../engine/types";
+import type { Line } from "../grid";
 import { useBoardInput } from "../hooks/useBoardInput";
 import { useBoardKeys } from "../hooks/useBoardKeys";
 import { useHint } from "../hooks/useHint";
 import { useRestHeight } from "../hooks/useRestHeight";
 import { hintPicture, stepPlace } from "../hints/picture";
-import { hintWords } from "../hints/words";
+import { hintWords, splitWords } from "../hints/words";
 import { TEXTS, browserLang, type Lang } from "../i18n";
 import { createInitialState, gameReducer } from "../state/reducer";
 import type { GameAction } from "../state/types";
 import type { Board, Difficulty, Puzzle, Solution } from "../types";
+import { crossingsByKind, splitByColour } from "../utils/colour-split";
 import { derive, isComplete } from "../utils/derive";
 import { layOut } from "../utils/geometry";
 import { callHost } from "../utils/host";
@@ -59,6 +61,8 @@ export interface PlayerProps {
    * The help the player may ask for, which uses the solution: `"hint"`, the
    * default, shows Check and Hint, `"check"` only Check, and `"none"` neither.
    * A host that ranks plays can leave them out where help would not be fair.
+   * With `"hint"` a tap on a number also shows how its crossings split by the
+   * colours of the cells, which uses the puzzle alone.
    */
   assist?: "none" | "check" | "hint";
   /**
@@ -228,6 +232,10 @@ function PuzzleSession({
   const [checksUsed, setChecksUsed] = useState(0);
   const [hintsUsed, setHintsUsed] = useState(0);
   const [notice, setNotice] = useState<Notice>(null);
+  // The grid line whose count is split by colour. It is help like a hint, and no
+  // part of the game: the host does not hear of it.
+  const [inspected, setInspected] = useState<Line | null>(null);
+  if (inspected && (state.completed || assist !== "hint")) setInspected(null);
   // The question that is open before something is thrown away.
   const [asking, setAsking] = useState<"reset" | "leave" | null>(null);
   // What the last key did, for the live region; `null` once the player goes on
@@ -244,6 +252,7 @@ function PuzzleSession({
   const dispatch = useCallback((action: GameAction) => {
     if (action.type === "CHECK") setChecksUsed((count) => count + 1);
     setHeard(null);
+    if (action.type === "RESET") setInspected(null);
     setNotice(
       action.type === "CHECK"
         ? "check"
@@ -292,6 +301,15 @@ function PuzzleSession({
           ? { type: "TOGGLE_CROSS", side, overLine }
           : { type: "TOGGLE_CROSS", side },
       ),
+    onTapCount: (line) => {
+      if (assist !== "hint" || !crossingsByKind(puzzle, line)) return;
+      const again =
+        inspected?.vertical === line.vertical && inspected.index === line.index;
+      setInspected(again ? null : line);
+      if (again) return;
+      // Its sentence stands where a control has answered.
+      setNotice(null);
+    },
     onEnd: (cell) => {
       keys.moveTo(cell);
       setHeard(null);
@@ -310,6 +328,8 @@ function PuzzleSession({
     [puzzle, marks, autoCrosses],
   );
   const drawing = marks !== state.marks;
+  const split =
+    inspected && splitByColour(puzzle, marks, derived.autoCrosses, inspected);
 
   const help = useHint({
     engine,
@@ -319,6 +339,9 @@ function PuzzleSession({
     autoCrosses,
     crossedOut: derived.autoCrosses,
   });
+  // A number that is tapped while a hint is open takes its place: the pictures
+  // of both would be in each other's way.
+  if (inspected && help.current) help.close();
   // A host can leave Hint out in the middle of a play, also with a hint open.
   const asked = assist === "hint" ? help.current : null;
   const whole = asked?.stage === "whole";
@@ -367,6 +390,7 @@ function PuzzleSession({
     input.settle();
     setHintsUsed((count) => count + 1);
     setNotice(null);
+    setInspected(null);
     callHost(hostRef.current.onHintRequest);
     help.ask();
   };
@@ -526,6 +550,7 @@ function PuzzleSession({
             wrong={wrong}
             refused={input.refused}
             highlight={highlight}
+            inspected={split ?? undefined}
             label={texts.board(puzzle.n)}
             handlers={input.handlers}
             cursor={{ ...keys, describedBy: keysHelpId }}
@@ -589,6 +614,7 @@ function PuzzleSession({
                   state={state}
                   derived={derived}
                   notice={asked?.stage === "none" ? "noHint" : notice}
+                  split={split && splitWords(split, lang)}
                   next={
                     onNextPuzzle && (
                       <NextPuzzleButton

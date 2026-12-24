@@ -15,6 +15,7 @@ import {
   type Solution,
 } from "../types";
 import type { Highlight } from "../hints/picture";
+import type { ColourSplit } from "../utils/colour-split";
 import type { Derived } from "../utils/derive";
 import { encodePuzzle } from "../utils/encoding";
 import {
@@ -29,6 +30,7 @@ import {
   lineEnds,
   sideCentre,
 } from "../utils/geometry";
+import { InspectedBand, InspectedPlaces } from "./InspectedLayers";
 import { Ghosts, LitCells, LitPlaces } from "./HighlightLayers";
 
 /*
@@ -122,6 +124,8 @@ export interface BoardViewProps {
 interface BoardDrawingProps extends BoardViewProps {
   /** What lights up because it refused a stroke. */
   refused?: readonly Refusal[];
+  /** The grid line whose count is split by colour, with its places. */
+  inspected?: ColourSplit;
   /** Makes the board take the pointer and the focus. */
   handlers?: BoardHandlers;
   /** Makes the board take the keys, beside `handlers`. */
@@ -143,11 +147,13 @@ export function BoardView(props: BoardViewProps) {
  * The top left corner of the board is the origin of the drawing, and a cell is
  * 100 units wide. The layers are groups with a `data-layer`, from the bottom:
  * `background`, `shading`, `lit-cells`, `crowded`, `grid`, `black`, `frame`,
- * `lit`, `walls`, `marks`, `ghosts`, `labels`, `refused`, `cursor`. `crowded` and
- * those of a hint, `lit-cells`, `lit` and `ghosts`, are there only with something
- * in them. Cells have a
- * `data-cell`, walls, lines and crosses a `data-side`, grid lines and their counts
- * a `data-line` (`v1` for the vertical line 1, `h1` for the horizontal one) and,
+ * `inspected`, `lit`, `walls`, `marks`, `places`, `ghosts`, `labels`, `refused`,
+ * `cursor`. `crowded` and those of a hint, `lit-cells`, `lit` and `ghosts`, are
+ * there only with something in them. So are `inspected` and `places`: the band
+ * along the grid line whose count is split by colour, and the markers of its
+ * places, which lie over the lines that cross it there. Cells have a `data-cell`,
+ * walls, lines, crosses and places a `data-side`, grid lines and their counts a
+ * `data-line` (`v1` for the vertical line 1, `h1` for the horizontal one) and,
  * with `derived`, a `data-state`. The root has the compact form of the puzzle as its
  * `data-puzzle`, for whoever wants to take the puzzle out of a page.
  */
@@ -159,6 +165,7 @@ export function BoardDrawing({
   wrong,
   refused = [],
   highlight = NOTHING_LIT,
+  inspected,
   label,
   handlers,
   cursor,
@@ -344,6 +351,7 @@ export function BoardDrawing({
           />
         ))}
       </g>
+      {inspected && <InspectedBand grid={grid} split={inspected} />}
       <LitPlaces grid={grid} highlight={highlight} />
       <g data-layer="walls">
         {puzzle.walls.map((side) => (
@@ -404,6 +412,7 @@ export function BoardDrawing({
           <Ring key={side} grid={grid} side={side} r={LINE_RING_R} />
         ))}
       </g>
+      {inspected && <InspectedPlaces grid={grid} split={inspected} />}
       <Ghosts grid={grid} highlight={highlight} />
       {/* A number alone says nothing to somebody who does not see where it
           stands. The player has a text about them. */}
@@ -425,6 +434,11 @@ export function BoardDrawing({
               key={lineId(line)}
               data-line={lineId(line)}
               data-state={tally?.state}
+              data-inspected={
+                inspected && lineId(inspected.line) === lineId(line)
+                  ? ""
+                  : undefined
+              }
               className="zebra-count"
               fontSize={countFont}
               {...(line.vertical

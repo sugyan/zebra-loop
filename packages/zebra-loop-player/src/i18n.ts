@@ -11,6 +11,14 @@ export function browserLang(): Lang {
   return language?.toLowerCase().startsWith("ja") ? "ja" : "en";
 }
 
+type SplitText = (
+  line: string,
+  dark: number,
+  darkDrawn: number,
+  light: number,
+  lightDrawn: number,
+) => string;
+
 /** Everything the player says, in one language. */
 export interface Texts {
   title: string;
@@ -78,6 +86,15 @@ export interface Texts {
   loopBroken: string;
 
   /**
+   * How the count of a grid line is shared between its places after a dark cell
+   * and those after a light one: how often the loop crosses it there, and how
+   * many of these lines are drawn. `line` is the name of the grid line, at the
+   * start of the sentence.
+   */
+  splitOfColumns: SplitText;
+  splitOfRows: SplitText;
+
+  /**
    * What is red, and which rule it breaks: how many cells have more than two
    * lines, and how many grid lines are crossed too often (`Over`) or can no
    * longer be crossed often enough (`Short`).
@@ -127,6 +144,8 @@ export interface Texts {
     autoCrossText: string;
     tally: string;
     tallyText: string;
+    split: string;
+    splitText: string;
     red: string;
     redText: string;
     undoText: string;
@@ -259,6 +278,11 @@ export const TEXTS: Record<Lang, Texts> = {
     takeOff: "Remove",
     loopBroken: "The loop is closed, but it breaks a rule (shown in red).",
 
+    splitOfColumns: (line, dark, darkDrawn, light, lightDrawn) =>
+      `${line}: ● ${dark} where the left cell is dark (${darkDrawn} drawn), ○ ${light} where it is light (${lightDrawn} drawn).`,
+    splitOfRows: (line, dark, darkDrawn, light, lightDrawn) =>
+      `${line}: ● ${dark} where the upper cell is dark (${darkDrawn} drawn), ○ ${light} where it is light (${lightDrawn} drawn).`,
+
     ruleBroken: "Red shows a broken rule.",
     ruleCrowded: (cells) =>
       cells === 1
@@ -316,6 +340,9 @@ export const TEXTS: Record<Lang, Texts> = {
       tally: "2/4 beside the board",
       tallyText:
         "Two of the four crossings are drawn. The number turns grey when all of them are drawn.",
+      split: "A number",
+      splitText:
+        "Click (tap) a number outside the grid to see how its crossings split by the colour of the cells: ● where the cell left of the grid line is dark (the cell above it, for a line between rows), ○ where it is light. Click it again to close it.",
       red: "Red",
       redText:
         "Red shows a broken rule: a cell that has more than two lines (the cell is tinted, and its lines are red), a loop that closes before every cell is visited, or a number that can no longer be met. A wall or a black cell that is in the way of your line flashes red.",
@@ -442,6 +469,11 @@ export const TEXTS: Record<Lang, Texts> = {
     loopBroken:
       "輪はできていますが、ルールに合わないところがあります（赤で表示）。",
 
+    splitOfColumns: (line, dark, darkDrawn, light, lightDrawn) =>
+      `${line}：● 左が濃いマスの場所で${dark}回（いま${darkDrawn}回）、○ 左が薄いマスの場所で${light}回（いま${lightDrawn}回）。`,
+    splitOfRows: (line, dark, darkDrawn, light, lightDrawn) =>
+      `${line}：● 上が濃いマスの場所で${dark}回（いま${darkDrawn}回）、○ 上が薄いマスの場所で${light}回（いま${lightDrawn}回）。`,
+
     ruleBroken: "赤はルール違反の印です。",
     ruleCrowded: () => "赤いマスの線が多すぎます（2本までです）。",
     ruleEarly: "すべてのマスを通る前に輪が閉じています。",
@@ -489,6 +521,9 @@ export const TEXTS: Record<Lang, Texts> = {
       tally: "数字のそばの 2/4",
       tallyText:
         "4回のうち、いま2回分の線が引いてあるという意味です。回数がそろうと、数字が薄くなります。",
+      split: "盤の外の数字",
+      splitText:
+        "数字をクリック（タップ）すると、横切る回数がマスの色でどう分かれるかを表示します。●は格子線の左（行の間の線なら上）が濃いマスの場所、○は薄いマスの場所です。もう一度クリックすると閉じます。",
       red: "赤い表示",
       redText:
         "ルールに合っていないところです。線が3本以上入ったマス（マスとその線が赤くなります）、すべてのマスを通る前に閉じた輪、もう回数を合わせられない数字が赤くなります。線の行く手をふさぐ壁や黒マスも、一瞬赤く光ります。",

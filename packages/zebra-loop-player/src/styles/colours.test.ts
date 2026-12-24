@@ -207,7 +207,9 @@ it("has the values that the README gives", () => {
 
 describe.each(LOOKS)("in the %s look", (look) => {
   it("has numbers that can be read", () => {
-    expect(tooClose(look, ["count", "warning"], PAGES[look], 4.5)).toEqual([]);
+    expect(
+      tooClose(look, ["count", "warning", "inspect"], PAGES[look], 4.5),
+    ).toEqual([]);
   });
 
   it("has marks that stand out from both kinds of cell", () => {
@@ -218,6 +220,7 @@ describe.each(LOOKS)("in the %s look", (look) => {
       "warning",
       "frame",
       "cursor",
+      "inspect",
     ];
     expect(tooClose(look, marks, cells(look), 3)).toEqual([]);
     // The ticks of the frame and the ring of the focus lie outside of it.
@@ -311,6 +314,27 @@ describe.each(LOOKS)("in the %s look", (look) => {
       const apart = Math.abs(own - hue(colour(look, name)));
       expect(Math.min(apart, 360 - apart), name).toBeGreaterThan(35);
     }
+  });
+
+  it("has a colour for a split number that is no other of the board", () => {
+    const own = hue(colour(look, "inspect"));
+    for (const name of [
+      "warning",
+      "line",
+      "line-solved",
+      "cursor",
+      "hint",
+      "hint-fill",
+      "hint-glow",
+    ]) {
+      const apart = Math.abs(own - hue(colour(look, name)));
+      expect(Math.min(apart, 360 - apart), name).toBeGreaterThan(25);
+    }
+    // A marker lies on the background, whatever is under it.
+    const ground: [string, Rgb][] = [
+      ["the background", colour(look, "background")],
+    ];
+    expect(tooClose(look, ["inspect"], ground, 4.5)).toEqual([]);
   });
 
   it("keeps an automatic cross and a met count behind the others", () => {

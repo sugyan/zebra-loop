@@ -163,6 +163,21 @@ export function sideAt(
   return grid.cellSide(grid.cell(r, c), d);
 }
 
+/**
+ * The grid line whose count a position is at, in cells from the top left corner
+ * of the board; `null` where there is none. The room of a count reaches from
+ * the edge of the drawing to the frame, and is a cell wide, or high, with the
+ * grid line in its middle.
+ */
+export function countAt(puzzle: Puzzle, x: number, y: number): Line | null {
+  const { left, top } = layOut(puzzle);
+  const vertical = y < 0;
+  if (vertical === x < 0) return null;
+  if (vertical ? y < -top / CELL : x < -left / CELL) return null;
+  const line = { vertical, index: Math.round(vertical ? x : y) };
+  return countOf(puzzle, line) === null ? null : line;
+}
+
 /** The square of a cell, or one inside of it that is `inset` away from it. */
 export function cellBox(grid: Grid, cell: number, inset = 0) {
   const [r, c] = grid.cellRC(cell);
