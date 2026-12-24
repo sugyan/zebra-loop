@@ -585,7 +585,7 @@ describe("a generated puzzle", () => {
     ["en", "No master puzzle was found for this seed; this one is hard."],
     [
       "ja",
-      "このシードでは「極限」の問題が見つかりませんでした。この問題は「難しい」です。",
+      "このシードでは「マスター」の問題が見つかりませんでした。この問題は「むずかしい」です。",
     ],
   ])(
     "says that it is not of the difficulty asked for, until it is left: %s",
@@ -602,7 +602,9 @@ describe("a generated puzzle", () => {
         );
       expect(notes()).toEqual([note]);
       const header = container.querySelector("[data-slot=header]")!;
-      expect(header.textContent).toContain(lang === "en" ? "Hard" : "難しい");
+      expect(header.textContent).toContain(
+        lang === "en" ? "Hard" : "むずかしい",
+      );
       markBoard();
       press(lang === "en" ? "Check" : "チェック");
       expect(notes()).toEqual([note]);
@@ -699,7 +701,7 @@ describe("a generated puzzle", () => {
     expect(container.querySelectorAll(".zebra-cross")).toHaveLength(1);
     expect(text()).toContain("シード：99");
     expect(container.querySelector("[data-slot=header]")!.textContent).toBe(
-      "Zebra Loop簡単?新しい問題",
+      "Zebra Loopやさしい?新しい問題",
     );
     expect(asked).toHaveLength(1);
   });

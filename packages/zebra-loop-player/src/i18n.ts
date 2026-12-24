@@ -388,11 +388,11 @@ export const TEXTS: Record<Lang, Texts> = {
     size: "サイズ",
     difficulty: "難易度",
     difficulties: {
-      easy: "簡単",
-      medium: "普通",
-      hard: "難しい",
-      expert: "激ムズ",
-      master: "極限",
+      easy: "やさしい",
+      medium: "ふつう",
+      hard: "むずかしい",
+      expert: "エキスパート",
+      master: "マスター",
     },
     seed: "シード",
     seedRandom: "ランダム",
@@ -464,7 +464,7 @@ export const TEXTS: Record<Lang, Texts> = {
       noCount: "数字のない格子線は、何回横切ってもかまいません。",
       unique: "どの問題にも解答は1つだけで、理詰めで解けます。",
       checkerboard:
-        "マスの濃淡（市松模様）はルールではありません。数えるときの目印で、難しい問題の手筋で使います。",
+        "マスの濃淡（市松模様）はルールではありません。数えるときの目印で、むずかしい問題の手筋で使います。",
       example: "壁が1つ、数字が5つある問題",
       exampleSolved:
         "その解答。輪は、4の格子線を4か所で、6の格子線を6か所すべてで横切っています",
