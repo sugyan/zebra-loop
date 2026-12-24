@@ -175,6 +175,30 @@ describe("the messages of a host", () => {
     expectOnly("⟦Apply⟧");
   });
 
+  it("get the names of the difficulties as the host writes them", async () => {
+    const { en } = MESSAGES;
+    const messages: Messages = {
+      ...en,
+      difficulties: { ...en.difficulties, hard: "Schwer", master: "Meister" },
+      notExact: (asked, has) => `Stufe ${has} statt ${asked}`,
+    };
+    render(
+      <PuzzleApp
+        engine={{
+          ...engine,
+          generatePuzzle: () =>
+            Promise.resolve({ ...tutorial6, difficulty: "hard", exact: false }),
+        }}
+        messages={messages}
+        initialRequest={{ n: 6, seed: 7n, difficulty: "master" }}
+      />,
+    );
+    await act(async () => {});
+    expect(find("[data-slot=notice]")!.textContent).toBe(
+      "Stufe Schwer statt Meister",
+    );
+  });
+
   it("can be those of a language with a few words changed", () => {
     const { en } = MESSAGES;
     const difficulties = { ...en.difficulties, hard: "Tricky" };

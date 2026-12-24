@@ -348,8 +348,8 @@ export function PuzzleApp({
                 className="mb-1 rounded-md bg-amber-100 px-3 py-1 text-center text-xs dark:bg-amber-900/30 dark:text-amber-100"
               >
                 {texts.notExact(
-                  texts.difficulties[game.missed].toLowerCase(),
-                  texts.difficulties[game.difficulty].toLowerCase(),
+                  texts.difficulties[game.missed],
+                  texts.difficulties[game.difficulty],
                 )}
               </p>
             )
