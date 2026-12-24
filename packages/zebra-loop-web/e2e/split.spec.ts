@@ -107,7 +107,7 @@ for (const lang of ["en", "ja"] as const) {
     }
   });
 
-  test(`a text that is longer than its room leaves the board as it is, ${lang}`, async ({
+  test(`what Check and a split say over something red leaves the board as it is, ${lang}`, async ({
     page,
     hasTouch,
   }) => {
@@ -125,7 +125,10 @@ for (const lang of ["en", "ja"] as const) {
     await tapNumber(page, "h6", hasTouch);
     await expect(placesOn(page)).not.toHaveCount(0);
     const split = await measure(page);
-    expect(split.text).toBeGreaterThan(split.room);
+    // What Check says here is longer than the room in Japanese. The tallies
+    // of the split are short, and fit over the red text in both languages.
+    if (lang === "ja") expect(checked.text).toBeGreaterThan(checked.room);
+    expect(split.text).toBe(split.room);
     expect(checked.board).toEqual(board);
     expect(split.board).toEqual(board);
   });
