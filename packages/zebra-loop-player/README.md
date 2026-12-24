@@ -181,6 +181,8 @@ const french: Messages = {
 
 A text that depends on something is a function, which takes the facts and gives the whole sentence. Under `hints` are the texts of the hints: the names of the techniques and of the places on the board, the sentences of the steps, and the lessons in How to play. The messages can change during a game, also with a hint open.
 
+`Messages` follows what the player says. A new build can have a text more, or give one of the functions other facts, and the type then shows a host what to change.
+
 The components mark their texts with the language `lang`, for screen readers and for the choice of glyphs. For `messages` without a `lang` they leave that to the page.
 
 ### Recording and replaying a play
