@@ -10,8 +10,9 @@ import {
   type Technique,
 } from "../engine/hint";
 import { DIRS, Grid, type Line } from "../grid";
-import type { Lang } from "../i18n";
+import { TEXTS, type Lang } from "../i18n";
 import { countOf, hasWall, isBlack, type Board, type Puzzle } from "../types";
+import type { ColourSplit } from "../utils/colour-split";
 import {
   HINT_TEXTS,
   type Beside,
@@ -344,6 +345,25 @@ function areaName(area: Area, texts: HintTexts): string {
   if (area.cells) return texts.part(area.cells.length);
   const { top, left, bottom, right } = area.rectangle;
   return texts.rectangle(top + 1, bottom + 1, left + 1, right + 1);
+}
+
+/**
+ * How the crossings of a grid line split by colour, for the status line. The
+ * grid line has the name that a hint gives it.
+ */
+export function splitWords(split: ColourSplit, lang: Lang): string {
+  const { line, count, dark, light } = split;
+  const { vertical, index } = line;
+  const name = HINT_TEXTS[lang].lineWithCountAt(vertical, count, index);
+  const texts = TEXTS[lang];
+  const say = vertical ? texts.splitOfColumns : texts.splitOfRows;
+  return say(
+    name[0].toUpperCase() + name.slice(1),
+    dark.need,
+    dark.drawn,
+    light.need,
+    light.drawn,
+  );
 }
 
 const besideRow = (column: boolean): [Beside, Beside] =>

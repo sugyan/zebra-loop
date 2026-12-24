@@ -22,6 +22,7 @@ export function ControlsSection({
     [controls.cross, controls.crossText],
     [controls.autoCross, controls.autoCrossText],
     [controls.tally, controls.tallyText],
+    [controls.split, controls.splitText],
     [controls.red, controls.redText],
     [`${texts.undo} / ${texts.redo}`, controls.undoText],
     [texts.reset, controls.resetText],

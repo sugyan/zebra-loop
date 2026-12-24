@@ -13,21 +13,23 @@ interface StatusLineProps {
   state: GameState;
   derived: Derived;
   notice: Notice;
+  /** How the count of the grid line that is inspected splits by colour. */
+  split: string | null;
   /** What stands beside "Solved!". */
   next: ReactNode;
   texts: Texts;
 }
 
 /**
- * What the player says about the board: how to draw, what a control has done,
- * that the puzzle is solved. Where something is red it says which rule is broken,
- * in the place of the help. Under that it says how to read the tally of a count,
- * while the board shows one.
+ * What the player says about the board: how to draw, how a count splits by
+ * colour, what a control has done, that the puzzle is solved. Where something is
+ * red it says which rule is broken, in the place of the help or under the others.
+ * Under that it says how to read the tally of a count, while the board shows one.
  *
  * It has the room for the longest of these from the start, `data-slot="room"`, so
  * that the board above it keeps its size and nothing under it moves. Only what
- * Check says over something red can need more, and then what is under it moves,
- * but not the board: `useRestHeight` leaves out what is over the room.
+ * Check or the split says over something red can need more, and then what is under
+ * it moves, but not the board: `useRestHeight` leaves out what is over the room.
  * "Solved!" has that room for itself and what is beside it. It is mostly not
  * full, so what comes next may be a little nearer than the gap that there is
  * otherwise: on a small phone that height is the board's.
@@ -36,6 +38,7 @@ export function StatusLine({
   state,
   derived,
   notice,
+  split,
   next,
   texts,
 }: StatusLineProps) {
@@ -83,6 +86,9 @@ export function StatusLine({
     said = texts.resetDone;
   } else if (notice === "noHint") {
     said = texts.noHint;
+  } else if (split !== null) {
+    // It was asked for, so it stands over what is red as well.
+    said = split;
   } else if (derived.closed && rules.length > 0) {
     said = (
       <strong className="text-red-700 dark:text-red-400">

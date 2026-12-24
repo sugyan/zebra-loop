@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { easy8, medium10 } from "../fixtures";
 import { Grid } from "../grid";
 import { puzzleOf } from "../test-boards";
-import { countBox, layOut, sideAt } from "./geometry";
+import { countAt, countBox, layOut, sideAt } from "./geometry";
 
 describe("sideAt", () => {
   const grid = new Grid(4);
@@ -160,5 +160,58 @@ describe("the box round a count", () => {
     const over = box(10, true, 10, 10);
     expect(over.drawing.tallyRise).not.toBeNull();
     expect(over.top).toBeLessThan(box(10, true, 10, 0).top);
+  });
+});
+
+describe("countAt", () => {
+  // Counts on the vertical lines 1 and 3 and on the horizontal line 2.
+  const puzzle = puzzleOf(4, {
+    vertical: [2, null, 4],
+    horizontal: [null, 0, null],
+  });
+  const { left, top } = layOut(puzzle);
+  const at = (x: number, y: number) => {
+    const line = countAt(puzzle, x, y);
+    return line && `${line.vertical ? "v" : "h"}${line.index}`;
+  };
+
+  it("is a cell wide above the board, from the edge of the drawing to the frame", () => {
+    for (const y of [-0.01, -0.4, -top / 100 + 0.01]) {
+      expect([0.49, 0.51, 1, 1.49].map((x) => at(x, y))).toEqual([
+        null,
+        "v1",
+        "v1",
+        "v1",
+      ]);
+      // The grid line 2 has no count, and the frame none on the right.
+      expect([1.51, 2.49, 2.51, 3.49, 3.51, 4.2].map((x) => at(x, y))).toEqual([
+        null,
+        null,
+        "v3",
+        "v3",
+        null,
+        null,
+      ]);
+    }
+    expect(at(1, 0.01)).toBeNull();
+    expect(at(1, -top / 100 - 0.01)).toBeNull();
+  });
+
+  it("is a cell high left of the board", () => {
+    for (const x of [-0.01, -0.4, -left / 100 + 0.01]) {
+      expect([1.49, 1.51, 2, 2.49, 2.51].map((y) => at(x, y))).toEqual([
+        null,
+        "h2",
+        "h2",
+        "h2",
+        null,
+      ]);
+    }
+    expect(at(0.01, 2)).toBeNull();
+    expect(at(-left / 100 - 0.01, 2)).toBeNull();
+    // Neither in the corner nor on the other side.
+    expect(at(-0.2, -0.2)).toBeNull();
+    expect(at(4.1, 2)).toBeNull();
+    expect(at(1, 4.1)).toBeNull();
   });
 });
