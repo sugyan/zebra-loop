@@ -592,7 +592,7 @@ const en: HintTexts = {
 
   techniquesTitle: "Techniques",
   techniquesIntro:
-    "These are the steps that the hints name. A puzzle can be solved with the techniques of its difficulty and of those before it: an easy one needs only the first four.",
+    "These are the steps that the hints name. A puzzle can be solved with the techniques of its difficulty and of those before it: the easiest ones need only the first four.",
   techniquesList: "The techniques by difficulty",
   techniquesPictures:
     "In the pictures, yellow tints, bands and glows show where a hint makes you look, and the yellow lines and yellow × marks are what follows.",
@@ -637,7 +637,7 @@ const en: HintTexts = {
       "In the picture of such a hint, the marks with a number, dashed lines and thin × marks, are only a trial. The numbers give the order in which they follow, and only the marks that lead to the broken rule are shown. Red shows where the rule is broken in the end. “Apply” sets none of these marks: it sets the opposite of the mark with the “?”.",
     ],
     "deep-what-if": [
-      "The same as “What if?”, but a rule is broken only after three or four rounds of filling in what follows. It is the last resort where nothing else helps, and only master puzzles need it.",
+      "The same as “What if?”, but a rule is broken only after three or four rounds of filling in what follows. It is the last resort where nothing else helps, and only the hardest puzzles need it.",
     ],
   },
 };
@@ -973,7 +973,7 @@ const ja: HintTexts = {
 
   techniquesTitle: "手筋",
   techniquesIntro:
-    "ヒントに出てくる手筋です。どの問題も、その難易度までの手筋だけで解けます。「やさしい」なら、はじめの4つで足ります。",
+    "ヒントに出てくる手筋です。どの問題も、その難易度までの手筋だけで解けます。いちばんやさしい問題なら、はじめの4つで足ります。",
   techniquesList: "難易度ごとの手筋",
   techniquesPictures:
     "図の黄色く光っているところがヒントで見る場所で、黄色い線や×が、そこから決まるものです。",
@@ -1018,7 +1018,7 @@ const ja: HintTexts = {
       "このヒントの図では、番号のついた点線と×は、仮に置いてみたものです。番号は決まっていく順番で、ルールに反するところへたどり着くのに必要なものだけを出しています。赤いところが、最後にルールに反する場所です。「書き込む」を押しても、これらは盤面に入りません。入るのは、「?」の辺の仮定の逆（線なら×、×なら線）だけです。",
     ],
     "deep-what-if": [
-      "考え方は「仮定」と同じですが、決まるところをうめる作業を3〜4回くり返して、ようやくルールに反するところが出ます。ほかの手筋では進めないときの最後の手段で、必要になるのは「マスター」の問題だけです。",
+      "考え方は「仮定」と同じですが、決まるところをうめる作業を3〜4回くり返して、ようやくルールに反するところが出ます。ほかの手筋では進めないときの最後の手段で、必要になるのは、いちばんむずかしい問題だけです。",
     ],
   },
 };
