@@ -53,7 +53,7 @@ test("a tap on a number splits it by colour, and another one ends that", async (
 
   await tapNumber(page, "v4", hasTouch);
   await expect(saidOn(page)).toHaveText(
-    "The grid line with the 6 between columns 4 and 5: ● 3 where the left cell is dark (0 drawn), ○ 3 where it is light (0 drawn).",
+    "The grid line with the 6 between columns 4 and 5, by colour: ● dark cell on the left: 0/3 ○ light cell on the left: 0/3",
   );
   await expect(placesOn(page)).toHaveCount(8);
   await expect(page.locator(".zebra-place[data-kind=dark]")).toHaveCount(4);
@@ -69,7 +69,7 @@ test("a tap on a number splits it by colour, and another one ends that", async (
       [4.5, 0.5],
     ],
   ]);
-  await expect(saidOn(page)).toContainText("○ 3 where it is light (1 drawn)");
+  await expect(saidOn(page)).toContainText("○ light cell on the left: 1/3");
   await expect(page.locator(".zebra-place[data-drawn]")).toHaveCount(1);
 
   await tapNumber(page, "h6", hasTouch);
