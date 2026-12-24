@@ -120,7 +120,7 @@ fn nodes() {
             let start = Instant::now();
             let nodes = black_box(solve(&puzzle, 2)).nodes;
             let micros = start.elapsed().as_secs_f64() * 1e6;
-            (nodes >= 20).then(|| (micros / nodes as f64, nodes))
+            (nodes >= 20).then_some((micros / nodes as f64, nodes))
         })
         .collect();
     costs.sort_by(|a, b| a.0.total_cmp(&b.0));
