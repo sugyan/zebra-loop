@@ -82,6 +82,11 @@ export interface PuzzleAppProps {
    * that is only where the next one does not come within a second.
    */
   onCleared?: () => void;
+  /**
+   * Called when the puzzle on the screen is solved, as `onComplete` of
+   * `<Player>` is, for a host that celebrates it in its own way.
+   */
+  onComplete?: () => void;
 }
 
 /** How long a puzzle is in the making before the form offers Cancel, in ms. */
@@ -131,6 +136,7 @@ export function PuzzleApp({
   showTitle = true,
   onGenerated,
   onCleared,
+  onComplete,
 }: PuzzleAppProps) {
   const texts = TEXTS[lang];
   const [pending, setPending] = useState<Pending | null>(
@@ -330,6 +336,7 @@ export function PuzzleApp({
             setPending(null);
             leave(game.puzzle);
           }}
+          onComplete={onComplete}
           onNextPuzzle={() => goOn(game)}
           nextPuzzlePending={pending !== null}
           onShowHowToPlay={(technique) => setShowHowToPlay({ technique })}
