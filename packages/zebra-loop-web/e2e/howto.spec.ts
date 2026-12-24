@@ -1,7 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { LADDER } from "../../zebra-loop-player/src/engine/hint";
 import { HINT_TEXTS } from "../../zebra-loop-player/src/hints/texts";
-import { techniqueName } from "../../zebra-loop-player/src/hints/words";
 import { DIFFICULTIES } from "../../zebra-loop-player/src/types";
 import {
   TEXTS,
@@ -110,7 +109,7 @@ for (const lang of ["en", "ja"] as const) {
       });
       await expect(group.getByRole("link")).toHaveText(
         LADDER.filter((rung) => rung.difficulty === difficulty).map(
-          ({ technique }) => techniqueName(technique, lang),
+          ({ technique }) => HINT_TEXTS[lang].names[technique],
         ),
       );
     }
@@ -148,7 +147,7 @@ for (const lang of ["en", "ja"] as const) {
     }
 
     for (const { technique } of LADDER) {
-      const name = techniqueName(technique, lang);
+      const name = HINT_TEXTS[lang].names[technique];
       await press(toList);
       await press(list.getByRole("link", { name, exact: true }));
       const lesson = content.locator(`[data-technique=${technique}]`);
@@ -218,7 +217,7 @@ test("a key that is held down on a name in the list unfolds its lesson once", as
   await page.goto("/");
   await buttonOf(page, TEXTS.en.howToPlay).press("Enter");
   const content = contentOf(page);
-  const name = techniqueName("two-ways-in", "en");
+  const name = HINT_TEXTS.en.names["two-ways-in"];
   const lesson = content.locator("[data-technique=two-ways-in]");
   const title = lesson.locator("summary");
   const text = lesson.getByText(HINT_TEXTS.en.lessons["two-ways-in"][0]);
@@ -286,7 +285,7 @@ test("a hint leads to the lesson of its technique, and is still there after it",
   const press = (button: Locator) => (hasTouch ? button.tap() : button.click());
   for (const [difficulty, { game, position }] of steps) {
     const { technique } = position.hint;
-    const name = techniqueName(technique, "en");
+    const name = HINT_TEXTS.en.names[technique];
     await openAt(page, game, position.board);
     await press(buttonOf(page, texts.hint));
     const about = buttonOf(panel, texts.aboutTechnique(name));

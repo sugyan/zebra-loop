@@ -2,9 +2,8 @@ import { useId, useState } from "react";
 import { LADDER, type Technique } from "../../engine/hint";
 import { EXAMPLES } from "../../hints/examples";
 import { hintPicture } from "../../hints/picture";
-import { HINT_TEXTS } from "../../hints/texts";
-import { sentenceText, techniqueName } from "../../hints/words";
-import type { Lang, Texts } from "../../i18n";
+import { sentenceText } from "../../hints/words";
+import type { Messages } from "../../messages";
 import { DIFFICULTIES } from "../../types";
 import { derive } from "../../utils/derive";
 import { marksOf } from "../../utils/marks";
@@ -24,13 +23,11 @@ const WIDE = "(min-width: 40rem) and (min-height: 600px)";
  */
 export function TechniquesSection({
   texts,
-  lang,
   titleId,
   technique: wanted,
   onTechnique,
 }: {
-  texts: Texts;
-  lang: Lang;
+  texts: Messages;
   titleId: string;
   technique?: Technique;
   /** Leads to the lesson of a technique. */
@@ -38,15 +35,14 @@ export function TechniquesSection({
 }) {
   const [open] = useState(() => window.matchMedia(WIDE).matches);
   const lessonId = (technique: Technique) => `${titleId}-${technique}`;
-  const { techniquesTitle, techniquesIntro, techniquesPictures } =
-    HINT_TEXTS[lang];
+  const { names, techniquesTitle, techniquesIntro, techniquesPictures } =
+    texts.hints;
   return (
     <section>
       <SectionTitle id={titleId}>{techniquesTitle}</SectionTitle>
       <p>{techniquesIntro}</p>
       <TechniquesList
         texts={texts}
-        lang={lang}
         lessonId={lessonId}
         onTechnique={onTechnique}
       />
@@ -66,9 +62,9 @@ export function TechniquesSection({
                   data-technique={technique}
                 >
                   <h5 tabIndex={-1} className={`${lessonTitle} py-1.5`}>
-                    {techniqueName(technique, lang)}
+                    {names[technique]}
                   </h5>
-                  <Lesson technique={technique} texts={texts} lang={lang} />
+                  <Lesson technique={technique} texts={texts} />
                 </div>
               ) : (
                 <details
@@ -82,9 +78,9 @@ export function TechniquesSection({
                     onKeyDown={ignoreHeldKey}
                     className={`${lessonTitle} cursor-pointer touch-manipulation py-2.5`}
                   >
-                    {techniqueName(technique, lang)}
+                    {names[technique]}
                   </summary>
-                  <Lesson technique={technique} texts={texts} lang={lang} />
+                  <Lesson technique={technique} texts={texts} />
                 </details>
               ),
           )}
@@ -105,12 +101,10 @@ const lessonTitle = `${ring} font-semibold`;
  */
 function TechniquesList({
   texts,
-  lang,
   lessonId,
   onTechnique,
 }: {
-  texts: Texts;
-  lang: Lang;
+  texts: Messages;
   /** The id of the lesson of a technique. */
   lessonId: (technique: Technique) => string;
   onTechnique: (technique: Technique) => void;
@@ -118,7 +112,7 @@ function TechniquesList({
   const listId = useId();
   return (
     <nav
-      aria-label={HINT_TEXTS[lang].techniquesList}
+      aria-label={texts.hints.techniquesList}
       className="mt-2 -mx-1 text-[13px]"
     >
       {DIFFICULTIES.map((difficulty) => (
@@ -146,7 +140,7 @@ function TechniquesList({
                 }}
                 className={`${ring} flex min-h-10 min-w-10 touch-manipulation items-center px-1 text-blue-700 underline hover:text-blue-900 dark:text-blue-400 dark:hover:text-blue-300`}
               >
-                {techniqueName(technique, lang)}
+                {texts.hints.names[technique]}
               </a>
             ),
           )}
@@ -160,17 +154,15 @@ function TechniquesList({
 function Lesson({
   technique,
   texts,
-  lang,
 }: {
   technique: Technique;
-  texts: Texts;
-  lang: Lang;
+  texts: Messages;
 }) {
   const { puzzle, board, step } = EXAMPLES[technique];
   const marks = marksOf(puzzle, board);
   return (
     <div className="pb-3">
-      {HINT_TEXTS[lang].lessons[technique].map((paragraph, i) => (
+      {texts.hints.lessons[technique].map((paragraph, i) => (
         <p key={i} className={i === 0 ? undefined : "mt-1.5"}>
           {paragraph}
         </p>
@@ -187,7 +179,7 @@ function Lesson({
           />
         </div>
         <figcaption className="text-xs leading-snug text-gray-600 dark:text-slate-400">
-          <TextLines text={sentenceText(step, puzzle, board, lang)} />
+          <TextLines text={sentenceText(step, puzzle, board, texts.hints)} />
         </figcaption>
       </figure>
     </div>

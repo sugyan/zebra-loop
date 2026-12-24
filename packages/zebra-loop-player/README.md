@@ -57,6 +57,7 @@ import { PuzzleApp } from "zebra-loop-player";
 | `initialForm`                      | What the form holds at first: any of `n`, `seed` and `difficulty`, for a host that knows only a part of a puzzle. Only that of the first render counts.                                                                           |
 | `storage`                          | Where to keep the marks on the board, such as `window.sessionStorage`. By default nothing is kept.                                                                                                                                |
 | `lang`                             | `"en"` or `"ja"`. By default Japanese in a Japanese browser and English in any other. It can change during a game.                                                                                                                |
+| `messages`                         | Every text of the form, the player and How to play, for a host that has its own, see [Texts and languages](#texts-and-languages).                                                                                                 |
 | `showTitle`                        | Whether the form and the player have the name of the puzzle as their heading, an `<h1>`. By default they do.                                                                                                                      |
 | `onGenerated(n, seed, difficulty)` | Called with what the player asked for once the puzzle is there, in the form or with "Next puzzle", the seed as a decimal string. The puzzle itself may have another difficulty, which the player shows. Not for `initialRequest`. |
 | `onCleared()`                      | Called when the player leaves the puzzle for the form.                                                                                                                                                                            |
@@ -67,7 +68,7 @@ A solved puzzle has a button "Next puzzle" beside "Solved!". It asks for one of 
 
 With a `storage`, which is anything with `getItem`, `setItem` and `removeItem`, a game survives a reload: the marks are written after every change, under a key made from `encodePuzzle(puzzle)`, and are on the board again when the same puzzle comes back. The entry goes away when the board is empty, when the storage refuses a change because it is full, and when the player leaves the puzzle with "New puzzle", so that the same puzzle then starts clean. The history of Undo and the uses of Check and Hint are not kept; the switch for the automatic crosses is. A storage that throws, or that holds something else under the key, is one that keeps nothing: no older board comes back in place of one that could not be written, as long as the storage lets the entry be removed. To read `window.sessionStorage` can throw as well, where the browser blocks it: that is for the host to catch.
 
-`<HowToPlayModal lang? technique? onClose>` is the window with the rules, the controls and the techniques that the hints name, for a host that shows it on its own. It is open for as long as it is rendered. Links to its three sections stay at its top while it scrolls. The section on the techniques begins with a list of their names by difficulty; a name leads to its lesson, unfolds it and gives it the focus. The part about the keyboard is folded where the main pointer is a finger, and on a phone the techniques after the easy ones are folded too. With a `technique`, which is one of the [ladder](src/engine/hint.ts), the window opens at the lesson of that technique, unfolded.
+`<HowToPlayModal lang? messages? technique? onClose>` is the window with the rules, the controls and the techniques that the hints name, for a host that shows it on its own. It is open for as long as it is rendered. Links to its three sections stay at its top while it scrolls. The section on the techniques begins with a list of their names by difficulty; a name leads to its lesson, unfolds it and gives it the focus. The part about the keyboard is folded where the main pointer is a finger, and on a phone the techniques after the easy ones are folded too. With a `technique`, which is one of the [ladder](src/engine/hint.ts), the window opens at the lesson of that technique, unfolded.
 
 ### The player
 
@@ -84,6 +85,7 @@ With a `storage`, which is anything with `getItem`, `setItem` and `removeItem`, 
 | `autoCrosses`                 | Whether the switch for the automatic crosses is on, for a host that keeps it. By default the player keeps it, on at first and the same from puzzle to puzzle while the player is mounted.                                                                            |
 | `onAutoCrossesChange(on)`     | Called when the player turns that switch.                                                                                                                                                                                                                            |
 | `lang`                        | `"en"` or `"ja"`. By default Japanese in a Japanese browser and English in any other.                                                                                                                                                                                |
+| `messages`                    | Every text of the player, for a host that has its own, see [Texts and languages](#texts-and-languages).                                                                                                                                                              |
 | `showTitle`                   | Whether the header has the name of the puzzle as its heading, an `<h1>`. By default it does. `false` is for a page that has a heading of its own; the rest of the header stays.                                                                                      |
 | `onShowHowToPlay(technique?)` | Shows a "?" button in the header that calls it, and makes the name of the technique in a hint a button that calls it too. While a hint of a technique is open, both give that `Technique`, which `<HowToPlayModal>` takes; else there is none.                       |
 | `onNewPuzzle()`               | Shows a "New puzzle" link in the header that calls it. The player is asked first while the board has marks and is not completed.                                                                                                                                     |
@@ -155,6 +157,31 @@ The names and sentences are made from the `reason` of a hint, in [`src/hints/tex
 The board has a name and a description of its keys. After each key a live region says what the key did and what the cell of the cursor holds: "Line drawn right. Row 3, column 5. Lines up and left. Cross right." It names walls, black cells and the edge of the board in the same way, but not the automatic crosses. The numbers outside the grid stand in a text after the board, each with the rows or columns that it is between.
 
 This makes the puzzle operable without sight, and claims no more: it does not make it comfortable. Nothing gives an overview of the lines, and Check says how many marks are wrong but not where. What the browser hands to a screen reader is checked in Chromium only, and not yet with a screen reader itself.
+
+### Texts and languages
+
+The player speaks English and Japanese, and `lang` picks one of them. For another language, or for other words in one of these, a host passes every text itself, as `messages`. The type `Messages` is their shape, and `MESSAGES.en` and `MESSAGES.ja` are the ones that the player has, to start from.
+
+```tsx
+import { MESSAGES, type Messages } from "zebra-loop-player";
+
+const french: Messages = {
+  ...MESSAGES.en, // English wherever there is no translation
+  newPuzzle: "Nouvelle grille",
+  used: (times) => `Utilisé ${times} fois`,
+};
+
+<Player
+  puzzle={puzzle}
+  solution={solution}
+  engine={engine}
+  messages={french}
+/>;
+```
+
+A text that depends on something is a function, which takes the facts and gives the whole sentence. Under `hints` are the texts of the hints: the names of the techniques and of the places on the board, the sentences of the steps, and the lessons in How to play. The messages can change during a game, also with a hint open.
+
+The components mark their texts with the language `lang`, for screen readers and for the choice of glyphs. For `messages` without a `lang` they leave that to the page.
 
 ### Recording and replaying a play
 

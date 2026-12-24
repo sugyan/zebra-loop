@@ -7,6 +7,7 @@ import { countOf } from "../types";
 import { closedSides } from "../utils/marks";
 import { EXAMPLES, type Example } from "./examples";
 import { isHint } from "./check";
+import { HINT_TEXTS, type HintTexts } from "./texts";
 import { hintWords } from "./words";
 
 /** Calls `found` with the sides of every loop through all open cells. */
@@ -182,8 +183,10 @@ describe("the examples", () => {
   it("have a sentence in both languages", () => {
     for (const { puzzle, board, step } of Object.values(EXAMPLES)) {
       const hint = { kind: "step", ...step } as const;
-      expect(hintWords(hint, puzzle, board, "en").sentence).toMatch(/\.$/);
-      expect(hintWords(hint, puzzle, board, "ja").sentence).toMatch(/。$/);
+      const sentence = (texts: HintTexts) =>
+        hintWords(hint, puzzle, board, texts).sentence;
+      expect(sentence(HINT_TEXTS.en)).toMatch(/\.$/);
+      expect(sentence(HINT_TEXTS.ja)).toMatch(/。$/);
     }
   });
 });

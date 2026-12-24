@@ -1,8 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import {
-  hintWords,
-  techniqueName,
-} from "../../zebra-loop-player/src/hints/words";
+import { HINT_TEXTS } from "../../zebra-loop-player/src/hints/texts";
+import { hintWords } from "../../zebra-loop-player/src/hints/words";
 import {
   TEXTS,
   boardOf,
@@ -593,7 +591,7 @@ for (const lang of ["en", "ja"] as const) {
     );
     type Told = (typeof hints)[number];
     const lengthOf = ({ game, board, hint }: Told) =>
-      hintWords(hint, game.puzzle, board, lang).sentence.length;
+      hintWords(hint, game.puzzle, board, HINT_TEXTS[lang]).sentence.length;
     const longest = (some: Told[]) =>
       some.reduce((a, b) => (lengthOf(b) > lengthOf(a) ? b : a));
     // Whether a round of a what-if took more than one line anywhere.
@@ -625,7 +623,7 @@ for (const lang of ["en", "ja"] as const) {
         for (const end of [texts.close, texts.apply]) {
           await buttonOf(page, texts.hint).click();
           await expect(panel.locator("h2")).toHaveText(
-            techniqueName(hint.technique, lang),
+            HINT_TEXTS[lang].names[hint.technique],
           );
           for (const stage of ["place", "whole"]) {
             await expect(panel).toHaveAttribute("data-stage", stage);
@@ -643,7 +641,12 @@ for (const lang of ["en", "ja"] as const) {
               if (stage === "whole" && hint.reason.kind === "what-if") {
                 expect(rounds, at).toHaveLength(hint.reason.rounds.length);
                 // What one copies has the lines and spaces of the sentence.
-                const words = hintWords(hint, game.puzzle, board, lang);
+                const words = hintWords(
+                  hint,
+                  game.puzzle,
+                  board,
+                  HINT_TEXTS[lang],
+                );
                 expect(await panel.locator("p").innerText(), at).toBe(
                   words.sentence,
                 );

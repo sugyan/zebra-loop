@@ -229,7 +229,7 @@ describe.each<Lang>(["en", "ja"])("the techniques in %s", (lang) => {
         technique,
       ).toBeGreaterThan(0);
       const { step, puzzle, board } = EXAMPLES[technique as Technique];
-      const sentence = sentenceText(step, puzzle, board, lang);
+      const sentence = sentenceText(step, puzzle, board, HINT_TEXTS[lang]);
       const caption = part.querySelector("figcaption")!;
       expect(caption.textContent, technique).toBe(sentence);
       // The rounds of a what-if hang on their numbers.

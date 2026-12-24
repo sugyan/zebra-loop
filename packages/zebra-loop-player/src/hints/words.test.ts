@@ -4,7 +4,7 @@ import type { Lang } from "../i18n";
 import { WIRE, puzzleOf, wireSteps } from "../test-boards";
 import type { Puzzle } from "../types";
 import { HINT_TEXTS } from "./texts";
-import { hintWords, pointerText, sentenceText, techniqueName } from "./words";
+import { hintWords, pointerText, sentenceText } from "./words";
 
 const LANGS: Lang[] = ["en", "ja"];
 const JAPANESE = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u;
@@ -162,7 +162,7 @@ describe.each(LANGS)("every hint of the golden file in %s", (lang) => {
   const said = WIRE.map(({ hint, puzzle, board }) => ({
     hint,
     puzzle,
-    words: hintWords(hint, puzzle, board, lang),
+    words: hintWords(hint, puzzle, board, HINT_TEXTS[lang]),
   }));
 
   it("has a name and a sentence, and a step a pointer, with nothing left out", () => {
@@ -219,12 +219,16 @@ describe.each(LANGS)("every hint of the golden file in %s", (lang) => {
         // or of the rule that is broken in the end.
         const other = reason.assumed === "line" ? "cross" : "line";
         const turned = { ...reason, assumed: other } as const;
-        expect(pointerText(turned, puzzle, lang)).not.toBe(words.pointer);
+        expect(pointerText(turned, puzzle, HINT_TEXTS[lang])).not.toBe(
+          words.pointer,
+        );
         const later = {
           ...reason,
           conflict: { kind: "early-loop", cells: [] },
         };
-        expect(pointerText(later as Reason, puzzle, lang)).toBe(words.pointer);
+        expect(pointerText(later as Reason, puzzle, HINT_TEXTS[lang])).toBe(
+          words.pointer,
+        );
         expect(words.pointer).not.toMatch(/numbered|番号|[①-⑨]/);
         for (const name of Object.values(HINT_TEXTS[lang].names)) {
           const quoted = lang === "ja" ? `「${name}」` : `“${name}”`;
@@ -235,7 +239,9 @@ describe.each(LANGS)("every hint of the golden file in %s", (lang) => {
         if ("case" in reason) {
           const other = reason.case === "reached" ? "needs-all" : "reached";
           const turned = { ...reason, case: other } as const;
-          expect(pointerText(turned, puzzle, lang)).toBe(words.pointer);
+          expect(pointerText(turned, puzzle, HINT_TEXTS[lang])).toBe(
+            words.pointer,
+          );
         }
       }
     }
@@ -249,7 +255,12 @@ describe.each(LANGS)("a what-if of the golden file in %s", (lang) => {
           {
             reason: hint.reason,
             puzzle,
-            lines: hintWords(hint, puzzle, board, lang).sentence.split("\n"),
+            lines: hintWords(
+              hint,
+              puzzle,
+              board,
+              HINT_TEXTS[lang],
+            ).sentence.split("\n"),
           },
         ]
       : [],
@@ -345,7 +356,7 @@ describe("the rounds of a what-if", () => {
         },
         puzzle,
         board,
-        lang,
+        HINT_TEXTS[lang],
       ).split("\n"),
     );
 
@@ -452,12 +463,11 @@ describe("the rounds of a what-if", () => {
 describe("the names of the techniques", () => {
   it("are there for every one, and differ", () => {
     for (const lang of LANGS) {
-      const names = LADDER.map(({ technique }) =>
-        techniqueName(technique, lang),
+      const { names } = HINT_TEXTS[lang];
+      expect(Object.keys(names)).toEqual(
+        LADDER.map(({ technique }) => technique),
       );
-      expect(new Set(names).size).toBe(LADDER.length);
-      expect(names).not.toContain(undefined);
-      expect(names).toEqual(Object.values(HINT_TEXTS[lang].names));
+      expect(new Set(Object.values(names)).size).toBe(LADDER.length);
     }
   });
 });
@@ -469,7 +479,12 @@ function wordsFor(
   lang: Lang,
 ): string[] {
   const { hint, puzzle, board } = wireSteps(technique)[at];
-  const { pointer, sentence } = hintWords(hint, puzzle, board, lang);
+  const { pointer, sentence } = hintWords(
+    hint,
+    puzzle,
+    board,
+    HINT_TEXTS[lang],
+  );
   return [pointer!, sentence];
 }
 
@@ -672,7 +687,7 @@ describe("the words of a hint that is no step", () => {
   const say = (kind: string) => {
     const { hint, puzzle, board } = WIRE.find((w) => w.hint.kind === kind)!;
     return LANGS.map((lang) =>
-      Object.values(hintWords(hint, puzzle, board, lang)),
+      Object.values(hintWords(hint, puzzle, board, HINT_TEXTS[lang])),
     );
   };
 
@@ -710,7 +725,10 @@ describe("the words of a hint that is no step", () => {
     const board = { lines: [0, 3, 7], crosses: [2, 9] };
     const hint = { kind: "mistakes", sides: [0, 7, 9] } as const;
     expect(
-      LANGS.map((lang) => hintWords(hint, puzzleOf(4), board, lang).sentence),
+      LANGS.map(
+        (lang) =>
+          hintWords(hint, puzzleOf(4), board, HINT_TEXTS[lang]).sentence,
+      ),
     ).toEqual([
       "2 lines and 1 × on the board are wrong. Dashed rings mark them. Remove them before you go on.",
       "まちがっている線が2本、×が1か所あります（点線の丸で囲んであります）。先に消しておきましょう。",
@@ -757,7 +775,7 @@ describe("what the golden file does not show", () => {
         },
         on.puzzle ?? puzzle,
         { lines: on.lines ?? [], crosses: [2] },
-        lang,
+        HINT_TEXTS[lang],
       ),
     );
   const vertical = (index: number) => ({ vertical: true, index });

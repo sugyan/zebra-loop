@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Hint } from "../engine/hint";
 import type { ZebraLoopEngine } from "../engine/types";
 import { Grid } from "../grid";
+import { HINT_TEXTS } from "../hints/texts";
 import { hintWords } from "../hints/words";
 import { TEXTS, type Lang } from "../i18n";
 import type { GameAction } from "../state/types";
@@ -183,7 +184,7 @@ const used = () => {
   return id && document.getElementById(id)!.textContent;
 };
 const wordsOf = ({ hint, puzzle, board }: GivenHint, lang: Lang = "en") =>
-  hintWords(hint, puzzle, board, lang);
+  hintWords(hint, puzzle, board, HINT_TEXTS[lang]);
 
 describe("a hint that is no step", () => {
   it.each(["mistakes", "reveal"])(
