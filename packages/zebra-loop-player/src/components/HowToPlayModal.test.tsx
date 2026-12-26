@@ -243,6 +243,18 @@ describe.each<Lang>(["en", "ja"])("the techniques in %s", (lang) => {
     }
   });
 
+  it("say where the player does the counting", () => {
+    const lesson = open(true).find(
+      (part) => part.getAttribute("data-technique") === "line-colours",
+    )!;
+    expect(lesson.textContent).toContain(
+      {
+        en: "A click or tap on the number does this counting for you",
+        ja: "数字をクリック（タップ）すると、この数え上げを代わりにしてくれます",
+      }[lang],
+    );
+  });
+
   const list = () =>
     container.querySelector(
       `nav[aria-label="${HINT_TEXTS[lang].techniquesList}"]`,
