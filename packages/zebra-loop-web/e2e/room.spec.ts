@@ -20,7 +20,8 @@ const measure = (page: Page) =>
 test("what Check says over something red leaves the board as it is", async ({
   page,
 }) => {
-  // The height of this window is what limits the board.
+  // On a phone this window has less height to spare than a line of text takes,
+  // so the board would get smaller if what is over the room counted.
   await page.setViewportSize({ width: 360, height: 608 });
   const game = await generate(8, "33", "hard");
   // A loop that closes too early, a cell with too many lines, and two lines

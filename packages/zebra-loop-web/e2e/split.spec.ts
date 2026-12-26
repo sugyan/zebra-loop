@@ -197,7 +197,8 @@ test("a split over red text that is longer than its room leaves the board as it 
   page,
   hasTouch,
 }) => {
-  // The height of this window is what limits the board.
+  // On a phone this window has less height to spare than a line of text takes,
+  // so the board would get smaller if what is over the room counted.
   await page.setViewportSize({ width: 360, height: 608 });
   await page.goto(DRAWN);
   await expect(boardOf(page)).toBeVisible();
@@ -264,11 +265,15 @@ for (const letters of LETTERS) {
     }
   });
 
+  // Whether these texts are longer than their room depends on the letters and on
+  // the font of the machine, and the board keeps its place either way. Two tests
+  // give the text air, so that it is longer on every machine: "a split over red
+  // text that is longer than its room…" above, and the one in `room.spec.ts`.
   test(`what Check and a split say over something red leaves the board as it is, ${letters} letters`, async ({
     page,
     hasTouch,
   }) => {
-    // The height of this window is what limits the board.
+    // On a phone this window has less height to spare than a line of text takes.
     await page.setViewportSize({ width: 360, height: 608 });
     await openBroken(page);
     await setLetters(page, letters);
