@@ -4,25 +4,30 @@ import {
   boardOf,
   buttonOf,
   dragMouse,
+  drawSome,
   errorsOf,
   generate,
   marksOn,
+  nextFrames,
+  numberOf,
   openAt,
+  tapNumber,
 } from "./support";
 
 /* A number outside the grid that is split by colour, with a tap or by key. */
 
 const HARD = "/?n=8&seed=33&difficulty=hard";
+/** A game whose numbers break rules with the lines of `drawSome`. */
+const DRAWN = "/?n=8&seed=77&difficulty=hard";
 
-const numberOf = (page: Page, line: string) =>
-  boardOf(page).locator(`.zebra-count[data-line=${line}]`);
 const placesOn = (page: Page) => boardOf(page).locator(".zebra-place");
 /** The first line of the text under the buttons. */
 const saidOn = (page: Page) =>
   page.locator("[data-slot=notes] [role=status]").first();
 /** The room that this text has, how high it is, and where the board is. */
-const measure = (page: Page) =>
-  page.evaluate(() => {
+const measure = async (page: Page) => {
+  await nextFrames(page);
+  return page.evaluate(() => {
     const room = document.querySelector("[data-slot=room]")!;
     const { x, y, width, height } = document
       .querySelector(".zebra-playable")!
@@ -33,13 +38,7 @@ const measure = (page: Page) =>
       board: [x, y + scrollY, width, height],
     };
   });
-
-/** Taps the middle of a number, with a finger where there is one. */
-async function tapNumber(page: Page, line: string, hasTouch: boolean) {
-  const { x, y, width, height } = (await numberOf(page, line).boundingBox())!;
-  const at = [x + width / 2, y + height / 2] as const;
-  await (hasTouch ? page.touchscreen.tap(...at) : page.mouse.click(...at));
-}
+};
 
 test("a tap on a number splits it by colour, and another one ends that", async ({
   page,
@@ -149,12 +148,87 @@ test("the tallies of a split have the marks of the board, for the eye only", asy
   }
 });
 
+test("the board has a band, discs and rings on a rim for a split", async ({
+  page,
+  hasTouch,
+}) => {
+  await page.goto(HARD);
+  await tapNumber(page, "v4", hasTouch);
+  const TEAL = "rgb(15, 118, 110)";
+  const PAPER = "rgb(255, 255, 255)";
+  const ring = page.locator(".zebra-place[data-kind=light]").first();
+  const disc = page.locator(".zebra-place[data-kind=dark]").first();
+  for (const place of [ring, disc]) {
+    await expect(place.locator(".zebra-rim")).toHaveCSS("fill", PAPER);
+    await expect(place.locator(".zebra-rim")).toHaveCSS("stroke", "none");
+  }
+  // A ring is hollow, and the disc has no edge of its own.
+  const sign = "circle:not(.zebra-rim)";
+  await expect(ring.locator(sign)).toHaveCSS("fill", "none");
+  await expect(ring.locator(sign)).toHaveCSS("stroke", TEAL);
+  await expect(disc.locator(sign)).toHaveCSS("fill", TEAL);
+  await expect(disc.locator(sign)).toHaveCSS("stroke", "none");
+  const band = page.locator(".zebra-inspected");
+  await expect(band).toHaveCount(1);
+  await expect(band).not.toHaveCSS("stroke", "none");
+});
+
+test("a number that breaks a rule stays red while it is split", async ({
+  page,
+  hasTouch,
+}) => {
+  await page.goto(DRAWN);
+  await expect(boardOf(page)).toBeVisible();
+  await drawSome(page, 8);
+  const RED = "rgb(212, 47, 30)";
+  const number = boardOf(page)
+    .locator(".zebra-count[data-state=broken]")
+    .first();
+  const line = (await number.getAttribute("data-line"))!;
+  await expect(number).toHaveCSS("fill", RED);
+  await tapNumber(page, line, hasTouch);
+  await expect(numberOf(page, line)).toHaveAttribute("data-inspected");
+  await expect(numberOf(page, line)).toHaveCSS("fill", RED);
+});
+
+test("a split over red text that is longer than its room leaves the board as it is", async ({
+  page,
+  hasTouch,
+}) => {
+  // The height of this window is what limits the board.
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.goto(DRAWN);
+  await expect(boardOf(page)).toBeVisible();
+  const { board } = await measure(page);
+  await drawSome(page, 8);
+  const drawn = await measure(page);
+  expect(drawn.text).toBe(drawn.room);
+  expect(drawn.board).toEqual(board);
+  // Above the board the words of the two kinds are the longer ones, "on the
+  // left" and not "above", so the tallies take two lines, and what is red here
+  // takes as many as it can.
+  const line = (await boardOf(page)
+    .locator(".zebra-count[data-line^=v]")
+    .first()
+    .getAttribute("data-line"))!;
+  await tapNumber(page, line, hasTouch);
+  await expect(placesOn(page)).not.toHaveCount(0);
+  const split = await measure(page);
+  expect(split.text).toBeGreaterThan(split.room);
+  expect(split.board).toEqual(board);
+});
+
 for (const lang of ["en", "ja"] as const) {
   test(`the split of every number fits in the room of the help, ${lang}`, async ({
     page,
     hasTouch,
   }) => {
-    for (const link of [HARD, "/?n=10&seed=33&difficulty=expert"]) {
+    for (const link of [
+      HARD,
+      "/?n=7&seed=1&difficulty=hard",
+      "/?n=9&seed=262&difficulty=hard",
+      "/?n=10&seed=33&difficulty=expert",
+    ]) {
       await page.goto(`${link}&lang=${lang}`);
       await expect(boardOf(page)).toBeVisible();
       const lines = await boardOf(page)
@@ -192,8 +266,8 @@ for (const lang of ["en", "ja"] as const) {
     await tapNumber(page, "h6", hasTouch);
     await expect(placesOn(page)).not.toHaveCount(0);
     const split = await measure(page);
-    // What Check says here is longer than the room in Japanese. The tallies
-    // of the split are short, and fit over the red text in both languages.
+    // What Check says here is longer than the room in Japanese. The tallies of
+    // this split fit over the red text; those of the test above do not.
     if (lang === "ja") expect(checked.text).toBeGreaterThan(checked.room);
     expect(split.text).toBe(split.room);
     expect(checked.board).toEqual(board);

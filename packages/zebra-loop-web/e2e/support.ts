@@ -254,6 +254,39 @@ export async function dragMouse(page: Page, strokes: Point[][]) {
   }
 }
 
+/** Lines with tallies, a loop that closes too early, a crowded cell, a cross. */
+export async function drawSome(page: Page, n: number) {
+  const last = n - 0.5;
+  await dragMouse(page, [
+    [
+      [0.5, 0.5],
+      [last, 0.5],
+      [last, 2.5],
+    ],
+    [
+      [0.5, 0.5],
+      [0.5, 3.5],
+      [1.5, 3.5],
+      [1.5, 1.5],
+      [2.5, 1.5],
+      [2.5, 3.5],
+    ],
+    [
+      [3.5, 3.5],
+      [4.5, 3.5],
+      [4.5, 4.5],
+      [3.5, 4.5],
+      [3.5, 3.5],
+    ],
+    [
+      [1.5, last],
+      [n - 1.5, last],
+    ],
+  ]);
+  const place = await scaleOf(boardOf(page));
+  await page.mouse.click(...place([n - 2, 1.5]));
+}
+
 /** Draws strokes with one finger. */
 export async function dragFinger(page: Page, strokes: Point[][]) {
   const place = await scaleOf(boardOf(page));
@@ -275,6 +308,29 @@ export async function fingerOn(page: Page) {
       touchPoints: at ? [{ x: at[0], y: at[1] }] : [],
     });
 }
+
+/** A number outside the grid, by its grid line: `v4`, `h6`. */
+export const numberOf = (page: Page, line: string) =>
+  boardOf(page).locator(`.zebra-count[data-line=${line}]`);
+
+/** Taps the middle of a number, with a finger where there is one. */
+export async function tapNumber(page: Page, line: string, hasTouch: boolean) {
+  const { x, y, width, height } = (await numberOf(page, line).boundingBox())!;
+  const at = [x + width / 2, y + height / 2] as const;
+  await (hasTouch ? page.touchscreen.tap(...at) : page.mouse.click(...at));
+}
+
+/**
+ * Gives the page the time to follow a change: the height of what is around the
+ * board is told in the next frame.
+ */
+export const nextFrames = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise((done) =>
+        requestAnimationFrame(() => requestAnimationFrame(done)),
+      ),
+  );
 
 /** The centres of the cells of a loop in their order, the first one twice. */
 export function centresOf({ n, lines }: Solution): Point[] {

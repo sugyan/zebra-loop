@@ -9,15 +9,17 @@ import {
   buttonOf,
   centresOf,
   dragMouse,
+  drawSome,
   errorsOf,
   fingerOn,
   followHints,
   generate,
   hintOf,
   lookOf,
+  nextFrames,
   openAt,
-  scaleOf,
   searchOf,
+  tapNumber,
   type Generated,
 } from "./support";
 
@@ -186,13 +188,7 @@ const placesOf = (page: Page) =>
 async function resize(page: Page, [width, height]: Window) {
   await page.setViewportSize({ width, height });
   await page.evaluate(() => scrollTo(0, 0));
-  // The height of what is around the board is told in the next frame.
-  await page.evaluate(
-    () =>
-      new Promise((done) =>
-        requestAnimationFrame(() => requestAnimationFrame(done)),
-      ),
-  );
+  await nextFrames(page);
 }
 
 /** The least size of a count and of a tally on a phone, in px. */
@@ -278,39 +274,6 @@ async function swipe(page: Page, x: number, height: number) {
   return page.evaluate(() => scrollY);
 }
 
-/** Lines with tallies, a loop that closes too early, a crowded cell, a cross. */
-async function drawSome(page: Page, n: number) {
-  const last = n - 0.5;
-  await dragMouse(page, [
-    [
-      [0.5, 0.5],
-      [last, 0.5],
-      [last, 2.5],
-    ],
-    [
-      [0.5, 0.5],
-      [0.5, 3.5],
-      [1.5, 3.5],
-      [1.5, 1.5],
-      [2.5, 1.5],
-      [2.5, 3.5],
-    ],
-    [
-      [3.5, 3.5],
-      [4.5, 3.5],
-      [4.5, 4.5],
-      [3.5, 4.5],
-      [3.5, 3.5],
-    ],
-    [
-      [1.5, last],
-      [n - 1.5, last],
-    ],
-  ]);
-  const place = await scaleOf(boardOf(page));
-  await page.mouse.click(...place([n - 2, 1.5]));
-}
-
 /** All of the solution but its last line, for the widest tallies there are. */
 const drawMost = (page: Page, { solution }: Generated) =>
   dragMouse(page, [centresOf(solution).slice(0, -1)]);
@@ -337,6 +300,7 @@ for (const [n, seed, difficulty] of [
 ] as const) {
   test(`${n}×${n}, ${difficulty}, seed ${seed}, fits every window`, async ({
     page,
+    hasTouch,
   }, { project }) => {
     test.setTimeout(240_000);
     const errors = errorsOf(page);
@@ -379,6 +343,26 @@ for (const [n, seed, difficulty] of [
       const drawn = await lines.count();
       expect(drawn).toBeGreaterThan(10);
       await checkAll("some lines");
+      // Over what is red the split of a number above the board can be longer than
+      // its room. That too moves nothing.
+      const number = boardOf(page)
+        .locator(".zebra-count[data-line^=v]")
+        .first();
+      const line = (await number.getAttribute("data-line"))!;
+      for (const window of WINDOWS[project.name]) {
+        await resize(page, window);
+        await tapNumber(page, line, hasTouch);
+        await expect(number).toHaveAttribute("data-inspected");
+        await nextFrames(page);
+        expect
+          .soft(
+            await placesOf(page),
+            `places at ${window.join("×")}, ${about}, split of ${line}`,
+          )
+          .toEqual(places.get(window));
+        await tapNumber(page, line, hasTouch);
+        await expect(number).not.toHaveAttribute("data-inspected");
+      }
       for (const window of WINDOWS[project.name].filter(isLow)) {
         await resize(page, window);
         const seen = await measure(page);
