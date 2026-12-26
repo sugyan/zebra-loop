@@ -2,6 +2,7 @@
 import { Activity, StrictMode, act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import type { Hint } from "../engine/hint";
 import type { ZebraLoopEngine } from "../engine/types";
 import { black8, easy8, tutorial6, type Fixture } from "../fixtures";
 import { Grid } from "../grid";
@@ -2130,6 +2131,45 @@ describe("a tap on a number outside the grid", () => {
     expect(ring.sign - ring.width / 2).toBeGreaterThan(ring.width);
   });
 
+  it.each([
+    ["vertical", above, [0, 1, 2, 3].map((r) => v(r, 1))],
+    ["horizontal", beside, [0, 1, 2, 3].map((c) => h(0, c))],
+  ])(
+    "has its markers in the middle of the sides of a %s grid line",
+    (_, number, sides) => {
+      open(counted);
+      tapAt(number);
+      const centres = [...container.querySelectorAll(".zebra-place")].map(
+        (place) =>
+          [...place.querySelectorAll("circle")].map((circle) =>
+            ["cx", "cy"].map((name) => Number(circle.getAttribute(name))),
+          ),
+      );
+      expect(centres).toEqual(
+        sides.map((side) => {
+          const at = middle(4, side).map((cells) => cells * 100);
+          // The rim, and the disc or ring in it.
+          return [at, at];
+        }),
+      );
+    },
+  );
+
+  it("has its band under the lines and its markers over them", () => {
+    open(counted);
+    drag([9, 10]);
+    tapAt(above);
+    const layers = [...container.querySelectorAll("[data-layer]")].map(
+      (layer) => layer.getAttribute("data-layer"),
+    );
+    expect(
+      layers.filter((name) =>
+        ["inspected", "marks", "places"].includes(name ?? ""),
+      ),
+    ).toEqual(["inspected", "marks", "places"]);
+    expect(find("[data-layer=marks] .zebra-line")).not.toBeNull();
+  });
+
   it("moves to another number, and stays where one cannot be split", () => {
     open(counted);
     tapAt(above);
@@ -2327,6 +2367,24 @@ describe("a tap on a number outside the grid", () => {
     expect(find("[data-slot=hint]")).toBeNull();
     expect(status()[0]).toBe(HELP);
     expect(onHintRequest).toHaveBeenCalledTimes(1);
+  });
+
+  it("drops a hint that the engine still works on", async () => {
+    let answer!: (hint: Hint) => void;
+    const requestHint = () =>
+      new Promise<Hint>((resolve) => {
+        answer = resolve;
+      });
+    open(counted, { engine: { ...engine, requestHint } });
+    press("Hint");
+    tapAt(above);
+    expect(status()[0]).toBe(DOWN);
+    await act(async () =>
+      answer({ kind: "reveal", side: v(3, 0), mark: "line" }),
+    );
+    expect(find("[data-slot=hint]")).toBeNull();
+    expect(status()[0]).toBe(DOWN);
+    expect(places()).toHaveLength(4);
   });
 
   it.each(["check", "none"] as const)(

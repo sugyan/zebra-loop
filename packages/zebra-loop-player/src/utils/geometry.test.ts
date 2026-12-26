@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { easy8, medium10 } from "../fixtures";
 import { Grid } from "../grid";
 import { puzzleOf } from "../test-boards";
+import { PUZZLE_SIZES } from "../types";
 import { countAt, countBox, layOut, sideAt } from "./geometry";
 
 describe("sideAt", () => {
@@ -93,7 +94,9 @@ describe("layOut", () => {
       for (const [n, count] of [
         [2, 2],
         [6, 6],
+        [7, 6],
         [8, 8],
+        [9, 8],
         [10, 8],
         [10, 10],
       ]) {
@@ -133,9 +136,10 @@ describe("the box round a count", () => {
   };
 
   it("stands at its grid line, inside the drawing", () => {
-    for (const n of [6, 8, 10]) {
-      for (const count of [2, n]) {
-        for (const drawn of [0, 2, n]) {
+    for (const n of PUZZLE_SIZES) {
+      const most = n - (n % 2);
+      for (const count of [2, most]) {
+        for (const drawn of [0, 2, most]) {
           const above = box(n, true, count, drawn);
           expect((above.left + above.right) / 2).toBeCloseTo(200);
           expect(above.top).toBeGreaterThan(-above.drawing.top - 1);
