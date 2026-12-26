@@ -20,17 +20,23 @@ const measure = (page: Page) =>
 test("what Check says over something red leaves the board as it is", async ({
   page,
 }) => {
-  // The height of this window is what limits the board, and in Japanese the
-  // answer of Check with the red text under it is longer than the room.
+  // The height of this window is what limits the board.
   await page.setViewportSize({ width: 360, height: 640 });
   const game = await generate(8, "33", "hard");
   // A loop that closes too early, a cell with too many lines, and two lines
   // too many across the first grid lines.
   const lines = [0, 7, 15, 22, 29, 36, 43, 50, 56, 57, 64, 65];
-  await openAt(page, game, { lines, crosses: [] }, "&lang=ja");
+  await openAt(page, game, { lines, crosses: [] });
+  // Whether the answer of Check with the red text under it is longer than the
+  // room depends on the fonts of the machine. So that it is on every machine,
+  // it has air under it.
+  await page.addStyleTag({
+    content:
+      "[data-slot=notes] [role=status] > strong { display: block; padding-bottom: 1.5em; }",
+  });
   const before = await measure(page);
   expect(before.text).toBe(before.room);
-  await buttonOf(page, MESSAGES.ja.check).click();
+  await buttonOf(page, MESSAGES.en.check).click();
   const checked = await measure(page);
   expect(checked.text).toBeGreaterThan(checked.room);
   expect(checked.board).toEqual(before.board);

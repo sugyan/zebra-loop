@@ -173,12 +173,7 @@ export const marksOn = (page: Page): Promise<Board> =>
   });
 
 /** Opens a puzzle with some marks, as after a reload in the middle of a game. */
-export async function openAt(
-  page: Page,
-  game: Generated,
-  board: Board,
-  more = "",
-) {
+export async function openAt(page: Page, game: Generated, board: Board) {
   // A page of the site, since the storage belongs to it.
   await page.goto("/favicon.svg");
   let kept: [key: string, text: string] | undefined;
@@ -195,7 +190,7 @@ export async function openAt(
     sessionStorage.clear();
     if (entry) sessionStorage.setItem(...entry);
   }, kept);
-  await page.goto(`/${searchOf(game)}${more}`);
+  await page.goto(`/${searchOf(game)}`);
   await expect(boardOf(page)).toBeVisible();
   expect(await marksOn(page)).toEqual(board);
 }
@@ -331,6 +326,32 @@ export const nextFrames = (page: Page) =>
         requestAnimationFrame(() => requestAnimationFrame(done)),
       ),
   );
+
+/**
+ * The letters of a test that sees whether the texts fit or keep their places: as
+ * the page has them, and wider. The texts of a host can be longer than those of
+ * the player, and break their lines elsewhere.
+ */
+export const LETTERS = ["own", "wider"] as const;
+
+/**
+ * Gives every text on the page the letters of a test, until the page is opened
+ * anew. The wider ones make a text about a fifth longer. The numbers that a
+ * board draws and a seed that is typed keep theirs, as they do in any language.
+ */
+export async function setLetters(
+  page: Page,
+  letters: (typeof LETTERS)[number],
+) {
+  if (letters === "own") return;
+  await page.addStyleTag({
+    content: `
+      main :not(svg, svg *, input), input::placeholder { letter-spacing: 0.1em; }
+      main :is(svg, input) { letter-spacing: normal; }
+    `,
+  });
+  await nextFrames(page);
+}
 
 /** The centres of the cells of a loop in their order, the first one twice. */
 export function centresOf({ n, lines }: Solution): Point[] {

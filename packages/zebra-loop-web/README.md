@@ -87,12 +87,14 @@ The tests in [`e2e/`](e2e) open the production build in Chromium, with the real 
 - `room.spec.ts`: an answer that is longer than the room under the buttons leaves the board as it is.
 - `form.spec.ts`: seeds and difficulties in the form, and the length of a seed that the app chooses.
 - `hint.spec.ts`: a hint from its place to its marks on the board, games that the hints alone solve, a mistake, hints after Cancel and after a reload, that a wrong line is whole inside its ring, the marks that alone have an edge in the picture of a hint, the red of a what-if where it breaks a rule, and the picture of a hint in the dark look.
-- `split.spec.ts`: a tap on a number and the split of its crossings by colour, the same by key, that its tallies have the marks of the board and fit in the room of the help, and that what Check and a split say over something red leaves the board as it is.
-- `howto.spec.ts`: the contents of How to play and the list of its techniques, its part about the keyboard, and the way from a hint to the lesson of its technique and back.
+- `split.spec.ts`: a tap on a number and the split of its crossings by colour, the same by key, that its tallies have the marks of the board and fit in the room of the help, with wider letters too, and that what Check and a split say over something red leaves the board as it is.
+- `howto.spec.ts`: the contents of How to play and the list of its techniques, with wider letters too; its part about the keyboard, and the way from a hint to the lesson of its technique and back.
 - `loading.spec.ts`: Cancel while the package loads and while a puzzle is being computed, and what happens when the package or the worker does not load.
-- `link.spec.ts`: links of another version and with wrong values, the language, How to play, and a sandboxed frame.
-- `layout.spec.ts`: the form, How to play, and the board with its numbers, its controls and the longest hints, at fifteen window sizes; that the board and the buttons keep their places from the empty board to the solved one and while a hint is open; that a hint keeps a distance from the buttons and hangs the rounds of a what-if on their numbers; that the answer of Check does not look like the help; and whether every text can be read in the dark look.
+- `link.spec.ts`: links of another version, with wrong values and with a language, How to play, and a sandboxed frame.
+- `layout.spec.ts`: the form, How to play, and the board with its numbers, its controls and the longest hints, at fifteen window sizes, once more with wider letters; that the board and the buttons keep their places from the empty board to the solved one and while a hint is open; that a hint keeps a distance from the buttons and hangs the rounds of a what-if on their numbers; that the answer of Check does not look like the help; and whether every text can be read in the dark look.
 - `base.spec.ts`: a sub-path and a relative base path.
+
+The texts of a host can be longer than those of the player, and break their lines elsewhere. The tests with wider letters are for that: they give every text on the page a letter spacing of a tenth of an em, which makes it about a fifth longer (`setLetters` in [`support.ts`](e2e/support.ts)). A few of them do not hold on a phone with these letters. They are marked with `test.fixme` and the sizes that were measured, and do not run.
 
 `@playwright/test` is pinned to one version, because each version wants its own build of Chromium. This installs it:
 
