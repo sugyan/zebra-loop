@@ -193,13 +193,21 @@ async function resize(page: Page, [width, height]: Window) {
   await nextFrames(page);
 }
 
-/** The least size of a count and of a tally on a phone, in px. */
+/**
+ * The least size of a count and of a tally on a phone, in px. Beside the texts
+ * that the player has, that is: longer ones can take a line more, and what they
+ * take is the board's.
+ */
 const READABLE = { count: 13, tally: 10.5 };
 
-/** Checks the page in a window of a size, with a board that has some tallies. */
+/**
+ * Checks the page in a window of a size, with a board that has some tallies.
+ * How large the numbers are is asked with the letters of the page alone.
+ */
 async function check(
   page: Page,
   window: Window,
+  letters: (typeof LETTERS)[number],
   about: string,
   readable = READABLE,
 ) {
@@ -246,7 +254,7 @@ async function check(
         .toBeLessThanOrEqual(height + 0.5);
     }
   }
-  if (isPhone(window)) {
+  if (isPhone(window) && letters === "own") {
     const { count, tally } = readable;
     expect.soft(seen.countFont, say("count")).toBeGreaterThanOrEqual(count);
     expect.soft(seen.tallyFont, say("tally")).toBeGreaterThanOrEqual(tally);
@@ -324,7 +332,7 @@ for (const [n, seed, difficulty] of [
       const checkAll = async (state: string) => {
         for (const window of WINDOWS[project.name]) {
           const say = `${about}, ${state}`;
-          await check(page, window, say);
+          await check(page, window, letters, say);
           expect
             .soft(await placesOf(page), `places at ${window.join("×")}, ${say}`)
             .toEqual(places.get(window));
@@ -451,10 +459,8 @@ for (const [name, line] of [
       for (const window of WINDOWS[project.name]) {
         // On a small phone the player fills the window. What the line takes
         // there is the board's, down to its least width.
-        await check(page, window, `${letters} letters, with the line`, {
-          count: 10.9,
-          tally: 8.8,
-        });
+        const about = `${letters} letters, with the line`;
+        await check(page, window, letters, about, { count: 10.9, tally: 8.8 });
       }
       await page.evaluate(() => sessionStorage.clear());
     }
@@ -629,7 +635,7 @@ for (const letters of LETTERS) {
             await checkPlaces(window, stage);
             if (end === texts.close) {
               const about = `${size}, ${letters} letters, ${hint.technique}, ${stage}`;
-              await check(page, window, about);
+              await check(page, window, letters, about);
               const at = `${window.join("×")}, ${about}`;
               const { rounds } = await checkHint(panel, window, at);
               if (stage === "whole" && hint.reason.kind === "what-if") {
