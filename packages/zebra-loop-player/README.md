@@ -123,7 +123,7 @@ Undo, Redo and Reset change the board only. Reset asks first, although Undo can 
 
 The board itself shows, without looking at the solution: how many of the lines that a count asks for are drawn (`2/4`), what breaks a rule in red (a cell with more than two lines, which gets a red tint, and its lines; the lines of a loop that closes too early; a count that can no longer be met, and its grid line), and fainter crosses on the remaining sides of a cell that has its two lines. These automatic crosses are no marks of the player and can be switched off.
 
-Two notes explain what is on the board, each only while there is something to explain: how to read a tally such as `2/4`, while a count that is not met shows one, and what the faint crosses are, while there is one. A solved board has neither.
+Two notes explain what is on the board, each only while there is something to explain: how to read a tally such as `2/4`, while a count that is not met shows one or a number is split by colour, and what the faint crosses are, while there is one. A solved board has neither.
 
 The board and the buttons do not move while one plays, and do not change their size: under them, the line that says what is going on and the notes keep room for what they can show. Only an open hint, and what Check or the split of a number says over something red, can need more room than that. They then move what is under them, which is the switch for the automatic crosses, and not the board.
 
