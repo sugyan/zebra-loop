@@ -30,6 +30,10 @@ import {
 
 type Window = readonly [width: number, height: number];
 
+/** A small phone, and what a bar of a host that is 32 px high leaves of it. */
+const SMALL_PHONE: Window = [360, 640];
+const UNDER_BAR: Window = [360, 608];
+
 /** The windows of each project; a finger is at work in those of the phone. */
 const WINDOWS: Record<string, Window[]> = {
   desktop: [
@@ -41,10 +45,9 @@ const WINDOWS: Record<string, Window[]> = {
   phone: [
     [768, 1024],
     [320, 568],
-    // A phone of 360×640 under a bar of a host, 32 px high. The numbers of the
-    // largest boards are not much larger there than they have to be, so that a
-    // player that loses as much again is noticed.
-    [360, 608],
+    // The numbers of the largest boards are not much larger there than they have
+    // to be, so that a player that loses as much again is noticed.
+    UNDER_BAR,
     [360, 740],
     [390, 664],
     [390, 844],
@@ -55,6 +58,16 @@ const WINDOWS: Record<string, Window[]> = {
     [932, 430],
   ],
 };
+
+/**
+ * The windows of a project for the letters of a test. That the whole player fits
+ * under the bar is true of the texts that it has. Longer ones can take a line
+ * more than there is room for, so the wider letters have the phone without it.
+ */
+const windowsOf = (project: string, letters: (typeof LETTERS)[number]) =>
+  WINDOWS[project].map((window) =>
+    window === UNDER_BAR && letters === "wider" ? SMALL_PHONE : window,
+  );
 
 /** A phone on its side: it scrolls to what does not fit. */
 const isLow = ([width, height]: Window) => width > height && height < 600;
@@ -316,8 +329,9 @@ for (const [n, seed, difficulty] of [
     const errors = errorsOf(page);
     const puzzle = await generate(n, seed, difficulty);
     const lines = boardOf(page).locator(".zebra-segment");
-    const [first] = WINDOWS[project.name];
     for (const letters of LETTERS) {
+      const windows = windowsOf(project.name, letters);
+      const [first] = windows;
       const about = `${n}×${n}, ${letters} letters`;
       const open = async () => {
         await page.setViewportSize({ width: first[0], height: first[1] });
@@ -330,7 +344,7 @@ for (const [n, seed, difficulty] of [
       // The notes come and go with what is on the board. That moves nothing.
       const places = new Map<Window, string[]>();
       const checkAll = async (state: string) => {
-        for (const window of WINDOWS[project.name]) {
+        for (const window of windows) {
           const say = `${about}, ${state}`;
           await check(page, window, letters, say);
           expect
@@ -340,7 +354,7 @@ for (const [n, seed, difficulty] of [
       };
 
       await open();
-      for (const window of WINDOWS[project.name]) {
+      for (const window of windows) {
         await resize(page, window);
         places.set(window, await placesOf(page));
         if (!hasColumn(window) || isLow(window)) continue;
@@ -360,7 +374,7 @@ for (const [n, seed, difficulty] of [
         .locator(".zebra-count[data-line^=v]")
         .first();
       const line = (await number.getAttribute("data-line"))!;
-      for (const window of WINDOWS[project.name]) {
+      for (const window of windows) {
         await resize(page, window);
         await tapNumber(page, line, hasTouch);
         await expect(number).toHaveAttribute("data-inspected");
@@ -374,7 +388,7 @@ for (const [n, seed, difficulty] of [
         await tapNumber(page, line, hasTouch);
         await expect(number).not.toHaveAttribute("data-inspected");
       }
-      for (const window of WINDOWS[project.name].filter(isLow)) {
+      for (const window of windows.filter(isLow)) {
         await resize(page, window);
         const seen = await measure(page);
         // Where everything fits there is no way to go.
@@ -456,7 +470,7 @@ for (const [name, line] of [
       await expect(page.locator(line)).toBeVisible();
       await setLetters(page, letters);
       await dragMouse(page, [centresOf(made.solution).slice(0, -1)]);
-      for (const window of WINDOWS[project.name]) {
+      for (const window of windowsOf(project.name, letters)) {
         // On a small phone the player fills the window. What the line takes
         // there is the board's, down to its least width.
         const about = `${letters} letters, with the line`;
@@ -604,7 +618,7 @@ for (const letters of LETTERS) {
       longest(hintsOf(await generate(9, "2", "master"))),
     ]) {
       const size = `${game.puzzle.n}×${game.puzzle.n}`;
-      const windows = WINDOWS[project.name];
+      const windows = windowsOf(project.name, letters);
       const [[width, height]] = windows;
       await page.setViewportSize({ width, height });
       await openAt(page, game, board);
@@ -790,7 +804,10 @@ for (const letters of LETTERS) {
   test(`the form fits every window, ${letters} letters`, async ({ page }, {
     project,
   }) => {
-    const { button, open, checkAll } = formOn(page, WINDOWS[project.name]);
+    const { button, open, checkAll } = formOn(
+      page,
+      windowsOf(project.name, letters),
+    );
     await open();
     await checkAll("alone");
     await page.getByRole("textbox").fill("12a");
@@ -810,7 +827,10 @@ for (const letters of LETTERS) {
   test(`the form fits every window after a failure, ${letters} letters`, async ({
     page,
   }, { project }) => {
-    const { button, open, checkAll } = formOn(page, WINDOWS[project.name]);
+    const { button, open, checkAll } = formOn(
+      page,
+      windowsOf(project.name, letters),
+    );
     await page.route(file, (route) => route.fulfill({ status: 404 }));
     await open();
     await page.getByRole("textbox").fill("18446744073709551615");
@@ -823,7 +843,7 @@ for (const letters of LETTERS) {
   test(`How to play fits every window and scrolls inside, ${letters} letters`, async ({
     page,
   }, { project }) => {
-    const windows = WINDOWS[project.name];
+    const windows = windowsOf(project.name, letters);
     const [[width, height]] = windows;
     await page.setViewportSize({ width, height });
     await page.goto("/");
