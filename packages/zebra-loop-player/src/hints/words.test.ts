@@ -1,9 +1,31 @@
 import { describe, expect, it } from "vitest";
-import { LADDER, type Reason } from "../engine/hint";
+import { LADDER, type Hint, type Reason, type Step } from "../engine/hint";
 import { defaultMessages } from "../messages/en";
+import type { HintTexts } from "../messages/types";
 import { WIRE, puzzleOf, wireSteps } from "../test-boards";
-import type { Puzzle } from "../types";
+import { fixedIn, keysIn, keysMissing, markedMessages } from "../test-messages";
+import type { Board, Puzzle } from "../types";
 import { hintWords, pointerText, sentenceText } from "./words";
+
+/**
+ * What is said in the texts of the player, after a look at the same in those of
+ * a host, in which `fixedIn` must find nothing that is from no message.
+ */
+function inBoth<T extends string | object>(say: (texts: HintTexts) => T): T {
+  const marked = say(markedMessages.hints);
+  for (const text of typeof marked === "string"
+    ? [marked]
+    : Object.values(marked)) {
+    expect(fixedIn(text ?? ""), text).toEqual([]);
+  }
+  return say(defaultMessages.hints);
+}
+const wordsOf = (hint: Hint, puzzle: Puzzle, board: Board) =>
+  inBoth((texts) => hintWords(hint, puzzle, board, texts));
+const pointerOf = (reason: Reason, puzzle: Puzzle) =>
+  inBoth((texts) => pointerText(reason, puzzle, texts));
+const sentenceOf = (step: Step, puzzle: Puzzle, board: Board) =>
+  inBoth((texts) => sentenceText(step, puzzle, board, texts));
 
 /** The numbers in a text, those that are words included. */
 function numbersIn(text: string): number[] {
@@ -194,16 +216,12 @@ describe("every hint of the golden file", () => {
         // or of the rule that is broken in the end.
         const other = reason.assumed === "line" ? "cross" : "line";
         const turned = { ...reason, assumed: other } as const;
-        expect(pointerText(turned, puzzle, defaultMessages.hints)).not.toBe(
-          words.pointer,
-        );
+        expect(pointerOf(turned, puzzle)).not.toBe(words.pointer);
         const later = {
           ...reason,
           conflict: { kind: "early-loop", cells: [] },
         };
-        expect(
-          pointerText(later as Reason, puzzle, defaultMessages.hints),
-        ).toBe(words.pointer);
+        expect(pointerOf(later as Reason, puzzle)).toBe(words.pointer);
         expect(words.pointer).not.toMatch(/numbered|[①-⑨]/);
         for (const name of Object.values(defaultMessages.hints.names)) {
           expect(words.pointer).not.toContain(`“${name}”`);
@@ -213,12 +231,45 @@ describe("every hint of the golden file", () => {
         if ("case" in reason) {
           const other = reason.case === "reached" ? "needs-all" : "reached";
           const turned = { ...reason, case: other } as const;
-          expect(pointerText(turned, puzzle, defaultMessages.hints)).toBe(
-            words.pointer,
-          );
+          expect(pointerOf(turned, puzzle)).toBe(words.pointer);
         }
       }
     }
+  });
+});
+
+describe("the texts of a host", () => {
+  it("are all that a hint says, and each of them is said", () => {
+    const texts = markedMessages.hints;
+    // In the golden file every grid line of a hint has its number. One without
+    // goes by its place alone.
+    const puzzle = puzzleOf(4);
+    const lines = [true, false].map((vertical) =>
+      pointerText(
+        {
+          kind: "line-colours",
+          line: { vertical, index: 1 },
+          count: 2,
+          half: "before",
+          dark: 2,
+          light: 2,
+          colour: "dark",
+          need: 1,
+          drawn: 1,
+          open: 1,
+          case: "reached",
+        },
+        puzzle,
+        texts,
+      ),
+    );
+    const all = WIRE.flatMap(({ hint, puzzle, board }) =>
+      Object.values(hintWords(hint, puzzle, board, texts)).filter(
+        (text) => text !== null,
+      ),
+    ).concat(lines);
+    for (const text of all) expect(fixedIn(text), text).toEqual([]);
+    expect(keysMissing("hints", all.flatMap(keysIn))).toEqual([]);
   });
 });
 
@@ -305,7 +356,7 @@ describe("the rounds of a what-if", () => {
   };
   const board = { lines: [grid.v(0, 1), grid.v(5, 1)], crosses: [] };
   const say = (rounds: Extract<Reason, { kind: "what-if" }>["rounds"]) =>
-    sentenceText(
+    sentenceOf(
       {
         technique: "what-if",
         marks: [[grid.v(3, 1), "cross"]],
@@ -324,7 +375,6 @@ describe("the rounds of a what-if", () => {
       },
       puzzle,
       board,
-      defaultMessages.hints,
     ).split("\n");
 
   it("are told as the marks are met on the board, from the top and from the left", () => {
@@ -422,12 +472,7 @@ function wordsFor(
   at: number,
 ): string[] {
   const { hint, puzzle, board } = wireSteps(technique)[at];
-  const { pointer, sentence } = hintWords(
-    hint,
-    puzzle,
-    board,
-    defaultMessages.hints,
-  );
+  const { pointer, sentence } = wordsOf(hint, puzzle, board);
   return [pointer!, sentence];
 }
 
@@ -549,7 +594,7 @@ describe("the words of a hint", () => {
 describe("the words of a hint that is no step", () => {
   const say = (kind: string) => {
     const { hint, puzzle, board } = WIRE.find((w) => w.hint.kind === kind)!;
-    return hintWords(hint, puzzle, board, defaultMessages.hints);
+    return wordsOf(hint, puzzle, board);
   };
 
   it("reveal a mark", () => {
@@ -573,21 +618,34 @@ describe("the words of a hint that is no step", () => {
   it("tell wrong lines from wrong crosses, and leave out the marks that are right", () => {
     const board = { lines: [0, 3, 7], crosses: [2, 9] };
     const hint = { kind: "mistakes", sides: [0, 7, 9] } as const;
-    expect(
-      hintWords(hint, puzzleOf(4), board, defaultMessages.hints).sentence,
-    ).toBe(
+    expect(wordsOf(hint, puzzleOf(4), board).sentence).toBe(
       "2 lines and 1 × on the board are wrong. Dashed rings mark them. Remove them before you go on.",
     );
   });
 
   it("count one mistake, or several of both kinds", () => {
-    expect(defaultMessages.hints.mistakes(1, 0)).toBe(
+    const mistakes = (lines: number, crosses: number) => {
+      const wrong = Array.from({ length: lines + crosses }, (_, side) => side);
+      const board = {
+        lines: wrong.slice(0, lines),
+        crosses: wrong.slice(lines),
+      };
+      const hint = { kind: "mistakes", sides: wrong } as const;
+      return wordsOf(hint, puzzleOf(4), board).sentence;
+    };
+    expect(mistakes(1, 0)).toBe(
       "1 line on the board is wrong. A dashed ring marks it. Remove it before you go on.",
     );
-    expect(defaultMessages.hints.mistakes(0, 1)).toBe(
+    expect(mistakes(0, 1)).toBe(
       "1 × on the board is wrong. A dashed ring marks it. Remove it before you go on.",
     );
-    expect(defaultMessages.hints.mistakes(2, 3)).toBe(
+    expect(mistakes(2, 0)).toBe(
+      "2 lines on the board are wrong. Dashed rings mark them. Remove them before you go on.",
+    );
+    expect(mistakes(0, 2)).toBe(
+      "2 × marks on the board are wrong. Dashed rings mark them. Remove them before you go on.",
+    );
+    expect(mistakes(2, 3)).toBe(
       "2 lines and 3 × marks on the board are wrong. Dashed rings mark them. Remove them before you go on.",
     );
   });
@@ -605,7 +663,7 @@ describe("what the golden file does not show", () => {
     marks = 1,
     on: { puzzle?: Puzzle; lines?: number[] } = {},
   ) =>
-    sentenceText(
+    sentenceOf(
       {
         technique: "full-cell",
         marks: Array.from({ length: marks }, (_, i) => [i, "line"] as const),
@@ -613,7 +671,6 @@ describe("what the golden file does not show", () => {
       },
       on.puzzle ?? puzzle,
       { lines: on.lines ?? [], crosses: [2] },
-      defaultMessages.hints,
     );
   const vertical = (index: number) => ({ vertical: true, index });
   const horizontal = (index: number) => ({ vertical: false, index });
