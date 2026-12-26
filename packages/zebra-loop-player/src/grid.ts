@@ -159,6 +159,14 @@ export class Grid {
       : [this.cell(r, c), this.cell(r + 1, c)];
   }
 
+  /** The grid line that a side lies on. */
+  sideLine(side: number): Line {
+    const [r, c] = this.sideRC(side);
+    return this.isVSide(side)
+      ? { vertical: true, index: c + 1 }
+      : { vertical: false, index: r + 1 };
+  }
+
   /** The two ends of a side: `[top, bottom]` or `[left, right]`. */
   sidePoints(side: number): [number, number] {
     const [r, c] = this.sideRC(side);

@@ -162,6 +162,7 @@ describe("Grid", () => {
         const [a, b] = g.sideCells(s).map((x) => g.cellRC(x));
         const axis = line.vertical ? 1 : 0;
         expect([a[axis], b[axis]]).toEqual([line.index - 1, line.index]);
+        expect(g.sideLine(s)).toEqual(line);
       }
     }
   });

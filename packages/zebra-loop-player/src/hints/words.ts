@@ -248,7 +248,7 @@ function gainsOf(
   for (const { side, mark, technique } of round) {
     const line =
       technique === "line-count"
-        ? lineName(puzzle, lineOf(grid, side), texts)
+        ? lineName(puzzle, grid.sideLine(side), texts)
         : undefined;
     let entry = entries.find(
       (other) => other.technique === technique && other.line === line,
@@ -268,14 +268,6 @@ function gainsOf(
       ? { ...gain, place: sideName(puzzle, sides[0], texts) }
       : gain,
   );
-}
-
-/** The grid line that a side lies on. */
-function lineOf(grid: Grid, side: number): Line {
-  const [r, c] = grid.sideRC(side);
-  return grid.isVSide(side)
-    ? { vertical: true, index: c + 1 }
-    : { vertical: false, index: r + 1 };
 }
 
 /** A conflict with its places by name. */
