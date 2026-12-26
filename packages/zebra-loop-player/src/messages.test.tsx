@@ -129,6 +129,21 @@ describe("the messages of a host", () => {
     expectOnly("⟦Apply⟧");
     await press("⟦Check⟧");
     expectOnly("⟦Nothing on the board is wrong so far.⟧");
+    // A number that is split by colour, by key: the grid line right of the
+    // cell of the cursor, or the one under it.
+    const key = (name: string) =>
+      act(() => {
+        find(".zebra-playable")!.dispatchEvent(
+          new KeyboardEvent("keydown", { key: name, bubbles: true }),
+        );
+      });
+    for (const arrow of ["ArrowRight", "ArrowDown"]) {
+      if (find(".zebra-place")) break;
+      key("c");
+      key(arrow);
+    }
+    expect(find(".zebra-place")).not.toBeNull();
+    expectOnly(", by colour:⟧");
     await press("⟦Reset⟧");
     expectOnly("⟦Reset the board?⟧");
     await press("⟦Cancel⟧");
