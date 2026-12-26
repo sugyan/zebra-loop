@@ -293,12 +293,16 @@ function PuzzleSession({
   }, [state.completed]);
 
   // Splits the count of a grid line, or ends that if it is the one that is split.
+  // While an answer covers its tallies, asking for it again brings them back.
   const splitLine = (line: Line) => {
     if (!crossingsByKind(puzzle, line)) return "refused";
     const again =
       inspected?.vertical === line.vertical && inspected.index === line.index;
-    setInspected(again ? null : line);
-    if (again) return "ended";
+    if (again && notice === null) {
+      setInspected(null);
+      return "ended";
+    }
+    setInspected(line);
     // Its sentence stands where a control has answered, or where a hint is. The
     // pictures of both would be in each other's way.
     setNotice(null);

@@ -2261,6 +2261,20 @@ describe("a tap on a number outside the grid", () => {
     expect(status()[0]).toMatch(/^The grid line with the 4/);
   });
 
+  it("brings its tallies back from under an answer, and ends only after that", () => {
+    open(counted);
+    tapAt(above);
+    press("Check");
+    expect(status()[0]).toBe("Nothing on the board is wrong so far.");
+    tapAt(above);
+    expect(status()[0]).toBe(DOWN);
+    expect(inspected()).toEqual(["v2"]);
+    expect(places()).toHaveLength(4);
+    tapAt(above);
+    expect(status()[0]).toBe(HELP);
+    nothing();
+  });
+
   it("ends with Reset once the board is reset, and with another puzzle", () => {
     open(counted);
     drag([9, 10]);
@@ -2422,6 +2436,20 @@ describe("a tap on a number outside the grid", () => {
       expect([inspected(), said()]).toEqual([["v2"], ""]);
       keys("c", RIGHT, "c", RIGHT);
       tapAt(above);
+      nothing();
+    });
+
+    it("brings the tallies back from under an answer, and ends only after that", () => {
+      open(counted);
+      keys(RIGHT, "c", RIGHT);
+      press("Check");
+      expect(status()[0]).toBe("Nothing on the board is wrong so far.");
+      keys("c", RIGHT);
+      // The status line says them again, and the keys do not speak of an end.
+      expect([status()[0], inspected(), said()]).toEqual([DOWN, ["v2"], ""]);
+      expect(places()).toHaveLength(4);
+      keys("c", RIGHT);
+      expect(said()).toMatch(/^Split closed\./);
       nothing();
     });
 
