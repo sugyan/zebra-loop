@@ -263,6 +263,22 @@ describe("the pictures", () => {
       },
     ]);
   });
+
+  it("have the caption that tells what each of them is", () => {
+    render(<HowToPlayModal onClose={() => {}} />);
+    const rules = container.querySelector("section")!;
+    const pictures = [...rules.querySelectorAll("figure")].map((picture) => ({
+      black: picture.querySelectorAll(".zebra-black").length,
+      solved: picture.querySelector(".zebra-segment") !== null,
+      caption: picture.querySelector("figcaption")!.textContent,
+    }));
+    const { example, exampleSolved, blackExample } = defaultMessages.rules;
+    expect(pictures).toEqual([
+      { black: 0, solved: false, caption: example },
+      { black: 0, solved: true, caption: exampleSolved },
+      { black: 2, solved: true, caption: blackExample },
+    ]);
+  });
 });
 
 describe("the techniques", () => {
