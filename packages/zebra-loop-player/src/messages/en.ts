@@ -1,7 +1,7 @@
 import type { StepMark, Technique } from "../engine/hint";
 import type { Beside, Blocker, Broken, Gain, Leaving, Messages } from "./types";
 
-/* The English texts. This file stands alone: all that it imports is types. */
+/* The texts in English. This file stands alone: all that it imports is types. */
 
 /** "1 line", "2 lines". */
 const counted = (count: number, one: string, more = `${one}s`) =>
@@ -142,7 +142,11 @@ const NAMES: Record<Technique, string> = {
   "deep-what-if": "What if? (deep)",
 };
 
-export const en: Messages = {
+/**
+ * The texts of the player, in English. A host that shows another language, or
+ * other words, passes its own as `messages`, and can start from these.
+ */
+export const defaultMessages: Messages = {
   title: "Zebra Loop",
   howToPlay: "How to play",
   newPuzzle: "New puzzle",

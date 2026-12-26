@@ -3,7 +3,7 @@ import { LADDER } from "../../zebra-loop-player/src/engine/hint";
 import { DIFFICULTIES } from "../../zebra-loop-player/src/types";
 import {
   LETTERS,
-  MESSAGES,
+  defaultMessages,
   boardOf,
   buttonOf,
   followHints,
@@ -47,7 +47,7 @@ for (const letters of LETTERS) {
     await page.goto("/");
     await setLetters(page, letters);
     const address = page.url();
-    const { howToPlay, contents, rules, controls } = MESSAGES.en;
+    const { howToPlay, contents, rules, controls } = defaultMessages;
     await buttonOf(page, howToPlay).click();
     const content = contentOf(page);
     const links = page
@@ -56,7 +56,7 @@ for (const letters of LETTERS) {
     const titles = [
       rules.title,
       controls.title,
-      MESSAGES.en.hints.techniquesTitle,
+      defaultMessages.hints.techniquesTitle,
     ];
     await expect(links).toHaveText(titles);
     const ends = await content.evaluate((element) => [
@@ -93,8 +93,8 @@ for (const letters of LETTERS) {
     await page.goto("/");
     await setLetters(page, letters);
     const address = page.url();
-    const { howToPlay, contents, difficulties } = MESSAGES.en;
-    const { techniquesList, techniquesTitle, lessons } = MESSAGES.en.hints;
+    const { howToPlay, contents, difficulties } = defaultMessages;
+    const { techniquesList, techniquesTitle, lessons } = defaultMessages.hints;
     const press = (part: Locator) => (hasTouch ? part.tap() : part.click());
     await press(buttonOf(page, howToPlay));
     const content = contentOf(page);
@@ -112,7 +112,7 @@ for (const letters of LETTERS) {
       });
       await expect(group.getByRole("link")).toHaveText(
         LADDER.filter((rung) => rung.difficulty === difficulty).map(
-          ({ technique }) => MESSAGES.en.hints.names[technique],
+          ({ technique }) => defaultMessages.hints.names[technique],
         ),
       );
     }
@@ -148,7 +148,7 @@ for (const letters of LETTERS) {
     }
 
     for (const { technique } of LADDER) {
-      const name = MESSAGES.en.hints.names[technique];
+      const name = defaultMessages.hints.names[technique];
       await press(toList);
       await press(list.getByRole("link", { name, exact: true }));
       const lesson = content.locator(`[data-technique=${technique}]`);
@@ -181,9 +181,9 @@ for (const letters of LETTERS) {
     );
     await page.goto("/");
     await setLetters(page, letters);
-    await buttonOf(page, MESSAGES.en.howToPlay).click();
+    await buttonOf(page, defaultMessages.howToPlay).click();
     const list = contentOf(page).getByRole("navigation", {
-      name: MESSAGES.en.hints.techniquesList,
+      name: defaultMessages.hints.techniquesList,
       exact: true,
     });
     const { height } = (await list.boundingBox())!;
@@ -193,7 +193,7 @@ for (const letters of LETTERS) {
 
 test("the keys go to a section, and on from there", async ({ page }) => {
   await page.goto("/");
-  await buttonOf(page, MESSAGES.en.howToPlay).press("Enter");
+  await buttonOf(page, defaultMessages.howToPlay).press("Enter");
   const content = contentOf(page);
   await expect(content).toBeFocused();
   for (let i = 0; i < 3; i++) await page.keyboard.press("Tab");
@@ -203,7 +203,7 @@ test("the keys go to a section, and on from there", async ({ page }) => {
   // What the focus goes to next is not under the contents.
   const summaries = content.locator("[data-technique] > summary");
   const names = content
-    .getByRole("navigation", { name: MESSAGES.en.hints.techniquesList })
+    .getByRole("navigation", { name: defaultMessages.hints.techniquesList })
     .getByRole("link");
   const { below } = await placeOf(title);
   expect(below).toBeGreaterThanOrEqual(0);
@@ -235,12 +235,14 @@ test("a key that is held down on a name in the list unfolds its lesson once", as
   hasTouch,
 }) => {
   await page.goto("/");
-  await buttonOf(page, MESSAGES.en.howToPlay).press("Enter");
+  await buttonOf(page, defaultMessages.howToPlay).press("Enter");
   const content = contentOf(page);
-  const name = MESSAGES.en.hints.names["two-ways-in"];
+  const name = defaultMessages.hints.names["two-ways-in"];
   const lesson = content.locator("[data-technique=two-ways-in]");
   const title = lesson.locator("summary");
-  const text = lesson.getByText(MESSAGES.en.hints.lessons["two-ways-in"][0]);
+  const text = lesson.getByText(
+    defaultMessages.hints.lessons["two-ways-in"][0],
+  );
   // The lessons are unfolded from the start where there is room.
   if (!hasTouch) await title.click();
   await expect(text).toBeHidden();
@@ -271,8 +273,8 @@ test("the part about the keyboard is folded under a finger", async ({
   hasTouch,
 }) => {
   await page.goto("/");
-  await buttonOf(page, MESSAGES.en.howToPlay).click();
-  const { keys, undoKeysText } = MESSAGES.en.controls;
+  await buttonOf(page, defaultMessages.howToPlay).click();
+  const { keys, undoKeysText } = defaultMessages.controls;
   const text = windowOf(page).getByText(undoKeysText);
   if (hasTouch) {
     await expect(text).toBeHidden();
@@ -300,12 +302,12 @@ test("a hint leads to the lesson of its technique, and is still there after it",
   }
   expect([...steps.keys()].sort()).toEqual([...DIFFICULTIES].sort());
 
-  const texts = MESSAGES.en;
+  const texts = defaultMessages;
   const panel = hintOf(page);
   const press = (button: Locator) => (hasTouch ? button.tap() : button.click());
   for (const [difficulty, { game, position }] of steps) {
     const { technique } = position.hint;
-    const name = MESSAGES.en.hints.names[technique];
+    const name = defaultMessages.hints.names[technique];
     await openAt(page, game, position.board);
     await press(buttonOf(page, texts.hint));
     const about = buttonOf(panel, texts.aboutTechnique(name));
@@ -330,7 +332,9 @@ test("a hint leads to the lesson of its technique, and is still there after it",
         expect(isSeen, `${name}, ${difficulty}`).toBe(true);
         expect(below, name).toBeGreaterThanOrEqual(0);
         expect(below, name).toBeLessThan(200);
-        const text = lesson.getByText(MESSAGES.en.hints.lessons[technique][0]);
+        const text = lesson.getByText(
+          defaultMessages.hints.lessons[technique][0],
+        );
         expect((await placeOf(text)).isSeen, name).toBe(true);
         await page.keyboard.press("Escape");
         await expect(windowOf(page)).toHaveCount(0);

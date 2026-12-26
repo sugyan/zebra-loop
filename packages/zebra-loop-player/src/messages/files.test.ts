@@ -69,13 +69,10 @@ function takenBy(file: string): string[] {
   return taken;
 }
 
-describe("the file of a language", () => {
-  it.each(["messages/en.ts", "messages/ja.ts"])(
-    "%s takes nothing but types that the package exports",
-    (file) => {
-      const taken = takenBy(file);
-      expect(taken).toContain("Messages of /src/messages/types");
-      expect(taken.filter((what) => !exported.has(what))).toEqual([]);
-    },
-  );
+describe("the file of the texts", () => {
+  it("takes nothing but types that the package exports", () => {
+    const taken = takenBy("messages/en.ts");
+    expect(taken).toContain("Messages of /src/messages/types");
+    expect(taken.filter((what) => !exported.has(what))).toEqual([]);
+  });
 });

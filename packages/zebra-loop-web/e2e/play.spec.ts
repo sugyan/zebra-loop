@@ -3,7 +3,7 @@ import { Grid } from "../../zebra-loop-player/src/grid";
 import { PUZZLE_SIZES } from "../../zebra-loop-player/src/types";
 import { closedSides } from "../../zebra-loop-player/src/utils/marks";
 import {
-  MESSAGES,
+  defaultMessages,
   boardOf,
   buttonOf,
   centresOf,
@@ -84,7 +84,7 @@ test("a solved puzzle leads to the next one, of the same size and difficulty", a
   await expect(boardOf(page)).toBeVisible();
   const drag = hasTouch ? dragFinger : dragMouse;
   await drag(page, strokesOf(centresOf(game.solution), 7));
-  await buttonOf(page, MESSAGES.en.nextPuzzle).click();
+  await buttonOf(page, defaultMessages.nextPuzzle).click();
 
   await expect(boardOf(page)).not.toHaveAttribute("data-solved");
   await expect(boardOf(page)).toBeFocused();
@@ -93,7 +93,7 @@ test("a solved puzzle leads to the next one, of the same size and difficulty", a
   expect([params.get("n"), params.get("difficulty")]).toEqual(["8", "hard"]);
   const seed = params.get("seed")!;
   expect(seed).not.toBe(game.seed);
-  await expect(page.getByText(MESSAGES.en.seedOf(seed))).toBeVisible();
+  await expect(page.getByText(defaultMessages.seedOf(seed))).toBeVisible();
   // The link is that of the puzzle on the screen.
   const next = await generate(8, seed, "hard");
   expect(await puzzleOn(page)).toEqual(next.puzzle);
@@ -103,7 +103,7 @@ test("a solved puzzle leads to the next one, of the same size and difficulty", a
 test("one line too many across the whole loop is red at its two cells only", async ({
   page,
 }) => {
-  const texts = MESSAGES.en;
+  const texts = defaultMessages;
   const game = await generate(8, "103", "hard");
   const { puzzle, solution } = game;
   const grid = new Grid(puzzle.n);

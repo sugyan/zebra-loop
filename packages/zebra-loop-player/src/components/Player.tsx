@@ -20,7 +20,7 @@ import { useHint } from "../hooks/useHint";
 import { useRestHeight } from "../hooks/useRestHeight";
 import { hintPicture, stepPlace } from "../hints/picture";
 import { hintWords, splitWords } from "../hints/words";
-import { wordsOf, type Lang } from "../messages";
+import { defaultMessages } from "../messages/en";
 import type { Messages } from "../messages/types";
 import { createInitialState, gameReducer } from "../state/reducer";
 import type { GameAction } from "../state/types";
@@ -75,11 +75,9 @@ export interface PlayerProps {
   autoCrosses?: boolean;
   /** Called when the player turns that switch. */
   onAutoCrossesChange?: (on: boolean) => void;
-  /** The language of the texts. By default that of the browser. */
-  lang?: Lang;
   /**
-   * The texts, hints included, for a host that has its own: in a language that
-   * the player does not speak, or in other words. By default those of `lang`.
+   * The texts, hints included, for a host that has its own: in another language
+   * than English, or in other words. By default `defaultMessages`.
    */
   messages?: Messages;
   /**
@@ -201,8 +199,7 @@ function PuzzleSession({
   engine,
   difficulty,
   assist = "hint",
-  lang: hostLang,
-  messages,
+  messages: texts = defaultMessages,
   showTitle = true,
   onNewPuzzle,
   onNextPuzzle,
@@ -217,7 +214,6 @@ function PuzzleSession({
   autoCrosses,
   onAutoCrossesChange,
 }: PuzzleSessionProps) {
-  const { texts, lang } = wordsOf(hostLang, messages);
   const [state, reducerDispatch] = useReducer(gameReducer, null, () =>
     createInitialState(puzzle, solution, initialBoard),
   );
@@ -502,7 +498,6 @@ function PuzzleSession({
     <>
       <div
         ref={rootRef}
-        lang={lang}
         className="zebra-player w-full dark:text-slate-100"
         onKeyDown={onKeyDown}
         onKeyUp={(event) => {
@@ -688,7 +683,6 @@ function PuzzleSession({
           message={texts.resetMessage}
           confirmLabel={texts.reset}
           cancelLabel={texts.cancel}
-          lang={lang}
           onConfirm={() => {
             setAsking(null);
             control({ type: "RESET" });
@@ -702,7 +696,6 @@ function PuzzleSession({
           message={texts.leaveMessage}
           confirmLabel={texts.leaveConfirm}
           cancelLabel={texts.cancel}
-          lang={lang}
           onConfirm={() => {
             setAsking(null);
             onNewPuzzle?.();

@@ -2,7 +2,7 @@
 
 React components for playing Zebra Loop puzzles, with a pluggable engine for generating puzzles and giving hints.
 
-`<Player>` lets one play a puzzle: draw the loop, set crosses, undo, check the marks against the solution, and ask for a hint. `<PuzzleApp>` is the whole app around it, with a form that asks for a puzzle and a window that explains how to play. Both speak English and Japanese.
+`<Player>` lets one play a puzzle: draw the loop, set crosses, undo, check the marks against the solution, and ask for a hint. `<PuzzleApp>` is the whole app around it, with a form that asks for a puzzle and a window that explains how to play. Their texts are in English; a host that wants another language passes its own.
 
 The package does not depend on how its engine works: it has the `ZebraLoopEngine` interface but no implementation, which each host provides.
 
@@ -56,20 +56,19 @@ import { PuzzleApp } from "zebra-loop-player";
 | `initialRequest`                   | A `{ n, seed, difficulty? }` to generate right away. Only that of the first render counts.                                                                                                                                        |
 | `initialForm`                      | What the form holds at first: any of `n`, `seed` and `difficulty`, for a host that knows only a part of a puzzle. Only that of the first render counts.                                                                           |
 | `storage`                          | Where to keep the marks on the board, such as `window.sessionStorage`. By default nothing is kept.                                                                                                                                |
-| `lang`                             | `"en"` or `"ja"`. By default Japanese in a Japanese browser and English in any other. It can change during a game.                                                                                                                |
-| `messages`                         | Every text of the form, the player and How to play, for a host that has its own, see [Texts and languages](#texts-and-languages).                                                                                                 |
+| `messages`                         | Every text of the form, the player and How to play, for a host that has its own. By default `defaultMessages`, see [Texts and languages](#texts-and-languages). They can change during a game.                                    |
 | `showTitle`                        | Whether the form and the player have the name of the puzzle as their heading, an `<h1>`. By default they do.                                                                                                                      |
 | `onGenerated(n, seed, difficulty)` | Called with what the player asked for once the puzzle is there, in the form or with "Next puzzle", the seed as a decimal string. The puzzle itself may have another difficulty, which the player shows. Not for `initialRequest`. |
 | `onCleared()`                      | Called when the player leaves the puzzle for the form.                                                                                                                                                                            |
 | `onComplete()`                     | Called when the puzzle on the screen is solved, as `onComplete` of `<Player>` is.                                                                                                                                                 |
 
-The form offers the sizes in `PUZZLE_SIZES` and the difficulties in `DIFFICULTIES`. Without a typed seed it takes one from `engine.randomSeed()`; `parseSeed` reads a seed as the form does. If the engine fails, also in `randomSeed()`, the form says so in the language of the player and shows the message of the error under that. When a puzzle has been in the making for a second, the button gives way to Cancel, which gives the form back as it was: the signal that the engine got aborts, its answer is dropped if it still comes, and the host hears nothing. The same happens when the app is taken off the page. The focus goes to the board when a puzzle appears, so that the keys work at once, and back to the form when the puzzle is left.
+The form offers the sizes in `PUZZLE_SIZES` and the difficulties in `DIFFICULTIES`. Without a typed seed it takes one from `engine.randomSeed()`; `parseSeed` reads a seed as the form does. If the engine fails, also in `randomSeed()`, the form says so and shows the message of the error under that. When a puzzle has been in the making for a second, the button gives way to Cancel, which gives the form back as it was: the signal that the engine got aborts, its answer is dropped if it still comes, and the host hears nothing. The same happens when the app is taken off the page. The focus goes to the board when a puzzle appears, so that the keys work at once, and back to the form when the puzzle is left.
 
 A solved puzzle has a button "Next puzzle" beside "Solved!". It asks for one of the same size, of the difficulty that was asked for before, with a seed from `engine.randomSeed()`, and the solved one stays on the screen until that is there. When it takes longer than a second, or fails, the form takes over as if the player had left the puzzle, with Cancel or with what went wrong.
 
 With a `storage`, which is anything with `getItem`, `setItem` and `removeItem`, a game survives a reload: the marks are written after every change, under a key made from `encodePuzzle(puzzle)`, and are on the board again when the same puzzle comes back. The entry goes away when the board is empty, when the storage refuses a change because it is full, and when the player leaves the puzzle with "New puzzle", so that the same puzzle then starts clean. The history of Undo and the uses of Check and Hint are not kept; the switch for the automatic crosses is. A storage that throws, or that holds something else under the key, is one that keeps nothing: no older board comes back in place of one that could not be written, as long as the storage lets the entry be removed. To read `window.sessionStorage` can throw as well, where the browser blocks it: that is for the host to catch.
 
-`<HowToPlayModal lang? messages? technique? assist? onClose>` is the window with the rules, the controls and the techniques that the hints name, for a host that shows it on its own. It is open for as long as it is rendered. Links to its three sections stay at its top while it scrolls. The section on the techniques begins with a list of their names by difficulty; a name leads to its lesson, unfolds it and gives it the focus. The part about the keyboard is folded where the main pointer is a finger, and on a phone the techniques after the easy ones are folded too. With a `technique`, which is one of the [ladder](src/engine/hint.ts), the window opens at the lesson of that technique, unfolded. `assist` is the help that the host allows, as for `<Player>`, and `"hint"` by default. What is not there is left out of the window: Check with `"none"`, and Hint, the split of a number, its key and what the lesson of the colour count says of it unless it is `"hint"`.
+`<HowToPlayModal messages? technique? assist? onClose>` is the window with the rules, the controls and the techniques that the hints name, for a host that shows it on its own. It is open for as long as it is rendered. Links to its three sections stay at its top while it scrolls. The section on the techniques begins with a list of their names by difficulty; a name leads to its lesson, unfolds it and gives it the focus. The part about the keyboard is folded where the main pointer is a finger, and on a phone the techniques after the easy ones are folded too. With a `technique`, which is one of the [ladder](src/engine/hint.ts), the window opens at the lesson of that technique, unfolded. `assist` is the help that the host allows, as for `<Player>`, and `"hint"` by default. What is not there is left out of the window: Check with `"none"`, and Hint, the split of a number, its key and what the lesson of the colour count says of it unless it is `"hint"`.
 
 ### The player
 
@@ -85,8 +84,7 @@ With a `storage`, which is anything with `getItem`, `setItem` and `removeItem`, 
 | `assist`                      | The help the player may ask for: `"hint"`, the default, for Check and Hint, `"check"` for Check only, `"none"` for neither. What is left out has no button. Only with `"hint"` a number can be [split by colour](#a-number-split-by-colour).                         |
 | `autoCrosses`                 | Whether the switch for the automatic crosses is on, for a host that keeps it. By default the player keeps it, on at first and the same from puzzle to puzzle while the player is mounted.                                                                            |
 | `onAutoCrossesChange(on)`     | Called when the player turns that switch.                                                                                                                                                                                                                            |
-| `lang`                        | `"en"` or `"ja"`. By default Japanese in a Japanese browser and English in any other.                                                                                                                                                                                |
-| `messages`                    | Every text of the player, for a host that has its own, see [Texts and languages](#texts-and-languages).                                                                                                                                                              |
+| `messages`                    | Every text of the player, for a host that has its own. By default `defaultMessages`, see [Texts and languages](#texts-and-languages). They can change during a game.                                                                                                 |
 | `showTitle`                   | Whether the header has the name of the puzzle as its heading, an `<h1>`. By default it does. `false` is for a page that has a heading of its own; the rest of the header stays.                                                                                      |
 | `onShowHowToPlay(technique?)` | Shows a "?" button in the header that calls it, and makes the name of the technique in a hint a button that calls it too. While a hint of a technique is open, both give that `Technique`, which `<HowToPlayModal>` takes; else there is none.                       |
 | `onNewPuzzle()`               | Shows a "New puzzle" link in the header that calls it. The player is asked first while the board has marks and is not completed.                                                                                                                                     |
@@ -179,13 +177,13 @@ This makes the puzzle operable without sight, and claims no more: it does not ma
 
 ### Texts and languages
 
-The player speaks English and Japanese, and `lang` picks one of them. For another language, or for other words in one of these, a host passes every text itself, as `messages`. The type `Messages` is their shape, and `MESSAGES.en` and `MESSAGES.ja` are the ones that the player has, to start from.
+Every text that the player shows comes from the prop `messages`: the form, the controls, the hints, How to play, and what a screen reader hears. The package has them in English only, as `defaultMessages`. For another language, or for other words, a host passes all of them itself, in the same shape, which the type `Messages` describes.
 
 ```tsx
-import { MESSAGES, type Messages } from "zebra-loop-player";
+import { defaultMessages, type Messages } from "zebra-loop-player";
 
 const french: Messages = {
-  ...MESSAGES.en, // English wherever there is no translation
+  ...defaultMessages, // English wherever there is no translation
   newPuzzle: "Nouvelle grille",
   used: (times) => `Utilisé ${times} fois`,
 };
@@ -200,7 +198,7 @@ const french: Messages = {
 
 A text that depends on something is a function, which takes the facts and gives the whole sentence. Under `hints` are the texts of the hints: the names of the techniques and of the places on the board, the sentences of the steps, and the lessons in How to play. The messages can change during a game, also with a hint open.
 
-The texts of each language are in one file, [`src/messages/en.ts`](src/messages/en.ts) and [`src/messages/ja.ts`](src/messages/ja.ts). Each file stands alone: it imports nothing but types, and the package exports all of them under the same names. So a copy of one compiles in a host, under `strict`, once its imports name `zebra-loop-player`.
+The English texts are in one file, [`src/messages/en.ts`](src/messages/en.ts), which stands alone: it imports nothing but types, and the package exports all of them under the same names. So a copy of it, to be translated, compiles in a host, under `strict`, once its imports name `zebra-loop-player`.
 
 The functions under `hints` get their facts as words, as numbers and in these types, which the package exports for whoever writes such a file, beside the `Case`, `Colour`, `StepMark` and `Technique` of the engine:
 
@@ -215,7 +213,7 @@ The functions under `hints` get their facts as words, as numbers and in these ty
 
 `Messages` follows what the player says. A new build can have a text more, or give one of the functions other facts, and the type then shows a host what to change.
 
-The components mark their texts with the language `lang`, for screen readers and for the choice of glyphs. For `messages` without a `lang` they leave that to the page.
+The language of the page is the host's to set, as the attribute `lang` of `<html>` or of an element around the player: screen readers and the choice of glyphs go by it. The player sets none, also not for its own texts, so a page in another language that shows them puts the player into an element with `lang="en"`. The windows open inside the same element. Where the host sets `lang="ja"`, the style sheet breaks the lines between phrases, in the browsers that can tell them.
 
 ### Recording and replaying a play
 

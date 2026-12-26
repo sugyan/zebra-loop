@@ -13,7 +13,7 @@ import {
 import type { Hint } from "../engine/hint";
 import type { GenerateResult, ZebraLoopEngine } from "../engine/types";
 import { easy8, tutorial6 } from "../fixtures";
-import type { Lang } from "../messages";
+import { defaultMessages } from "../messages/en";
 import type { Difficulty } from "../types";
 import { encodePuzzle } from "../utils/encoding";
 import type { GameStorage } from "../utils/storage";
@@ -97,7 +97,7 @@ afterEach(() => {
 });
 
 const open = (engine: ZebraLoopEngine, props: Partial<PuzzleAppProps> = {}) =>
-  render(<PuzzleApp engine={engine} lang="en" {...props} />);
+  render(<PuzzleApp engine={engine} {...props} />);
 
 const text = () => container.textContent;
 const button = (name: string) =>
@@ -581,42 +581,31 @@ describe("a generated puzzle", () => {
     );
   });
 
-  it.each<[Lang, string]>([
-    ["en", "No master puzzle was found for this seed; this one is hard."],
-    [
-      "ja",
-      "このシードでは「マスター」の問題が見つかりませんでした。この問題は「むずかしい」です。",
-    ],
-  ])(
-    "says that it is not of the difficulty asked for, until it is left: %s",
-    async (lang, note) => {
-      const { engine, answer } = engineOf();
-      open(engine, {
-        lang,
-        initialRequest: { n: 6, seed: 7n, difficulty: "master" },
-      });
-      await answer({ exact: false, difficulty: "hard" });
-      const notes = () =>
-        [...container.querySelectorAll("[data-slot=notice] [role=status]")].map(
-          (element) => element.textContent,
-        );
-      expect(notes()).toEqual([note]);
-      const header = container.querySelector("[data-slot=header]")!;
-      expect(header.textContent).toContain(
-        lang === "en" ? "Hard" : "むずかしい",
+  it("says that it is not of the difficulty asked for, until it is left", async () => {
+    const note = "No master puzzle was found for this seed; this one is hard.";
+    const { engine, answer } = engineOf();
+    open(engine, {
+      initialRequest: { n: 6, seed: 7n, difficulty: "master" },
+    });
+    await answer({ exact: false, difficulty: "hard" });
+    const notes = () =>
+      [...container.querySelectorAll("[data-slot=notice] [role=status]")].map(
+        (element) => element.textContent,
       );
-      markBoard();
-      press(lang === "en" ? "Check" : "チェック");
-      expect(notes()).toEqual([note]);
-      press(lang === "en" ? "Undo" : "元に戻す");
-      press(lang === "en" ? "New puzzle" : "新しい問題");
-      expect(notes()).toEqual([]);
-      // The next one is what it should be.
-      press(lang === "en" ? "Generate" : "問題を作る");
-      await answer({ exact: true, difficulty: "master" });
-      expect(notes()).toEqual([]);
-    },
-  );
+    expect(notes()).toEqual([note]);
+    const header = container.querySelector("[data-slot=header]")!;
+    expect(header.textContent).toContain("Hard");
+    markBoard();
+    press("Check");
+    expect(notes()).toEqual([note]);
+    press("Undo");
+    press("New puzzle");
+    expect(notes()).toEqual([]);
+    // The next one is what it should be.
+    press("Generate");
+    await answer({ exact: true, difficulty: "master" });
+    expect(notes()).toEqual([]);
+  });
 
   it.each([
     ["says nothing of it", { difficulty: "hard" }, "master"],
@@ -691,17 +680,23 @@ describe("a generated puzzle", () => {
     expect(toggle().checked).toBe(true);
   });
 
-  it("stays as it is when the language changes", async () => {
+  it("stays as it is when the texts change", async () => {
     const { engine, asked, answer } = engineOf();
     open(engine);
     press("Generate");
     await answer();
     markBoard();
-    open(engine, { lang: "ja" });
+    open(engine, {
+      messages: {
+        ...defaultMessages,
+        newPuzzle: "Nouvelle grille",
+        seedOf: (seed) => `Graine : ${seed}`,
+      },
+    });
     expect(container.querySelectorAll(".zebra-cross")).toHaveLength(1);
-    expect(text()).toContain("シード：99");
+    expect(text()).toContain("Graine : 99");
     expect(container.querySelector("[data-slot=header]")!.textContent).toBe(
-      "Zebra Loopやさしい?新しい問題",
+      "Zebra LoopEasy?Nouvelle grille",
     );
     expect(asked).toHaveLength(1);
   });
@@ -942,7 +937,7 @@ describe("initialRequest", () => {
     const { engine, answer } = engineOf();
     render(
       <StrictMode>
-        <PuzzleApp engine={engine} lang="en" initialRequest={request} />
+        <PuzzleApp engine={engine} initialRequest={request} />
       </StrictMode>,
     );
     await answer({ ...easy8 });
@@ -1265,44 +1260,35 @@ describe("How to play", () => {
   });
 });
 
-describe("the language", () => {
-  it.each<[Lang, string[]]>([
-    [
-      "en",
-      ["Size", "Difficulty", "Seed", "How to play", "Generate", "Generating…"],
-    ],
-    ["ja", ["サイズ", "難易度", "シード", "遊び方", "問題を作る", "作成中…"]],
-  ])("holds for the form: %s", async (lang, names) => {
+describe("the texts", () => {
+  it("are those of the form, in no language that is marked", async () => {
     const { engine, fail } = engineOf();
-    open(engine, { lang });
-    expect(container.querySelector(".zebra-app")!.getAttribute("lang")).toBe(
-      lang,
-    );
-    const generate = names[4];
-    for (const name of names.slice(0, 5)) expect(text()).toContain(name);
-    press(generate);
-    expect(text()).toContain(names[5]);
+    open(engine);
+    for (const name of [
+      "Size",
+      "Difficulty",
+      "Seed",
+      "How to play",
+      "Generate",
+    ]) {
+      expect(text()).toContain(name);
+    }
+    press("Generate");
+    expect(text()).toContain("Generating…");
     await fail(new Error("x"));
-    press(names[3]);
-    expect(container.querySelector("dialog")!.lang).toBe(lang);
+    press("How to play");
+    expect(container.querySelector("dialog")!.open).toBe(true);
+    expect(container.querySelector("[lang]")).toBeNull();
   });
 
-  it("changes what is on the screen already, an error too", async () => {
+  it("change what is on the screen already, an error too", async () => {
     const { engine, fail } = engineOf();
     open(engine);
     press("Generate");
     await fail(new Error("x"));
-    open(engine, { lang: "ja" });
-    expect(alert()).toBe(
-      "問題を作れませんでした。もう一度試すか、ページを読み込み直してください。",
-    );
-  });
-
-  it("is that of the browser unless the host sets one", () => {
-    const language = vi.spyOn(navigator, "language", "get");
-    onTestFinished(() => language.mockRestore());
-    language.mockReturnValue("ja");
-    open(engineOf().engine, { lang: undefined });
-    expect(text()).toContain("問題を作る");
+    open(engine, {
+      messages: { ...defaultMessages, generateFailed: "Pas de grille." },
+    });
+    expect(alert()).toBe("Pas de grille.");
   });
 });

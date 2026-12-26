@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import {
-  MESSAGES,
+  defaultMessages,
   boardOf,
   buttonOf,
   hintOf,
@@ -24,7 +24,7 @@ test("a link of another version opens the puzzle of this one, and says so", asyn
   expect(await puzzleOn(page)).toEqual(native.puzzle);
   // The URL is for the puzzle that is shown, so that a reload says nothing.
   expect(search(page)).toBe(searchOf(native));
-  await page.getByRole("button", { name: MESSAGES.en.close }).click();
+  await page.getByRole("button", { name: defaultMessages.close }).click();
   await expect(notice).toHaveCount(0);
   await expect(boardOf(page)).toBeVisible();
   await page.reload();
@@ -108,9 +108,9 @@ test("the page works in a frame that has no origin of its own", async ({
   await expect(board).toBeVisible();
   const marks = board.locator(".zebra-segment, .zebra-cross");
   await expect(marks).toHaveCount(0);
-  await buttonOf(frame, MESSAGES.en.hint).click();
+  await buttonOf(frame, defaultMessages.hint).click();
   await expect(hintOf(frame)).toHaveAttribute("data-stage", "place");
-  await buttonOf(hintOf(frame), MESSAGES.en.showWhy).click();
-  await buttonOf(hintOf(frame), MESSAGES.en.apply).click();
+  await buttonOf(hintOf(frame), defaultMessages.showWhy).click();
+  await buttonOf(hintOf(frame), defaultMessages.apply).click();
   await expect(marks).not.toHaveCount(0);
 });

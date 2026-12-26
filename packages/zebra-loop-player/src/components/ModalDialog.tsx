@@ -5,11 +5,8 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import type { Lang } from "../messages";
 
 interface ModalDialogProps {
-  /** The language of what is in it, if the player knows. */
-  lang?: Lang;
   /** The id of the heading that names the dialog. */
   labelledBy: string;
   /** What has the focus when the dialog opens. */
@@ -37,7 +34,6 @@ export function closeDialog(event: MouseEvent, answer?: string) {
  * it does not scroll (see `.zebra-dialog` in `styles/app.css`).
  */
 export function ModalDialog({
-  lang,
   labelledBy,
   initialFocus,
   className,
@@ -73,7 +69,6 @@ export function ModalDialog({
   return (
     <dialog
       ref={dialogRef}
-      lang={lang}
       aria-labelledby={labelledBy}
       onClose={(event) => {
         if (closedByCleanupRef.current) closedByCleanupRef.current = false;

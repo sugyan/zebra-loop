@@ -6,7 +6,7 @@ import { black8, tutorial6 } from "../fixtures";
 import { LADDER, type Technique } from "../engine/hint";
 import { EXAMPLES } from "../hints/examples";
 import { sentenceText } from "../hints/words";
-import { MESSAGES, type Lang } from "../messages";
+import { defaultMessages } from "../messages/en";
 import { DIFFICULTIES } from "../types";
 import { HowToPlayModal, type HowToPlayModalProps } from "./HowToPlayModal";
 
@@ -60,12 +60,11 @@ function press(down: Element, up: Element) {
   target.dispatchEvent(new MouseEvent("click", { bubbles: true }));
 }
 
-describe.each<Lang>(["en", "ja"])("the window in %s", (lang) => {
-  const texts = MESSAGES[lang];
+describe("what is in the window", () => {
+  const texts = defaultMessages;
 
   it("has a section for the rules, one for the controls and one for the techniques, with all their texts", () => {
-    render(<HowToPlayModal lang={lang} onClose={() => {}} />);
-    expect(dialog().lang).toBe(lang);
+    render(<HowToPlayModal onClose={() => {}} />);
     const titles = [...container.querySelectorAll("section > h3")].map(
       (title) => title.textContent,
     );
@@ -75,7 +74,7 @@ describe.each<Lang>(["en", "ja"])("the window in %s", (lang) => {
       techniquesPictures,
       lessons,
       splitLesson,
-    } = MESSAGES[lang].hints;
+    } = defaultMessages.hints;
     expect(titles).toEqual([
       texts.rules.title,
       texts.controls.title,
@@ -94,7 +93,7 @@ describe.each<Lang>(["en", "ja"])("the window in %s", (lang) => {
   });
 
   it("calls the controls by the names that they have in the player", () => {
-    render(<HowToPlayModal lang={lang} onClose={() => {}} />);
+    render(<HowToPlayModal onClose={() => {}} />);
     const names = [...container.querySelectorAll("dt")].map(
       (name) => name.textContent,
     );
@@ -109,11 +108,11 @@ describe.each<Lang>(["en", "ja"])("the window in %s", (lang) => {
     expect(texts.controls.autoCrossText).toContain(texts.autoCrosses);
     // What the small number on them means.
     const { hintText } = texts.controls;
-    expect(hintText).toMatch(/The small number|小さな数字/);
+    expect(hintText).toMatch(/The small number/);
   });
 
   it("has contents that lead to its sections and give them the focus", () => {
-    render(<HowToPlayModal lang={lang} onClose={() => {}} />);
+    render(<HowToPlayModal onClose={() => {}} />);
     const contents = container.querySelector("nav")!;
     expect(contents.getAttribute("aria-label")).toBe(texts.contents);
     // They come first in what scrolls, which they stay on top of.
@@ -141,7 +140,7 @@ describe.each<Lang>(["en", "ja"])("the window in %s", (lang) => {
     const { controls } = texts;
     const keyboard = (coarse: boolean) => {
       pretend({ coarse });
-      render(<HowToPlayModal lang={lang} onClose={() => {}} />);
+      render(<HowToPlayModal onClose={() => {}} />);
       return container.querySelector<HTMLDetailsElement>(
         "[data-part=keyboard]",
       )!;
@@ -202,7 +201,7 @@ describe("the help that the host allows", () => {
   it.each([{}, { assist: "hint" }] as const)(
     "is all there with %o",
     (props) => {
-      const seen = shown({ lang: "en", ...props });
+      const seen = shown(props);
       expect(seen.controls).toEqual([
         ...before,
         "A number",
@@ -222,41 +221,23 @@ describe("the help that the host allows", () => {
   );
 
   it("is Check without Hint and the split of a number", () => {
-    const seen = shown({ lang: "en", assist: "check" });
+    const seen = shown({ assist: "check" });
     expect(seen.controls).toEqual([...before, ...after, "Check"]);
     expect(seen.keys).toEqual(keys);
     expect(seen.end).toMatch(COUNT);
   });
 
   it("is none of the three", () => {
-    const seen = shown({ lang: "en", assist: "none" });
+    const seen = shown({ assist: "none" });
     expect(seen.controls).toEqual([...before, ...after]);
     expect(seen.keys).toEqual(keys);
     expect(seen.end).toMatch(COUNT);
-  });
-
-  it("is left out in Japanese too", () => {
-    const seen = shown({ lang: "ja", assist: "check" });
-    expect(seen.controls).toEqual([
-      "線を引く",
-      "線を消す",
-      "×をつける",
-      "自動の×",
-      "数字のそばの 2/4",
-      "赤い表示",
-      "元に戻す / やり直す",
-      "リセット",
-      "チェック",
-    ]);
-    expect(seen.keys).not.toContain("C のあとに矢印キー");
-    expect(seen.keys).toHaveLength(5);
-    expect(seen.end).toMatch(/^あとは、格子線の上の場所を色ごとに数えます。/);
   });
 });
 
 describe("the pictures", () => {
   it("are a puzzle, its solution, and a solved board with black cells", () => {
-    render(<HowToPlayModal lang="en" onClose={() => {}} />);
+    render(<HowToPlayModal onClose={() => {}} />);
     const rules = container.querySelector("section")!;
     const boards = [...rules.querySelectorAll(".zebra-board")].map((board) => ({
       walls: board.querySelectorAll(".zebra-wall").length,
@@ -284,19 +265,17 @@ describe("the pictures", () => {
   });
 });
 
-describe.each<Lang>(["en", "ja"])("the techniques in %s", (lang) => {
+describe("the techniques", () => {
   /** Opens the window on a screen that is as large as a query says, or not. */
   function open(wide: boolean, technique?: Technique) {
     pretend({ wide });
-    render(
-      <HowToPlayModal lang={lang} technique={technique} onClose={() => {}} />,
-    );
+    render(<HowToPlayModal technique={technique} onClose={() => {}} />);
     return [...container.querySelectorAll("[data-technique]")];
   }
 
   it("come in the order of the ladder, under their difficulties", () => {
     const parts = open(true);
-    const { names } = MESSAGES[lang].hints;
+    const { names } = defaultMessages.hints;
     expect(
       parts.map((part) => ({
         technique: part.getAttribute("data-technique"),
@@ -307,7 +286,7 @@ describe.each<Lang>(["en", "ja"])("the techniques in %s", (lang) => {
       LADDER.map(({ technique, difficulty }) => ({
         technique,
         name: names[technique],
-        difficulty: MESSAGES[lang].difficulties[difficulty],
+        difficulty: defaultMessages.difficulties[difficulty],
       })),
     );
   });
@@ -321,7 +300,7 @@ describe.each<Lang>(["en", "ja"])("the techniques in %s", (lang) => {
         technique,
       ).toBeGreaterThan(0);
       const { step, puzzle, board } = EXAMPLES[technique as Technique];
-      const sentence = sentenceText(step, puzzle, board, MESSAGES[lang].hints);
+      const sentence = sentenceText(step, puzzle, board, defaultMessages.hints);
       const caption = part.querySelector("figcaption")!;
       expect(caption.textContent, technique).toBe(sentence);
       // The rounds of a what-if hang on their numbers.
@@ -339,21 +318,18 @@ describe.each<Lang>(["en", "ja"])("the techniques in %s", (lang) => {
       (part) => part.getAttribute("data-technique") === "line-colours",
     )!;
     expect(lesson.textContent).toContain(
-      {
-        en: "A click or tap on the number does this counting for you",
-        ja: "数字をクリック（タップ）すると、この数え上げを代わりにしてくれます",
-      }[lang],
+      "A click or tap on the number does this counting for you",
     );
   });
 
   const list = () =>
     container.querySelector(
-      `nav[aria-label="${MESSAGES[lang].hints.techniquesList}"]`,
+      `nav[aria-label="${defaultMessages.hints.techniquesList}"]`,
     )!;
 
   it("have a list of their names by difficulty, before the first of them", () => {
     const [first] = open(false);
-    const { names } = MESSAGES[lang].hints;
+    const { names } = defaultMessages.hints;
     expect(
       [...list().querySelectorAll("[role=group]")].map((group) => [
         document.getElementById(group.getAttribute("aria-labelledby")!)!
@@ -362,7 +338,7 @@ describe.each<Lang>(["en", "ja"])("the techniques in %s", (lang) => {
       ]),
     ).toEqual(
       DIFFICULTIES.map((difficulty) => [
-        MESSAGES[lang].difficulties[difficulty],
+        defaultMessages.difficulties[difficulty],
         ...LADDER.filter((rung) => rung.difficulty === difficulty).map(
           ({ technique }) => names[technique],
         ),
@@ -395,7 +371,7 @@ describe.each<Lang>(["en", "ja"])("the techniques in %s", (lang) => {
       ).toEqual(parts.map((_, k) => k <= Math.max(i, 3)));
     });
     // Also when the host renders the window again.
-    act(() => root.render(<HowToPlayModal lang={lang} onClose={() => {}} />));
+    act(() => root.render(<HowToPlayModal onClose={() => {}} />));
     expect(parts.at(-1)!.matches("[open]")).toBe(true);
   });
 
@@ -421,7 +397,7 @@ describe.each<Lang>(["en", "ja"])("the techniques in %s", (lang) => {
     // The name and the focus of the window are as they are without one.
     const name = dialog().getAttribute("aria-labelledby")!;
     expect(document.getElementById(name)!.textContent).toBe(
-      MESSAGES[lang].howToPlay,
+      defaultMessages.howToPlay,
     );
     expect(document.activeElement!.getAttribute("role")).toBe("region");
   });
@@ -429,7 +405,7 @@ describe.each<Lang>(["en", "ja"])("the techniques in %s", (lang) => {
 
 describe("the window", () => {
   it("opens with the focus on its content, which the keys then scroll", () => {
-    render(<HowToPlayModal lang="en" onClose={() => {}} />);
+    render(<HowToPlayModal onClose={() => {}} />);
     expect(dialog().open).toBe(true);
     const content = document.activeElement!;
     expect(dialog().contains(content)).toBe(true);
@@ -448,7 +424,7 @@ describe("the window", () => {
     ["a click beside it", () => press(dialog(), dialog())],
   ])("is closed by %s", (_, close) => {
     const onClose = vi.fn();
-    render(<HowToPlayModal lang="en" onClose={onClose} />);
+    render(<HowToPlayModal onClose={onClose} />);
     const panel = container.querySelector("figure")!;
     act(() => press(panel, panel));
     expect(onClose).not.toHaveBeenCalled();
@@ -459,7 +435,7 @@ describe("the window", () => {
 
   it("stays open when text in it is selected beyond its edge", () => {
     const onClose = vi.fn();
-    render(<HowToPlayModal lang="en" onClose={onClose} />);
+    render(<HowToPlayModal onClose={onClose} />);
     act(() => press(container.querySelector("li")!, dialog()));
     expect(onClose).not.toHaveBeenCalled();
     expect(dialog().open).toBe(true);
@@ -471,20 +447,12 @@ describe("the window", () => {
     const onClose = vi.fn();
     render(
       <StrictMode>
-        <HowToPlayModal lang="en" onClose={onClose} />
+        <HowToPlayModal onClose={onClose} />
       </StrictMode>,
     );
     expect(dialog().open).toBe(true);
     expect(onClose).not.toHaveBeenCalled();
     act(() => button("Close").click());
     expect(onClose).toHaveBeenCalledTimes(1);
-  });
-
-  it("speaks the language of the browser unless the host sets one", () => {
-    const language = vi.spyOn(navigator, "language", "get");
-    onTestFinished(() => language.mockRestore());
-    language.mockReturnValue("ja-JP");
-    render(<HowToPlayModal onClose={() => {}} />);
-    expect(container.querySelector("h2")!.textContent).toBe("遊び方");
   });
 });

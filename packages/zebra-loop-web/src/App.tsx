@@ -169,7 +169,6 @@ function App({ engine }: { engine: AppEngine }) {
           initialRequest={link.request}
           initialForm={link.parts}
           storage={storage}
-          lang="en"
           onGenerated={onGenerated}
           onCleared={onCleared}
         />

@@ -13,11 +13,10 @@ export type { GhostMark, Highlight } from "./hints/picture";
 export { HowToPlayModal } from "./components/HowToPlayModal";
 export type { HowToPlayModalProps } from "./components/HowToPlayModal";
 
-// What the player says: its languages, and its texts for a host that wants
+// What the player says, in English, and the shape of it for a host that wants
 // another language or other words. The other types are those of the facts that
 // the functions among the texts get.
-export { MESSAGES, browserLang } from "./messages";
-export type { Lang } from "./messages";
+export { defaultMessages } from "./messages/en";
 export type {
   Beside,
   Blocker,

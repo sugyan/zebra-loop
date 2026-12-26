@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { hintWords } from "../../zebra-loop-player/src/hints/words";
 import {
   LETTERS,
-  MESSAGES,
+  defaultMessages,
   boardOf,
   buttonOf,
   centresOf,
@@ -398,7 +398,7 @@ for (const [n, seed, difficulty] of [
       await resize(page, first);
       await drawLast(page, puzzle);
       await expect(boardOf(page)).toHaveAttribute("data-solved");
-      await expect(buttonOf(page, MESSAGES.en.nextPuzzle)).toBeVisible();
+      await expect(buttonOf(page, defaultMessages.nextPuzzle)).toBeVisible();
       await checkAll("solved");
       await page.evaluate(() => sessionStorage.clear());
     }
@@ -568,7 +568,7 @@ for (const letters of LETTERS) {
   }, { project }) => {
     test.setTimeout(240_000);
     const errors = errorsOf(page);
-    const texts = MESSAGES.en;
+    const texts = defaultMessages;
     const hintsOf = (...games: Generated[]) =>
       games.flatMap((game) =>
         followHints(game).map((position) => ({ game, ...position })),
@@ -582,7 +582,8 @@ for (const letters of LETTERS) {
     );
     type Told = (typeof hints)[number];
     const lengthOf = ({ game, board, hint }: Told) =>
-      hintWords(hint, game.puzzle, board, MESSAGES.en.hints).sentence.length;
+      hintWords(hint, game.puzzle, board, defaultMessages.hints).sentence
+        .length;
     const longest = (some: Told[]) =>
       some.reduce((a, b) => (lengthOf(b) > lengthOf(a) ? b : a));
     // Whether a round of a what-if took more than one line anywhere.
@@ -618,7 +619,7 @@ for (const letters of LETTERS) {
         for (const end of [texts.close, texts.apply]) {
           await buttonOf(page, texts.hint).click();
           await expect(panel.locator("h2")).toHaveText(
-            MESSAGES.en.hints.names[hint.technique],
+            defaultMessages.hints.names[hint.technique],
           );
           for (const stage of ["place", "whole"]) {
             await expect(panel).toHaveAttribute("data-stage", stage);
@@ -635,7 +636,7 @@ for (const letters of LETTERS) {
                   hint,
                   game.puzzle,
                   board,
-                  MESSAGES.en.hints,
+                  defaultMessages.hints,
                 );
                 expect(await panel.locator("p").innerText(), at).toBe(
                   words.sentence,
@@ -666,6 +667,24 @@ for (const letters of LETTERS) {
     expect(errors).toEqual([]);
   });
 }
+
+// The player sets no language, and its style sheet has a rule for that of the host.
+test("the lines break between phrases where the page is in Japanese", async ({
+  page,
+}) => {
+  const wordBreaks = (value: string) =>
+    Promise.all(
+      [".zebra-app", ".zebra-player p", ".zebra-dialog p"].map((selector) =>
+        expect(page.locator(selector).first()).toHaveCSS("word-break", value),
+      ),
+    );
+  await page.goto(`/${searchOf(await generate(6, "73", "hard"))}`);
+  await expect(boardOf(page)).toBeVisible();
+  await buttonOf(page, defaultMessages.howToPlay).click();
+  await wordBreaks("normal");
+  await page.evaluate(() => (document.documentElement.lang = "ja"));
+  await wordBreaks("auto-phrase");
+});
 
 /** Checks the page with the form, in a window of a size. */
 async function checkForm(page: Page, window: Window, about: string) {
@@ -725,7 +744,7 @@ async function checkForm(page: Page, window: Window, about: string) {
 }
 
 for (const letters of LETTERS) {
-  const texts = MESSAGES.en;
+  const texts = defaultMessages;
   /** What the form tests do: open the page, and check it in every window. */
   const formOn = (page: Page, windows: Window[]) => ({
     button: buttonOf(page, texts.generate),
@@ -862,7 +881,7 @@ test("the veil behind a window covers the page, and nothing moves under it", asy
     page.evaluate(() => document.documentElement.getBoundingClientRect().width);
   const [places, before] = [await placesOf(page), await rootWidth()];
   expect(before).toBeLessThan(1280);
-  await buttonOf(page, MESSAGES.en.howToPlay).click();
+  await buttonOf(page, defaultMessages.howToPlay).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   expect(await rootWidth()).toBe(1280);
   expect(await placesOf(page)).toEqual(places);
@@ -878,7 +897,7 @@ test("the player is no wider than a window without a margin", async ({ page }, {
   project,
 }) => {
   test.skip(project.name !== "phone", "the windows of a phone");
-  const texts = MESSAGES.en;
+  const texts = defaultMessages;
   await page.goto(`/${searchOf(await generate(6, "73", "hard"))}`);
   await expect(boardOf(page)).toBeVisible();
   await page.addStyleTag({
@@ -903,7 +922,7 @@ for (const look of ["light", "dark"] as const) {
   }) => {
     await page.emulateMedia({ colorScheme: look });
     for (const letters of LETTERS) {
-      const texts = MESSAGES.en;
+      const texts = defaultMessages;
       const game = await generate(8, "77", "hard");
       await page.goto(`/${searchOf(game)}`);
       await expect(boardOf(page)).toBeVisible();
@@ -943,7 +962,7 @@ test.describe("in the dark look", () => {
   test.use({ colorScheme: "dark" });
 
   test("every text of the page can be read", async ({ page }) => {
-    const texts = MESSAGES.en;
+    const texts = defaultMessages;
     const body = page.locator("body");
     // The slate-900 of the page, and nothing that is hard to read on it.
     const PAGE = { ground: [15, 23, 43], hardToRead: [] };

@@ -8,9 +8,9 @@ import { tutorial6 } from "../fixtures";
 // From the entry of the package, as a host that has texts of its own.
 import {
   HowToPlayModal,
-  MESSAGES,
   Player,
   PuzzleApp,
+  defaultMessages,
   type Messages,
   type PlayerProps,
   type Solution,
@@ -40,7 +40,7 @@ function mark(value: unknown): unknown {
  * The English messages, each between two marks, as those of a host. A word on
  * the screen without the marks is one that no host can change.
  */
-const marked = mark(MESSAGES.en) as Messages;
+const marked = mark(defaultMessages) as Messages;
 
 /** A step with the board that it is for, from the golden file of the hints. */
 const index = WIRE.findIndex(
@@ -157,26 +157,27 @@ describe("the messages of a host", () => {
     await press("⟦Generate⟧");
     expectOnly("⟦Seed: 7⟧");
     await press("⟦How to play⟧");
-    expectOnly(`⟦${MESSAGES.en.rules.title}⟧`);
+    expectOnly(`⟦${defaultMessages.rules.title}⟧`);
   });
 
   it("are all that How to play says", () => {
     render(<HowToPlayModal messages={marked} onClose={() => {}} />);
-    expectOnly(`⟦${MESSAGES.en.hints.techniquesTitle}⟧`);
+    expectOnly(`⟦${defaultMessages.hints.techniquesTitle}⟧`);
   });
 
-  it("have the language that the host tells, or none", () => {
-    const language = () => find(".zebra-player")!.getAttribute("lang");
-    render(player({ messages: marked }));
-    expect(language()).toBeNull();
-    render(player({ messages: marked, lang: "ja" }));
-    expect(language()).toBe("ja");
-    render(player({ lang: "ja" }));
-    expect(language()).toBe("ja");
+  it("are marked with no language, which only the host knows", () => {
+    render(
+      <div lang="fr">
+        {player({ messages: marked })}
+        <HowToPlayModal messages={marked} onClose={() => {}} />
+      </div>,
+    );
+    expect(find(".zebra-player")!.closest("[lang]")).toBe(find("[lang=fr]"));
+    expect(find("dialog")!.closest("[lang]")).toBe(find("[lang=fr]"));
   });
 
   it("can change during a game, with a hint open", async () => {
-    render(player({ lang: "en" }));
+    render(player());
     await press("Hint");
     await press("Show why");
     // A mark before the first word keeps it from a capital letter.
@@ -191,10 +192,13 @@ describe("the messages of a host", () => {
   });
 
   it("get the names of the difficulties as the host writes them", async () => {
-    const { en } = MESSAGES;
     const messages: Messages = {
-      ...en,
-      difficulties: { ...en.difficulties, hard: "Schwer", master: "Meister" },
+      ...defaultMessages,
+      difficulties: {
+        ...defaultMessages.difficulties,
+        hard: "Schwer",
+        master: "Meister",
+      },
       notExact: (asked, has) => `Stufe ${has} statt ${asked}`,
     };
     render(
@@ -214,10 +218,12 @@ describe("the messages of a host", () => {
     );
   });
 
-  it("can be those of a language with a few words changed", () => {
-    const { en } = MESSAGES;
-    const difficulties = { ...en.difficulties, hard: "Tricky" };
-    render(player({ messages: { ...en, difficulties } }));
+  it("can be those of the player with a few words changed", () => {
+    const difficulties = {
+      ...defaultMessages.difficulties,
+      hard: "Tricky",
+    };
+    render(player({ messages: { ...defaultMessages, difficulties } }));
     expect(find("[data-slot=header]")!.textContent).toBe(
       "Zebra LoopTricky?New puzzle",
     );

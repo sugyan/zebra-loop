@@ -9,7 +9,7 @@ import {
 import { flushSync } from "react-dom";
 import type { Technique } from "../engine/hint";
 import type { GenerateResult, ZebraLoopEngine } from "../engine/types";
-import { wordsOf, type Lang } from "../messages";
+import { defaultMessages } from "../messages/en";
 import type { Messages } from "../messages/types";
 import {
   DIFFICULTIES,
@@ -64,11 +64,9 @@ export interface PuzzleAppProps {
    * default nothing is kept. A storage that throws is one that keeps nothing.
    */
   storage?: GameStorage;
-  /** The language of the texts. By default that of the browser. */
-  lang?: Lang;
   /**
    * Every text of the form, the player and How to play, for a host that has its
-   * own. By default those of `lang`.
+   * own. By default `defaultMessages`.
    */
   messages?: Messages;
   /**
@@ -138,14 +136,12 @@ export function PuzzleApp({
   initialRequest,
   initialForm,
   storage,
-  lang: hostLang,
-  messages,
+  messages: texts = defaultMessages,
   showTitle = true,
   onGenerated,
   onCleared,
   onComplete,
 }: PuzzleAppProps) {
-  const { texts, lang } = wordsOf(hostLang, messages);
   const [pending, setPending] = useState<Pending | null>(
     initialRequest ?? null,
   );
@@ -320,7 +316,6 @@ export function PuzzleApp({
   return (
     <div
       ref={appRef}
-      lang={lang}
       className="zebra-app flex w-full flex-col items-center dark:text-slate-100"
     >
       {game ? (
@@ -332,7 +327,6 @@ export function PuzzleApp({
           onBoardChange={(board) => keepBoard(storage, game.puzzle, board)}
           difficulty={game.difficulty}
           engine={engine}
-          lang={lang}
           messages={texts}
           showTitle={showTitle}
           autoCrosses={autoCrosses}
@@ -487,7 +481,6 @@ export function PuzzleApp({
       )}
       {showHowToPlay && (
         <HowToPlayModal
-          lang={lang}
           messages={texts}
           technique={showHowToPlay.technique}
           onClose={() => setShowHowToPlay(false)}

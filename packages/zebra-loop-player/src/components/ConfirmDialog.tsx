@@ -1,5 +1,4 @@
 import { useId, useRef } from "react";
-import type { Lang } from "../messages";
 import { ModalDialog, closeDialog } from "./ModalDialog";
 
 interface ConfirmDialogProps {
@@ -7,8 +6,6 @@ interface ConfirmDialogProps {
   message: string;
   confirmLabel: string;
   cancelLabel: string;
-  /** The language of these texts, if the player knows. */
-  lang?: Lang;
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -22,7 +19,6 @@ export function ConfirmDialog({
   message,
   confirmLabel,
   cancelLabel,
-  lang,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
@@ -32,7 +28,6 @@ export function ConfirmDialog({
     "min-h-10 cursor-pointer touch-manipulation rounded-md border px-4 text-sm font-medium";
   return (
     <ModalDialog
-      lang={lang}
       labelledBy={titleId}
       initialFocus={cancelRef}
       className="max-w-sm"

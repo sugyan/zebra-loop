@@ -13,7 +13,7 @@ import {
   gameReducer,
   type GameAction,
 } from "../index";
-import { MESSAGES } from "../messages";
+import { defaultMessages } from "../messages/en";
 import type { Puzzle } from "../types";
 import { comb4, otherLoop4, puzzleOf, tour, walled4 } from "../test-boards";
 import { Player, type PlayerProps } from "./Player";
@@ -78,9 +78,9 @@ afterEach(() => {
   cellPx = 40;
 });
 
-/** Shows a puzzle, in English unless the props say otherwise. */
+/** Shows a puzzle. */
 function open(fixture: Fixture, props: Partial<PlayerProps> = {}) {
-  render(<Player {...fixture} engine={engine} lang="en" {...props} />);
+  render(<Player {...fixture} engine={engine} {...props} />);
 }
 
 const find = <E extends Element>(selector: string) =>
@@ -812,7 +812,6 @@ describe("a game that starts with marks", () => {
         <Player
           {...comb4}
           engine={engine}
-          lang="en"
           {...{ initialBoard, onComplete, onBoardChange }}
         />
       </StrictMode>,
@@ -876,7 +875,7 @@ describe("onBoardChange", () => {
     // What changes nothing: Check, Hint, and an action without effect.
     press("Check");
     press("Hint");
-    open(comb4, { onBoardChange, lang: "ja" });
+    open(comb4, { onBoardChange, messages: { ...defaultMessages } });
     expect(told()).toEqual([]);
   });
 
@@ -1005,6 +1004,10 @@ describe("the controls", () => {
     expect([wrongLines(), wrongCrosses()]).toEqual([[v(0, 1)], [h(1, 3)]]);
     tap(v(0, 1));
     expect([wrongLines(), wrongCrosses()]).toEqual([[], [h(1, 3)]]);
+    press("Check");
+    expect(status()[0]).toBe(
+      "1 × on the board is wrong. A dashed ring marks it.",
+    );
     // A line drawn in place of the wrong cross is right from the start.
     pointer("down", centre(4, at(1, 3)));
     pointer("move", centre(4, at(2, 3)));
@@ -1219,7 +1222,7 @@ describe("the question before something is thrown away", () => {
   it("stays open under StrictMode", () => {
     render(
       <StrictMode>
-        <Player {...comb4} engine={engine} lang="en" />
+        <Player {...comb4} engine={engine} />
       </StrictMode>,
     );
     tap(v(0, 0));
@@ -1801,28 +1804,22 @@ describe("the board by key", () => {
   });
 
   describe("for a screen reader", () => {
-    it.each([
-      ["en", "Board, 6×6", /^Arrow keys move/, /columns 5 and 6: 2\./],
-      ["ja", "盤面（6×6）", /^矢印キーで/, /5列と6列の間は2。/],
-    ] as const)(
-      "has a name, the keys and the numbers: %s",
-      (lang, ...texts) => {
-        open(tutorial6, { lang });
-        expect(board().getAttribute("role")).toBe("application");
-        const described = board().getAttribute("aria-describedby")!;
-        expect(board().getAttribute("aria-label")).toBe(texts[0]);
-        expect(document.getElementById(described)!.textContent).toMatch(
-          texts[1],
-        );
-        expect(find(".sr-only").textContent).toMatch(texts[2]);
-        // The bare numbers of the drawing are not read out beside that.
-        expect(
-          [...container.querySelectorAll("text")].every((text) =>
-            text.closest("[aria-hidden=true]"),
-          ),
-        ).toBe(true);
-      },
-    );
+    it("has a name, the keys and the numbers", () => {
+      open(tutorial6);
+      expect(board().getAttribute("role")).toBe("application");
+      const described = board().getAttribute("aria-describedby")!;
+      expect(board().getAttribute("aria-label")).toBe("Board, 6×6");
+      expect(document.getElementById(described)!.textContent).toMatch(
+        /^Arrow keys move/,
+      );
+      expect(find(".sr-only").textContent).toMatch(/columns 5 and 6: 2\./);
+      // The bare numbers of the drawing are not read out beside that.
+      expect(
+        [...container.querySelectorAll("text")].every((text) =>
+          text.closest("[aria-hidden=true]"),
+        ),
+      ).toBe(true);
+    });
 
     it("says after each key what it did and what the cell holds now", () => {
       open(walled4);
@@ -1876,11 +1873,11 @@ describe("the board by key", () => {
       expect(said()).toMatch(/^Line erased down\. Row 1, column 1\. Edge/);
     });
 
-    it("says it in Japanese, and over again when it is the same", () => {
-      open(walled4, { lang: "ja" });
+    it("says it over again when it is the same", () => {
+      open(walled4);
       keys(DOWN, `+${RIGHT}`);
       expect(said()).toBe(
-        "できません。右は黒マスです。2行1列。黒マス：右。盤面の端：左。",
+        "Not possible: black cell right. Row 2, column 1. Black cell right. Edge of the board left.",
       );
       const before = find("[aria-live]").firstElementChild;
       keys(`+${RIGHT}`);
@@ -1953,52 +1950,36 @@ describe("the status line", () => {
     expect(status()[1]).toMatch(/^Red shows a broken rule/);
   });
 
-  describe.each([
-    {
-      lang: "en",
-      lead: "Red shows a broken rule. ",
-      crowded: "The cell tinted red has too many lines.",
-      twoCrowded: "The cells tinted red have too many lines.",
-      over: "2 red grid lines are crossed too often.",
-      short: "2 red grid lines have too few places left for their numbers.",
-      gap: " ",
-      wrong:
-        "24 lines and 24 × marks on the board are wrong. Dashed rings mark them.",
-      closed: "The loop is closed, but it breaks a rule (shown in red).",
-    },
-    {
-      lang: "ja",
-      lead: "赤はルール違反の印です。",
-      crowded: "赤いマスの線が多すぎます（2本までです）。",
-      twoCrowded: "赤いマスの線が多すぎます（2本までです）。",
-      over: "数字より多く横切っている格子線があります。",
-      short: "場所が足りず、数字に届かない格子線があります。",
-      gap: "",
-      wrong:
-        "まちがっている線が24本、×が24か所あります。点線の丸で囲んであります。",
-      closed:
-        "輪はできていますが、ルールに合わないところがあります（赤で表示）。",
-    },
-  ] as const)("in $lang", ({ lang, lead, over, short, ...texts }) => {
+  describe("in the words for what is broken", () => {
+    const lead = "Red shows a broken rule. ";
+    const over = "2 red grid lines are crossed too often.";
+    const short =
+      "2 red grid lines have too few places left for their numbers.";
     /** The loop of `comb4` with some of its numbers. */
     const numbered = (counts: Partial<Puzzle>) =>
-      open({ ...comb4, puzzle: puzzleOf(4, counts) }, { lang });
+      open({ ...comb4, puzzle: puzzleOf(4, counts) });
 
     it("says that a cell has too many lines, be they three or four", () => {
-      open(comb4, { lang });
+      open(comb4);
       drag([1, 5, 9]);
       drag([4, 5]);
-      expect(status()[1]).toBe(lead + texts.crowded);
+      expect(status()[1]).toBe(
+        `${lead}The cell tinted red has too many lines.`,
+      );
       drag([5, 6]);
-      expect(status()[1]).toBe(lead + texts.crowded);
+      expect(status()[1]).toBe(
+        `${lead}The cell tinted red has too many lines.`,
+      );
     });
 
     it("says that several cells have too many lines", () => {
-      open(comb4, { lang });
+      open(comb4);
       drag([1, 5, 9]);
       drag([4, 5, 6, 7]);
       drag([2, 6]);
-      expect(status()[1]).toBe(lead + texts.twoCrowded);
+      expect(status()[1]).toBe(
+        `${lead}The cells tinted red have too many lines.`,
+      );
     });
 
     it("counts the grid lines that are crossed too often", () => {
@@ -2024,11 +2005,17 @@ describe("the status line", () => {
       ].map((state) => [...state.children].map((text) => text.textContent));
       const said = room.map(([first]) => first);
       // Of Check, with as many of both marks as the board has sides.
-      expect(said).toContain(texts.wrong);
-      // A closed loop breaks no other rule than that of the numbers.
-      expect(room[said.indexOf(texts.closed)]?.[1]).toBe(
-        over + texts.gap + short,
+      expect(said).toContain(
+        "24 lines and 24 × marks on the board are wrong. Dashed rings mark them.",
       );
+      // A closed loop breaks no other rule than that of the numbers.
+      expect(
+        room[
+          said.indexOf(
+            "The loop is closed, but it breaks a rule (shown in red).",
+          )
+        ]?.[1],
+      ).toBe(`${over} ${short}`);
     });
   });
 
@@ -2048,7 +2035,7 @@ describe("the status line", () => {
     reset();
     expect(before).toContain(status()[0]);
     expect(hidden()).toEqual(before);
-    const { tallyNote } = MESSAGES.en;
+    const { tallyNote } = defaultMessages;
     expect(before).not.toContain(tallyNote);
     open(easy8);
     expect(hidden()).toContain(tallyNote);
@@ -2195,7 +2182,7 @@ describe("a tap on a number outside the grid", () => {
     tapAt(above);
     // No line is drawn, so the board itself shows no tally.
     expect(container.querySelector(".zebra-tally")).toBeNull();
-    expect(note()).toBe(MESSAGES.en.tallyNote);
+    expect(note()).toBe(defaultMessages.tallyNote);
     // The name of the grid line is not for the eye, and a kind is one piece.
     const said = find("[role=status]");
     const [lead, ...kinds] = [...said.children];
@@ -2218,18 +2205,6 @@ describe("a tap on a number outside the grid", () => {
     );
     tapAt(above);
     expect(note()).toBeNull();
-  });
-
-  it("says it in Japanese", () => {
-    open(counted, { lang: "ja" });
-    tapAt(above);
-    expect(status()[0]).toBe(
-      "数字2の格子線（2列目と3列目の間）の色ごとの内訳： ● 左が濃いマス：0/1 ○ 左が薄いマス：0/1",
-    );
-    tapAt(beside);
-    expect(status()[0]).toBe(
-      "数字4の格子線（1行目と2行目の間）の色ごとの内訳： ● 上が濃いマス：0/2 ○ 上が薄いマス：0/2",
-    );
   });
 
   it("follows the board, with the stroke that is being drawn", () => {
@@ -2526,19 +2501,6 @@ describe("a tap on a number outside the grid", () => {
       expect([status()[0], inspected()]).toEqual([DOWN, ["v2"]]);
     });
 
-    it("says it in Japanese", () => {
-      open(counted, { lang: "ja" });
-      keys(RIGHT, "c");
-      expect(said()).toMatch(
-        /^内訳を見る格子線を矢印キーで選んでください。1行/,
-      );
-      keys(RIGHT, "c", RIGHT);
-      expect(said()).toMatch(/^内訳を閉じました。1行2列。/);
-      expect(helpOfKeys()).toMatch(
-        /元に戻します。C のあとに矢印キーを押すと、その方向の格子線の数字を/,
-      );
-    });
-
     it("closes a hint that is open, but not where there is nothing to split", async () => {
       const requestHint = async () =>
         ({ kind: "reveal", side: v(3, 0), mark: "line" }) as const;
@@ -2558,7 +2520,7 @@ describe("a tap on a number outside the grid", () => {
     it("is there, and in the description of the keys, as long as the split is", () => {
       const puzzle = puzzleOf(4, { vertical: [null, 2, null] });
       open({ puzzle, solution: comb4.solution });
-      const { help } = MESSAGES.en.speech;
+      const { help } = defaultMessages.speech;
       expect(helpOfKeys()).toBe(`${help} ${SENTENCE}`);
       drag(tour(comb4.solution));
       expect(solved()).toBe(true);
@@ -2683,9 +2645,8 @@ describe("the way on from a solved puzzle", () => {
     expect(onNextPuzzle).toHaveBeenCalledTimes(1);
     press("Undo");
     expect(buttons()).not.toContain("Next puzzle");
-    open(comb4, { onNextPuzzle, lang: "ja" });
-    press("やり直す");
-    expect(buttons()).toContain("次の問題");
+    press("Redo");
+    expect(buttons()).toContain("Next puzzle");
   });
 
   it("takes no press while the next puzzle is in the making, and keeps the focus", () => {
@@ -2716,13 +2677,13 @@ describe("the note about the tallies", () => {
     drag([1, 2]);
     expect(note()).toBeNull();
     drag([0, 1]);
-    expect(note()).toBe(MESSAGES.en.tallyNote);
+    expect(note()).toBe(defaultMessages.tallyNote);
     drag([4, 5]);
     expect(find(".zebra-count").getAttribute("data-state")).toBe("met");
     expect(note()).toBeNull();
     drag([8, 9]);
     expect(find(".zebra-count").getAttribute("data-state")).toBe("broken");
-    expect(note()).toBe(MESSAGES.en.tallyNote);
+    expect(note()).toBe(defaultMessages.tallyNote);
   });
 
   it("is not there for a count that is broken without a line", () => {
@@ -2745,57 +2706,15 @@ describe("the note about the tallies", () => {
   });
 });
 
-describe("the language", () => {
-  it("is that of the browser unless the host sets it", () => {
-    const language = vi.spyOn(navigator, "language", "get");
-    onTestFinished(() => language.mockRestore());
-    for (const [browser, name] of [
-      ["ja-JP", "チェック"],
-      ["ja", "チェック"],
-      ["en-GB", "Check"],
-      ["fr-FR", "Check"],
-    ]) {
-      language.mockReturnValue(browser);
-      open(comb4, { lang: undefined });
-      expect(buttons()).toContain(name);
-    }
-    language.mockReturnValue("ja-JP");
-    open(comb4, { lang: "en" });
-    expect(buttons()).toContain("Check");
-  });
-
-  it("holds for the questions", () => {
-    open(comb4, { lang: "ja", onNewPuzzle: vi.fn() });
+describe("the language of the texts", () => {
+  it("is not marked, on the player nor on its questions", () => {
+    open(comb4, { onNewPuzzle: vi.fn() });
     tap(v(0, 0));
-    press("リセット");
-    expect(question().lang).toBe("ja");
-    expect(question().textContent).toBe(
-      "盤面をリセットしますか？線と×がすべて消えます。「元に戻す」を押すと戻ります。キャンセルリセット",
-    );
-    answer("キャンセル");
-    press("新しい問題");
-    expect(question().lang).toBe("ja");
-    expect(question().textContent).toBe(
-      "新しい問題に移りますか？この盤面の線と×は失われます。キャンセル新しい問題へ",
-    );
-  });
-
-  it("holds for all that is said", () => {
-    open(tutorial6, { lang: "ja" });
-    expect(find(".zebra-player").getAttribute("lang")).toBe("ja");
-    expect(find(".zebra-board").getAttribute("aria-label")).toBe("盤面（6×6）");
-    tap(0, 6);
-    press("チェック");
-    expect(status()).toEqual([
-      "まちがっている×が1か所あります。点線の丸で囲んであります。",
-      "",
-    ]);
-    drag([1, 2, 8, 7, 1], 6);
-    expect(status()[1]).toBe(
-      "赤はルール違反の印です。すべてのマスを通る前に輪が閉じています。",
-    );
-    drag([1, 2, 8, 7, 1], 6);
-    drag(tour(tutorial6.solution), 6);
-    expect(status()[0]).toBe("クリア！");
+    for (const name of ["Reset", "New puzzle"]) {
+      press(name);
+      expect(question().open).toBe(true);
+      expect(container.querySelector("[lang]")).toBeNull();
+      answer("Cancel");
+    }
   });
 });

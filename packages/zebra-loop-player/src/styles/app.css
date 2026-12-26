@@ -150,8 +150,10 @@
     }
   }
 
-  /* Japanese breaks its lines between phrases where the browser can tell
-     them, so that no line begins inside a word. */
+  /* For a host with texts in Japanese: they break their lines between phrases
+     where the browser can tell them, so that no line begins inside a word.
+     That is where the host has set `lang="ja"`, on the page or on an element
+     around the player; the player sets no language. */
   :is(.zebra-app, .zebra-player, .zebra-dialog):lang(ja) {
     word-break: auto-phrase;
   }

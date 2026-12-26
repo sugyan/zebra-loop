@@ -77,7 +77,6 @@ describe("the text of a board", () => {
         <Player
           {...comb4}
           engine={engine}
-          lang="en"
           initialBoard={{ lines: [23, 5], crosses: [20, 7] }}
           onBoardChange={(board) => boards.push(board)}
         />,

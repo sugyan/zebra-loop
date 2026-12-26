@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
   LETTERS,
-  MESSAGES,
+  defaultMessages,
   boardOf,
   buttonOf,
   dragMouse,
@@ -273,7 +273,7 @@ for (const letters of LETTERS) {
     await openBroken(page);
     await setLetters(page, letters);
     const { board } = await measure(page);
-    await buttonOf(page, MESSAGES.en.check).click();
+    await buttonOf(page, defaultMessages.check).click();
     const checked = await measure(page);
     await tapNumber(page, "h6", hasTouch);
     await expect(placesOn(page)).not.toHaveCount(0);

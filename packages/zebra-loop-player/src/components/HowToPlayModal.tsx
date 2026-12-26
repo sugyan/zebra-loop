@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, type ComponentType } from "react";
 import type { Technique } from "../engine/hint";
-import { wordsOf, type Lang } from "../messages";
+import { defaultMessages } from "../messages/en";
 import type { Messages } from "../messages/types";
 import type { Assist } from "../types";
 import { ControlsSection } from "./how-to-play/ControlsSection";
@@ -9,9 +9,7 @@ import { TechniquesSection } from "./how-to-play/TechniquesSection";
 import { ModalDialog, closeDialog } from "./ModalDialog";
 
 export interface HowToPlayModalProps {
-  /** The language of the texts. By default that of the browser. */
-  lang?: Lang;
-  /** The texts, for a host that has its own. By default those of `lang`. */
+  /** The texts, for a host that has its own. By default `defaultMessages`. */
   messages?: Messages;
   /**
    * The technique whose lesson the window opens at, unfolded. By default it opens
@@ -62,13 +60,11 @@ const SPACE = 8;
  * the techniques. It is open for as long as it is rendered.
  */
 export function HowToPlayModal({
-  lang: hostLang,
-  messages,
+  messages: texts = defaultMessages,
   technique,
   assist = "hint",
   onClose,
 }: HowToPlayModalProps) {
-  const { texts, lang } = wordsOf(hostLang, messages);
   const titleId = useId();
   const contentRef = useRef<HTMLDivElement>(null);
   const contentsRef = useRef<HTMLElement>(null);
@@ -106,7 +102,6 @@ export function HowToPlayModal({
   const titleIdOf = (section: number) => `${titleId}-${section}`;
   return (
     <ModalDialog
-      lang={lang}
       labelledBy={titleId}
       initialFocus={contentRef}
       className="max-w-xl"
