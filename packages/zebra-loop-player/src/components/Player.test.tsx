@@ -2165,6 +2165,17 @@ describe("a tap on a number outside the grid", () => {
       "○ light cell on the left: 0/1",
     ]);
     for (const kind of kinds) expect(kind.className).toContain("inline-block");
+    // The marks are those of the board, in its colour, and are not read out.
+    const heard = said.cloneNode(true) as Element;
+    const marks = [...heard.querySelectorAll(".zebra-kind")];
+    expect(marks.map((mark) => mark.textContent)).toEqual(["●", "○"]);
+    for (const mark of marks) {
+      expect(mark.getAttribute("aria-hidden")).toBe("true");
+      mark.remove();
+    }
+    expect(heard.textContent!.replace(/\s+/g, " ")).toBe(
+      "The grid line with the 2 between columns 2 and 3, by colour: dark cell on the left: 0/1 light cell on the left: 0/1",
+    );
     tapAt(above);
     expect(note()).toBeNull();
   });

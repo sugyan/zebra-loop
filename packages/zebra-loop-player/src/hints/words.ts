@@ -12,7 +12,7 @@ import {
 import { DIRS, Grid, type Line } from "../grid";
 import { TEXTS, type Lang } from "../i18n";
 import { countOf, hasWall, isBlack, type Board, type Puzzle } from "../types";
-import type { ColourSplit } from "../utils/colour-split";
+import type { ColourSplit, Kind } from "../utils/colour-split";
 import {
   HINT_TEXTS,
   type Beside,
@@ -355,7 +355,7 @@ export interface SplitWords {
    * The kind `dark` and then the kind `light`: what stands before its tally,
    * and the tally, the lines that are drawn of those that there are.
    */
-  kinds: readonly { label: string; tally: string }[];
+  kinds: readonly { kind: Kind; label: string; tally: string }[];
 }
 
 /** How the crossings of a grid line split by colour, for the status line. */
@@ -367,6 +367,7 @@ export function splitWords(split: ColourSplit, lang: Lang): SplitWords {
   return {
     lead: texts.splitLead(name[0].toUpperCase() + name.slice(1)),
     kinds: (["dark", "light"] as const).map((kind) => ({
+      kind,
       label: texts.splitKind(vertical, kind === "dark"),
       tally: `${split[kind].drawn}/${split[kind].need}`,
     })),

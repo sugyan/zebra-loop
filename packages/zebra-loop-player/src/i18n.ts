@@ -81,9 +81,9 @@ export interface Texts {
    * How the count of a grid line is shared between its places after a dark cell
    * and those after a light one. `splitLead` names the grid line for whoever
    * does not see the board, where the band shows it. `splitKind` is what stands
-   * before the tally of a kind, which is written like the one beside the
-   * board, `1/3`: the cell before a place is left of a vertical grid line and
-   * above a horizontal one.
+   * between the mark of a kind, which is drawn, and its tally, which is written
+   * like the one beside the board, `1/3`: the cell before a place is left of a
+   * vertical grid line and above a horizontal one.
    */
   splitLead: (line: string) => string;
   splitKind: (vertical: boolean, dark: boolean) => string;
@@ -274,7 +274,7 @@ export const TEXTS: Record<Lang, Texts> = {
 
     splitLead: (line) => `${line}, by colour:`,
     splitKind: (vertical, dark) =>
-      `${dark ? "● dark" : "○ light"} cell ${vertical ? "on the left" : "above"}: `,
+      `${dark ? "dark" : "light"} cell ${vertical ? "on the left" : "above"}: `,
 
     ruleBroken: "Red shows a broken rule.",
     ruleCrowded: (cells) =>
@@ -464,7 +464,7 @@ export const TEXTS: Record<Lang, Texts> = {
 
     splitLead: (line) => `${line}の色ごとの内訳：`,
     splitKind: (vertical, dark) =>
-      `${dark ? "●" : "○"} ${vertical ? "左" : "上"}が${dark ? "濃い" : "薄い"}マス：`,
+      `${vertical ? "左" : "上"}が${dark ? "濃い" : "薄い"}マス：`,
 
     ruleBroken: "赤はルール違反の印です。",
     ruleCrowded: () => "赤いマスの線が多すぎます（2本までです）。",

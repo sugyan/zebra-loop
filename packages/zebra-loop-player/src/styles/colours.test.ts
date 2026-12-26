@@ -33,6 +33,9 @@ for (const [look, block] of [
   }
 }
 
+/** The rule of a mark in the text, which is not on the board: both its looks. */
+const [ofKind] = css.match(/\n {2}\.zebra-kind \{.*?\n {2}\}/s) ?? [""];
+
 /** A colour over what lies under it. */
 function paint(value: string, under: Rgb): Rgb {
   if (value === "transparent") return under;
@@ -162,8 +165,18 @@ it("has every colour of the board in both looks, and paints with no other", () =
   );
   expect([...used].sort()).toEqual([...names].sort());
   // Anything else would keep its colour in the other look.
-  const rest = css.slice(css.indexOf(inDark) + inDark.length);
+  const rest = css
+    .slice(css.indexOf(inDark) + inDark.length)
+    .replace(ofKind, "");
   expect(rest.match(/#[0-9a-f]{3,8}\b|(rgb|hsl|oklch)\(/gi)).toBeNull();
+});
+
+it("has the colour of a marker on its mark in the text, outside of the board", () => {
+  const colours = [...ofKind.matchAll(/--_zebra-inspect: var\((.+)\);/g)];
+  expect(colours.map(([, value]) => value)).toEqual(
+    LOOKS.map((look) => `--zebra-inspect, ${values[look].get("inspect")}`),
+  );
+  expect(ofKind).toContain("\n    color: var(--_zebra-inspect);");
 });
 
 it("has the colour of the marks of a hint on nothing else that a hint lights up", () => {

@@ -139,6 +139,17 @@
     }
   }
 
+  /* The mark of a colour in the line of text about a number that is split. It is
+     outside of the board, and takes the colour that the markers have there. */
+  .zebra-kind {
+    --_zebra-inspect: var(--zebra-inspect, #0f766e);
+    color: var(--_zebra-inspect);
+
+    @variant dark {
+      --_zebra-inspect: var(--zebra-inspect, #2dd4bf);
+    }
+  }
+
   /* Japanese breaks its lines between phrases where the browser can tell
      them, so that no line begins inside a word. */
   :is(.zebra-app, .zebra-player, .zebra-dialog):lang(ja) {

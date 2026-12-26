@@ -156,13 +156,13 @@ The names and sentences are made from the `reason` of a hint, in [`src/hints/tex
 
 The cells before a grid line, which are those to its left or above it, decide how often the loop crosses it after a dark cell and how often after a light one. The technique "Colour count at a grid line" rests on that. A click or a tap on a number does the counting for the player, and leaves the conclusions to them. The place that takes it is as wide as a cell, or as high, with the grid line in its middle, and reaches from the edge of the drawing to the frame.
 
-The board then has a band along the grid line, and a marker on each side of it that has a line or can still take one: a disc where the cell before it is dark, a ring where it is light. The line of text under the buttons has a tally for each kind, written like the one beside the board: `1/3` where one of its three crossings is drawn. The note about tallies stands under it. A screen reader hears the name of the grid line before the tallies. All of it follows the board. What is red stays under the tallies, and what a control has just done takes its place for a moment, as it takes that of the help.
+The board then has a band along the grid line, and a marker on each side of it that has a line or can still take one: a disc where the cell before it is dark, a ring where it is light. The line of text under the buttons has a tally for each kind, after its disc or ring in the same colour, and written like the one beside the board: `1/3` where one of its three crossings is drawn. The note about tallies stands under it. A screen reader hears the name of the grid line before the tallies, and nothing of the disc and the ring. All of it follows the board. What is red stays under the tallies, and what a control has just done takes its place for a moment, as it takes that of the help.
 
 The same number again ends it, and another one moves it there. It also ends when the puzzle is solved, with Reset, with another puzzle and when a hint is asked for. A number that is tapped while a hint is open closes the hint. A number that no loop can meet does nothing.
 
 It is help, and there only while `assist` is `"hint"` and the puzzle is not solved. It uses the puzzle alone and not its solution. It is no action and no part of the game: no callback tells of it, the counters on Check and Hint stay as they are, and a play that is replayed knows nothing of it.
 
-On the board, the group `data-layer="inspected"` under the marks has the band, and `data-layer="places"` over them the markers. Each marker is a `.zebra-place` with the `data-side` that it is on, with `data-kind`, which is `dark` or `light`, and with `data-drawn` where there is a line. The `<text>` of the number has `data-inspected`. All of it has the colour `--zebra-inspect`, but for a number that breaks a rule, which stays red.
+On the board, the group `data-layer="inspected"` under the marks has the band, and `data-layer="places"` over them the markers. Each marker is a `.zebra-place` with the `data-side` that it is on, with `data-kind`, which is `dark` or `light`, and with `data-drawn` where there is a line. The `<text>` of the number has `data-inspected`. In the line of text the disc and the ring are characters, each in a `.zebra-kind`. All of it has the colour `--zebra-inspect`, but for a number that breaks a rule, which stays red.
 
 This is for a pointer only so far. There is no key for it, and a screen reader says the sentence when it comes but cannot ask for it.
 
@@ -387,7 +387,7 @@ Each colour of the board is a CSS variable as well:
 | `--zebra-hint-cell`    | `rgb(255 206 40 / 0.42)`  | `rgb(128 100 10 / 0.6)`   | The cells of a hint, over their own colour                                                |
 | `--zebra-hint-dark`    | `rgb(226 160 0 / 0.56)`   | `rgb(74 54 0 / 0.7)`      | The dark ones of them where the hint counts by colour                                     |
 | `--zebra-hint-light`   | `rgb(255 226 110 / 0.42)` | `rgb(124 97 10 / 0.8)`    | The light ones                                                                            |
-| `--zebra-inspect`      | `#0f766e`                 | `#2dd4bf`                 | A number that is split by colour, with the band and the places of its grid line           |
+| `--zebra-inspect`      | `#0f766e`                 | `#2dd4bf`                 | A number that is split by colour, its band and its markers, on the board and in the text  |
 | `--zebra-casing`       | `rgb(255 255 255 / 0.85)` | `rgb(15 23 43 / 0.85)`    | The rim round lines and crosses                                                           |
 
 A host changes one by setting it on `:root` or on any element around the board. That is for both looks. For another value in the dark look, it sets the variable again under the condition that it switches by:

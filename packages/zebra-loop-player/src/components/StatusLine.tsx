@@ -91,14 +91,18 @@ export function StatusLine({
   } else if (split !== null) {
     // It was asked for, so it stands over what is red as well. The band on the
     // board shows which grid line it is; who does not see it hears its name.
-    // Each kind stays in one piece where the line breaks.
+    // Each kind stays in one piece where the line breaks, and begins with the
+    // mark that its places have on the board.
     said = (
       <>
         <span className="sr-only">{split.lead}</span>
-        {split.kinds.map(({ label, tally }, i) => (
-          <Fragment key={i}>
+        {split.kinds.map(({ kind, label, tally }) => (
+          <Fragment key={kind}>
             {" "}
             <span className="mx-1.5 inline-block">
+              <span className="zebra-kind" aria-hidden="true">
+                {kind === "dark" ? "●" : "○"}
+              </span>{" "}
               {label}
               <strong className="tabular-nums">{tally}</strong>
             </span>
