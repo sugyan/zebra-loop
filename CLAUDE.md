@@ -35,7 +35,8 @@ component.
   names and commit messages say nothing about who wrote them or how, and hold
   no private links and no absolute paths of a machine.
 - **Language.** Code, comments, docs and commit messages are in English. Text
-  shown to players exists in English and Japanese.
+  shown to players exists in English and Japanese. A host passes the texts of
+  any other language as `messages`; they have no place here.
 - **Rust.** Edition 2024, MSRV 1.85, no `unsafe`, few dependencies, doc
   comments on public items, errors as types rather than strings.
 - **Determinism.** A seed gives the same puzzle on every platform: no hash-map

@@ -1,12 +1,14 @@
 import { useId, useRef } from "react";
-import { TEXTS, type Lang } from "../i18n";
+import type { Lang } from "../i18n";
 import { ModalDialog, closeDialog } from "./ModalDialog";
 
 interface ConfirmDialogProps {
   title: string;
   message: string;
   confirmLabel: string;
-  lang: Lang;
+  cancelLabel: string;
+  /** The language of these texts, if the player knows. */
+  lang?: Lang;
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -19,6 +21,7 @@ export function ConfirmDialog({
   title,
   message,
   confirmLabel,
+  cancelLabel,
   lang,
   onConfirm,
   onCancel,
@@ -47,7 +50,7 @@ export function ConfirmDialog({
             onClick={(event) => closeDialog(event)}
             className={`${button} border-gray-400 bg-white hover:bg-gray-200 dark:border-slate-500 dark:bg-slate-800 dark:hover:bg-slate-700`}
           >
-            {TEXTS[lang].cancel}
+            {cancelLabel}
           </button>
           <button
             type="button"

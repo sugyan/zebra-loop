@@ -9,7 +9,8 @@ import {
 import { flushSync } from "react-dom";
 import type { Technique } from "../engine/hint";
 import type { GenerateResult, ZebraLoopEngine } from "../engine/types";
-import { TEXTS, browserLang, type Lang } from "../i18n";
+import type { Lang } from "../i18n";
+import { wordsOf, type Messages } from "../messages";
 import {
   DIFFICULTIES,
   PUZZLE_SIZES,
@@ -65,6 +66,11 @@ export interface PuzzleAppProps {
   storage?: GameStorage;
   /** The language of the texts. By default that of the browser. */
   lang?: Lang;
+  /**
+   * Every text of the form, the player and How to play, for a host that has its
+   * own. By default those of `lang`.
+   */
+  messages?: Messages;
   /**
    * Whether the form and the player have the name of the puzzle as their
    * heading, an `<h1>`, which they have by default.
@@ -132,13 +138,14 @@ export function PuzzleApp({
   initialRequest,
   initialForm,
   storage,
-  lang = browserLang(),
+  lang: hostLang,
+  messages,
   showTitle = true,
   onGenerated,
   onCleared,
   onComplete,
 }: PuzzleAppProps) {
-  const texts = TEXTS[lang];
+  const { texts, lang } = wordsOf(hostLang, messages);
   const [pending, setPending] = useState<Pending | null>(
     initialRequest ?? null,
   );
@@ -326,6 +333,7 @@ export function PuzzleApp({
           difficulty={game.difficulty}
           engine={engine}
           lang={lang}
+          messages={texts}
           showTitle={showTitle}
           autoCrosses={autoCrosses}
           onAutoCrossesChange={(on) => {
@@ -347,8 +355,8 @@ export function PuzzleApp({
                 className="mb-1 rounded-md bg-amber-100 px-3 py-1 text-center text-xs dark:bg-amber-900/30 dark:text-amber-100"
               >
                 {texts.notExact(
-                  texts.difficulties[game.missed].toLowerCase(),
-                  texts.difficulties[game.difficulty].toLowerCase(),
+                  texts.difficulties[game.missed],
+                  texts.difficulties[game.difficulty],
                 )}
               </p>
             )
@@ -480,6 +488,7 @@ export function PuzzleApp({
       {showHowToPlay && (
         <HowToPlayModal
           lang={lang}
+          messages={texts}
           technique={showHowToPlay.technique}
           onClose={() => setShowHowToPlay(false)}
         />

@@ -1,26 +1,18 @@
-import {
-  type Area,
-  type Boundary,
-  type Conflict,
-  type Consequence,
-  type Half,
-  type Hint,
-  type Reason,
-  type Step,
-  type Technique,
+import type {
+  Area,
+  Boundary,
+  Conflict,
+  Consequence,
+  Half,
+  Hint,
+  Reason,
+  Step,
 } from "../engine/hint";
 import { DIRS, Grid, type Line } from "../grid";
-import { TEXTS, type Lang } from "../i18n";
+import type { Messages } from "../messages";
 import { countOf, hasWall, isBlack, type Board, type Puzzle } from "../types";
 import type { ColourSplit, Kind } from "../utils/colour-split";
-import {
-  HINT_TEXTS,
-  type Beside,
-  type Blocker,
-  type Broken,
-  type Gain,
-  type HintTexts,
-} from "./texts";
+import type { Beside, Blocker, Broken, Gain, HintTexts } from "./texts";
 
 /** What a hint says. */
 export interface HintWords {
@@ -40,15 +32,14 @@ export function hintWords(
   hint: Hint,
   puzzle: Puzzle,
   board: Board,
-  lang: Lang,
+  texts: HintTexts,
 ): HintWords {
-  const texts = HINT_TEXTS[lang];
   switch (hint.kind) {
     case "step":
       return {
-        name: techniqueName(hint.technique, lang),
-        pointer: pointerText(hint.reason, puzzle, lang),
-        sentence: sentenceText(hint, puzzle, board, lang),
+        name: texts.names[hint.technique],
+        pointer: pointerText(hint.reason, puzzle, texts),
+        sentence: sentenceText(hint, puzzle, board, texts),
       };
     case "mistakes": {
       const lines = hint.sides.filter((side) => board.lines.includes(side));
@@ -72,18 +63,12 @@ export function hintWords(
   }
 }
 
-/** What players call a technique. */
-export function techniqueName(technique: Technique, lang: Lang): string {
-  return HINT_TEXTS[lang].names[technique];
-}
-
 /** Where to look for a step. It says nothing of what follows there. */
 export function pointerText(
   reason: Reason,
   puzzle: Puzzle,
-  lang: Lang,
+  texts: HintTexts,
 ): string {
-  const texts = HINT_TEXTS[lang];
   const { pointers } = texts;
   const cell = (id: number) => cellName(puzzle, id, texts);
   switch (reason.kind) {
@@ -131,9 +116,8 @@ export function sentenceText(
   { reason, marks }: Step,
   puzzle: Puzzle,
   board: Board,
-  lang: Lang,
+  texts: HintTexts,
 ): string {
-  const texts = HINT_TEXTS[lang];
   const cell = (id: number) => cellName(puzzle, id, texts);
   const nOpen = puzzle.n * puzzle.n - puzzle.black.length;
   switch (reason.kind) {
@@ -351,11 +335,10 @@ export interface SplitWords {
 }
 
 /** How the crossings of a grid line split by colour, for the status line. */
-export function splitWords(split: ColourSplit, lang: Lang): SplitWords {
+export function splitWords(split: ColourSplit, texts: Messages): SplitWords {
   const { line, count } = split;
   const { vertical, index } = line;
-  const name = HINT_TEXTS[lang].lineWithCountAt(vertical, count, index);
-  const texts = TEXTS[lang];
+  const name = texts.hints.lineWithCountAt(vertical, count, index);
   return {
     lead: texts.splitLead(name[0].toUpperCase() + name.slice(1)),
     kinds: (["dark", "light"] as const).map((kind) => ({

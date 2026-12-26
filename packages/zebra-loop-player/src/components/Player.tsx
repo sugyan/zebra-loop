@@ -20,7 +20,8 @@ import { useHint } from "../hooks/useHint";
 import { useRestHeight } from "../hooks/useRestHeight";
 import { hintPicture, stepPlace } from "../hints/picture";
 import { hintWords, splitWords } from "../hints/words";
-import { TEXTS, browserLang, type Lang } from "../i18n";
+import type { Lang } from "../i18n";
+import { wordsOf, type Messages } from "../messages";
 import { createInitialState, gameReducer } from "../state/reducer";
 import type { GameAction } from "../state/types";
 import type { Assist, Board, Difficulty, Puzzle, Solution } from "../types";
@@ -76,6 +77,11 @@ export interface PlayerProps {
   onAutoCrossesChange?: (on: boolean) => void;
   /** The language of the texts. By default that of the browser. */
   lang?: Lang;
+  /**
+   * The texts, hints included, for a host that has its own: in a language that
+   * the player does not speak, or in other words. By default those of `lang`.
+   */
+  messages?: Messages;
   /**
    * Whether the header has the name of the puzzle as its heading, an `<h1>`,
    * which it has by default. For a host whose page has a heading of its own.
@@ -195,7 +201,8 @@ function PuzzleSession({
   engine,
   difficulty,
   assist = "hint",
-  lang = browserLang(),
+  lang: hostLang,
+  messages,
   showTitle = true,
   onNewPuzzle,
   onNextPuzzle,
@@ -210,7 +217,7 @@ function PuzzleSession({
   autoCrosses,
   onAutoCrossesChange,
 }: PuzzleSessionProps) {
-  const texts = TEXTS[lang];
+  const { texts, lang } = wordsOf(hostLang, messages);
   const [state, reducerDispatch] = useReducer(gameReducer, null, () =>
     createInitialState(puzzle, solution, initialBoard),
   );
@@ -359,7 +366,7 @@ function PuzzleSession({
   const whole = asked?.stage === "whole";
   const hint = whole || asked?.stage === "place" ? asked.hint : null;
   const words =
-    asked && hint ? hintWords(hint, puzzle, asked.board, lang) : null;
+    asked && hint ? hintWords(hint, puzzle, asked.board, texts.hints) : null;
   const technique = hint?.kind === "step" ? hint.technique : undefined;
   const hintText = words && (whole ? words.sentence : words.pointer);
   const highlight = useMemo(() => {
@@ -628,7 +635,7 @@ function PuzzleSession({
                   state={state}
                   derived={derived}
                   notice={asked?.stage === "none" ? "noHint" : notice}
-                  split={split && splitWords(split, lang)}
+                  split={split && splitWords(split, texts)}
                   next={
                     onNextPuzzle && (
                       <NextPuzzleButton
@@ -680,6 +687,7 @@ function PuzzleSession({
           title={texts.resetTitle}
           message={texts.resetMessage}
           confirmLabel={texts.reset}
+          cancelLabel={texts.cancel}
           lang={lang}
           onConfirm={() => {
             setAsking(null);
@@ -693,6 +701,7 @@ function PuzzleSession({
           title={texts.leaveTitle}
           message={texts.leaveMessage}
           confirmLabel={texts.leaveConfirm}
+          cancelLabel={texts.cancel}
           lang={lang}
           onConfirm={() => {
             setAsking(null);

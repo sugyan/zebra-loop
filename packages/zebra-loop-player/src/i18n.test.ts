@@ -3,11 +3,12 @@ import { TEXTS } from "./i18n";
 
 /**
  * Every text of a language by the path of its key. A text that depends on a
- * number is there for 1 and for 2.
+ * number is there for 1 and for 2. `notExact` takes two names instead.
  */
 function textsOf(value: unknown, path = ""): Map<string, unknown> {
   if (typeof value === "function") {
-    return new Map([1, 2].map((n) => [`${path}(${n})`, value(n)]));
+    const facts = (n: number) => (path === "notExact" ? [`${n}`, `${n}`] : [n]);
+    return new Map([1, 2].map((n) => [`${path}(${n})`, value(...facts(n))]));
   }
   if (typeof value !== "object" || value === null) {
     return new Map([[path, value]]);

@@ -8,7 +8,8 @@ import {
 import type { Lang } from "../i18n";
 
 interface ModalDialogProps {
-  lang: Lang;
+  /** The language of what is in it, if the player knows. */
+  lang?: Lang;
   /** The id of the heading that names the dialog. */
   labelledBy: string;
   /** What has the focus when the dialog opens. */

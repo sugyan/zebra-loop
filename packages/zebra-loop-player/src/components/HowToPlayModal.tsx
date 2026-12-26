@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, type ComponentType } from "react";
 import type { Technique } from "../engine/hint";
-import { HINT_TEXTS } from "../hints/texts";
-import { TEXTS, browserLang, type Lang, type Texts } from "../i18n";
+import type { Lang } from "../i18n";
+import { wordsOf, type Messages } from "../messages";
 import type { Assist } from "../types";
 import { ControlsSection } from "./how-to-play/ControlsSection";
 import { RulesSection } from "./how-to-play/RulesSection";
@@ -11,6 +11,8 @@ import { ModalDialog, closeDialog } from "./ModalDialog";
 export interface HowToPlayModalProps {
   /** The language of the texts. By default that of the browser. */
   lang?: Lang;
+  /** The texts, for a host that has its own. By default those of `lang`. */
+  messages?: Messages;
   /**
    * The technique whose lesson the window opens at, unfolded. By default it opens
    * at its beginning.
@@ -27,8 +29,7 @@ export interface HowToPlayModalProps {
 }
 
 interface SectionProps {
-  texts: Texts;
-  lang: Lang;
+  texts: Messages;
   /** The id of its heading, which the contents lead to. */
   titleId: string;
   technique?: Technique;
@@ -39,13 +40,13 @@ interface SectionProps {
 
 /** The sections of the window, in their order. Each knows nothing of the rest. */
 const SECTIONS: readonly {
-  title: (texts: Texts, lang: Lang) => string;
+  title: (texts: Messages) => string;
   Section: ComponentType<SectionProps>;
 }[] = [
   { title: (texts) => texts.rules.title, Section: RulesSection },
   { title: (texts) => texts.controls.title, Section: ControlsSection },
   {
-    title: (_, lang) => HINT_TEXTS[lang].techniquesTitle,
+    title: (texts) => texts.hints.techniquesTitle,
     Section: TechniquesSection,
   },
 ];
@@ -61,12 +62,13 @@ const SPACE = 8;
  * the techniques. It is open for as long as it is rendered.
  */
 export function HowToPlayModal({
-  lang = browserLang(),
+  lang: hostLang,
+  messages,
   technique,
   assist = "hint",
   onClose,
 }: HowToPlayModalProps) {
-  const texts = TEXTS[lang];
+  const { texts, lang } = wordsOf(hostLang, messages);
   const titleId = useId();
   const contentRef = useRef<HTMLDivElement>(null);
   const contentsRef = useRef<HTMLElement>(null);
@@ -150,7 +152,7 @@ export function HowToPlayModal({
                 }}
                 className="flex min-h-10 touch-manipulation items-center rounded-sm px-2 text-blue-700 underline hover:text-blue-900 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-600 dark:text-blue-400 dark:hover:text-blue-300 dark:focus-visible:outline-blue-400"
               >
-                {title(texts, lang)}
+                {title(texts)}
               </a>
             ))}
           </nav>
@@ -158,7 +160,6 @@ export function HowToPlayModal({
             <Section
               key={i}
               texts={texts}
-              lang={lang}
               titleId={titleIdOf(i)}
               technique={technique}
               assist={assist}

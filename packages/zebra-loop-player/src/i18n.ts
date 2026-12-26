@@ -38,7 +38,7 @@ export interface Texts {
   generateFailed: string;
   /**
    * The puzzle has another difficulty than the one asked for. The names of both
-   * come in lower case.
+   * come as `difficulties` has them.
    */
   notExact: (asked: string, has: string) => string;
 
@@ -237,7 +237,7 @@ export const TEXTS: Record<Lang, Texts> = {
     generateFailed:
       "The puzzle could not be generated. Try again, or reload the page.",
     notExact: (asked, has) =>
-      `No ${asked} puzzle was found for this seed; this one is ${has}.`,
+      `No ${asked.toLowerCase()} puzzle was found for this seed; this one is ${has.toLowerCase()}.`,
 
     autoCrosses: "Auto ×",
     autoCrossesNote:
