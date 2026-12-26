@@ -340,7 +340,7 @@ export function splitWords(split: ColourSplit, texts: Messages): SplitWords {
   const { vertical, index } = line;
   const name = texts.hints.lineWithCountAt(vertical, count, index);
   return {
-    lead: texts.splitLead(name[0].toUpperCase() + name.slice(1)),
+    lead: texts.splitLead(name),
     kinds: (["dark", "light"] as const).map((kind) => ({
       kind,
       label: texts.splitKind(vertical, kind === "dark"),

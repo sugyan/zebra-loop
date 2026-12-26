@@ -80,7 +80,8 @@ export interface Texts {
   /**
    * How the count of a grid line is shared between its places after a dark cell
    * and those after a light one. `splitLead` names the grid line for whoever
-   * does not see the board, where the band shows it. `splitKind` is what stands
+   * does not see the board, where the band shows it; it gets the name as a
+   * hint has it, which begins with a small letter in English. `splitKind` is what stands
    * between the mark of a kind, which is drawn, and its tally, which is written
    * like the one beside the board, `1/3`: the cell before a place is left of a
    * vertical grid line and above a horizontal one.
@@ -279,7 +280,7 @@ export const TEXTS: Record<Lang, Texts> = {
     takeOff: "Remove",
     loopBroken: "The loop is closed, but it breaks a rule (shown in red).",
 
-    splitLead: (line) => `${line}, by colour:`,
+    splitLead: (line) => `${line[0].toUpperCase()}${line.slice(1)}, by colour:`,
     splitKind: (vertical, dark) =>
       `${dark ? "dark" : "light"} cell ${vertical ? "on the left" : "above"}: `,
 
