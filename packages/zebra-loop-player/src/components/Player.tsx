@@ -541,7 +541,7 @@ function PuzzleSession({
               <button
                 type="button"
                 onClick={() => onShowHowToPlay(technique)}
-                className="group -mx-1.5 flex size-10 cursor-pointer touch-manipulation items-center justify-center text-sm font-bold text-gray-600 dark:text-slate-300"
+                className="group -mx-1.5 zebra-low:-mr-1 flex size-10 cursor-pointer touch-manipulation items-center justify-center text-sm font-bold text-gray-600 dark:text-slate-300"
                 aria-label={texts.howToPlay}
               >
                 <span className="flex size-7 items-center justify-center rounded-full border border-gray-400 group-hover:bg-gray-200 dark:border-slate-500 dark:group-hover:bg-slate-700">
