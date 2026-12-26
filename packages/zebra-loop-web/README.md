@@ -87,7 +87,7 @@ The tests in [`e2e/`](e2e) open the production build in Chromium, with the real 
 - `room.spec.ts`: an answer that is longer than the room under the buttons leaves the board as it is.
 - `form.spec.ts`: seeds and difficulties in the form, and the length of a seed that the app chooses.
 - `hint.spec.ts`: a hint from its place to its marks on the board, games that the hints alone solve, a mistake, hints after Cancel and after a reload, that a wrong line is whole inside its ring, the marks that alone have an edge in the picture of a hint, the red of a what-if where it breaks a rule, and the picture of a hint in the dark look.
-- `split.spec.ts`: a tap on a number and the split of its crossings by colour, that its tallies fit in the room of the help, and that what Check and a split say over something red leaves the board as it is.
+- `split.spec.ts`: a tap on a number and the split of its crossings by colour, the same by key, that its tallies have the marks of the board and fit in the room of the help, and that what Check and a split say over something red leaves the board as it is.
 - `howto.spec.ts`: the contents of How to play and the list of its techniques, its part about the keyboard, and the way from a hint to the lesson of its technique and back.
 - `loading.spec.ts`: Cancel while the package loads and while a puzzle is being computed, and what happens when the package or the worker does not load.
 - `link.spec.ts`: links of another version and with wrong values, the language, How to play, and a sandboxed frame.

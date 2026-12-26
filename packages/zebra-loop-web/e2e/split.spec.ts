@@ -10,7 +10,7 @@ import {
   openAt,
 } from "./support";
 
-/* A number outside the grid that is tapped, and its crossings by colour. */
+/* A number outside the grid that is split by colour, with a tap or by key. */
 
 const HARD = "/?n=8&seed=33&difficulty=hard";
 
@@ -80,6 +80,71 @@ test("a tap on a number splits it by colour, and another one ends that", async (
   await expect(saidOn(page)).toHaveText(help!);
   expect(await boardOf(page).boundingBox()).toEqual(before);
   expect(errors).toEqual([]);
+});
+
+test("C and an arrow key split a number, and the same keys end that", async ({
+  page,
+  hasTouch,
+}) => {
+  test.skip(hasTouch, "a phone has no keys");
+  const errors = errorsOf(page);
+  await page.goto(HARD);
+  await expect(numberOf(page, "v4")).toHaveText("6");
+  const help = await saidOn(page).textContent();
+  const before = await boardOf(page).boundingBox();
+  // The focus is on the board. Each arrow key makes the cursor go.
+  await expect(boardOf(page)).toBeFocused();
+  for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowRight");
+  const arrows = boardOf(page).locator(".zebra-arrow");
+  const split = async () => {
+    await page.keyboard.press("c");
+    await expect(arrows).toHaveCount(4);
+    await expect(arrows.first()).toBeVisible();
+    await page.keyboard.press("ArrowRight");
+    await expect(arrows).toHaveCount(0);
+  };
+
+  await split();
+  await expect(placesOn(page)).toHaveCount(8);
+  await expect(numberOf(page, "v4")).toHaveAttribute("data-inspected");
+  await expect(saidOn(page)).toContainText("dark cell on the left: 0/3");
+  await expect(saidOn(page)).toContainText("light cell on the left: 0/3");
+  expect(await boardOf(page).boundingBox()).toEqual(before);
+  await split();
+  await expect(placesOn(page)).toHaveCount(0);
+  await expect(saidOn(page)).toHaveText(help!);
+  expect(await marksOn(page)).toEqual({ lines: [], crosses: [] });
+  expect(errors).toEqual([]);
+});
+
+test("the tallies of a split have the marks of the board, for the eye only", async ({
+  page,
+  hasTouch,
+}) => {
+  await page.goto(HARD);
+  await tapNumber(page, "v4", hasTouch);
+  // What the browser hands to a screen reader has no mark.
+  await expect(saidOn(page)).toMatchAriaSnapshot(`
+    - status:
+      - text: "The grid line with the 6 between columns 4 and 5, by colour: dark cell on the left:"
+      - strong: 0/3
+      - text: "light cell on the left:"
+      - strong: 0/3
+  `);
+  const marks = saidOn(page).locator(".zebra-kind");
+  await expect(marks).toHaveText(["●", "○"]);
+  for (const [colorScheme, colour] of [
+    ["light", "rgb(15, 118, 110)"],
+    ["dark", "rgb(45, 212, 191)"],
+  ] as const) {
+    await page.emulateMedia({ colorScheme });
+    for (const mark of await marks.all()) {
+      await expect(mark).toHaveCSS("color", colour);
+    }
+    await expect(
+      page.locator(".zebra-place[data-kind=dark]").first(),
+    ).toHaveCSS("fill", colour);
+  }
 });
 
 for (const lang of ["en", "ja"] as const) {
