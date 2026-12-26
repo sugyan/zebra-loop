@@ -1,8 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { tutorial6 } from "../fixtures";
-import { Grid, type Dir } from "../grid";
+import { DIRS, Grid, type Dir } from "../grid";
 import { defaultMessages } from "../messages/en";
 import { puzzleOf, walled4 } from "../test-boards";
+import {
+  JOINED,
+  fixedIn,
+  keysIn,
+  keysMissing,
+  markedMessages,
+} from "../test-messages";
 import type { Board } from "../types";
 import { marksOf } from "./marks";
 import { cellText, countsText, spokenText, type KeyOutcome } from "./speech";
@@ -12,9 +19,14 @@ const six = new Grid(6);
 const four = new Grid(4);
 
 /** What is said about a cell. */
-function said(puzzle = open6, cell: number, board: Partial<Board> = {}) {
+function said(
+  puzzle = open6,
+  cell: number,
+  board: Partial<Board> = {},
+  messages = defaultMessages,
+) {
   const marks = marksOf(puzzle, { lines: [], crosses: [], ...board });
-  return cellText(puzzle, marks, cell, defaultMessages);
+  return cellText(puzzle, marks, cell, messages);
 }
 
 describe("what a cell holds", () => {
@@ -110,5 +122,115 @@ describe("the numbers outside the grid", () => {
 
   it("are nothing where there are none", () => {
     expect(countsText(open6, defaultMessages)).toBeNull();
+  });
+});
+
+type Kind = KeyOutcome["kind"];
+type Directed = Extract<KeyOutcome, { d: Dir }>["kind"];
+
+/** Every kind of outcome, and whether it has the direction of the key. */
+const DIRECTED: { [K in Kind]: K extends Directed ? true : false } = {
+  none: false,
+  lineDrawn: true,
+  lineErased: true,
+  crossSet: true,
+  crossErased: true,
+  noCell: true,
+  wallInTheWay: true,
+  blackInTheWay: true,
+  inBlackCell: false,
+  crossWaits: false,
+  crossCancelled: false,
+  splitWaits: false,
+  splitCancelled: false,
+  noSplit: false,
+  splitEnded: false,
+  undone: false,
+  redone: false,
+  solved: false,
+};
+
+describe("the messages of a host", () => {
+  it("are all that is said, and all of those for the speech are", () => {
+    const { puzzle } = walled4;
+    const marks = marksOf(puzzle, { lines: [], crosses: [] });
+    const middle = six.cell(2, 2);
+    const side = (d: Dir) => six.cellSide(middle, d)!;
+    const all = [
+      ...Object.entries(DIRECTED).flatMap(([kind, directed]) =>
+        (directed ? DIRS : [undefined]).map((d) =>
+          spokenText(
+            puzzle,
+            marks,
+            0,
+            { kind, ...(d && { d }) } as KeyOutcome,
+            markedMessages,
+          ),
+        ),
+      ),
+      // With walls, a black cell and the edge beside them, and a black cell.
+      ...Array.from({ length: 16 }, (_, cell) =>
+        said(puzzle, cell, {}, markedMessages),
+      ),
+      // With one direction, with two and with three.
+      said(
+        open6,
+        middle,
+        { lines: [side("W")], crosses: DIRS.slice(0, 3).map(side) },
+        markedMessages,
+      ),
+      said(open6, middle, { lines: [side("N"), side("S")] }, markedMessages),
+      // With two walls, and between two black cells.
+      said(puzzleOf(4, { walls: [6, 7] }), four.cell(2, 1), {}, markedMessages),
+      said(puzzleOf(4, { black: [4, 6] }), 5, {}, markedMessages),
+      countsText(tutorial6.puzzle, markedMessages)!,
+    ];
+    for (const text of all) expect(fixedIn(text), text).toEqual([]);
+    expect(keysMissing("speech", all.flatMap(keysIn))).toEqual([]);
+  });
+});
+
+describe.each(JOINED)("the messages of a host with %s", (_, messages) => {
+  const { sentenceGap: gap, speech } = messages;
+
+  it("have what stands between two sentences", () => {
+    const { puzzle } = walled4;
+    const marks = marksOf(puzzle, { lines: [], crosses: [] });
+    const outcome = { kind: "inBlackCell" } as const;
+    expect(spokenText(puzzle, marks, four.cell(1, 1), outcome, messages)).toBe(
+      `Not possible: this is a black cell.${gap}Row 2, column 2.${gap}Black cell.`,
+    );
+    expect(said(puzzle, four.cell(2, 1), {}, messages)).toBe(
+      `Row 3, column 2.${gap}Wall left.${gap}Black cell up.`,
+    );
+    expect(
+      countsText(
+        puzzleOf(4, { vertical: [2, null, null], horizontal: [null, 4, null] }),
+        messages,
+      ),
+    ).toBe(
+      `Numbers outside the grid:${gap}Between columns 1 and 2: 2.${gap}Between rows 2 and 3: 4.`,
+    );
+  });
+
+  it("have what stands between two directions, and before the last", () => {
+    const cell = six.cell(2, 2);
+    const lines = (...dirs: Dir[]) =>
+      said(
+        open6,
+        cell,
+        { lines: dirs.map((d) => six.cellSide(cell, d)!) },
+        messages,
+      );
+    const place = `Row 3, column 3.${gap}`;
+    const { comma, and } = speech;
+    expect(lines("E")).toBe(`${place}Line right.`);
+    expect(lines("N", "S")).toBe(`${place}Lines up${and}down.`);
+    expect(lines("N", "E", "W")).toBe(
+      `${place}Lines up${comma}right${and}left.`,
+    );
+    expect(lines(...DIRS)).toBe(
+      `${place}Lines up${comma}right${comma}down${and}left.`,
+    );
   });
 });
