@@ -26,7 +26,13 @@ const [UP, RIGHT, DOWN, LEFT] = [
 
 function Board(options: BoardKeysOptions) {
   const { cell, waiting, onKeyDown } = useBoardKeys(options);
-  return <svg data-cell={cell} data-waiting={waiting} onKeyDown={onKeyDown} />;
+  return (
+    <svg
+      data-cell={cell}
+      data-waiting={waiting || undefined}
+      onKeyDown={onKeyDown}
+    />
+  );
 }
 
 /** A 4×4 board by key. What it was told to do is in `calls`. */
@@ -85,13 +91,15 @@ function open(splits = true) {
     keys: (...names: string[]) => names.map((name) => press(name)),
     last: () => said.at(-1),
     cell: () => Number(svg.dataset.cell),
-    waits: () => svg.dataset.waiting === "true",
+    waits: () => svg.dataset.waiting !== undefined,
+    /** What the board waits for: `"cross"`, `"split"` or nothing. */
+    waitsFor: () => svg.dataset.waiting,
   };
 }
 
 describe("C", () => {
   it("waits for an arrow key, which names the grid line on that side", () => {
-    const { calls, onSplit, keys, last, cell, waits } = open();
+    const { calls, onSplit, keys, last, cell, waits, waitsFor } = open();
     keys(RIGHT, DOWN, DOWN);
     expect(cell()).toBe(9);
     for (const [arrow, line] of [
@@ -103,6 +111,7 @@ describe("C", () => {
       onSplit.mockClear();
       expect(keys("c")).toEqual([true]);
       expect([waits(), last()]).toEqual([true, "splitWaits"]);
+      expect(waitsFor()).toBe("split");
       expect(onSplit).not.toHaveBeenCalled();
       expect(keys(arrow)).toEqual([true]);
       expect(onSplit.mock.calls).toEqual([[line]]);

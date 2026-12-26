@@ -100,6 +100,8 @@ test("C and an arrow key split a number, and the same keys end that", async ({
     await page.keyboard.press("c");
     await expect(arrows).toHaveCount(4);
     await expect(arrows.first()).toBeVisible();
+    // They have the colour of the split, and not that of a cross that waits.
+    await expect(arrows.first()).toHaveCSS("fill", "rgb(15, 118, 110)");
     await page.keyboard.press("ArrowRight");
     await expect(arrows).toHaveCount(0);
   };

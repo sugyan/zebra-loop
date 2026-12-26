@@ -584,6 +584,12 @@
     paint-order: stroke;
   }
 
+  /* The arrows say what they are awaited for: the split of a number has its
+     own colour, a cross that of the cursor. */
+  .zebra-cursor[data-waiting="split"] .zebra-arrow {
+    fill: var(--_zebra-inspect);
+  }
+
   /* One finger on a board that is played draws, and does not scroll the page.
      Two zoom it: a board that fills the screen could not be left otherwise. */
   .zebra-playable {

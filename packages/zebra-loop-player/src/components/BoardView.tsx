@@ -83,8 +83,11 @@ export type BoardHandlers = Record<
 /** What the board needs of the keys, see `useBoardKeys`. */
 export interface BoardCursor {
   cell: number;
-  /** Whether an arrow key is awaited, for a cross or for a grid line. */
-  waiting: boolean;
+  /**
+   * What an arrow key is awaited for, if one is: the cross of a side, or the
+   * split of the count of its grid line.
+   */
+  waiting: false | "cross" | "split";
   onKeyDown: (event: KeyboardEvent<SVGSVGElement>) => void;
   /** Called when a pointer takes over, or the focus leaves the board. */
   onLeave: () => void;
@@ -526,7 +529,7 @@ function Cursor({
 }: {
   grid: Grid;
   cell: number;
-  waiting: boolean;
+  waiting: BoardCursor["waiting"];
 }) {
   const [x, y] = cellCentre(grid, cell);
   const far = CELL / 2 - CORNER_INSET;
@@ -546,7 +549,7 @@ function Cursor({
     <g
       className="zebra-cursor"
       data-cursor={cell}
-      data-waiting={waiting ? "" : undefined}
+      data-waiting={waiting || undefined}
     >
       <path
         className="zebra-casing"

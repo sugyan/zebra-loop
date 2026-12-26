@@ -550,7 +550,7 @@ describe("the drawing of a board", () => {
   it("draws the cursor inside its cell, clear of the middle of the sides", () => {
     const cursor = {
       cell: 5,
-      waiting: false,
+      waiting: false as const,
       onKeyDown: () => {},
       onLeave: () => {},
       describedBy: "keys",
@@ -582,13 +582,20 @@ describe("the drawing of a board", () => {
     expect(drawn().querySelectorAll(".zebra-arrow")).toHaveLength(0);
     act(() => root?.unmount());
 
-    svg = draw({ puzzle, cursor: { ...cursor, waiting: true } });
+    svg = draw({ puzzle, cursor: { ...cursor, waiting: "cross" } });
     const arrows = [...drawn().querySelectorAll(".zebra-arrow")].map((arrow) =>
       arrow.getAttribute("transform"),
     );
     expect(arrows).toEqual(
       [0, 90, 180, 270].map((angle) => `translate(250 150) rotate(${angle})`),
     );
+    // The cursor says what the arrows are awaited for.
+    const waitingFor = () => drawn().getAttribute("data-waiting");
+    expect(waitingFor()).toBe("cross");
+    act(() => root?.unmount());
+    svg = draw({ puzzle, cursor: { ...cursor, waiting: "split" } });
+    expect(waitingFor()).toBe("split");
+    expect(drawn().querySelectorAll(".zebra-arrow")).toHaveLength(4);
   });
 
   it("takes the pointer and the focus only with handlers", () => {

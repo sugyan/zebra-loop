@@ -157,7 +157,7 @@ export function useBoardKeys({
 
   return {
     cell,
-    waiting: wait !== null,
+    waiting: wait ?? false,
     onKeyDown,
     onLeave: () => setWait(null),
     moveTo,
