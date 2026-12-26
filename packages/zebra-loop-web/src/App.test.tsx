@@ -106,12 +106,30 @@ describe("the puzzle in the URL", () => {
     expect(notice()).toBeUndefined();
   });
 
+  it.each([7, 9])("may be of odd size: %i", async (n) => {
+    const none = Array<null>(n - 1).fill(null);
+    engine.generatePuzzle.mockResolvedValueOnce({
+      ...tutorial6,
+      puzzle: { n, black: [0], walls: [], vertical: none, horizontal: none },
+      difficulty: "hard",
+    });
+    open(`?n=${n}&seed=1&difficulty=hard`);
+    expect(engine.generatePuzzle.mock.calls).toEqual([
+      [n, 1n, "hard", expect.anything()],
+    ]);
+    expect(notice()).toBeUndefined();
+    await wait();
+    expect(cells()).toBe(n * n);
+    press("New puzzle");
+    expect(container.querySelector("select")!.value).toBe(String(n));
+  });
+
   it.each([
     ["?n=8", "?n=8", ["8", "easy", ""]],
     ["?seed=1", "?seed=1", ["6", "easy", "1"]],
     ["?difficulty=Hard", "?difficulty=Hard", ["6", "hard", ""]],
     [
-      "?n=7&seed=1&difficulty=hard",
+      "?n=5&seed=1&difficulty=hard",
       "?seed=1&difficulty=hard",
       ["6", "hard", "1"],
     ],

@@ -189,12 +189,12 @@ describe("the title", () => {
 });
 
 describe("the form", () => {
-  it("offers three sizes and the five difficulties, from the easiest puzzle", () => {
+  it("offers five sizes and the five difficulties, from the easiest puzzle", () => {
     open(engineOf().engine);
     expect(form()).toEqual({ size: "6", difficulty: "easy", seed: "" });
     const options = (label: string) =>
       [...field(label).querySelectorAll("option")].map((o) => o.textContent);
-    expect(options("Size")).toEqual(["6×6", "8×8", "10×10"]);
+    expect(options("Size")).toEqual(["6×6", "7×7", "8×8", "9×9", "10×10"]);
     expect(options("Difficulty")).toEqual([
       "Easy",
       "Medium",
@@ -223,7 +223,7 @@ describe("the form", () => {
     expect(asked).toEqual([[6, 99n, "easy"]]);
   });
 
-  it.each([6, 8, 10])("brings the size to the engine: %i", (n) => {
+  it.each([6, 7, 8, 9, 10])("brings the size to the engine: %i", (n) => {
     const { engine, asked } = engineOf();
     open(engine);
     fill("Size", String(n));
@@ -961,7 +961,7 @@ describe("initialForm", () => {
     open(engine, { initialForm: { n: 10, difficulty: "hard" } });
     expect(form()).toEqual({ size: "10", difficulty: "hard", seed: "" });
     unmount();
-    open(engine, { initialForm: { n: 7, seed: 0n } });
+    open(engine, { initialForm: { n: 5, seed: 0n } });
     expect(form()).toEqual({ size: "6", difficulty: "easy", seed: "0" });
     expect(text()).not.toContain("Last seed");
     expect(asked).toEqual([]);

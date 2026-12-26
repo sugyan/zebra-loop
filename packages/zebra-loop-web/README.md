@@ -10,7 +10,7 @@ The workflow [`Web`](../../.github/workflows/web.yml) runs for pushes and pull r
 
 | Parameter    | Values                                                                          |
 | ------------ | ------------------------------------------------------------------------------- |
-| `n`          | The size: `6`, `8` or `10`.                                                     |
+| `n`          | The size: `6`, `7`, `8`, `9` or `10`.                                           |
 | `seed`       | A whole number below 2^64.                                                      |
 | `difficulty` | `easy`, `medium`, `hard`, `expert` or `master`. It may be missing.              |
 | `v`          | The version of the generator that made the puzzle, a number. It may be missing. |
