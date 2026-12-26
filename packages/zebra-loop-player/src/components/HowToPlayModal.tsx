@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, type ComponentType } from "react";
 import type { Technique } from "../engine/hint";
 import { HINT_TEXTS } from "../hints/texts";
 import { TEXTS, browserLang, type Lang, type Texts } from "../i18n";
+import type { Assist } from "../types";
 import { ControlsSection } from "./how-to-play/ControlsSection";
 import { RulesSection } from "./how-to-play/RulesSection";
 import { TechniquesSection } from "./how-to-play/TechniquesSection";
@@ -15,6 +16,12 @@ export interface HowToPlayModalProps {
    * at its beginning.
    */
   technique?: Technique;
+  /**
+   * The help that the host allows, as for `<Player>`, `"hint"` by default. What
+   * is not there is left out of the window: Check with `"none"`, and Hint and
+   * the split of a number unless it is `"hint"`.
+   */
+  assist?: Assist;
   /** Called once the player has closed the window. */
   onClose: () => void;
 }
@@ -25,6 +32,7 @@ interface SectionProps {
   /** The id of its heading, which the contents lead to. */
   titleId: string;
   technique?: Technique;
+  assist: Assist;
   /** Brings the lesson of a technique into view, unfolded, with the focus. */
   onTechnique: (technique: Technique) => void;
 }
@@ -55,6 +63,7 @@ const SPACE = 8;
 export function HowToPlayModal({
   lang = browserLang(),
   technique,
+  assist = "hint",
   onClose,
 }: HowToPlayModalProps) {
   const texts = TEXTS[lang];
@@ -152,6 +161,7 @@ export function HowToPlayModal({
               lang={lang}
               titleId={titleIdOf(i)}
               technique={technique}
+              assist={assist}
               onTechnique={goToLesson}
             />
           ))}

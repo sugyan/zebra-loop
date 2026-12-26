@@ -5,7 +5,7 @@ import { hintPicture } from "../../hints/picture";
 import { HINT_TEXTS } from "../../hints/texts";
 import { sentenceText, techniqueName } from "../../hints/words";
 import type { Lang, Texts } from "../../i18n";
-import { DIFFICULTIES } from "../../types";
+import { DIFFICULTIES, type Assist } from "../../types";
 import { derive } from "../../utils/derive";
 import { marksOf } from "../../utils/marks";
 import { ignoreHeldKey } from "../../utils/press";
@@ -27,12 +27,14 @@ export function TechniquesSection({
   lang,
   titleId,
   technique: wanted,
+  assist,
   onTechnique,
 }: {
   texts: Texts;
   lang: Lang;
   titleId: string;
   technique?: Technique;
+  assist: Assist;
   /** Leads to the lesson of a technique. */
   onTechnique: (technique: Technique) => void;
 }) {
@@ -68,7 +70,12 @@ export function TechniquesSection({
                   <h5 tabIndex={-1} className={`${lessonTitle} py-1.5`}>
                     {techniqueName(technique, lang)}
                   </h5>
-                  <Lesson technique={technique} texts={texts} lang={lang} />
+                  <Lesson
+                    technique={technique}
+                    assist={assist}
+                    texts={texts}
+                    lang={lang}
+                  />
                 </div>
               ) : (
                 <details
@@ -84,7 +91,12 @@ export function TechniquesSection({
                   >
                     {techniqueName(technique, lang)}
                   </summary>
-                  <Lesson technique={technique} texts={texts} lang={lang} />
+                  <Lesson
+                    technique={technique}
+                    assist={assist}
+                    texts={texts}
+                    lang={lang}
+                  />
                 </details>
               ),
           )}
@@ -156,21 +168,31 @@ function TechniquesList({
   );
 }
 
-/** What a technique is, with a picture and what a hint would say of it. */
+/**
+ * What a technique is, with a picture and what a hint would say of it. Where a
+ * number can be split, the lesson that teaches the same count says so.
+ */
 function Lesson({
   technique,
+  assist,
   texts,
   lang,
 }: {
   technique: Technique;
+  assist: Assist;
   texts: Texts;
   lang: Lang;
 }) {
   const { puzzle, board, step } = EXAMPLES[technique];
   const marks = marksOf(puzzle, board);
+  const { lessons, splitLesson } = HINT_TEXTS[lang];
+  const paragraphs = [...lessons[technique]];
+  if (technique === "line-colours" && assist === "hint") {
+    paragraphs.push(splitLesson);
+  }
   return (
     <div className="pb-3">
-      {HINT_TEXTS[lang].lessons[technique].map((paragraph, i) => (
+      {paragraphs.map((paragraph, i) => (
         <p key={i} className={i === 0 ? undefined : "mt-1.5"}>
           {paragraph}
         </p>

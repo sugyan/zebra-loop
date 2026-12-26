@@ -9,7 +9,7 @@ import { HINT_TEXTS } from "../hints/texts";
 import { sentenceText } from "../hints/words";
 import { TEXTS, type Lang } from "../i18n";
 import { DIFFICULTIES } from "../types";
-import { HowToPlayModal } from "./HowToPlayModal";
+import { HowToPlayModal, type HowToPlayModalProps } from "./HowToPlayModal";
 
 // Lets React know that the updates below are wrapped in act().
 (
@@ -70,8 +70,13 @@ describe.each<Lang>(["en", "ja"])("the window in %s", (lang) => {
     const titles = [...container.querySelectorAll("section > h3")].map(
       (title) => title.textContent,
     );
-    const { techniquesTitle, techniquesIntro, techniquesPictures, lessons } =
-      HINT_TEXTS[lang];
+    const {
+      techniquesTitle,
+      techniquesIntro,
+      techniquesPictures,
+      lessons,
+      splitLesson,
+    } = HINT_TEXTS[lang];
     expect(titles).toEqual([
       texts.rules.title,
       texts.controls.title,
@@ -83,6 +88,7 @@ describe.each<Lang>(["en", "ja"])("the window in %s", (lang) => {
       techniquesIntro,
       techniquesPictures,
       ...Object.values(lessons).flat(),
+      splitLesson,
     ]) {
       expect(container.textContent).toContain(text);
     }
@@ -160,6 +166,92 @@ describe.each<Lang>(["en", "ja"])("the window in %s", (lang) => {
     for (const text of [controls.keysText, controls.undoKeysText]) {
       expect(folded.textContent).toContain(text);
     }
+  });
+});
+
+describe("the help that the host allows", () => {
+  /** The names of the controls and of the keys, and the end of the lesson. */
+  function shown(props: Partial<HowToPlayModalProps>) {
+    render(<HowToPlayModal onClose={() => {}} {...props} />);
+    const names = (selector: string) =>
+      [...container.querySelectorAll(selector)].map((name) => name.textContent);
+    const [controls, keys] = [
+      names("section > dl dt"),
+      names("[data-part=keyboard] dt"),
+    ];
+    const paragraphs = names("[data-technique=line-colours] > div > p");
+    return { controls, keys, end: paragraphs.at(-1) };
+  }
+
+  const before = [
+    "Draw a line",
+    "Erase a line",
+    "Set an ×",
+    "Automatic ×",
+    "2/4 beside the board",
+  ];
+  const after = ["Red", "Undo / Redo", "Reset"];
+  const keys = [
+    "Arrow key",
+    "Shift + arrow key",
+    "X, then an arrow key",
+    "Esc",
+    "Undo and Redo by key",
+  ];
+  const COUNT = /^Then count the places on the grid line colour by colour\./;
+
+  it.each([{}, { assist: "hint" }] as const)(
+    "is all there with %o",
+    (props) => {
+      const seen = shown({ lang: "en", ...props });
+      expect(seen.controls).toEqual([
+        ...before,
+        "A number",
+        ...after,
+        "Check",
+        "Hint",
+      ]);
+      expect(seen.keys).toEqual([
+        ...keys.slice(0, 3),
+        "C, then an arrow key",
+        ...keys.slice(3),
+      ]);
+      expect(seen.end).toMatch(
+        /^A click or tap on the number does this counting for you/,
+      );
+    },
+  );
+
+  it("is Check without Hint and the split of a number", () => {
+    const seen = shown({ lang: "en", assist: "check" });
+    expect(seen.controls).toEqual([...before, ...after, "Check"]);
+    expect(seen.keys).toEqual(keys);
+    expect(seen.end).toMatch(COUNT);
+  });
+
+  it("is none of the three", () => {
+    const seen = shown({ lang: "en", assist: "none" });
+    expect(seen.controls).toEqual([...before, ...after]);
+    expect(seen.keys).toEqual(keys);
+    expect(seen.end).toMatch(COUNT);
+  });
+
+  it("is left out in Japanese too", () => {
+    const seen = shown({ lang: "ja", assist: "check" });
+    expect(seen.controls).toEqual([
+      "線を引く",
+      "線を消す",
+      "×をつける",
+      "自動の×",
+      "数字のそばの 2/4",
+      "赤い表示",
+      "元に戻す / やり直す",
+      "リセット",
+      "チェック",
+    ]);
+    expect(seen.keys).not.toContain("C のあとに矢印キー");
+    expect(seen.keys).toHaveLength(5);
+    expect(seen.end).toMatch(/^あとは、格子線の上の場所を色ごとに数えます。/);
   });
 });
 

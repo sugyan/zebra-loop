@@ -50,6 +50,12 @@ export const DIFFICULTIES = [
 
 export type Difficulty = (typeof DIFFICULTIES)[number];
 
+/**
+ * The help that a host allows: Check and Hint, only Check, or none. A number is
+ * split by colour only with `"hint"`.
+ */
+export type Assist = "none" | "check" | "hint";
+
 /** The board sizes that `<PuzzleApp>` offers. */
 export const PUZZLE_SIZES = [6, 7, 8, 9, 10] as const;
 

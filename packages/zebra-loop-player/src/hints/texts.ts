@@ -166,13 +166,15 @@ export interface HintTexts {
   /**
    * How to play: the section on the techniques, the accessible name of the
    * list of their names, how to read the pictures of the lessons, and what it
-   * says of each technique, paragraph by paragraph.
+   * says of each technique, paragraph by paragraph. `splitLesson` is what the
+   * lesson of `line-colours` ends with where the player can split a number.
    */
   techniquesTitle: string;
   techniquesIntro: string;
   techniquesList: string;
   techniquesPictures: string;
   lessons: Record<Technique, readonly string[]>;
+  splitLesson: string;
 }
 
 // ----- English -----
@@ -627,7 +629,6 @@ const en: HintTexts = {
       "Take a grid line with a number, and look only at the cells on one side of it. Every one of them has two line ends. A line between two of these cells uses one end at a dark cell and one at a light cell. The ends that are left over belong to the lines that cross the grid line, one end for each crossing. So every crossing is at a dark cell or at a light cell of this side.",
       "If this side has the same number of dark and light cells, the same number of ends is left over at each colour: half of the crossings are at dark cells and half at light ones. If one colour has one cell more, there are two more crossings at that colour than at the other.",
       "Then count the places on the grid line colour by colour. Once the crossings at one colour are all drawn, every other place at a cell of that colour gets an ×. And when the places still open at that colour are exactly as many as the crossings that are missing there, the loop crosses at every one of them.",
-      "A click or tap on the number does this counting for you, for the side to the left of the grid line, or above it: it shows how many crossings there are at dark cells and how many at light ones, how many of them are drawn, and marks the places of each colour.",
     ],
     "area-colours": [
       "The same count works for any part of the board. If a part has the same number of dark and light cells, as many lines leave it at dark cells as at light ones. One dark cell more means two more lines at dark cells, two more mean four, and so on.",
@@ -641,6 +642,8 @@ const en: HintTexts = {
       "The same as “What if?”, but a rule is broken only after three or four rounds of filling in what follows. It is the last resort where nothing else helps, and only master puzzles need it.",
     ],
   },
+  splitLesson:
+    "A click or tap on the number does this counting for you, for the side to the left of the grid line, or above it: it shows how many crossings there are at dark cells and how many at light ones, how many of them are drawn, and marks the places of each colour.",
 };
 
 // ----- Japanese -----
@@ -1009,7 +1012,6 @@ const ja: HintTexts = {
       "数字のある格子線を1本選び、その片側にあるマスだけを見ます。どのマスにも線の端は2個あります。片側のマスどうしを結ぶ線は、濃いマスの端と薄いマスの端を1個ずつ使います。残った端は、格子線を横切る線のものです。つまり、横切る線はどれも、片側の濃いマスか薄いマスのどちらかから出ています。",
       "片側の濃いマスと薄いマスが同じ数なら、残る端の数も同じなので、濃いマスから横切る回数と、薄いマスから横切る回数は同じです。どちらかの色のマスが1個多ければ、その色のマスから横切る回数が、もう一方より2回多くなります。",
       "あとは、格子線の上の場所を色ごとに数えます。片方の色のマスからの回数がもう引いてあれば、その色のマスから横切れる残りの場所は×です。足りない回数と残りの場所の数が同じなら、その全部が線です。",
-      "数字をクリック（タップ）すると、この数え上げを代わりにしてくれます。格子線の左側（横の線なら上側）のマスについて、濃いマスから何回、薄いマスから何回横切るか、そのうち何回がもう引いてあるかを表示し、それぞれの場所に印をつけます。",
     ],
     "area-colours": [
       "同じ数え方は、盤面のどんな範囲にも使えます。範囲の中の濃いマスと薄いマスが同数なら、濃いマスから外へ出る線と、薄いマスから外へ出る線は同じ本数です。濃いマスが1個多ければ、濃いマスからのほうが2本多く、2個多ければ4本多くなります。",
@@ -1023,6 +1025,8 @@ const ja: HintTexts = {
       "考え方は「仮定」と同じですが、決まるところをうめる作業を3〜4回くり返して、ようやくルールに反するところが出ます。ほかの手筋では進めないときの最後の手段で、必要になるのは「マスター」の問題だけです。",
     ],
   },
+  splitLesson:
+    "数字をクリック（タップ）すると、この数え上げを代わりにしてくれます。格子線の左側（横の線なら上側）のマスについて、濃いマスから何回、薄いマスから何回横切るか、そのうち何回がもう引いてあるかを表示し、それぞれの場所に印をつけます。",
 };
 
 /** The texts of the hints by language. */

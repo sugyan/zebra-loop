@@ -23,7 +23,7 @@ import { hintWords, splitWords } from "../hints/words";
 import { TEXTS, browserLang, type Lang } from "../i18n";
 import { createInitialState, gameReducer } from "../state/reducer";
 import type { GameAction } from "../state/types";
-import type { Board, Difficulty, Puzzle, Solution } from "../types";
+import type { Assist, Board, Difficulty, Puzzle, Solution } from "../types";
 import { crossingsByKind, splitByColour } from "../utils/colour-split";
 import { derive, isComplete } from "../utils/derive";
 import { layOut } from "../utils/geometry";
@@ -64,7 +64,7 @@ export interface PlayerProps {
    * With `"hint"` a tap on a number, or C and an arrow key, also shows how its
    * crossings split by the colours of the cells, which uses the puzzle alone.
    */
-  assist?: "none" | "check" | "hint";
+  assist?: Assist;
   /**
    * Whether the switch for the automatic crosses is on, for a host that keeps
    * it, with `onAutoCrossesChange`. By default the player keeps it itself: it
