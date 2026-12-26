@@ -307,8 +307,10 @@ function PuzzleSession({
         inspected?.vertical === line.vertical && inspected.index === line.index;
       setInspected(again ? null : line);
       if (again) return;
-      // Its sentence stands where a control has answered.
+      // Its sentence stands where a control has answered, or where a hint is. The
+      // pictures of both would be in each other's way.
       setNotice(null);
+      closeHint();
     },
     onEnd: (cell) => {
       keys.moveTo(cell);
@@ -339,9 +341,7 @@ function PuzzleSession({
     autoCrosses,
     crossedOut: derived.autoCrosses,
   });
-  // A number that is tapped while a hint is open takes its place: the pictures
-  // of both would be in each other's way.
-  if (inspected && help.current) help.close();
+  const closeHint = help.close;
   // A host can leave Hint out in the middle of a play, also with a hint open.
   const asked = assist === "hint" ? help.current : null;
   const whole = asked?.stage === "whole";
