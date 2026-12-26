@@ -14,10 +14,19 @@ export { HowToPlayModal } from "./components/HowToPlayModal";
 export type { HowToPlayModalProps } from "./components/HowToPlayModal";
 
 // What the player says: its languages, and its texts for a host that wants
-// another language or other words.
+// another language or other words. The other types are those of the facts that
+// the functions among the texts get.
 export { MESSAGES, browserLang } from "./messages";
 export type { Lang } from "./messages";
-export type { Messages } from "./messages/types";
+export type {
+  Beside,
+  Blocker,
+  Broken,
+  Gain,
+  Leaving,
+  Messages,
+  SideCount,
+} from "./messages/types";
 
 // The game's state and reducer, for replaying a play that `<Player>` reported
 // through `onAction`: reducing its actions, in order, from

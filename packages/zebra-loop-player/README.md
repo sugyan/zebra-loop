@@ -200,7 +200,18 @@ const french: Messages = {
 
 A text that depends on something is a function, which takes the facts and gives the whole sentence. Under `hints` are the texts of the hints: the names of the techniques and of the places on the board, the sentences of the steps, and the lessons in How to play. The messages can change during a game, also with a hint open.
 
-The texts of each language are in one file, [`src/messages/en.ts`](src/messages/en.ts) and [`src/messages/ja.ts`](src/messages/ja.ts).
+The texts of each language are in one file, [`src/messages/en.ts`](src/messages/en.ts) and [`src/messages/ja.ts`](src/messages/ja.ts). Each file stands alone: it imports nothing but types, and the package exports all of them under the same names. So a copy of one compiles in a host, under `strict`, once its imports name `zebra-loop-player`.
+
+The functions under `hints` get their facts as words, as numbers and in these types, which the package exports for whoever writes such a file, beside the `Case`, `Colour`, `StepMark` and `Technique` of the engine:
+
+| Type        | What it is                                                             |
+| ----------- | ---------------------------------------------------------------------- |
+| `Beside`    | A side of a grid line, or of a row or a column.                        |
+| `Blocker`   | What keeps the loop from leaving a cell on one of its sides.           |
+| `SideCount` | How many of some sides have a line or are open, and what that decides. |
+| `Leaving`   | The same for the lines that leave an area at the cells of one colour.  |
+| `Gain`      | What one technique gives in one round of a what-if.                    |
+| `Broken`    | The rule that a what-if breaks in the end, and where.                  |
 
 `Messages` follows what the player says. A new build can have a text more, or give one of the functions other facts, and the type then shows a host what to change.
 
