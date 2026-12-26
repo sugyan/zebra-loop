@@ -145,17 +145,19 @@ test("a hint tells its place, then its reason, and sets its marks", async ({
   expect(errors).toEqual([]);
 });
 
-for (const [n, difficulty] of [
-  [6, "easy"],
-  [8, "expert"],
-  [10, "master"],
+// The hard one needs colour counts, on a board with an odd number of black cells.
+for (const [n, seed, difficulty] of [
+  [6, "3", "easy"],
+  [7, "2", "hard"],
+  [8, "3", "expert"],
+  [10, "3", "master"],
 ] as const) {
   test(`hints alone solve a game of size ${n}`, async ({ page }, {
     project,
   }) => {
     test.skip(n > 6 && project.name !== "desktop", "one window is enough");
     test.setTimeout(120_000);
-    const game = await generate(n, "3", difficulty);
+    const game = await generate(n, seed, difficulty);
     const positions = followHints(game);
     await page.goto(searchOf(game));
     await expect(boardOf(page)).toBeVisible();

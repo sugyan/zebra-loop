@@ -329,7 +329,9 @@ async function widthInOneColumn(page: Page) {
 
 for (const [n, seed, difficulty] of [
   [6, "73", "hard"],
+  [7, "1", "hard"],
   [8, "77", "hard"],
+  [9, "262", "hard"],
   [10, "144", "hard"],
   [10, "33", "expert"],
 ] as const) {
@@ -579,17 +581,19 @@ for (const lang of ["en", "ja"] as const) {
   test(`the longest hints fit every window and move nothing, ${lang}`, async ({
     page,
   }, { project }) => {
-    test.setTimeout(120_000);
+    test.setTimeout(240_000);
     const errors = errorsOf(page);
     const texts = TEXTS[lang];
+    const hintsOf = (...games: Generated[]) =>
+      games.flatMap((game) =>
+        followHints(game).map((position) => ({ game, ...position })),
+      );
     // Of all the hints of two games those with the most to say: one of any
-    // technique, and one that follows a supposition a long way.
-    const games = [
+    // technique, and one that follows a supposition a long way. On the boards of
+    // odd size the longest of one game.
+    const hints = hintsOf(
       await generate(10, "2", "master"),
       await generate(10, "6", "master"),
-    ];
-    const hints = games.flatMap((game) =>
-      followHints(game).map((position) => ({ game, ...position })),
     );
     type Told = (typeof hints)[number];
     const lengthOf = ({ game, board, hint }: Told) =>
@@ -601,7 +605,10 @@ for (const lang of ["en", "ja"] as const) {
     for (const { game, board, hint } of [
       longest(hints),
       longest(hints.filter(({ hint }) => hint.technique === "deep-what-if")),
+      longest(hintsOf(await generate(7, "2", "master"))),
+      longest(hintsOf(await generate(9, "2", "master"))),
     ]) {
+      const size = `${game.puzzle.n}×${game.puzzle.n}`;
       const windows = WINDOWS[project.name];
       const [[width, height]] = windows;
       await page.setViewportSize({ width, height });
@@ -613,7 +620,7 @@ for (const lang of ["en", "ja"] as const) {
         expect
           .soft(
             await placesOf(page),
-            `${window.join("×")}, ${lang}, ${hint.technique}, ${when}`,
+            `${window.join("×")}, ${size}, ${lang}, ${hint.technique}, ${when}`,
           )
           .toEqual(places.get(window));
 
@@ -636,7 +643,7 @@ for (const lang of ["en", "ja"] as const) {
               lang === "ja" ? "auto-phrase" : "normal",
             );
             if (end === texts.close) {
-              const about = `${lang}, ${hint.technique}, ${stage}`;
+              const about = `${size}, ${lang}, ${hint.technique}, ${stage}`;
               await check(page, window, about);
               const at = `${window.join("×")}, ${about}`;
               const { rounds } = await checkHint(panel, window, at);

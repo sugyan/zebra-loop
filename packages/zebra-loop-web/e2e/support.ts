@@ -17,6 +17,7 @@ import type {
 } from "zebra-loop-player";
 import { Grid } from "../../zebra-loop-player/src/grid";
 import { TEXTS } from "../../zebra-loop-player/src/i18n";
+import { PUZZLE_SIZES } from "../../zebra-loop-player/src/types";
 import { derive } from "../../zebra-loop-player/src/utils/derive";
 import { decodePuzzle } from "../../zebra-loop-player/src/utils/encoding";
 import { marksOf } from "../../zebra-loop-player/src/utils/marks";
@@ -25,10 +26,13 @@ import { keepBoard } from "../../zebra-loop-player/src/utils/storage";
 /** What the player says, for the tests that look for it. */
 export { TEXTS };
 
-/** A puzzle that the generator makes, with what it is asked for. */
+/**
+ * A puzzle that the generator makes, with what it is asked for: a difficulty, or
+ * `null` for whatever comes first.
+ */
 export interface Generated extends GenerateResult {
   seed: string;
-  asked: Difficulty;
+  asked: Difficulty | null;
   version: number;
 }
 
@@ -36,7 +40,7 @@ const read = (path: string) => readFileSync(new URL(path, import.meta.url));
 
 interface WireCall {
   function: string;
-  arguments: { n: number; seed: string; difficulty: Difficulty };
+  arguments: { n: number; seed: string; difficulty: Difficulty | null };
   result: GenerateResult & { version: number };
 }
 
@@ -52,7 +56,7 @@ export const nativePuzzles: Generated[] = (
   .filter(
     (call) =>
       call.function === "generate_puzzle" &&
-      [6, 8, 10].includes(call.arguments.n),
+      PUZZLE_SIZES.some((n) => n === call.arguments.n),
   )
   .map(({ arguments: { seed, difficulty }, result }) => ({
     ...result,
@@ -128,7 +132,7 @@ function nativeHint(puzzle: Puzzle, solution: Solution, board: Board): Hint {
 
 /** The parameters in the URL of a puzzle, in the order in which they are written. */
 export const searchOf = ({ puzzle, seed, asked, version }: Generated) =>
-  `?n=${puzzle.n}&seed=${seed}&difficulty=${asked}&v=${version}`;
+  `?n=${puzzle.n}&seed=${seed}${asked ? `&difficulty=${asked}` : ""}&v=${version}`;
 
 export const boardOf = (page: Page | FrameLocator) =>
   page.locator(".zebra-playable");

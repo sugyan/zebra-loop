@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { Grid } from "../../zebra-loop-player/src/grid";
+import { PUZZLE_SIZES } from "../../zebra-loop-player/src/types";
 import { closedSides } from "../../zebra-loop-player/src/utils/marks";
 import {
   TEXTS,
@@ -34,7 +35,7 @@ test("the browser makes the puzzles that the native code makes", async ({
   }
 });
 
-for (const n of [6, 8, 10]) {
+for (const n of PUZZLE_SIZES) {
   test(`a game of size ${n} from the link to the solved puzzle`, async ({
     page,
     hasTouch,
