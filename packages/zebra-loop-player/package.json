@@ -11,7 +11,8 @@
     "!src/**/*.test.{ts,tsx}",
     "!src/**/*.generated.ts",
     "!src/state/golden-plays.json",
-    "!src/test-boards.ts"
+    "!src/test-boards.ts",
+    "!src/test-messages.ts"
   ],
   "main": "./src/index.ts",
   "types": "./src/index.ts",
