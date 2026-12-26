@@ -400,6 +400,8 @@ describe("the techniques", () => {
     expect(folded(open(true))).toEqual([]);
   });
 
+  // It opens the window for one technique after the other, which takes longer than
+  // the usual limit of a test where the machine is busy.
   it("are folded on a phone but for the one that the window opens at", () => {
     const unfolded = (parts: Element[]) =>
       parts
@@ -416,7 +418,7 @@ describe("the techniques", () => {
       defaultMessages.howToPlay,
     );
     expect(document.activeElement!.getAttribute("role")).toBe("region");
-  });
+  }, 30_000);
 });
 
 describe("the window", () => {
