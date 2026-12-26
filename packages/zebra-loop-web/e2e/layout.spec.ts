@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import type { Board } from "zebra-loop-player";
 import { hintWords } from "../../zebra-loop-player/src/hints/words";
 import {
   LETTERS,
@@ -692,22 +693,156 @@ for (const letters of LETTERS) {
   });
 }
 
-// The player sets no language, and its style sheet has a rule for that of the host.
+/**
+ * What the style sheets of the page say about how words and lines break: each
+ * rule that does, with the rules around it.
+ */
+const breakRules = (page: Page) =>
+  page.evaluate(() => {
+    type Rule = CSSRule & Partial<Pick<CSSStyleRule, "style" | "cssRules">>;
+    const read = (rules: CSSRuleList, around: string): string[] =>
+      ([...rules] as Rule[]).flatMap((rule) => {
+        const [head, ...body] = rule.cssText.split("{");
+        // What stands after a nested rule is a rule without a head.
+        const name = body.length > 0 ? `${around}${head.trim()} > ` : around;
+        const { style, cssRules } = rule;
+        return [
+          ...["word-break", "line-break"].flatMap((property) => {
+            const value = style?.getPropertyValue(property);
+            return value ? [`${name}${property}: ${value}`] : [];
+          }),
+          ...(cssRules ? read(cssRules, name) : []),
+        ];
+      });
+    return [...document.styleSheets].flatMap(({ cssRules }) =>
+      read(cssRules, ""),
+    );
+  });
+
+// The player sets no language, and its style sheet has a rule for that of the
+// host. The test opens the form, the help, a hint, a what-if, How to play,
+// something red, the answer of Check and a mistake, and looks at every text that
+// is seen there. It does not open the others, such as the split of a number, the
+// question before Reset, a failure of the form and "Solved!". For those it reads
+// the style sheets of the page, in which no other rule may say how words or lines
+// break. They hold every such class that is in the sources. Tailwind reads this
+// file too, so one that is named here would be among them.
 test("the lines break between phrases where the page is in Japanese", async ({
   page,
 }) => {
-  const wordBreaks = (value: string) =>
-    Promise.all(
-      [".zebra-app", ".zebra-player p", ".zebra-dialog p"].map((selector) =>
-        expect(page.locator(selector).first()).toHaveCSS("word-break", value),
-      ),
+  /**
+   * The texts of the page that break in another way than `value`, with a
+   * language on <html> and, if there is one for it, on the <main> around the app.
+   */
+  const othersThan = (value: string, lang: string, around?: string) =>
+    page.evaluate(
+      ({ value, lang, around }) => {
+        const root = document.documentElement;
+        const main = document.querySelector("main")!;
+        const before = root.lang;
+        root.lang = lang;
+        if (around !== undefined) main.lang = around;
+        const hasText = ({ childNodes }: Element) =>
+          [...childNodes].some(
+            (node) =>
+              node.nodeType === Node.TEXT_NODE && node.nodeValue!.trim(),
+          );
+        const others = [...main.querySelectorAll(":not(svg, svg *)")]
+          .filter((part) => part.checkVisibility() && hasText(part))
+          .map((part) => ({
+            text: part.textContent,
+            breaks: getComputedStyle(part).wordBreak,
+          }))
+          .filter(({ breaks }) => breaks !== value);
+        root.lang = before;
+        main.removeAttribute("lang");
+        return others;
+      },
+      { value, lang, around },
     );
-  await page.goto(`/${searchOf(await generate(6, "73", "hard"))}`);
-  await expect(boardOf(page)).toBeVisible();
+  /**
+   * Looks at every text of the page, in both kinds of pages. Those that a
+   * state is there for have to be among them. No element may say by itself how
+   * its words or lines break.
+   */
+  const checkBreaks = async (state: string, ...shown: Locator[]) => {
+    for (const text of shown) await expect(text, state).toBeVisible();
+    // Every text breaks in another way than in none.
+    const looked = (await othersThan("", "ja")).map(({ text }) => text);
+    for (const text of shown) {
+      expect(looked, state).toContain(await text.textContent());
+    }
+    expect
+      .soft(await othersThan("auto-phrase", "ja"), `${state}, lang="ja"`)
+      .toEqual([]);
+    expect
+      .soft(await othersThan("normal", "en"), `${state}, lang="en"`)
+      .toEqual([]);
+    const own = await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>("[style]")]
+        .filter(({ style }) => style.wordBreak || style.lineBreak)
+        .map((part) => `${part.localName}: ${part.style.cssText}`),
+    );
+    expect.soft(own, `${state}, styles of elements`).toEqual([]);
+  };
+  /** The same where only an element around the app is in Japanese. */
+  const checkAround = async (state: string) =>
+    expect
+      .soft(
+        await othersThan("auto-phrase", "en", "ja-JP"),
+        `${state}, lang="ja-JP" around the app`,
+      )
+      .toEqual([]);
+  /** Opens a game as in a host that has the player without the app around it. */
+  const openAlone = async (game: Generated, board: Board) => {
+    await openAt(page, game, board);
+    await page
+      .locator(".zebra-app")
+      .evaluate((app) => app.classList.remove("zebra-app"));
+  };
+  const panel = hintOf(page);
+  const [said, broken] = [0, 1].map((nth) =>
+    page.locator("[data-slot=notes] [role=status]").nth(nth),
+  );
+
+  await page.goto("/");
+  await checkBreaks("the form", buttonOf(page, defaultMessages.generate));
+  expect
+    .soft(await breakRules(page), "the style sheets")
+    .toEqual([
+      "@layer components > :is(.zebra-app, .zebra-player, .zebra-dialog):lang(ja) > word-break: auto-phrase",
+    ]);
+
+  const game = await generate(7, "2", "master");
+  const { board } = followHints(game).find(
+    ({ hint: { reason } }) =>
+      reason.kind === "what-if" && reason.rounds.length > 1,
+  )!;
+  await openAlone(game, board);
+  await checkBreaks("the help", said);
+  await checkAround("the help");
+  await buttonOf(page, defaultMessages.hint).click();
+  await checkBreaks("a hint", panel.locator("h2"), panel.locator("p"));
+  await buttonOf(panel, defaultMessages.showWhy).click();
+  // One line for what is supposed, and one for each round.
+  await checkBreaks(
+    "a what-if",
+    panel.locator("p > span").first(),
+    panel.locator("[data-round]").first(),
+  );
   await buttonOf(page, defaultMessages.howToPlay).click();
-  await wordBreaks("normal");
-  await page.evaluate(() => (document.documentElement.lang = "ja"));
-  await wordBreaks("auto-phrase");
+  const dialog = page.getByRole("dialog");
+  await checkBreaks("How to play", dialog.locator("p").first());
+  await checkAround("How to play");
+
+  await openAlone(game, { lines: [], crosses: [] });
+  await drawSome(page, game.puzzle.n);
+  await checkBreaks("something red", broken);
+  await buttonOf(page, defaultMessages.check).click();
+  await checkBreaks("the answer of Check", said, broken);
+  await buttonOf(page, defaultMessages.hint).click();
+  await expect(buttonOf(panel, defaultMessages.takeOff)).toBeVisible();
+  await checkBreaks("a mistake", panel.locator("h2"), panel.locator("p"));
 });
 
 // The two stand in a row that wraps. Where "New puzzle" has just come up beside
