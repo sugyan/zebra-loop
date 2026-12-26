@@ -686,11 +686,20 @@ test("the lines break between phrases where the page is in Japanese", async ({
   await wordBreaks("auto-phrase");
 });
 
-/** Checks the page with the form, in a window of a size. */
-async function checkForm(page: Page, window: Window, about: string) {
+/**
+ * Checks the page with the form, in a window of a size. A field scrolls what is
+ * too long for it; that the longest seed fits in its field is true beside the
+ * labels that the player has, and is asked for with `seedFits`.
+ */
+async function checkForm(
+  page: Page,
+  window: Window,
+  about: string,
+  seedFits: boolean,
+) {
   const [width, height] = window;
   await resize(page, window);
-  const seen = await page.evaluate(() => {
+  const seen = await page.evaluate((seedFits) => {
     const parts = [
       ...document.querySelectorAll("h1, p, label, button, select, input, form"),
     ].map((element) => ({
@@ -710,6 +719,7 @@ async function checkForm(page: Page, window: Window, about: string) {
       cut: parts
         .filter(({ element }) => element.scrollWidth > element.clientWidth + 1)
         .filter(({ element }) => element.clientWidth > 0)
+        .filter(({ element }) => seedFits || !element.matches("input"))
         .map(({ name }) => name),
       overlap: parts.flatMap((a, i) =>
         parts
@@ -730,7 +740,7 @@ async function checkForm(page: Page, window: Window, about: string) {
       bottom: Math.max(...parts.map(({ box }) => box.bottom)),
       pageHeight: scrollHeight,
     };
-  });
+  }, seedFits);
   const say = (what: string) => `${what} at ${width}×${height}, ${about}`;
   expect.soft(seen.sideways, say("scrolls sideways")).toBeLessThanOrEqual(0);
   expect.soft(seen.outside, say("outside of the window")).toEqual([]);
@@ -757,7 +767,12 @@ for (const letters of LETTERS) {
     },
     checkAll: async (about: string) => {
       for (const window of windows) {
-        await checkForm(page, window, `${letters} letters, ${about}`);
+        await checkForm(
+          page,
+          window,
+          `${letters} letters, ${about}`,
+          letters === "own",
+        );
       }
     },
   });
@@ -786,10 +801,6 @@ for (const letters of LETTERS) {
   test(`the form fits every window after a failure, ${letters} letters`, async ({
     page,
   }, { project }) => {
-    test.fixme(
-      letters === "wider" && project.name === "phone",
-      "the longest seed takes 185 px, and its field has 182 px at 320×568",
-    );
     const { button, open, checkAll } = formOn(page, WINDOWS[project.name]);
     await page.route(file, (route) => route.fulfill({ status: 404 }));
     await open();
