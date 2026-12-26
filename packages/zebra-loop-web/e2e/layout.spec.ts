@@ -41,7 +41,10 @@ const WINDOWS: Record<string, Window[]> = {
   phone: [
     [768, 1024],
     [320, 568],
-    [360, 640],
+    // A phone of 360×640 under a bar of a host, 32 px high. The numbers of the
+    // largest boards are not much larger there than they have to be, so that a
+    // player that loses as much again is noticed.
+    [360, 608],
     [360, 740],
     [390, 664],
     [390, 844],
