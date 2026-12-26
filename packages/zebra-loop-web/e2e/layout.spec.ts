@@ -12,6 +12,7 @@ import {
   fingerOn,
   followHints,
   generate,
+  headerOf,
   hintOf,
   lookOf,
   nextFrames,
@@ -707,6 +708,74 @@ test("the lines break between phrases where the page is in Japanese", async ({
   await wordBreaks("normal");
   await page.evaluate(() => (document.documentElement.lang = "ja"));
   await wordBreaks("auto-phrase");
+});
+
+// The two stand in a row that wraps. Where "New puzzle" has just come up beside
+// "?", the row has no room to spare, and they are as near as its gap and their
+// margins let them be. A font only moves the width at which that happens.
+test('"?" and "New puzzle" stay apart where they come into one row', async ({
+  page,
+}, { project }) => {
+  test.skip(project.name !== "phone", "the windows of a phone");
+  await page.goto(`/${searchOf(await generate(6, "73", "hard"))}`);
+  await expect(boardOf(page)).toBeVisible();
+  const difficulty = headerOf(page).locator("span").first();
+  await expect(difficulty).toHaveText(defaultMessages.difficulties.hard);
+  await expect(headerOf(page).getByRole("button")).toHaveText([
+    "?",
+    defaultMessages.newPuzzle,
+  ]);
+  /** Whether "New puzzle" is beside "?", and how much space is between them. */
+  const seenAt = async (width: number, height: number) => {
+    await resize(page, [width, height]);
+    return headerOf(page).evaluate((header) => {
+      const [help, leave] = [...header.querySelectorAll("button")].map(
+        (button) => button.getBoundingClientRect(),
+      );
+      return {
+        beside: leave.top < help.bottom,
+        space: leave.left - help.right,
+      };
+    });
+  };
+  // Names that a host may have. Next to a short one "New puzzle" is beside "?"
+  // at every width, and which of the player's are that short depends on the
+  // font. These are too long for that, and short enough for the last widths.
+  for (const name of ["Quite hard", "Rather difficult"]) {
+    await difficulty.evaluate((label, name) => {
+      label.firstChild!.nodeValue = name;
+    }, name);
+    // An upright phone and two on their side, which have a space of their own in
+    // this row. It is narrowest in the first of the widths, which for a low
+    // window is where the column begins, and is widest in the last.
+    for (const [narrow, wide, height] of [
+      [300, 430, 740],
+      [560, 840, 360],
+      [560, 840, 375],
+    ]) {
+      const about = `"${name}", ${height} px high`;
+      expect(
+        [
+          (await seenAt(narrow, height)).beside,
+          (await seenAt(wide, height)).beside,
+        ],
+        `beside "?" at ${narrow} and at ${wide} px, ${about}: the width at which "New puzzle" comes up has to be between these`,
+      ).toEqual([false, true]);
+      // The row gets wider with the window, so half of the widths go each time.
+      let [under, first] = [narrow, wide];
+      while (first - under > 1) {
+        const middle = Math.floor((under + first) / 2);
+        if ((await seenAt(middle, height)).beside) first = middle;
+        else under = middle;
+      }
+      for (let width = first; width < first + 12; width++) {
+        const { beside, space } = await seenAt(width, height);
+        const at = `at ${width} px, ${about}`;
+        expect.soft(beside, `beside "?" ${at}`).toBe(true);
+        expect.soft(space, `space ${at}`).toBeGreaterThanOrEqual(0);
+      }
+    }
+  }
 });
 
 /**
