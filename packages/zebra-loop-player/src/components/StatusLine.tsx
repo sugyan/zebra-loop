@@ -24,9 +24,10 @@ interface StatusLineProps {
  * in the place of the help. Under that it says how to read the tally of a count,
  * while the board shows one.
  *
- * It has the room for the longest of these from the start, so that the board
- * above it keeps its size and nothing under it moves. Only what Check says of a
- * board with something red can need more, and then what is under it moves.
+ * It has the room for the longest of these from the start, `data-slot="room"`, so
+ * that the board above it keeps its size and nothing under it moves. Only what
+ * Check says over something red can need more, and then what is under it moves,
+ * but not the board: `useRestHeight` leaves out what is over the room.
  * "Solved!" has that room for itself and what is beside it. It is mostly not
  * full, so what comes next may be a little nearer than the gap that there is
  * otherwise: on a small phone that height is the board's.
@@ -122,13 +123,15 @@ export function StatusLine({
   ];
   return (
     <div className="-mb-0.5 grid w-full max-w-md text-center text-sm leading-snug *:[grid-area:1/1] zebra-beside:text-left">
-      {longest.map(([said, red], i) => (
-        <div key={i} className="invisible" aria-hidden="true">
-          <p>{said}</p>
-          <p className={small}>{red}</p>
-          {counted && <p className={small}>{texts.tallyNote}</p>}
-        </div>
-      ))}
+      <div data-slot="room" className="grid self-start *:[grid-area:1/1]">
+        {longest.map(([said, red], i) => (
+          <div key={i} className="invisible" aria-hidden="true">
+            <p>{said}</p>
+            <p className={small}>{red}</p>
+            {counted && <p className={small}>{texts.tallyNote}</p>}
+          </div>
+        ))}
+      </div>
       <div
         className={
           completed

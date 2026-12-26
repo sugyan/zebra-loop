@@ -19,7 +19,11 @@ function Layout({ notice = false }) {
       <svg className="zebra-board" />
       <section>
         <div data-slot="notes">
-          <p data-slot="help" />
+          <div data-slot="help">
+            <div data-slot="status">
+              <div data-slot="room" />
+            </div>
+          </div>
         </div>
       </section>
       <div data-slot="footer" />
@@ -35,6 +39,8 @@ it("holds what the parts beside the board take, whatever covers the notes", () =
     section: 210.2,
     notes: 90,
     help: 90,
+    status: 92,
+    room: 92,
     footer: 24,
   };
   let observed: Element[] = [];
@@ -89,6 +95,14 @@ it("holds what the parts beside the board take, whatever covers the notes", () =
   change();
   expect(heard()).toEqual(["301px", "235px"]);
   heights.help += 50;
+  heights.status += 50;
+  heights.room += 50;
+  change();
+  expect(heard()).toEqual(["351px", "235px"]);
+  // An answer that needs more than its room moves what is under it alone.
+  for (const part of ["help", "status", "notes", "section"] as const) {
+    heights[part] += 15;
+  }
   change();
   expect(heard()).toEqual(["351px", "235px"]);
   act(() => root.unmount());

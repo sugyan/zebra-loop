@@ -61,6 +61,7 @@ import { PuzzleApp } from "zebra-loop-player";
 | `showTitle`                        | Whether the form and the player have the name of the puzzle as their heading, an `<h1>`. By default they do.                                                                                                                      |
 | `onGenerated(n, seed, difficulty)` | Called with what the player asked for once the puzzle is there, in the form or with "Next puzzle", the seed as a decimal string. The puzzle itself may have another difficulty, which the player shows. Not for `initialRequest`. |
 | `onCleared()`                      | Called when the player leaves the puzzle for the form.                                                                                                                                                                            |
+| `onComplete()`                     | Called when the puzzle on the screen is solved, as `onComplete` of `<Player>` is.                                                                                                                                                 |
 
 The form offers the sizes in `PUZZLE_SIZES` and the difficulties in `DIFFICULTIES`. Without a typed seed it takes one from `engine.randomSeed()`; `parseSeed` reads a seed as the form does. If the engine fails, also in `randomSeed()`, the form says so in the language of the player and shows the message of the error under that. When a puzzle has been in the making for a second, the button gives way to Cancel, which gives the form back as it was: the signal that the engine got aborts, its answer is dropped if it still comes, and the host hears nothing. The same happens when the app is taken off the page. The focus goes to the board when a puzzle appears, so that the keys work at once, and back to the form when the puzzle is left.
 
@@ -124,7 +125,7 @@ The board itself shows, without looking at the solution: how many of the lines t
 
 Two notes explain what is on the board, each only while there is something to explain: how to read a tally such as `2/4`, while a count that is not met shows one, and what the faint crosses are, while there is one. A solved board has neither.
 
-The board and the buttons do not move while one plays, and do not change their size: under them, the line that says what is going on and the notes keep room for what they can show. Only an open hint, and what Check says of a board with something red, can need more room than that. They then move what is under them, which is the switch for the automatic crosses.
+The board and the buttons do not move while one plays, and do not change their size: under them, the line that says what is going on and the notes keep room for what they can show. Only an open hint, and what Check says of a board with something red, can need more room than that. They then move what is under them, which is the switch for the automatic crosses, and not the board.
 
 ### Hints
 

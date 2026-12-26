@@ -84,6 +84,7 @@ The files have to come from a server: a page that is opened as a `file:` can loa
 The tests in [`e2e/`](e2e) open the production build in Chromium, with the real worker and the real WebAssembly package. `npm run e2e` makes the build and serves it on port 4173. There are two projects, a desktop window of 1280×800 with a mouse and a phone of 360×640 with a finger; `npm run e2e -- --project phone` runs one of them.
 
 - `play.spec.ts`: the browser makes the puzzles that the native code makes, for those of the [golden file](../../crates/zebra-loop-wasm/README.md#wire-format) that have a size on offer; a game of each size from its link to the solved puzzle, a reload, and back to the form; from a solved puzzle to the next one; and that one line too many across the whole loop is red at its two cells only.
+- `room.spec.ts`: an answer that is longer than the room under the buttons leaves the board as it is.
 - `form.spec.ts`: seeds and difficulties in the form, and the length of a seed that the app chooses.
 - `hint.spec.ts`: a hint from its place to its marks on the board, games that the hints alone solve, a mistake, hints after Cancel and after a reload, that a wrong line is whole inside its ring, the marks that alone have an edge in the picture of a hint, the red of a what-if where it breaks a rule, and the picture of a hint in the dark look.
 - `howto.spec.ts`: the contents of How to play and the list of its techniques, its part about the keyboard, and the way from a hint to the lesson of its technique and back.
