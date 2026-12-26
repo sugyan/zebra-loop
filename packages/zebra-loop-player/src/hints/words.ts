@@ -9,10 +9,16 @@ import type {
   Step,
 } from "../engine/hint";
 import { DIRS, Grid, type Line } from "../grid";
-import type { Messages } from "../messages";
+import type {
+  Beside,
+  Blocker,
+  Broken,
+  Gain,
+  HintTexts,
+  Messages,
+} from "../messages/types";
 import { countOf, hasWall, isBlack, type Board, type Puzzle } from "../types";
 import type { ColourSplit, Kind } from "../utils/colour-split";
-import type { Beside, Blocker, Broken, Gain, HintTexts } from "./texts";
 
 /** What a hint says. */
 export interface HintWords {

@@ -6,7 +6,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import type { Hint } from "../engine/hint";
-import type { Texts } from "../i18n";
+import type { Texts } from "../messages/types";
 import { ignoreHeldKey } from "../utils/press";
 import { TextLines } from "./TextLines";
 

@@ -1,6 +1,6 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 import {
-  TEXTS,
+  MESSAGES,
   boardOf,
   buttonOf,
   hintOf,
@@ -9,7 +9,7 @@ import {
   search,
 } from "./support";
 
-const texts = TEXTS.en;
+const texts = MESSAGES.en;
 
 /** The file of the WebAssembly package, which the worker fetches. */
 const PACKAGE = "**/*.wasm";

@@ -5,9 +5,8 @@ import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { black8, tutorial6 } from "../fixtures";
 import { LADDER, type Technique } from "../engine/hint";
 import { EXAMPLES } from "../hints/examples";
-import { HINT_TEXTS } from "../hints/texts";
 import { sentenceText } from "../hints/words";
-import { TEXTS, type Lang } from "../i18n";
+import { MESSAGES, type Lang } from "../messages";
 import { DIFFICULTIES } from "../types";
 import { HowToPlayModal, type HowToPlayModalProps } from "./HowToPlayModal";
 
@@ -62,7 +61,7 @@ function press(down: Element, up: Element) {
 }
 
 describe.each<Lang>(["en", "ja"])("the window in %s", (lang) => {
-  const texts = TEXTS[lang];
+  const texts = MESSAGES[lang];
 
   it("has a section for the rules, one for the controls and one for the techniques, with all their texts", () => {
     render(<HowToPlayModal lang={lang} onClose={() => {}} />);
@@ -76,7 +75,7 @@ describe.each<Lang>(["en", "ja"])("the window in %s", (lang) => {
       techniquesPictures,
       lessons,
       splitLesson,
-    } = HINT_TEXTS[lang];
+    } = MESSAGES[lang].hints;
     expect(titles).toEqual([
       texts.rules.title,
       texts.controls.title,
@@ -297,7 +296,7 @@ describe.each<Lang>(["en", "ja"])("the techniques in %s", (lang) => {
 
   it("come in the order of the ladder, under their difficulties", () => {
     const parts = open(true);
-    const { names } = HINT_TEXTS[lang];
+    const { names } = MESSAGES[lang].hints;
     expect(
       parts.map((part) => ({
         technique: part.getAttribute("data-technique"),
@@ -308,7 +307,7 @@ describe.each<Lang>(["en", "ja"])("the techniques in %s", (lang) => {
       LADDER.map(({ technique, difficulty }) => ({
         technique,
         name: names[technique],
-        difficulty: TEXTS[lang].difficulties[difficulty],
+        difficulty: MESSAGES[lang].difficulties[difficulty],
       })),
     );
   });
@@ -322,7 +321,7 @@ describe.each<Lang>(["en", "ja"])("the techniques in %s", (lang) => {
         technique,
       ).toBeGreaterThan(0);
       const { step, puzzle, board } = EXAMPLES[technique as Technique];
-      const sentence = sentenceText(step, puzzle, board, HINT_TEXTS[lang]);
+      const sentence = sentenceText(step, puzzle, board, MESSAGES[lang].hints);
       const caption = part.querySelector("figcaption")!;
       expect(caption.textContent, technique).toBe(sentence);
       // The rounds of a what-if hang on their numbers.
@@ -349,12 +348,12 @@ describe.each<Lang>(["en", "ja"])("the techniques in %s", (lang) => {
 
   const list = () =>
     container.querySelector(
-      `nav[aria-label="${HINT_TEXTS[lang].techniquesList}"]`,
+      `nav[aria-label="${MESSAGES[lang].hints.techniquesList}"]`,
     )!;
 
   it("have a list of their names by difficulty, before the first of them", () => {
     const [first] = open(false);
-    const { names } = HINT_TEXTS[lang];
+    const { names } = MESSAGES[lang].hints;
     expect(
       [...list().querySelectorAll("[role=group]")].map((group) => [
         document.getElementById(group.getAttribute("aria-labelledby")!)!
@@ -363,7 +362,7 @@ describe.each<Lang>(["en", "ja"])("the techniques in %s", (lang) => {
       ]),
     ).toEqual(
       DIFFICULTIES.map((difficulty) => [
-        TEXTS[lang].difficulties[difficulty],
+        MESSAGES[lang].difficulties[difficulty],
         ...LADDER.filter((rung) => rung.difficulty === difficulty).map(
           ({ technique }) => names[technique],
         ),
@@ -422,7 +421,7 @@ describe.each<Lang>(["en", "ja"])("the techniques in %s", (lang) => {
     // The name and the focus of the window are as they are without one.
     const name = dialog().getAttribute("aria-labelledby")!;
     expect(document.getElementById(name)!.textContent).toBe(
-      TEXTS[lang].howToPlay,
+      MESSAGES[lang].howToPlay,
     );
     expect(document.activeElement!.getAttribute("role")).toBe("region");
   });

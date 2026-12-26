@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { TEXTS } from "./i18n";
+import { MAX_SEED } from "../utils/seed";
+import { MESSAGES } from "./index";
 
 /**
  * Every text of a language by the path of its key. A text that depends on a
@@ -23,8 +24,9 @@ function textsOf(value: unknown, path = ""): Map<string, unknown> {
   );
 }
 
-const en = textsOf(TEXTS.en);
-const ja = textsOf(TEXTS.ja);
+// The texts of the hints, which get other facts, are tested with `words.ts`.
+const en = textsOf({ ...MESSAGES.en, hints: {} });
+const ja = textsOf({ ...MESSAGES.ja, hints: {} });
 
 /** What reads the same in both languages, and what is a sign and no word. */
 const SAME = ["title", "speech.crosses(1)", "speech.crosses(2)"];
@@ -47,6 +49,12 @@ describe("the texts", () => {
     for (const [key, text] of ja) {
       if ([...SAME, ...BETWEEN].includes(key)) continue;
       expect(text, key).toMatch(japanese);
+    }
+  });
+
+  it("name the largest seed that the form takes", () => {
+    for (const texts of [en, ja]) {
+      expect(texts.get("seedInvalid")).toContain(` ${MAX_SEED}`);
     }
   });
 });

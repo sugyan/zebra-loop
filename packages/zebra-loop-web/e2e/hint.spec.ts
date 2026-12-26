@@ -4,7 +4,7 @@ import { Grid } from "../../zebra-loop-player/src/grid";
 import { hintPicture } from "../../zebra-loop-player/src/hints/picture";
 import { closedSides } from "../../zebra-loop-player/src/utils/marks";
 import {
-  TEXTS,
+  MESSAGES,
   boardOf,
   buttonOf,
   dragFinger,
@@ -26,7 +26,7 @@ import {
  * What they have to be is what the package gives in Node.
  */
 
-const texts = TEXTS.en;
+const texts = MESSAGES.en;
 const EMPTY = { lines: [], crosses: [] };
 
 /** The two stages of a hint, as the panel tells them. */

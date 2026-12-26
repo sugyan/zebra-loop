@@ -1,5 +1,5 @@
 import { useId } from "react";
-import type { Texts } from "../i18n";
+import type { Texts } from "../messages/types";
 
 interface ZebraLoopToolsProps {
   autoCrosses: boolean;

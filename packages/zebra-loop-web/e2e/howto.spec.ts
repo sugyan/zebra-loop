@@ -1,9 +1,8 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { LADDER } from "../../zebra-loop-player/src/engine/hint";
-import { HINT_TEXTS } from "../../zebra-loop-player/src/hints/texts";
 import { DIFFICULTIES } from "../../zebra-loop-player/src/types";
 import {
-  TEXTS,
+  MESSAGES,
   boardOf,
   buttonOf,
   followHints,
@@ -45,7 +44,7 @@ for (const lang of ["en", "ja"] as const) {
   }) => {
     await page.goto(`/?lang=${lang}`);
     const address = page.url();
-    const { howToPlay, contents, rules, controls } = TEXTS[lang];
+    const { howToPlay, contents, rules, controls } = MESSAGES[lang];
     await buttonOf(page, howToPlay).click();
     const content = contentOf(page);
     const links = page
@@ -54,7 +53,7 @@ for (const lang of ["en", "ja"] as const) {
     const titles = [
       rules.title,
       controls.title,
-      HINT_TEXTS[lang].techniquesTitle,
+      MESSAGES[lang].hints.techniquesTitle,
     ];
     await expect(links).toHaveText(titles);
     const ends = await content.evaluate((element) => [
@@ -90,8 +89,8 @@ for (const lang of ["en", "ja"] as const) {
   }) => {
     await page.goto(`/?lang=${lang}`);
     const address = page.url();
-    const { howToPlay, contents, difficulties } = TEXTS[lang];
-    const { techniquesList, techniquesTitle, lessons } = HINT_TEXTS[lang];
+    const { howToPlay, contents, difficulties } = MESSAGES[lang];
+    const { techniquesList, techniquesTitle, lessons } = MESSAGES[lang].hints;
     const press = (part: Locator) => (hasTouch ? part.tap() : part.click());
     await press(buttonOf(page, howToPlay));
     const content = contentOf(page);
@@ -109,7 +108,7 @@ for (const lang of ["en", "ja"] as const) {
       });
       await expect(group.getByRole("link")).toHaveText(
         LADDER.filter((rung) => rung.difficulty === difficulty).map(
-          ({ technique }) => HINT_TEXTS[lang].names[technique],
+          ({ technique }) => MESSAGES[lang].hints.names[technique],
         ),
       );
     }
@@ -147,7 +146,7 @@ for (const lang of ["en", "ja"] as const) {
     }
 
     for (const { technique } of LADDER) {
-      const name = HINT_TEXTS[lang].names[technique];
+      const name = MESSAGES[lang].hints.names[technique];
       await press(toList);
       await press(list.getByRole("link", { name, exact: true }));
       const lesson = content.locator(`[data-technique=${technique}]`);
@@ -173,7 +172,7 @@ for (const lang of ["en", "ja"] as const) {
 
 test("the keys go to a section, and on from there", async ({ page }) => {
   await page.goto("/");
-  await buttonOf(page, TEXTS.en.howToPlay).press("Enter");
+  await buttonOf(page, MESSAGES.en.howToPlay).press("Enter");
   const content = contentOf(page);
   await expect(content).toBeFocused();
   for (let i = 0; i < 3; i++) await page.keyboard.press("Tab");
@@ -183,7 +182,7 @@ test("the keys go to a section, and on from there", async ({ page }) => {
   // What the focus goes to next is not under the contents.
   const summaries = content.locator("[data-technique] > summary");
   const names = content
-    .getByRole("navigation", { name: HINT_TEXTS.en.techniquesList })
+    .getByRole("navigation", { name: MESSAGES.en.hints.techniquesList })
     .getByRole("link");
   const { below } = await placeOf(title);
   expect(below).toBeGreaterThanOrEqual(0);
@@ -215,12 +214,12 @@ test("a key that is held down on a name in the list unfolds its lesson once", as
   hasTouch,
 }) => {
   await page.goto("/");
-  await buttonOf(page, TEXTS.en.howToPlay).press("Enter");
+  await buttonOf(page, MESSAGES.en.howToPlay).press("Enter");
   const content = contentOf(page);
-  const name = HINT_TEXTS.en.names["two-ways-in"];
+  const name = MESSAGES.en.hints.names["two-ways-in"];
   const lesson = content.locator("[data-technique=two-ways-in]");
   const title = lesson.locator("summary");
-  const text = lesson.getByText(HINT_TEXTS.en.lessons["two-ways-in"][0]);
+  const text = lesson.getByText(MESSAGES.en.hints.lessons["two-ways-in"][0]);
   // The lessons are unfolded from the start where there is room.
   if (!hasTouch) await title.click();
   await expect(text).toBeHidden();
@@ -251,8 +250,8 @@ test("the part about the keyboard is folded under a finger", async ({
   hasTouch,
 }) => {
   await page.goto("/");
-  await buttonOf(page, TEXTS.en.howToPlay).click();
-  const { keys, undoKeysText } = TEXTS.en.controls;
+  await buttonOf(page, MESSAGES.en.howToPlay).click();
+  const { keys, undoKeysText } = MESSAGES.en.controls;
   const text = windowOf(page).getByText(undoKeysText);
   if (hasTouch) {
     await expect(text).toBeHidden();
@@ -280,12 +279,12 @@ test("a hint leads to the lesson of its technique, and is still there after it",
   }
   expect([...steps.keys()].sort()).toEqual([...DIFFICULTIES].sort());
 
-  const texts = TEXTS.en;
+  const texts = MESSAGES.en;
   const panel = hintOf(page);
   const press = (button: Locator) => (hasTouch ? button.tap() : button.click());
   for (const [difficulty, { game, position }] of steps) {
     const { technique } = position.hint;
-    const name = HINT_TEXTS.en.names[technique];
+    const name = MESSAGES.en.hints.names[technique];
     await openAt(page, game, position.board);
     await press(buttonOf(page, texts.hint));
     const about = buttonOf(panel, texts.aboutTechnique(name));
@@ -310,7 +309,7 @@ test("a hint leads to the lesson of its technique, and is still there after it",
         expect(isSeen, `${name}, ${difficulty}`).toBe(true);
         expect(below, name).toBeGreaterThanOrEqual(0);
         expect(below, name).toBeLessThan(200);
-        const text = lesson.getByText(HINT_TEXTS.en.lessons[technique][0]);
+        const text = lesson.getByText(MESSAGES.en.hints.lessons[technique][0]);
         expect((await placeOf(text)).isSeen, name).toBe(true);
         await page.keyboard.press("Escape");
         await expect(windowOf(page)).toHaveCount(0);

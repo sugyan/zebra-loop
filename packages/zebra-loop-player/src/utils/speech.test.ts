@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { tutorial6 } from "../fixtures";
 import { Grid, type Dir } from "../grid";
-import { TEXTS } from "../i18n";
+import { MESSAGES } from "../messages";
 import { puzzleOf, walled4 } from "../test-boards";
 import type { Board } from "../types";
 import { marksOf } from "./marks";
 import { cellText, countsText, spokenText, type KeyOutcome } from "./speech";
 
-const { en, ja } = TEXTS;
+const { en, ja } = MESSAGES;
 const open6 = puzzleOf(6);
 const six = new Grid(6);
 const four = new Grid(4);

@@ -1,19 +1,21 @@
-import { HINT_TEXTS, type HintTexts } from "./hints/texts";
-import { TEXTS, browserLang, type Lang, type Texts } from "./i18n";
+import { en } from "./en";
+import { ja } from "./ja";
+import type { Messages } from "./types";
 
-/** Everything the player says, hints included. */
-export interface Messages extends Texts {
-  hints: HintTexts;
+/** The languages of the player. */
+export type Lang = "en" | "ja";
+
+/** The language of the browser where the player speaks it, else English. */
+export function browserLang(): Lang {
+  const language = typeof navigator === "undefined" ? "" : navigator.language;
+  return language?.toLowerCase().startsWith("ja") ? "ja" : "en";
 }
 
 /**
  * The messages that come with the player, by language. A host that has its own
  * can start from them.
  */
-export const MESSAGES: Record<Lang, Messages> = {
-  en: { ...TEXTS.en, hints: HINT_TEXTS.en },
-  ja: { ...TEXTS.ja, hints: HINT_TEXTS.ja },
-};
+export const MESSAGES: Record<Lang, Messages> = { en, ja };
 
 /** What a component says. */
 export interface Words {

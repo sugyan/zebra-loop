@@ -5,7 +5,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import type { Lang } from "../i18n";
+import type { Lang } from "../messages";
 
 interface ModalDialogProps {
   /** The language of what is in it, if the player knows. */

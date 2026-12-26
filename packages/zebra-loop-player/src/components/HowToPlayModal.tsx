@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, type ComponentType } from "react";
 import type { Technique } from "../engine/hint";
-import type { Lang } from "../i18n";
-import { wordsOf, type Messages } from "../messages";
+import { wordsOf, type Lang } from "../messages";
+import type { Messages } from "../messages/types";
 import type { Assist } from "../types";
 import { ControlsSection } from "./how-to-play/ControlsSection";
 import { RulesSection } from "./how-to-play/RulesSection";

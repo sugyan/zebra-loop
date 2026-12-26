@@ -13,7 +13,7 @@ import {
 import type { Hint } from "../engine/hint";
 import type { GenerateResult, ZebraLoopEngine } from "../engine/types";
 import { easy8, tutorial6 } from "../fixtures";
-import type { Lang } from "../i18n";
+import type { Lang } from "../messages";
 import type { Difficulty } from "../types";
 import { encodePuzzle } from "../utils/encoding";
 import type { GameStorage } from "../utils/storage";

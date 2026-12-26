@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
-  TEXTS,
+  MESSAGES,
   boardOf,
   buttonOf,
   dragMouse,
@@ -265,7 +265,7 @@ for (const lang of ["en", "ja"] as const) {
     await openAt(page, game, { lines, crosses: [] }, `&lang=${lang}`);
     const { board, ...before } = await measure(page);
     expect(before.text).toBe(before.room);
-    await buttonOf(page, TEXTS[lang].check).click();
+    await buttonOf(page, MESSAGES[lang].check).click();
     const checked = await measure(page);
     await tapNumber(page, "h6", hasTouch);
     await expect(placesOn(page)).not.toHaveCount(0);

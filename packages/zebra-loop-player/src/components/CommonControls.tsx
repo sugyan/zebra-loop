@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from "react";
-import type { Texts } from "../i18n";
+import type { Texts } from "../messages/types";
 import { ignoreHeldKey, isDoubleClick } from "../utils/press";
 
 interface CommonControlsProps {

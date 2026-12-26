@@ -5,9 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Hint } from "../engine/hint";
 import type { ZebraLoopEngine } from "../engine/types";
 import { Grid } from "../grid";
-import { HINT_TEXTS } from "../hints/texts";
 import { hintWords } from "../hints/words";
-import { TEXTS, type Lang } from "../i18n";
+import { MESSAGES, type Lang } from "../messages";
 import type { GameAction } from "../state/types";
 import { WIRE, comb4, puzzleOf, type GivenHint } from "../test-boards";
 import type { Board, Puzzle, Solution } from "../types";
@@ -184,7 +183,7 @@ const used = () => {
   return id && document.getElementById(id)!.textContent;
 };
 const wordsOf = ({ hint, puzzle, board }: GivenHint, lang: Lang = "en") =>
-  hintWords(hint, puzzle, board, HINT_TEXTS[lang]);
+  hintWords(hint, puzzle, board, MESSAGES[lang].hints);
 
 describe("a hint that is no step", () => {
   it.each(["mistakes", "reveal"])(
@@ -769,7 +768,7 @@ describe("an open hint", () => {
     await press("Hint");
     await press("Check");
     expect(panel()).toBeNull();
-    expect(status()).toBe(TEXTS.en.checkNone);
+    expect(status()).toBe(MESSAGES.en.checkNone);
     await press("Hint");
     expect(panel()).not.toBeNull();
     await toggleAutoCrosses();
@@ -820,7 +819,7 @@ describe("an open hint", () => {
     open(step);
     const help = status();
     await press("Check");
-    expect(status()).toBe(TEXTS.en.checkNone);
+    expect(status()).toBe(MESSAGES.en.checkNone);
     await press("Hint");
     await press("Close");
     expect(status()).toBe(help);

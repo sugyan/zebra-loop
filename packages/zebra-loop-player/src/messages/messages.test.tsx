@@ -2,9 +2,9 @@
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { HINT_SETTLE_MS } from "./components/HintPanel";
-import { WIRE_HINTS } from "./engine/wire.generated";
-import { tutorial6 } from "./fixtures";
+import { HINT_SETTLE_MS } from "../components/HintPanel";
+import { WIRE_HINTS } from "../engine/wire.generated";
+import { tutorial6 } from "../fixtures";
 // From the entry of the package, as a host that has texts of its own.
 import {
   HowToPlayModal,
@@ -15,8 +15,8 @@ import {
   type PlayerProps,
   type Solution,
   type ZebraLoopEngine,
-} from "./index";
-import { WIRE } from "./test-boards";
+} from "../index";
+import { WIRE } from "../test-boards";
 
 // Lets React know that the updates below are wrapped in act().
 (

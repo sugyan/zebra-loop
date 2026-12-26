@@ -13,7 +13,7 @@ import {
   gameReducer,
   type GameAction,
 } from "../index";
-import { TEXTS } from "../i18n";
+import { MESSAGES } from "../messages";
 import type { Puzzle } from "../types";
 import { comb4, otherLoop4, puzzleOf, tour, walled4 } from "../test-boards";
 import { Player, type PlayerProps } from "./Player";
@@ -2048,7 +2048,7 @@ describe("the status line", () => {
     reset();
     expect(before).toContain(status()[0]);
     expect(hidden()).toEqual(before);
-    const { tallyNote } = TEXTS.en;
+    const { tallyNote } = MESSAGES.en;
     expect(before).not.toContain(tallyNote);
     open(easy8);
     expect(hidden()).toContain(tallyNote);
@@ -2195,7 +2195,7 @@ describe("a tap on a number outside the grid", () => {
     tapAt(above);
     // No line is drawn, so the board itself shows no tally.
     expect(container.querySelector(".zebra-tally")).toBeNull();
-    expect(note()).toBe(TEXTS.en.tallyNote);
+    expect(note()).toBe(MESSAGES.en.tallyNote);
     // The name of the grid line is not for the eye, and a kind is one piece.
     const said = find("[role=status]");
     const [lead, ...kinds] = [...said.children];
@@ -2558,7 +2558,7 @@ describe("a tap on a number outside the grid", () => {
     it("is there, and in the description of the keys, as long as the split is", () => {
       const puzzle = puzzleOf(4, { vertical: [null, 2, null] });
       open({ puzzle, solution: comb4.solution });
-      const { help } = TEXTS.en.speech;
+      const { help } = MESSAGES.en.speech;
       expect(helpOfKeys()).toBe(`${help} ${SENTENCE}`);
       drag(tour(comb4.solution));
       expect(solved()).toBe(true);
@@ -2716,13 +2716,13 @@ describe("the note about the tallies", () => {
     drag([1, 2]);
     expect(note()).toBeNull();
     drag([0, 1]);
-    expect(note()).toBe(TEXTS.en.tallyNote);
+    expect(note()).toBe(MESSAGES.en.tallyNote);
     drag([4, 5]);
     expect(find(".zebra-count").getAttribute("data-state")).toBe("met");
     expect(note()).toBeNull();
     drag([8, 9]);
     expect(find(".zebra-count").getAttribute("data-state")).toBe("broken");
-    expect(note()).toBe(TEXTS.en.tallyNote);
+    expect(note()).toBe(MESSAGES.en.tallyNote);
   });
 
   it("is not there for a count that is broken without a line", () => {

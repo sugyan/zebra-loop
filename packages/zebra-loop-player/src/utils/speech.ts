@@ -1,5 +1,5 @@
 import { DIRS, Grid, type Dir } from "../grid";
-import type { Texts } from "../i18n";
+import type { Texts } from "../messages/types";
 import type { Marks } from "../state/types";
 import { countOf, hasWall, isBlack, type Puzzle } from "../types";
 

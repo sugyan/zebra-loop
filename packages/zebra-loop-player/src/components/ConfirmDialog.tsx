@@ -1,5 +1,5 @@
 import { useId, useRef } from "react";
-import type { Lang } from "../i18n";
+import type { Lang } from "../messages";
 import { ModalDialog, closeDialog } from "./ModalDialog";
 
 interface ConfirmDialogProps {

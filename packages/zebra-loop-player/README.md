@@ -153,7 +153,7 @@ The hint stands where the notes are, half a rem under the buttons, and grows dow
 
 The board that the engine gets is what the player sees: it has the automatic crosses among its `crosses` while they are on. Otherwise the first hints would only repeat them, and the numbers of a hint would not fit the board. An automatic cross that the solution contradicts stands beside a wrong line, and is left out; the wrong line is what the hint is about then.
 
-The names and sentences are made from the `reason` of a hint, in [`src/hints/texts.ts`](src/hints/texts.ts), and the pictures in [`src/hints/picture.ts`](src/hints/picture.ts).
+The names and sentences are made from the `reason` of a hint, in [`src/hints/words.ts`](src/hints/words.ts), out of the [texts of the player](#texts-and-languages), and the pictures in [`src/hints/picture.ts`](src/hints/picture.ts).
 
 ### A number split by colour
 
@@ -199,6 +199,8 @@ const french: Messages = {
 ```
 
 A text that depends on something is a function, which takes the facts and gives the whole sentence. Under `hints` are the texts of the hints: the names of the techniques and of the places on the board, the sentences of the steps, and the lessons in How to play. The messages can change during a game, also with a hint open.
+
+The texts of each language are in one file, [`src/messages/en.ts`](src/messages/en.ts) and [`src/messages/ja.ts`](src/messages/ja.ts).
 
 `Messages` follows what the player says. A new build can have a text more, or give one of the functions other facts, and the type then shows a host what to change.
 

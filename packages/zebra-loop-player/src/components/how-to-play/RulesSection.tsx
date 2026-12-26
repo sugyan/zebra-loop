@@ -1,5 +1,5 @@
 import { black8, tutorial6 } from "../../fixtures";
-import type { Texts } from "../../i18n";
+import type { Texts } from "../../messages/types";
 import type { Puzzle, Solution } from "../../types";
 import { BoardView } from "../BoardView";
 import { SectionTitle } from "./SectionTitle";

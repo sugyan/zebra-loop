@@ -1,6 +1,6 @@
 import { Fragment, useSyncExternalStore, type ReactNode } from "react";
 import type { SplitWords } from "../hints/words";
-import type { Texts } from "../i18n";
+import type { Texts } from "../messages/types";
 import type { GameState } from "../state/types";
 import type { Derived } from "../utils/derive";
 

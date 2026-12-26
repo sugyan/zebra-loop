@@ -3,7 +3,7 @@ import { LADDER, type Technique } from "../../engine/hint";
 import { EXAMPLES } from "../../hints/examples";
 import { hintPicture } from "../../hints/picture";
 import { sentenceText } from "../../hints/words";
-import type { Messages } from "../../messages";
+import type { Messages } from "../../messages/types";
 import { DIFFICULTIES, type Assist } from "../../types";
 import { derive } from "../../utils/derive";
 import { marksOf } from "../../utils/marks";

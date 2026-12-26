@@ -15,10 +15,9 @@ export type { HowToPlayModalProps } from "./components/HowToPlayModal";
 
 // What the player says: its languages, and its texts for a host that wants
 // another language or other words.
-export { browserLang } from "./i18n";
-export type { Lang } from "./i18n";
-export { MESSAGES } from "./messages";
-export type { Messages } from "./messages";
+export { MESSAGES, browserLang } from "./messages";
+export type { Lang } from "./messages";
+export type { Messages } from "./messages/types";
 
 // The game's state and reducer, for replaying a play that `<Player>` reported
 // through `onAction`: reducing its actions, in order, from

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { TEXTS, buttonOf, generate, openAt } from "./support";
+import { MESSAGES, buttonOf, generate, openAt } from "./support";
 
 /* The room that the text under the buttons keeps, and the board over it. */
 
@@ -30,7 +30,7 @@ test("what Check says over something red leaves the board as it is", async ({
   await openAt(page, game, { lines, crosses: [] }, "&lang=ja");
   const before = await measure(page);
   expect(before.text).toBe(before.room);
-  await buttonOf(page, TEXTS.ja.check).click();
+  await buttonOf(page, MESSAGES.ja.check).click();
   const checked = await measure(page);
   expect(checked.text).toBeGreaterThan(checked.room);
   expect(checked.board).toEqual(before.board);

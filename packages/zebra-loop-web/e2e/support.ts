@@ -16,7 +16,7 @@ import type {
   Step,
 } from "zebra-loop-player";
 import { Grid } from "../../zebra-loop-player/src/grid";
-import { TEXTS } from "../../zebra-loop-player/src/i18n";
+import { MESSAGES } from "../../zebra-loop-player/src/messages";
 import { PUZZLE_SIZES } from "../../zebra-loop-player/src/types";
 import { derive } from "../../zebra-loop-player/src/utils/derive";
 import { decodePuzzle } from "../../zebra-loop-player/src/utils/encoding";
@@ -24,7 +24,7 @@ import { marksOf } from "../../zebra-loop-player/src/utils/marks";
 import { keepBoard } from "../../zebra-loop-player/src/utils/storage";
 
 /** What the player says, for the tests that look for it. */
-export { TEXTS };
+export { MESSAGES };
 
 /**
  * A puzzle that the generator makes, with what it is asked for: a difficulty, or

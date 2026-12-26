@@ -7,7 +7,8 @@ import { countOf } from "../types";
 import { closedSides } from "../utils/marks";
 import { EXAMPLES, type Example } from "./examples";
 import { isHint } from "./check";
-import { HINT_TEXTS, type HintTexts } from "./texts";
+import { MESSAGES } from "../messages";
+import type { HintTexts } from "../messages/types";
 import { hintWords } from "./words";
 
 /** Calls `found` with the sides of every loop through all open cells. */
@@ -185,8 +186,8 @@ describe("the examples", () => {
       const hint = { kind: "step", ...step } as const;
       const sentence = (texts: HintTexts) =>
         hintWords(hint, puzzle, board, texts).sentence;
-      expect(sentence(HINT_TEXTS.en)).toMatch(/\.$/);
-      expect(sentence(HINT_TEXTS.ja)).toMatch(/。$/);
+      expect(sentence(MESSAGES.en.hints)).toMatch(/\.$/);
+      expect(sentence(MESSAGES.ja.hints)).toMatch(/。$/);
     }
   });
 });

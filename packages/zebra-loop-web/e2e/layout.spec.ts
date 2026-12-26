@@ -1,8 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { HINT_TEXTS } from "../../zebra-loop-player/src/hints/texts";
 import { hintWords } from "../../zebra-loop-player/src/hints/words";
 import {
-  TEXTS,
+  MESSAGES,
   boardOf,
   buttonOf,
   centresOf,
@@ -396,7 +395,7 @@ for (const [n, seed, difficulty] of [
       await resize(page, first);
       await drawLast(page, puzzle);
       await expect(boardOf(page)).toHaveAttribute("data-solved");
-      await expect(buttonOf(page, TEXTS[lang].nextPuzzle)).toBeVisible();
+      await expect(buttonOf(page, MESSAGES[lang].nextPuzzle)).toBeVisible();
       await checkAll("solved");
       await page.evaluate(() => sessionStorage.clear());
     }
@@ -565,7 +564,7 @@ for (const lang of ["en", "ja"] as const) {
   }, { project }) => {
     test.setTimeout(240_000);
     const errors = errorsOf(page);
-    const texts = TEXTS[lang];
+    const texts = MESSAGES[lang];
     const hintsOf = (...games: Generated[]) =>
       games.flatMap((game) =>
         followHints(game).map((position) => ({ game, ...position })),
@@ -579,7 +578,7 @@ for (const lang of ["en", "ja"] as const) {
     );
     type Told = (typeof hints)[number];
     const lengthOf = ({ game, board, hint }: Told) =>
-      hintWords(hint, game.puzzle, board, HINT_TEXTS[lang]).sentence.length;
+      hintWords(hint, game.puzzle, board, MESSAGES[lang].hints).sentence.length;
     const longest = (some: Told[]) =>
       some.reduce((a, b) => (lengthOf(b) > lengthOf(a) ? b : a));
     // Whether a round of a what-if took more than one line anywhere.
@@ -614,7 +613,7 @@ for (const lang of ["en", "ja"] as const) {
         for (const end of [texts.close, texts.apply]) {
           await buttonOf(page, texts.hint).click();
           await expect(panel.locator("h2")).toHaveText(
-            HINT_TEXTS[lang].names[hint.technique],
+            MESSAGES[lang].hints.names[hint.technique],
           );
           for (const stage of ["place", "whole"]) {
             await expect(panel).toHaveAttribute("data-stage", stage);
@@ -636,7 +635,7 @@ for (const lang of ["en", "ja"] as const) {
                   hint,
                   game.puzzle,
                   board,
-                  HINT_TEXTS[lang],
+                  MESSAGES[lang].hints,
                 );
                 expect(await panel.locator("p").innerText(), at).toBe(
                   words.sentence,
@@ -726,7 +725,7 @@ async function checkForm(page: Page, window: Window, about: string) {
 }
 
 for (const lang of ["en", "ja"] as const) {
-  const texts = TEXTS[lang];
+  const texts = MESSAGES[lang];
 
   test(`the form fits every window, ${lang}`, async ({ page }, { project }) => {
     const windows = WINDOWS[project.name];
@@ -848,7 +847,7 @@ test("the veil behind a window covers the page, and nothing moves under it", asy
     page.evaluate(() => document.documentElement.getBoundingClientRect().width);
   const [places, before] = [await placesOf(page), await rootWidth()];
   expect(before).toBeLessThan(1280);
-  await buttonOf(page, TEXTS.en.howToPlay).click();
+  await buttonOf(page, MESSAGES.en.howToPlay).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   expect(await rootWidth()).toBe(1280);
   expect(await placesOf(page)).toEqual(places);
@@ -864,7 +863,7 @@ test("the player is no wider than a window without a margin", async ({ page }, {
   project,
 }) => {
   test.skip(project.name !== "phone", "the windows of a phone");
-  const texts = TEXTS.en;
+  const texts = MESSAGES.en;
   await page.goto(`/${searchOf(await generate(6, "73", "hard"))}`);
   await expect(boardOf(page)).toBeVisible();
   await page.addStyleTag({
@@ -889,7 +888,7 @@ for (const look of ["light", "dark"] as const) {
   }) => {
     await page.emulateMedia({ colorScheme: look });
     for (const lang of ["en", "ja"] as const) {
-      const texts = TEXTS[lang];
+      const texts = MESSAGES[lang];
       const game = await generate(8, "77", "hard");
       await page.goto(`/${searchOf(game)}&lang=${lang}`);
       await expect(boardOf(page)).toBeVisible();
@@ -928,7 +927,7 @@ test.describe("in the dark look", () => {
   test.use({ colorScheme: "dark" });
 
   test("every text of the page can be read", async ({ page }) => {
-    const texts = TEXTS.en;
+    const texts = MESSAGES.en;
     const body = page.locator("body");
     // The slate-900 of the page, and nothing that is hard to read on it.
     const PAGE = { ground: [15, 23, 43], hardToRead: [] };

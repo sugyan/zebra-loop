@@ -1,4 +1,4 @@
-import type { Texts } from "../../i18n";
+import type { Texts } from "../../messages/types";
 import type { Assist } from "../../types";
 import { useCoarsePointer } from "../StatusLine";
 import { SectionTitle } from "./SectionTitle";

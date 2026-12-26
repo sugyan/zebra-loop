@@ -9,8 +9,8 @@ import {
 import { flushSync } from "react-dom";
 import type { Technique } from "../engine/hint";
 import type { GenerateResult, ZebraLoopEngine } from "../engine/types";
-import type { Lang } from "../i18n";
-import { wordsOf, type Messages } from "../messages";
+import { wordsOf, type Lang } from "../messages";
+import type { Messages } from "../messages/types";
 import {
   DIFFICULTIES,
   PUZZLE_SIZES,

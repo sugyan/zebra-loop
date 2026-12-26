@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { TEXTS, boardOf, headerOf, puzzleOn, search } from "./support";
+import { MESSAGES, boardOf, headerOf, puzzleOn, search } from "./support";
 
 test("without a seed a puzzle comes, and its seed is shown", async ({
   page,
@@ -40,7 +40,7 @@ test("a seed that is no number is refused in words", async ({ page }) => {
   await page.goto("/");
   await page.getByLabel("Seed", { exact: true }).fill("12a");
   await page.getByRole("button", { name: "Generate" }).click();
-  await expect(page.getByRole("alert")).toHaveText(TEXTS.en.seedInvalid);
+  await expect(page.getByRole("alert")).toHaveText(MESSAGES.en.seedInvalid);
   await expect(boardOf(page)).toHaveCount(0);
   expect(search(page)).toBe("");
 });
