@@ -134,7 +134,11 @@ describe("the puzzle in the URL", () => {
     ],
     ["?n=08&seed=1&ref=x", "?seed=1&ref=x", ["6", "easy", "1"]],
     ["?n=8&seed=-1", "?n=8", ["8", "easy", ""]],
-    ["?n=8&seed=18446744073709551616&lang=en", "?n=8", ["8", "easy", ""]],
+    [
+      "?n=8&seed=18446744073709551616&lang=en",
+      "?n=8&lang=en",
+      ["8", "easy", ""],
+    ],
     ["?n=8&seed=1&difficulty=extreme", "?n=8&seed=1", ["8", "easy", "1"]],
     ["?n=x&seed=x&difficulty=x", "", ["6", "easy", ""]],
   ])(
@@ -427,13 +431,15 @@ describe("the game over a reload", () => {
   });
 });
 
+// The page has one language, and `lang` is a parameter that it does not know.
 describe("a language in the URL", () => {
   it.each(["ja", "en", "fr", ""])(
-    "changes nothing, and goes: %j",
+    "changes nothing, and stays: %j",
     async (lang) => {
       vi.spyOn(navigator, "language", "get").mockReturnValue("ja-JP");
-      open(`?ref=x&n=8&seed=1&lang=${lang}&difficulty=hard`);
-      expect(search()).toBe("?ref=x&n=8&seed=1&difficulty=hard");
+      const link = `?ref=x&n=8&seed=1&lang=${lang}&difficulty=hard`;
+      open(link);
+      expect(search()).toBe(link);
       expect(engine.generatePuzzle.mock.calls).toEqual([
         [8, 1n, "hard", expect.anything()],
       ]);
@@ -446,7 +452,7 @@ describe("a language in the URL", () => {
 
   it("is no part of a puzzle that is missed", () => {
     open("?lang=ja");
-    expect(search()).toBe("");
+    expect(search()).toBe("?lang=ja");
     expect(text()).toContain("Generate");
     expect(notice()).toBeUndefined();
   });

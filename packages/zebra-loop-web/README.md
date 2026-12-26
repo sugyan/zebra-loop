@@ -15,7 +15,7 @@ The workflow [`Web`](../../.github/workflows/web.yml) runs for pushes and pull r
 | `difficulty` | `easy`, `medium`, `hard`, `expert` or `master`. It may be missing.              |
 | `v`          | The version of the generator that made the puzzle, a number. It may be missing. |
 
-A URL with `n` and `seed` opens that puzzle. One that has only a part of this, or a value that there is not, opens the form with what is valid and says that it leads to no puzzle; what is not valid leaves the URL. The app writes the four parameters of the puzzle when it generates one and takes them away when the player leaves it. A `lang`, which links can have although the page is in English only, changes nothing and leaves the URL too. All other parameters stay as they are.
+A URL with `n` and `seed` opens that puzzle. One that has only a part of this, or a value that there is not, opens the form with what is valid and says that it leads to no puzzle; what is not valid leaves the URL. The app writes the four parameters of the puzzle when it generates one and takes them away when the player leaves it. All other parameters stay as they are.
 
 The page passes no texts to the player, so that it shows those that the player has. How a host shows others is in the [README of the player](../zebra-loop-player/README.md#texts-and-languages).
 

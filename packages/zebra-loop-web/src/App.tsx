@@ -75,7 +75,7 @@ function App({ engine }: { engine: AppEngine }) {
   const turnRef = useRef(0);
 
   useEffect(() => {
-    if (link.useless.length > 0) dropFromUrl(link.useless);
+    if (link.invalid.length > 0) dropFromUrl(link.invalid);
   }, [link]);
 
   // The engine as the app gets it. A puzzle that it has made for a request that

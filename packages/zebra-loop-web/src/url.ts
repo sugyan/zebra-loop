@@ -24,11 +24,6 @@ export interface PuzzleLink {
   /** The names of those that are not. */
   invalid: string[];
   /**
-   * The names of all that the URL loses at once: what is not valid, and `lang`,
-   * which many links have although the page has one language only.
-   */
-  useless: string[];
-  /**
    * The version of the generator that the link was made with, as it stands
    * there. Any other text than that of the present version is another version.
    */
@@ -56,7 +51,6 @@ export function linkFromUrl(): PuzzleLink {
     request: named ? { n, seed, difficulty } : null,
     parts: read,
     invalid,
-    useless: params.has("lang") ? [...invalid, "lang"] : invalid,
     version: params.get("v"),
   };
 }

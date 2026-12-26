@@ -48,13 +48,11 @@ test("a link with a wrong value opens the form with what is right", async ({
   expect(await puzzleOn(page)).toEqual(puzzle);
 });
 
-test("a link with a language opens as any other, and loses it", async ({
-  page,
-}) => {
+test("a link with a language opens as any other", async ({ page }) => {
   await page.goto(`${searchOf(native)}&lang=ja`);
   await expect(page.getByRole("button", { name: "Check" })).toBeVisible();
   expect(await puzzleOn(page)).toEqual(native.puzzle);
-  expect(search(page)).toBe(searchOf(native));
+  expect(search(page)).toBe(`${searchOf(native)}&lang=ja`);
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
 });
 
