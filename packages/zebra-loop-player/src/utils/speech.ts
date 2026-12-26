@@ -24,6 +24,11 @@ export type KeyOutcome =
         | "inBlackCell"
         | "crossWaits"
         | "crossCancelled"
+        | "splitWaits"
+        | "splitCancelled"
+        /** The grid line has no count that can be split by colour. */
+        | "noSplit"
+        | "splitEnded"
         | "undone"
         | "redone"
         /** The board is completed, and takes no marks. */

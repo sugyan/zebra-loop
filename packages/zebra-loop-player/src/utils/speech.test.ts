@@ -128,6 +128,22 @@ describe("what is said after a key", () => {
       "Cross cancelled. ",
       "×をつけるのをやめました。",
     ],
+    [
+      { kind: "splitWaits" },
+      "Split: choose a grid line with an arrow key. ",
+      "内訳を見る格子線を矢印キーで選んでください。",
+    ],
+    [
+      { kind: "splitCancelled" },
+      "Split cancelled. ",
+      "内訳を見るのをやめました。",
+    ],
+    [
+      { kind: "noSplit" },
+      "The grid line there has no number that can be split. ",
+      "その方向の格子線には、内訳に分けられる数字がありません。",
+    ],
+    [{ kind: "splitEnded" }, "Split closed. ", "内訳を閉じました。"],
     [{ kind: "undone" }, "Undone. ", "元に戻しました。"],
     [{ kind: "redone" }, "Redone. ", "やり直しました。"],
     [{ kind: "solved" }, "Solved! ", "クリア！"],

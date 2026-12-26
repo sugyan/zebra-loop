@@ -61,8 +61,8 @@ export interface PlayerProps {
    * The help the player may ask for, which uses the solution: `"hint"`, the
    * default, shows Check and Hint, `"check"` only Check, and `"none"` neither.
    * A host that ranks plays can leave them out where help would not be fair.
-   * With `"hint"` a tap on a number also shows how its crossings split by the
-   * colours of the cells, which uses the puzzle alone.
+   * With `"hint"` a tap on a number, or C and an arrow key, also shows how its
+   * crossings split by the colours of the cells, which uses the puzzle alone.
    */
   assist?: "none" | "check" | "hint";
   /**
@@ -235,7 +235,8 @@ function PuzzleSession({
   // The grid line whose count is split by colour. It is help like a hint, and no
   // part of the game: the host does not hear of it.
   const [inspected, setInspected] = useState<Line | null>(null);
-  if (inspected && (state.completed || assist !== "hint")) setInspected(null);
+  const canSplit = assist === "hint" && !state.completed;
+  if (inspected && !canSplit) setInspected(null);
   // The question that is open before something is thrown away.
   const [asking, setAsking] = useState<"reset" | "leave" | null>(null);
   // What the last key did, for the live region; `null` once the player goes on
@@ -291,6 +292,20 @@ function PuzzleSession({
     }
   }, [state.completed]);
 
+  // Splits the count of a grid line, or ends that if it is the one that is split.
+  const splitLine = (line: Line) => {
+    if (!crossingsByKind(puzzle, line)) return "refused";
+    const again =
+      inspected?.vertical === line.vertical && inspected.index === line.index;
+    setInspected(again ? null : line);
+    if (again) return "ended";
+    // Its sentence stands where a control has answered, or where a hint is. The
+    // pictures of both would be in each other's way.
+    setNotice(null);
+    closeHint();
+    return "split";
+  };
+
   const input = useBoardInput({
     puzzle,
     disabled: state.completed,
@@ -302,15 +317,8 @@ function PuzzleSession({
           : { type: "TOGGLE_CROSS", side },
       ),
     onTapCount: (line) => {
-      if (assist !== "hint" || !crossingsByKind(puzzle, line)) return;
-      const again =
-        inspected?.vertical === line.vertical && inspected.index === line.index;
-      setInspected(again ? null : line);
-      if (again) return;
-      // Its sentence stands where a control has answered, or where a hint is. The
-      // pictures of both would be in each other's way.
-      setNotice(null);
-      closeHint();
+      if (canSplit) splitLine(line);
+      setHeard(null);
     },
     onEnd: (cell) => {
       keys.moveTo(cell);
@@ -419,7 +427,8 @@ function PuzzleSession({
     onStroke: (cells) => control({ type: "STROKE", cells }),
     onToggleCross: (side) => control({ type: "TOGGLE_CROSS", side }),
     onRefused: input.refuse,
-    onKey: say,
+    onSplit: canSplit ? splitLine : null,
+    onKey: (outcome) => (outcome ? say(outcome) : setHeard(null)),
   });
 
   // Whether the Escape that is down was used in the player: by the board, by the
@@ -562,6 +571,7 @@ function PuzzleSession({
           >
             <p id={keysHelpId} hidden>
               {texts.speech.help}
+              {canSplit && texts.sentenceGap + texts.speech.helpSplit}
             </p>
             {counts !== null && <p className="sr-only">{counts}</p>}
             {/* A new element for each key, so that a sentence is said again

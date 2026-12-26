@@ -83,7 +83,7 @@ export type BoardHandlers = Record<
 /** What the board needs of the keys, see `useBoardKeys`. */
 export interface BoardCursor {
   cell: number;
-  /** Whether the next arrow key sets a cross. */
+  /** Whether an arrow key is awaited, for a cross or for a grid line. */
   waiting: boolean;
   onKeyDown: (event: KeyboardEvent<SVGSVGElement>) => void;
   /** Called when a pointer takes over, or the focus leaves the board. */

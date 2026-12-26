@@ -153,6 +153,7 @@ describe.each<Lang>(["en", "ja"])("the window in %s", (lang) => {
       controls.moveKeys,
       controls.lineKeys,
       controls.crossKeys,
+      controls.splitKeys,
       controls.escapeKeys,
       controls.undoKeys,
     ]);

@@ -154,6 +154,8 @@ export interface Texts {
     lineKeysText: string;
     crossKeys: string;
     crossKeysText: string;
+    splitKeys: string;
+    splitKeysText: string;
     escapeKeys: string;
     escapeKeysText: string;
     undoKeys: string;
@@ -164,8 +166,9 @@ export interface Texts {
    * `utils/speech.ts`. Rows and columns are counted from 1.
    */
   speech: {
-    /** How the board is played by key. */
+    /** How the board is played by key, and what more while a count can be split. */
     help: string;
+    helpSplit: string;
     /** The numbers outside the grid: what leads them, and one of them. */
     counts: string;
     countBetweenColumns: (left: number, count: number) => string;
@@ -191,14 +194,18 @@ export interface Texts {
     crossErased: (where: string) => string;
     undone: string;
     redone: string;
-    /** X waits for a direction, or no longer. */
+    splitEnded: string;
+    /** X or C waits for a direction, or no longer. */
     crossWaits: string;
     crossCancelled: string;
+    splitWaits: string;
+    splitCancelled: string;
     /** Why a key has done nothing. */
     noCell: (where: string) => string;
     wallInTheWay: (where: string) => string;
     blackInTheWay: (where: string) => string;
     inBlackCell: string;
+    noSplit: string;
   };
 }
 
@@ -357,6 +364,9 @@ export const TEXTS: Record<Lang, Texts> = {
       crossKeys: "X, then an arrow key",
       crossKeysText:
         "Sets an × on the side in that direction. An × or a line that is there goes away. After X, arrows in the cell show that a direction is awaited. Esc ends that.",
+      splitKeys: "C, then an arrow key",
+      splitKeysText:
+        "Splits the number of the grid line on that side of the cell by colour, as a click on the number does, or ends that. After C, arrows in the cell show that a direction is awaited. Esc ends that.",
       escapeKeys: "Esc",
       escapeKeysText: "Closes a hint that is open.",
       undoKeys: "Undo and Redo by key",
@@ -365,6 +375,8 @@ export const TEXTS: Record<Lang, Texts> = {
     },
     speech: {
       help: "Arrow keys move from cell to cell. Shift with an arrow key draws a line into the next cell, or erases the one that is there. X and then an arrow key sets a cross on the side in that direction, or takes it away. Ctrl+Z is Undo.",
+      helpSplit:
+        "C and then an arrow key splits the number of the grid line on that side by colour, or ends that.",
       counts: "Numbers outside the grid:",
       countBetweenColumns: (left, count) =>
         `Between columns ${left} and ${left + 1}: ${count}.`,
@@ -389,12 +401,16 @@ export const TEXTS: Record<Lang, Texts> = {
       crossErased: (where) => `Cross erased ${where}.`,
       undone: "Undone.",
       redone: "Redone.",
+      splitEnded: "Split closed.",
       crossWaits: "Cross: choose a side with an arrow key.",
       crossCancelled: "Cross cancelled.",
+      splitWaits: "Split: choose a grid line with an arrow key.",
+      splitCancelled: "Split cancelled.",
       noCell: (where) => `No cell ${where}.`,
       wallInTheWay: (where) => `Not possible: wall ${where}.`,
       blackInTheWay: (where) => `Not possible: black cell ${where}.`,
       inBlackCell: "Not possible: this is a black cell.",
+      noSplit: "The grid line there has no number that can be split.",
     },
   },
   ja: {
@@ -538,6 +554,9 @@ export const TEXTS: Record<Lang, Texts> = {
       crossKeys: "X のあとに矢印キー",
       crossKeysText:
         "その方向の辺に×をつけます。すでに×か線があるときは、それを消します。X を押すとマスの中に矢印が出て、方向を待ちます。Esc でやめられます。",
+      splitKeys: "C のあとに矢印キー",
+      splitKeysText:
+        "そのマスのその方向にある格子線の数字を、数字をクリックしたときと同じように、色ごとの内訳に分けます。もう一度同じ操作をすると閉じます。C を押すとマスの中に矢印が出て、方向を待ちます。Esc でやめられます。",
       escapeKeys: "Esc キー",
       escapeKeysText: "開いているヒントを閉じます。",
       undoKeys: "キーで元に戻す・やり直す",
@@ -546,6 +565,8 @@ export const TEXTS: Record<Lang, Texts> = {
     },
     speech: {
       help: "矢印キーでマスを移動します。Shift を押しながら矢印キーを押すと、となりのマスへ線を引きます。線があれば消します。X のあとに矢印キーを押すと、その方向の辺に×をつけます。×があれば消します。Ctrl+Z で元に戻します。",
+      helpSplit:
+        "C のあとに矢印キーを押すと、その方向の格子線の数字を色ごとの内訳に分けます。もう一度で閉じます。",
       counts: "盤面の外の数字：",
       countBetweenColumns: (left, count) =>
         `${left}列と${left + 1}列の間は${count}。`,
@@ -569,12 +590,16 @@ export const TEXTS: Record<Lang, Texts> = {
       crossErased: (where) => `${where}の×を消しました。`,
       undone: "元に戻しました。",
       redone: "やり直しました。",
+      splitEnded: "内訳を閉じました。",
       crossWaits: "×をつける辺を矢印キーで選んでください。",
       crossCancelled: "×をつけるのをやめました。",
+      splitWaits: "内訳を見る格子線を矢印キーで選んでください。",
+      splitCancelled: "内訳を見るのをやめました。",
       noCell: (where) => `${where}にマスはありません。`,
       wallInTheWay: (where) => `できません。${where}は壁です。`,
       blackInTheWay: (where) => `できません。${where}は黒マスです。`,
       inBlackCell: "できません。ここは黒マスです。",
+      noSplit: "その方向の格子線には、内訳に分けられる数字がありません。",
     },
   },
 };

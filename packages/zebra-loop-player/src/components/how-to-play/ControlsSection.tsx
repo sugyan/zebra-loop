@@ -33,6 +33,7 @@ export function ControlsSection({
     [controls.moveKeys, controls.moveKeysText],
     [controls.lineKeys, controls.lineKeysText],
     [controls.crossKeys, controls.crossKeysText],
+    [controls.splitKeys, controls.splitKeysText],
     [controls.escapeKeys, controls.escapeKeysText],
     [controls.undoKeys, controls.undoKeysText],
   ];

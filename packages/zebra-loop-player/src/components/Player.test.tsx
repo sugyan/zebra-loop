@@ -2372,6 +2372,123 @@ describe("a tap on a number outside the grid", () => {
     expect(lines()).toEqual([v(2, 1)]);
   });
 
+  describe("by key", () => {
+    const board = () => find(".zebra-board");
+    const keys = (...names: string[]) =>
+      names.map((name) => key(board(), name));
+    const [RIGHT, DOWNWARD] = ["ArrowRight", "ArrowDown"];
+    /** What the keys say, and what they are. */
+    const said = () => find("[aria-live]").textContent;
+    const helpOfKeys = () =>
+      document.getElementById(board().getAttribute("aria-describedby")!)!
+        .textContent;
+    const SENTENCE =
+      "C and then an arrow key splits the number of the grid line on that side by colour, or ends that.";
+
+    it("is C and an arrow key, and the same keys end it", () => {
+      const onAction = vi.fn();
+      open(counted, { onAction });
+      keys(RIGHT, "c");
+      expect(find("[data-cursor]").hasAttribute("data-waiting")).toBe(true);
+      expect(said()).toMatch(
+        /^Split: choose a grid line with an arrow key\. Row 1, column 2\./,
+      );
+      nothing();
+      keys(RIGHT);
+      expect(status()).toEqual([DOWN, ""]);
+      expect([places().length, inspected()]).toEqual([4, ["v2"]]);
+      // The status line has said it.
+      expect(said()).toBe("");
+      expect(find("[data-cursor]").getAttribute("data-cursor")).toBe("1");
+      // Another number, and the first one again from its other side.
+      keys("c", DOWNWARD);
+      expect([status()[0], inspected(), said()]).toEqual([ACROSS, ["h1"], ""]);
+      keys("c", RIGHT, RIGHT, "c", "ArrowLeft");
+      nothing();
+      expect(status()).toEqual([HELP, ""]);
+      expect(said()).toMatch(/^Split closed\. Row 1, column 3\./);
+      expect(onAction).not.toHaveBeenCalled();
+      expect(disabled("Undo", "Reset")).toEqual([true, true]);
+    });
+
+    it("is the same as a tap: each ends what the other has begun", () => {
+      open(counted);
+      tapAt(above);
+      keys(RIGHT, "c", RIGHT);
+      nothing();
+      expect(said()).toMatch(/^Split closed\./);
+      tapAt(above);
+      // What the keys said is over.
+      expect([inspected(), said()]).toEqual([["v2"], ""]);
+      keys("c", RIGHT, "c", RIGHT);
+      tapAt(above);
+      nothing();
+    });
+
+    it("says where no number can be split, and leaves the one that is", () => {
+      open(counted);
+      keys(RIGHT, "c", RIGHT, RIGHT);
+      const none =
+        /^The grid line there has no number that can be split\. Row 1/;
+      // An odd number, and a grid line without one.
+      keys("c", RIGHT);
+      expect(said()).toMatch(none);
+      keys("ArrowLeft", "c", "ArrowLeft");
+      expect(said()).toMatch(none);
+      keys("c", "ArrowUp");
+      expect(said()).toMatch(/^No cell up\./);
+      expect([status()[0], inspected()]).toEqual([DOWN, ["v2"]]);
+    });
+
+    it("says it in Japanese", () => {
+      open(counted, { lang: "ja" });
+      keys(RIGHT, "c");
+      expect(said()).toMatch(
+        /^内訳を見る格子線を矢印キーで選んでください。1行/,
+      );
+      keys(RIGHT, "c", RIGHT);
+      expect(said()).toMatch(/^内訳を閉じました。1行2列。/);
+      expect(helpOfKeys()).toMatch(
+        /元に戻します。C のあとに矢印キーを押すと、その方向の格子線の数字を/,
+      );
+    });
+
+    it("closes a hint that is open, but not where there is nothing to split", async () => {
+      const requestHint = async () =>
+        ({ kind: "reveal", side: v(3, 0), mark: "line" }) as const;
+      open(counted, { engine: { ...engine, requestHint } });
+      await act(async () => button("Hint").click());
+      keys(RIGHT, "c", "ArrowLeft", "c");
+      expect(find("[data-slot=hint]")).not.toBeNull();
+      // Escape is for the wait first.
+      keys("Escape");
+      expect(find("[data-slot=hint]")).not.toBeNull();
+      keys("c", RIGHT);
+      expect(find("[data-slot=hint]")).toBeNull();
+      expect(status()[0]).toBe(DOWN);
+      expect(places()).toHaveLength(4);
+    });
+
+    it("is there, and in the description of the keys, as long as the split is", () => {
+      const puzzle = puzzleOf(4, { vertical: [null, 2, null] });
+      open({ puzzle, solution: comb4.solution });
+      const { help } = TEXTS.en.speech;
+      expect(helpOfKeys()).toBe(`${help} ${SENTENCE}`);
+      drag(tour(comb4.solution));
+      expect(solved()).toBe(true);
+      expect(helpOfKeys()).toBe(help);
+      expect(keys("c")).toEqual([false]);
+      press("Undo");
+      expect(helpOfKeys()).toBe(`${help} ${SENTENCE}`);
+      for (const assist of ["check", "none"] as const) {
+        open(counted, { assist });
+        expect(helpOfKeys()).toBe(help);
+        expect(keys("c", RIGHT)).toEqual([false, true]);
+        nothing();
+      }
+    });
+  });
+
   describe("as the pointer does it", () => {
     it("begins and ends at the number, wherever it goes in between", () => {
       open(counted);

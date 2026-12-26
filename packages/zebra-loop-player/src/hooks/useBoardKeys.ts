@@ -1,6 +1,6 @@
 import { useRef, useState, type KeyboardEvent } from "react";
 import type { BoardCursor, Refusal } from "../components/BoardView";
-import { Grid, type Dir } from "../grid";
+import { Grid, type Dir, type Line } from "../grid";
 import type { Marks } from "../state/types";
 import { isBlack, type Puzzle } from "../types";
 import type { KeyOutcome } from "../utils/speech";
@@ -12,6 +12,10 @@ const ARROWS: Partial<Record<string, Dir>> = {
   ArrowDown: "S",
   ArrowLeft: "W",
 };
+
+/** What is said when a wait begins, and when it ends without an arrow key. */
+const WAITS = { cross: "crossWaits", split: "splitWaits" } as const;
+const CANCELLED = { cross: "crossCancelled", split: "splitCancelled" } as const;
 
 export interface BoardKeysOptions {
   puzzle: Puzzle;
@@ -25,8 +29,17 @@ export interface BoardKeysOptions {
   onToggleCross: (side: number) => void;
   /** Called with what refused a line. */
   onRefused: (refusal: Refusal) => void;
-  /** Called after each key that the board took, with what it did. */
-  onKey: (outcome: KeyOutcome) => void;
+  /**
+   * Splits the count of a grid line by colour, or ends that, and says which;
+   * `"refused"` if there is no count that can be split. `null` while the board
+   * splits none: C is then no key of the board.
+   */
+  onSplit: ((line: Line) => "split" | "ended" | "refused") | null;
+  /**
+   * Called after each key that the board took, with what it did; `null` if the
+   * status line says that.
+   */
+  onKey: (outcome: KeyOutcome | null) => void;
 }
 
 export interface BoardKeys extends Omit<BoardCursor, "describedBy"> {
@@ -34,15 +47,21 @@ export interface BoardKeys extends Omit<BoardCursor, "describedBy"> {
   moveTo: (cell: number) => void;
 }
 
+/** What the next arrow key is for: the cross of a side, or its grid line. */
+type Wait = "cross" | "split";
+
 /**
  * Plays a board by key. The arrow keys move a cursor from cell to cell, also
  * over walls and black cells. With Shift the step is a stroke of two cells,
  * and the cursor stays where it is if a wall or a black cell refuses it. X
- * waits for an arrow key and toggles the cross on the side in that direction.
+ * waits for an arrow key and toggles the cross on the side in that direction. C
+ * waits for one as well, and splits the count of the grid line that the side in
+ * that direction lies on, or ends that.
  *
  * Any other key ends the wait and then does what it always does. That goes for
  * Shift as well, which is pressed only for a line; an arrow key that finds the
- * board waiting is for the cross, though Shift may still be held from before.
+ * board waiting is for the cross or the grid line, though Shift may still be
+ * held from before.
  */
 export function useBoardKeys({
   puzzle,
@@ -52,12 +71,14 @@ export function useBoardKeys({
   onStroke,
   onToggleCross,
   onRefused,
+  onSplit,
   onKey,
 }: BoardKeysOptions): BoardKeys {
   const grid = new Grid(puzzle.n);
   const [resting, moveTo] = useState(() => firstOpenCell(puzzle));
-  const [waiting, setWaiting] = useState(false);
-  // The arrow key that has set a cross and is still down. Its repeats would
+  const [wait, setWait] = useState<Wait | null>(null);
+  if (wait === "split" && !onSplit) setWait(null);
+  // The arrow key that a wait was for and that is still down. Its repeats would
   // move the cursor away.
   const heldRef = useRef<string | null>(null);
 
@@ -83,11 +104,18 @@ export function useBoardKeys({
     return { kind: marks[side] === "cross" ? "crossErased" : "crossSet", d };
   };
 
-  const arrow = (d: Dir, withShift: boolean): KeyOutcome => {
+  const split = (side: number): KeyOutcome | null => {
+    const done = onSplit?.(grid.sideLine(side));
+    if (done === "split") return null;
+    return { kind: done === "ended" ? "splitEnded" : "noSplit" };
+  };
+
+  const arrow = (d: Dir, withShift: boolean): KeyOutcome | null => {
     const next = grid.neighbor(cell, d);
     const side = grid.cellSide(cell, d);
     if (next === null || side === null) return { kind: "noCell", d };
-    if (waiting) return cross(d, next, side);
+    if (wait === "cross") return cross(d, next, side);
+    if (wait === "split") return split(side);
     if (withShift) return draw(d, next, side);
     moveTo(next);
     return { kind: "none" };
@@ -95,44 +123,52 @@ export function useBoardKeys({
 
   const onKeyDown = (event: KeyboardEvent<SVGSVGElement>) => {
     const { key, repeat, currentTarget } = event;
-    // With these the arrow keys and X belong to the browser or the system.
+    // With these the arrow keys, X and C belong to the browser or the system.
     const plain = !(event.ctrlKey || event.altKey || event.metaKey);
     const d = plain ? ARROWS[key] : undefined;
-    const isX = plain && key.toLowerCase() === "x";
-    if (!d && !isX) {
-      // One that repeats was down before X.
-      if (!waiting || repeat) return;
-      setWaiting(false);
+    const asks = plain ? waitOf(key, onSplit !== null) : null;
+    if (!d && !asks) {
+      // One that repeats was down before the wait.
+      if (!wait || repeat) return;
+      setWait(null);
       // In a dialog of the host, Escape would close that.
       if (key === "Escape") event.preventDefault();
-      onKey({ kind: "crossCancelled" });
+      onKey({ kind: CANCELLED[wait] });
       return;
     }
 
     event.preventDefault();
     currentTarget.toggleAttribute("data-keys", true);
     currentTarget.removeAttribute("data-quiet");
-    if (repeat && (isX || key === heldRef.current)) return;
+    if (repeat && (asks || key === heldRef.current)) return;
     heldRef.current = null;
     if (d) {
-      if (waiting) heldRef.current = key;
-      setWaiting(false);
+      if (wait) heldRef.current = key;
+      setWait(null);
       onKey(arrow(d, event.shiftKey));
     } else if (disabled) {
       onKey({ kind: "solved" });
-    } else {
-      setWaiting(!waiting);
-      onKey({ kind: waiting ? "crossCancelled" : "crossWaits" });
+    } else if (asks) {
+      // The same key again ends its own wait, and takes over another one.
+      setWait(wait === asks ? null : asks);
+      onKey({ kind: (wait === asks ? CANCELLED : WAITS)[asks] });
     }
   };
 
   return {
     cell,
-    waiting,
+    waiting: wait !== null,
     onKeyDown,
-    onLeave: () => setWaiting(false),
+    onLeave: () => setWait(null),
     moveTo,
   };
+}
+
+/** What a letter waits for. C has something to wait for only with a split. */
+function waitOf(key: string, splits: boolean): Wait | null {
+  const letter = key.toLowerCase();
+  if (letter === "x") return "cross";
+  return letter === "c" && splits ? "split" : null;
 }
 
 function firstOpenCell(puzzle: Puzzle): number {
