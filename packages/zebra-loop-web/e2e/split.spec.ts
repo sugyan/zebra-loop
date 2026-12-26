@@ -204,9 +204,13 @@ test("a split over red text that is longer than its room leaves the board as it 
   const drawn = await measure(page);
   expect(drawn.text).toBe(drawn.room);
   expect(drawn.board).toEqual(board);
-  // Above the board the words of the two kinds are the longer ones, "on the
-  // left" and not "above", so the tallies take two lines, and what is red here
-  // takes as many as it can.
+  // Whether the tallies take one line or two over what is red here depends on
+  // the fonts of the machine. So that they are longer than the room on every
+  // machine, each kind gets a line of its own with air under it.
+  await page.addStyleTag({
+    content:
+      "[data-slot=notes] [role=status] .inline-block { display: block; padding-bottom: 1.5em; }",
+  });
   const line = (await boardOf(page)
     .locator(".zebra-count[data-line^=v]")
     .first()
@@ -214,7 +218,7 @@ test("a split over red text that is longer than its room leaves the board as it 
   await tapNumber(page, line, hasTouch);
   await expect(placesOn(page)).not.toHaveCount(0);
   const split = await measure(page);
-  expect(split.text).toBeGreaterThan(split.room);
+  expect(split.text).toBeGreaterThan(split.room + 30);
   expect(split.board).toEqual(board);
 });
 
