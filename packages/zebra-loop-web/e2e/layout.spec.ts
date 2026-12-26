@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import type { Board } from "zebra-loop-player";
 import { hintWords } from "../../zebra-loop-player/src/hints/words";
+import { closedSides } from "../../zebra-loop-player/src/utils/marks";
 import {
   LETTERS,
   defaultMessages,
@@ -483,6 +484,25 @@ for (const [name, line] of [
   });
 }
 
+/**
+ * What an open hint does not show whole: the texts of which a part is outside of
+ * an element that holds them, be it in width or in height. The text under the
+ * head scrolls, so its own height is left out. So is the number of a round in
+ * its line, whose space may reach under the words.
+ */
+const cutIn = (panel: Locator) =>
+  panel.evaluate((element) =>
+    [...element.querySelectorAll("h2, h2 *, p, p > span, button")]
+      // The parts of a picture have no size of this kind.
+      .filter((part) => part.clientWidth > 0)
+      .filter(
+        (part) =>
+          part.scrollWidth > part.clientWidth ||
+          (part.localName !== "p" && part.scrollHeight > part.clientHeight + 1),
+      )
+      .map((part) => `${part.localName}: ${part.textContent}`),
+  );
+
 /** Checks the panel of an open hint, in the window that the page has. */
 async function checkHint(panel: Locator, window: Window, say: string) {
   const [width, height] = window;
@@ -533,9 +553,6 @@ async function checkHint(panel: Locator, window: Window, say: string) {
           );
         })
         .map((part) => part.textContent),
-      cut: [name, text, ...buttons]
-        .filter((part) => part.scrollWidth > part.clientWidth)
-        .map((part) => part.textContent),
       rest: text.scrollHeight - text.clientHeight - text.scrollTop,
       hidden: text.scrollHeight > text.clientHeight,
       // A script can move what is hidden, but a finger only what scrolls.
@@ -577,7 +594,7 @@ async function checkHint(panel: Locator, window: Window, say: string) {
     }
   }
   expect.soft(seen.outside, `${say}: outside of the panel`).toEqual([]);
-  expect.soft(seen.cut, `${say}: cut off`).toEqual([]);
+  expect.soft(await cutIn(panel), `${say}: cut off`).toEqual([]);
   expect.soft(seen.rest, `${say}: the end of the text`).toBeLessThan(1);
   if (seen.hidden) {
     expect.soft(seen.overflow, `${say}: the text`).toBe("auto");
@@ -911,6 +928,135 @@ test('"?" and "New puzzle" stay apart where they come into one row', async ({
       }
     }
   }
+});
+
+/** Puts a name in the place of that of an open hint. */
+const nameHint = (panel: Locator, name: string) =>
+  // It is a link to the lesson of the technique, or plain text.
+  panel.locator("h2").evaluate((heading, name) => {
+    const walker = document.createTreeWalker(heading, NodeFilter.SHOW_TEXT);
+    walker.nextNode()!.nodeValue = name;
+  }, name);
+
+/**
+ * The words in the name of an open hint that are broken although they do not
+ * begin their line. The next line has more room for these.
+ */
+const brokenIn = (panel: Locator) =>
+  panel.locator("h2").evaluate((heading) => {
+    const walker = document.createTreeWalker(heading, NodeFilter.SHOW_TEXT);
+    const text = walker.nextNode()!;
+    const topOf = (at: number) => {
+      const range = document.createRange();
+      range.setStart(text, at);
+      range.setEnd(text, at + 1);
+      return range.getBoundingClientRect().top;
+    };
+    return [...text.nodeValue!.matchAll(/\S+/g)]
+      .filter(({ 0: word, index: start }) => {
+        const top = topOf(start);
+        const isBroken = topOf(start + word.length - 1) > top;
+        // The letter before the space, for a space at the end of a line has no
+        // place that means anything.
+        return isBroken && start > 0 && topOf(start - 2) === top;
+      })
+      .map(([word]) => `${word} in "${text.nodeValue}"`);
+  });
+
+// The names that the player has are of short words, which stay whole with most
+// fonts. A host can have a technique whose name is a single long one, in the head
+// of the panel beside two buttons.
+test("a hint whose name is one long word is no wider than its place", async ({
+  page,
+}, { project }) => {
+  test.skip(project.name !== "phone", "the windows of a phone");
+  const game = await generate(6, "73", "hard");
+  const closed = closedSides(game.puzzle);
+  const wrong = closed.findIndex(
+    (isClosed, side) => !isClosed && !game.solution.lines.includes(side),
+  );
+  const panel = hintOf(page);
+  const windows: Window[] = [
+    [640, 360],
+    [667, 375],
+    [320, 568],
+  ];
+  /** The width and the height of the "?" beside the name, where there is one. */
+  const signOf = () =>
+    panel.locator("h2").evaluate((heading) =>
+      [...heading.querySelectorAll("svg")].map((sign) => {
+        const { width, height } = sign.getBoundingClientRect();
+        return [width, height];
+      }),
+    );
+  const checkPanel = async (stage: string, sign: number[][]) => {
+    for (const window of windows) {
+      const at = `at ${window.join("×")}, ${stage}`;
+      await nameHint(panel, "Fallunterscheidungsverfahren");
+      await resize(page, window);
+      const seen = await panel.evaluate((element) => {
+        const { scrollWidth, clientWidth } = document.documentElement;
+        const place = element.closest("[data-slot=notes]")!;
+        const [last] = [...element.querySelectorAll("button")].slice(-1);
+        const range = document.createRange();
+        const heading = element.querySelector("h2")!;
+        range.selectNodeContents(heading.querySelector("span") ?? heading);
+        const name = range.getBoundingClientRect();
+        return {
+          sideways: scrollWidth - clientWidth,
+          tooWide:
+            element.getBoundingClientRect().right -
+            place.getBoundingClientRect().right,
+          close: last.ariaLabel,
+          closeEnds: last.getBoundingClientRect().right,
+          underEdge: name.top - element.getBoundingClientRect().top,
+          overText:
+            element.querySelector("p")!.getBoundingClientRect().top -
+            name.bottom,
+        };
+      });
+      expect
+        .soft(seen.sideways, `scrolls sideways ${at}`)
+        .toBeLessThanOrEqual(0);
+      expect.soft(seen.tooWide, `over its place ${at}`).toBeLessThan(0.5);
+      expect(seen.close).toBe(defaultMessages.close);
+      expect.soft(seen.closeEnds, `× ${at}`).toBeLessThanOrEqual(window[0]);
+      expect
+        .soft(seen.underEdge, `from the edge of the panel to the name ${at}`)
+        .toBeGreaterThan(0);
+      expect
+        .soft(seen.overText, `from the name to the text ${at}`)
+        .toBeGreaterThanOrEqual(0);
+      expect.soft(await cutIn(panel), `cut off ${at}`).toEqual([]);
+      expect.soft(await signOf(), `the "?" ${at}`).toEqual(sign);
+
+      // A name of several words breaks between them. Which of these need more
+      // than a line, and where that ends, depends on the font.
+      for (const name of Object.values(defaultMessages.hints.names)) {
+        await nameHint(panel, name);
+        const about = `"${name}" ${at}`;
+        expect.soft(await brokenIn(panel), `broken, ${about}`).toEqual([]);
+        expect.soft(await cutIn(panel), `cut off, ${about}`).toEqual([]);
+      }
+    }
+  };
+
+  await openAt(page, game, { lines: [], crosses: [] });
+  await buttonOf(page, defaultMessages.hint).click();
+  await expect(panel.locator("h2 button")).toBeVisible();
+  // The player's own name for this hint is short and leaves it all its room.
+  const sign = await signOf();
+  expect(sign).toHaveLength(1);
+  await checkPanel("its place", sign);
+  await buttonOf(panel, defaultMessages.showWhy).click();
+  await expect(buttonOf(panel, defaultMessages.apply)).toBeVisible();
+  await checkPanel("whole", sign);
+
+  await openAt(page, game, { lines: [wrong], crosses: [] });
+  await buttonOf(page, defaultMessages.hint).click();
+  await expect(buttonOf(panel, defaultMessages.takeOff)).toBeVisible();
+  await expect(panel.locator("h2 button")).toHaveCount(0);
+  await checkPanel("a mistake", []);
 });
 
 /**
