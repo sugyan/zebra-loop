@@ -525,6 +525,11 @@ async function checkHint(panel: Locator, window: Window, say: string) {
           (button) => button.getBoundingClientRect().top - box.top,
         ),
       ),
+      // The button that closes the hint is the last one of the head.
+      afterButtons:
+        box.right -
+        element.firstElementChild!.lastElementChild!.getBoundingClientRect()
+          .right,
       rounds: [...text.querySelectorAll("[data-round]")].map((round) => {
         const boxesOf = (text: Node, length: number) => {
           const range = document.createRange();
@@ -586,6 +591,11 @@ async function checkHint(panel: Locator, window: Window, say: string) {
   expect
     .soft(seen.aboveButtons, `${say}: space over the buttons`)
     .toBeGreaterThanOrEqual(6);
+  // The buttons end at the right edge of the panel, however short the name is,
+  // so they are at one place in both stages of a hint.
+  expect
+    .soft(seen.afterButtons, `${say}: space after the buttons`)
+    .toBeLessThan(8);
   // Every line of a round begins at one place, to the right of the number.
   for (const { number, lines } of seen.rounds) {
     for (const left of lines) {
