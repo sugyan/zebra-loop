@@ -1,17 +1,15 @@
 import {
   PUZZLE_SIZES,
-  browserLang,
   normalizeDifficultyParam,
   parseSeed,
   type Difficulty,
-  type Lang,
   type PuzzleRequest,
 } from "zebra-loop-player";
 
 /*
  * What the app keeps in the URL: `n`, `seed` and `difficulty` of the puzzle on
- * the screen, so that a link leads to the same puzzle, `v`, the version of the
- * generator that made it, and `lang`.
+ * the screen, so that a link leads to the same puzzle, and `v`, the version of the
+ * generator that made it.
  *
  * The URL is replaced and gets no entry of its own in the history of the
  * browser, so that it always belongs to what is on the screen.
@@ -25,6 +23,11 @@ export interface PuzzleLink {
   parts: Partial<PuzzleRequest>;
   /** The names of those that are not. */
   invalid: string[];
+  /**
+   * The names of all that the URL loses at once: what is not valid, and `lang`,
+   * which many links have although the page has one language only.
+   */
+  useless: string[];
   /**
    * The version of the generator that the link was made with, as it stands
    * there. Any other text than that of the present version is another version.
@@ -53,6 +56,7 @@ export function linkFromUrl(): PuzzleLink {
     request: named ? { n, seed, difficulty } : null,
     parts: read,
     invalid,
+    useless: params.has("lang") ? [...invalid, "lang"] : invalid,
     version: params.get("v"),
   };
 }
@@ -60,12 +64,6 @@ export function linkFromUrl(): PuzzleLink {
 /** Takes parameters out of the URL. */
 export function dropFromUrl(names: readonly string[]) {
   replaceParams(Object.fromEntries(names.map((name) => [name, null])));
-}
-
-/** The language that the URL asks for, else that of the browser. */
-export function langFromUrl(): Lang {
-  const lang = new URLSearchParams(window.location.search).get("lang");
-  return lang === "en" || lang === "ja" ? lang : browserLang();
 }
 
 /** Writes the puzzle, still without a version. */
@@ -83,10 +81,6 @@ export function putVersionInUrl(version: number) {
 
 export function takePuzzleFromUrl() {
   dropFromUrl(["n", "seed", "difficulty", "v"]);
-}
-
-export function putLangInUrl(lang: Lang) {
-  replaceParams({ lang });
 }
 
 /**

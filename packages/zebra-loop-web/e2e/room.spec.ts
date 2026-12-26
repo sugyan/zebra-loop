@@ -21,7 +21,7 @@ test("what Check says over something red leaves the board as it is", async ({
   page,
 }) => {
   // The height of this window is what limits the board.
-  await page.setViewportSize({ width: 360, height: 640 });
+  await page.setViewportSize({ width: 360, height: 608 });
   const game = await generate(8, "33", "hard");
   // A loop that closes too early, a cell with too many lines, and two lines
   // too many across the first grid lines.

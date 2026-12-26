@@ -198,7 +198,7 @@ test("a split over red text that is longer than its room leaves the board as it 
   hasTouch,
 }) => {
   // The height of this window is what limits the board.
-  await page.setViewportSize({ width: 360, height: 640 });
+  await page.setViewportSize({ width: 360, height: 608 });
   await page.goto(DRAWN);
   await expect(boardOf(page)).toBeVisible();
   const { board } = await measure(page);
@@ -269,7 +269,7 @@ for (const letters of LETTERS) {
     hasTouch,
   }) => {
     // The height of this window is what limits the board.
-    await page.setViewportSize({ width: 360, height: 640 });
+    await page.setViewportSize({ width: 360, height: 608 });
     await openBroken(page);
     await setLetters(page, letters);
     const { board } = await measure(page);
@@ -290,7 +290,7 @@ for (const letters of LETTERS) {
       letters === "wider" && hasTouch,
       "they take 117.5 px, and the room is 109 px high",
     );
-    await page.setViewportSize({ width: 360, height: 640 });
+    await page.setViewportSize({ width: 360, height: 608 });
     await openBroken(page);
     await setLetters(page, letters);
     const before = await measure(page);

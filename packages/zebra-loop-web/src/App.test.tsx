@@ -35,7 +35,6 @@ let root: Root;
 
 beforeEach(() => {
   engine = engineOf();
-  vi.spyOn(navigator, "language", "get").mockReturnValue("en-US");
 });
 
 afterEach(() => {
@@ -135,11 +134,7 @@ describe("the puzzle in the URL", () => {
     ],
     ["?n=08&seed=1&ref=x", "?seed=1&ref=x", ["6", "easy", "1"]],
     ["?n=8&seed=-1", "?n=8", ["8", "easy", ""]],
-    [
-      "?n=8&seed=18446744073709551616&lang=en",
-      "?n=8&lang=en",
-      ["8", "easy", ""],
-    ],
+    ["?n=8&seed=18446744073709551616&lang=en", "?n=8", ["8", "easy", ""]],
     ["?n=8&seed=1&difficulty=extreme", "?n=8&seed=1", ["8", "easy", "1"]],
     ["?n=x&seed=x&difficulty=x", "", ["6", "easy", ""]],
   ])(
@@ -157,33 +152,32 @@ describe("the puzzle in the URL", () => {
   );
 
   it("is not missed where the URL does not speak of one", () => {
-    open("?ref=x&lang=en");
+    open("?ref=x&utm=y");
     expect(notice()).toBeUndefined();
     expect(text()).toContain("Generate");
-    expect(search()).toBe("?ref=x&lang=en");
+    expect(search()).toBe("?ref=x&utm=y");
   });
 
   it("is no longer missed once one is generated", async () => {
     open("?n=8&seed=x");
-    press("日本語");
-    expect(notice()).toBe("このリンクでは問題を開けません。");
-    press("問題を作る");
+    expect(notice()).toBe("This link does not lead to a puzzle.");
+    press("Generate");
     await wait();
     expect(cells()).toBe(64);
     expect(notice()).toBeUndefined();
-    press("新しい問題");
+    press("New puzzle");
     expect(notice()).toBeUndefined();
   });
 
   it("is written when one is generated and taken away when it is left", async () => {
-    open("?ref=x&lang=en");
+    open("?ref=x&utm=y");
     const entries = window.history.length;
     press("Generate");
-    expect(search()).toBe("?ref=x&lang=en");
+    expect(search()).toBe("?ref=x&utm=y");
     await wait();
-    expect(search()).toBe("?ref=x&lang=en&n=6&seed=5&difficulty=easy&v=2");
+    expect(search()).toBe("?ref=x&utm=y&n=6&seed=5&difficulty=easy&v=2");
     press("New puzzle");
-    expect(search()).toBe("?ref=x&lang=en");
+    expect(search()).toBe("?ref=x&utm=y");
     expect(window.history.length).toBe(entries);
   });
 });
@@ -221,15 +215,13 @@ describe("the version of the generator in the URL", () => {
       rect.mockRestore();
       // The URL is for the puzzle that is shown, so that a reload says nothing.
       expect(search()).toBe(`${link}&v=2`);
-      press("日本語");
-      expect(notice()).toMatch(/^リンクの作成後に問題の作り方が変わった/);
       act(() =>
-        container.querySelector<HTMLElement>("[aria-label=閉じる]")!.click(),
+        container.querySelector<HTMLElement>("[aria-label=Close]")!.click(),
       );
       expect(notice()).toBeUndefined();
       expect(height()).toContain("--notice-height: 0px");
       expect(cells()).toBe(64);
-      expect(search()).toBe(`${link}&v=2&lang=ja`);
+      expect(search()).toBe(`${link}&v=2`);
     },
   );
 
@@ -378,15 +370,13 @@ describe("a page that may not write its URL", () => {
     press("Generate");
     await wait();
     expect(cells()).toBe(64);
-    press("日本語");
-    press("新しい問題");
+    press("New puzzle");
     expect(cells()).toBe(0);
-    press("問題を作る");
+    press("Generate");
     await wait();
     expect(cells()).toBe(64);
-    // The mistake, the puzzle and its version, the language, the end, and the
-    // second puzzle.
-    expect(refused).toHaveBeenCalledTimes(1 + 1 + 2 + 1 + 1 + 2);
+    // The mistake, the puzzle and its version, the end, and the second puzzle.
+    expect(refused).toHaveBeenCalledTimes(1 + 1 + 2 + 1 + 2);
     expect(search()).toBe(url);
   });
 });
@@ -437,39 +427,27 @@ describe("the game over a reload", () => {
   });
 });
 
-describe("the language", () => {
-  it.each([
-    ["?lang=ja", "en-US", "ja"],
-    ["?lang=en", "ja-JP", "en"],
-    ["", "ja-JP", "ja"],
-    ["", "en-US", "en"],
-    ["?lang=fr", "ja-JP", "ja"],
-  ])("of %j in a browser in %s is %s", (url, browser, lang) => {
-    vi.spyOn(navigator, "language", "get").mockReturnValue(browser);
-    open(url);
-    expect(document.documentElement.lang).toBe(lang);
-    expect(text()).toContain(lang === "ja" ? "問題を作る" : "Generate");
-    expect(container.querySelector("[aria-pressed=true]")!.textContent).toBe(
-      lang === "ja" ? "日本語" : "English",
-    );
-    // The URL gets no language that nobody chose.
-    expect(search()).toBe(url);
-  });
+describe("a language in the URL", () => {
+  it.each(["ja", "en", "fr", ""])(
+    "changes nothing, and goes: %j",
+    async (lang) => {
+      vi.spyOn(navigator, "language", "get").mockReturnValue("ja-JP");
+      open(`?ref=x&n=8&seed=1&lang=${lang}&difficulty=hard`);
+      expect(search()).toBe("?ref=x&n=8&seed=1&difficulty=hard");
+      expect(engine.generatePuzzle.mock.calls).toEqual([
+        [8, 1n, "hard", expect.anything()],
+      ]);
+      await wait();
+      expect(cells()).toBe(64);
+      expect(text()).toContain("New puzzle");
+      expect(notice()).toBeUndefined();
+    },
+  );
 
-  it("changes with the switch, and the game goes on", async () => {
-    open("?n=6&seed=1");
-    await wait();
-    press("Check");
-    const uses = () => container.querySelector("button ~ [aria-hidden]");
-    expect(uses()!.textContent).toBe("1");
-    press("日本語");
-    expect(search()).toBe("?n=6&seed=1&lang=ja");
-    expect(document.documentElement.lang).toBe("ja");
-    expect(text()).toContain("チェック");
-    expect(uses()!.textContent).toBe("1");
-    expect(engine.generatePuzzle).toHaveBeenCalledTimes(1);
-    press("English");
-    expect(search()).toBe("?n=6&seed=1&lang=en");
-    expect(text()).toContain("Check");
+  it("is no part of a puzzle that is missed", () => {
+    open("?lang=ja");
+    expect(search()).toBe("");
+    expect(text()).toContain("Generate");
+    expect(notice()).toBeUndefined();
   });
 });

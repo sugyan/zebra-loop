@@ -8,45 +8,24 @@ import {
 import {
   PuzzleApp,
   type Difficulty,
-  type Lang,
   type ZebraLoopEngine,
 } from "zebra-loop-player";
 import { Notice } from "./Notice";
 import {
   dropFromUrl,
-  langFromUrl,
   linkFromUrl,
-  putLangInUrl,
   putPuzzleInUrl,
   putVersionInUrl,
   takePuzzleFromUrl,
 } from "./url";
 import "zebra-loop-player/styles.css";
 
-const LANGUAGES: { lang: Lang; name: string }[] = [
-  { lang: "en", name: "English" },
-  { lang: "ja", name: "日本語" },
-];
-
 /** What the page says around the app. */
-const TEXTS: Record<
-  Lang,
-  { language: string; noPuzzle: string; otherVersion: string; close: string }
-> = {
-  en: {
-    language: "Language",
-    noPuzzle: "This link does not lead to a puzzle.",
-    otherVersion:
-      "The generator has changed since this link was made, so this may be a different puzzle.",
-    close: "Close",
-  },
-  ja: {
-    language: "言語",
-    noPuzzle: "このリンクでは問題を開けません。",
-    otherVersion:
-      "リンクの作成後に問題の作り方が変わったため、元の問題とは違うかもしれません。",
-    close: "閉じる",
-  },
+const TEXTS = {
+  noPuzzle: "This link does not lead to a puzzle.",
+  otherVersion:
+    "The generator has changed since this link was made, so this may be a different puzzle.",
+  close: "Close",
 };
 
 /** The engine of the page, which also knows the version of its generator. */
@@ -78,8 +57,8 @@ function tabStorage(): Storage | undefined {
 
 /**
  * The web page around `<PuzzleApp>`. It brings the storage for the game, keeps
- * the parameters of the puzzle and the language in the URL, and lets one change
- * the language.
+ * the parameters of the puzzle in the URL, and says what there is to say about
+ * the link that led here.
  */
 function App({ engine }: { engine: AppEngine }) {
   const [storage] = useState(tabStorage);
@@ -94,15 +73,9 @@ function App({ engine }: { engine: AppEngine }) {
   const [noticeHeight, setNoticeHeight] = useState(0);
   // Changes whenever another puzzle, or none, is on the screen.
   const turnRef = useRef(0);
-  const [lang, setLang] = useState(langFromUrl);
-  const texts = TEXTS[lang];
 
   useEffect(() => {
-    document.documentElement.lang = lang;
-  }, [lang]);
-
-  useEffect(() => {
-    if (link.invalid.length > 0) dropFromUrl(link.invalid);
+    if (link.useless.length > 0) dropFromUrl(link.useless);
   }, [link]);
 
   // The engine as the app gets it. A puzzle that it has made for a request that
@@ -160,51 +133,29 @@ function App({ engine }: { engine: AppEngine }) {
     takePuzzleFromUrl();
   };
 
-  const choose = (chosen: Lang) => {
-    setLang(chosen);
-    putLangInUrl(chosen);
-  };
-
   return (
     <div
-      className="mx-auto max-w-6xl px-2 [--zebra-player-max-height:calc(100svh-2.75rem-var(--notice-height))]"
+      className="mx-auto max-w-6xl px-2 [--zebra-player-max-height:calc(100svh-0.75rem-var(--notice-height))]"
       style={{ "--notice-height": `${noticeHeight}px` } as CSSProperties}
     >
-      {/* The player gets what this leaves of the height of the window, but for
-          a little space under it. */}
-      <header className="flex h-10 justify-end">
-        <div role="group" aria-label={texts.language} className="flex">
-          {LANGUAGES.map(({ lang: other, name }) => (
-            <button
-              key={other}
-              type="button"
-              lang={other}
-              aria-pressed={other === lang}
-              onClick={() => choose(other)}
-              className="min-h-10 min-w-10 cursor-pointer touch-manipulation px-2 text-xs text-blue-700 underline aria-pressed:font-semibold aria-pressed:text-gray-900 aria-pressed:no-underline dark:text-blue-400 dark:aria-pressed:text-slate-100"
-            >
-              {name}
-            </button>
-          ))}
-        </div>
-      </header>
-      <main className="pb-1">
+      {/* The player gets the height of the window but for the space here. */}
+      <main className="pt-2 pb-1">
         {notice && (
           <Notice onHeight={setNoticeHeight}>
             <p
               role="status"
               className={
                 notice === "noPuzzle"
-                  ? "px-3 py-1 text-center text-sm [word-break:auto-phrase]"
-                  : "py-1 pl-3 text-xs [word-break:auto-phrase]"
+                  ? "px-3 py-1 text-center text-sm"
+                  : "py-1 pl-3 text-xs"
               }
             >
-              {texts[notice]}
+              {TEXTS[notice]}
             </p>
             {notice === "otherVersion" && (
               <button
                 type="button"
-                aria-label={texts.close}
+                aria-label={TEXTS.close}
                 onClick={() => setNotice(null)}
                 className="size-10 shrink-0 cursor-pointer touch-manipulation text-xl"
               >
@@ -218,7 +169,7 @@ function App({ engine }: { engine: AppEngine }) {
           initialRequest={link.request}
           initialForm={link.parts}
           storage={storage}
-          lang={lang}
+          lang="en"
           onGenerated={onGenerated}
           onCleared={onCleared}
         />

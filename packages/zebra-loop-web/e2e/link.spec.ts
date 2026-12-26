@@ -48,18 +48,14 @@ test("a link with a wrong value opens the form with what is right", async ({
   expect(await puzzleOn(page)).toEqual(puzzle);
 });
 
-test("the language changes in the middle of a game", async ({ page }) => {
-  await page.goto(searchOf(native));
-  await page.getByRole("button", { name: "Check" }).click();
-  await page.getByRole("button", { name: "日本語" }).click();
-  await expect(page.getByRole("button", { name: "チェック" })).toBeVisible();
-  await expect(page.locator("html")).toHaveAttribute("lang", "ja");
-  expect(await puzzleOn(page)).toEqual(native.puzzle);
-  expect(search(page)).toBe(`${searchOf(native)}&lang=ja`);
-  await page.reload();
-  await expect(page.getByRole("button", { name: "チェック" })).toBeVisible();
-  await page.getByRole("button", { name: "English" }).click();
+test("a link with a language opens as any other, and loses it", async ({
+  page,
+}) => {
+  await page.goto(`${searchOf(native)}&lang=ja`);
   await expect(page.getByRole("button", { name: "Check" })).toBeVisible();
+  expect(await puzzleOn(page)).toEqual(native.puzzle);
+  expect(search(page)).toBe(searchOf(native));
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
 });
 
 test("How to play opens and closes", async ({ page }) => {
