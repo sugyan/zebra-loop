@@ -100,7 +100,13 @@ npm ci
 npm run lint
 npm run format:check
 npm run build         # with the type check
+npm run smoke         # opens the built page in a browser
 ```
+
+The last one opens the built page in a headless Chromium: it makes a puzzle
+with the form, opens the puzzle of a link and applies a hint to it.
+`npx playwright install chromium` fetches that browser, once for each version
+of Playwright.
 
 There are two workflows. [`Rust`](.github/workflows/rust.yml) runs the checks of the
 crates, also as WebAssembly, and builds and tests the WebAssembly package.

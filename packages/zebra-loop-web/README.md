@@ -18,4 +18,7 @@ npm run build          # type-check and build for production
 npm run preview        # serve the production build
 npm run lint           # ESLint
 npm run format:check   # Prettier
+npm run smoke          # open the production build in a browser
 ```
+
+`npm run smoke` opens the build in a headless Chromium: it makes a puzzle with the form, opens the puzzle of a link and applies a hint to it. It needs a build, and the browser: `npx playwright install chromium` fetches it, once for each version of Playwright, which is pinned to one version for that reason.

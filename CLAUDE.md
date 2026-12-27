@@ -61,4 +61,5 @@ The README's part on development has the checks of the WebAssembly build,
 which CI runs as well.
 
 In `packages/zebra-loop-web`: `npm run lint`, `npm run format:check`,
-`npm run build`. The WebAssembly package has to be built before.
+`npm run build`, and after the build `npm run smoke`, which opens the page in
+a browser. The WebAssembly package has to be built before.

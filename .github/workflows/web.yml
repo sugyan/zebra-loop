@@ -42,6 +42,10 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
+    env:
+      # The page is built and opened here as `pages` builds it and as the site serves
+      # it: under the name of the repository.
+      BASE_PATH: /${{ github.event.repository.name }}/
     steps:
       - name: Checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
@@ -76,6 +80,15 @@ jobs:
       - name: Web build
         working-directory: packages/zebra-loop-web
         run: npm run build
+      - name: Install Chromium
+        working-directory: packages/zebra-loop-web
+        run: npx playwright install --with-deps chromium
+      # The steps above see that the page builds. This one opens it in a browser, makes
+      # a puzzle, opens the puzzle of a link and applies a hint: nothing else looks at
+      # the page before it is online.
+      - name: Open the built page
+        working-directory: packages/zebra-loop-web
+        run: npm run smoke
 
   # The demo page on the GitHub Pages of this repository.
   pages:
