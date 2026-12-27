@@ -207,4 +207,6 @@ cargo run -p zebra-loop-core --features serde --example compact_vectors \
   order. So two solutions are the same loop exactly when their texts are equal, and a
   program may store the text and compare it with a later one: every later version writes
   the same text. `a_solution_has_the_documented_json` in
-  [`tests/serde.rs`](tests/serde.rs) pins it.
+  [`tests/serde.rs`](tests/serde.rs) pins it. It is the text that is compared: what
+  parses it and writes it again, such as a `serde_json::Value` or a JSON column of a
+  database, can write the fields in another order.

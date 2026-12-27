@@ -28,6 +28,11 @@ fn a_solution_has_the_documented_json() {
     assert_eq!(solution.cycle(), [0, 1, 2, 5, 8, 7, 6, 3]);
     assert!(solution.is_black(4));
     assert_eq!(serde_json::to_string(&solution).unwrap(), text);
+    // The same loop, read from another text.
+    let shuffled = r#"{"lines":[11,0,9,1,8,4,6,5],"n":3}"#;
+    let same: Solution = serde_json::from_str(shuffled).unwrap();
+    assert_eq!(same, solution);
+    assert_eq!(serde_json::to_string(&same).unwrap(), text);
 }
 
 #[test]
