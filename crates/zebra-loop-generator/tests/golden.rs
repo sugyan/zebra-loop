@@ -1,7 +1,7 @@
 //! Puzzles of fixed seeds: in `tests/data/golden.txt` on given terrains, with their
 //! solutions, and in `tests/data/auto.txt` what the default parameters give. And the
 //! check of the command that writes both files again: under the same generator version, a
-//! puzzle that stays in a file may not become another one.
+//! record that stays in a file may not give anything else.
 
 mod common;
 
@@ -76,10 +76,11 @@ fn golden() -> String {
 #
 # cargo test -p zebra-loop-generator --test golden -- --ignored
 #
-# It refuses as long as a puzzle that the file has before and after has changed and the
-# constant has not. Puzzles may be added and taken out under the same version, but not
-# all at once. One that is taken out, or whose size, seed, difficulty or terrain is
-# written in another way, is not compared.
+# It refuses as long as a record that the file has before and after gives another
+# puzzle, difficulty or number of attempts and the constant has not gone up. Records may
+# be added and taken out under the same version, but not all at once. One that is taken
+# out, or whose size, seed, difficulty or terrain is written in another way, is not
+# compared.
 #
 # One record per puzzle: size, seed, difficulty and terrain that were asked for, the
 # attempts it took, the difficulty of the puzzle and its compact form, then the art of

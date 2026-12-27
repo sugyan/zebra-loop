@@ -596,10 +596,10 @@ without a difficulty uses the whole ladder, so it changes with every technique t
 added. [`tests/data/auto.txt`](tests/data/auto.txt) pins what the default parameters give
 for 48 seeds of every size, [`tests/data/golden.txt`](tests/data/golden.txt) the puzzles of
 some seeds on given terrains, with their solutions. The header of the latter says how to
-write both again. That command refuses as long as a puzzle that the files have before and
-after has changed and the constant has not. It compares nothing else: not a puzzle that
-is taken out in the same step, or whose size, seed, difficulty or terrain is written in
-another way, and none that the files never had.
+write both again. That command refuses as long as a record that the files have before and
+after gives another puzzle, difficulty or number of attempts and the constant has not
+gone up. It does not compare a record that is taken out in the same step, or whose size,
+seed, difficulty or terrain is written in another way, and none that the files never had.
 
 The crate makes the puzzles of its own version only; nothing in it makes those of an
 earlier one again. So a seed stands for a puzzle only as long as the version stays, and a
