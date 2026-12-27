@@ -53,8 +53,9 @@ The JSON has the
 [version of the generator](../zebra-loop-generator/README.md#versions) as `version`. The
 same arguments give the same puzzle only for as long as that number stays the same, and a
 later version does not make the puzzles of an earlier one again. So what has to be shown
-again later is stored as the puzzle with this number, and not as its seed. The other
-formats do not have the number; there `zebra-loop --version` tells it.
+again later is stored as the puzzle, and not as its seed alone; with it go its solution,
+which `--solution` adds, its difficulty, and this number beside a seed that is kept. The
+other formats do not have the number; there `zebra-loop --version` tells it.
 
 ```console
 $ zebra-loop generate -n 5 --seed 95 --difficulty hard
@@ -277,7 +278,7 @@ and hints those of [zebra-loop-solver](../zebra-loop-solver/README.md#features).
 
 | Command | Value |
 |---|---|
-| `generate` | `{ "puzzle", "difficulty", "exact", "attempts", "version" }`, and `"solution"` after the puzzle with `--solution`: the form of the generator's `Generated`, and then the [version of the generator](../zebra-loop-generator/README.md#versions), to be stored with the puzzle. |
+| `generate` | `{ "puzzle", "difficulty", "exact", "attempts", "version" }`, and `"solution"` after the puzzle with `--solution`: the form of the generator's `Generated`, and then the [version of the generator](../zebra-loop-generator/README.md#versions), to be stored with a seed that is kept. |
 | `solve` | The solution. |
 | `solve --logic` | The solver's `Trace`: steps, outcome, difficulty, counts and marks. |
 | `rate` | `{ "difficulty", "counts" }` of that trace. The difficulty is `null` if the techniques do not solve the puzzle. |
