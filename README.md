@@ -27,6 +27,17 @@ was chosen. The crates and packages below are the puzzle that came out of it.
 | [zebra-loop-web](packages/zebra-loop-web/README.md) | npm package: the demo app, a web page that generates puzzles in the browser and plays them. |
 | [lab/](lab/README.md) | The research code behind the choice of the rules. The product does not depend on it. |
 
+The crates are not on crates.io. Another project takes them from this
+repository, at a commit of its choice:
+
+```toml
+zebra-loop-core = { git = "https://github.com/sugyan/zebra-loop", rev = "<commit>", features = ["serde"] }
+zebra-loop-generator = { git = "https://github.com/sugyan/zebra-loop", rev = "<commit>", features = ["serde"] }
+```
+
+`zebra-loop-core` has the types of a puzzle, a solution and a difficulty, and
+the feature `serde` gives them their JSON forms.
+
 ## Development
 
 ```bash
