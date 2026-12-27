@@ -106,9 +106,7 @@ puzzles by the same techniques; a change of the hints need not.
 
 The functions here take and return JSON only. The
 [compact form](../zebra-loop-core/README.md#compact-form) of a puzzle is read and written
-by `zebra-loop-core` in Rust and by
-[`zebra-loop-player`](../../packages/zebra-loop-player/README.md#the-compact-form) in
-JavaScript.
+by `zebra-loop-core`, which also has test vectors for other implementations.
 
 ## Wire format
 

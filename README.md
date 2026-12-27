@@ -1,6 +1,6 @@
 # zebra-loop
 
-A generator, solver and web player for Zebra Loop, a single-loop logic puzzle:
+A generator and solver for Zebra Loop, a single-loop logic puzzle:
 draw one closed loop that passes through every open cell of a square grid exactly
 once. A number outside the grid tells how many times the loop crosses that grid
 line; the loop cannot cross a wall or enter a black cell.
@@ -23,8 +23,7 @@ was chosen. The crates and packages below are the puzzle that came out of it.
 | [zebra-loop-wasm](crates/zebra-loop-wasm/README.md) | The generator, the solvers and the hint for JavaScript, as WebAssembly. |
 | [zebra-loop-cli](crates/zebra-loop-cli/README.md) | The `zebra-loop` command: generates, solves and rates puzzles and gives hints in a terminal. |
 | [zebra-loop-analysis](crates/zebra-loop-analysis/README.md) | For development only: measurements of the generator and the logic solver, which write the tables of [`docs/logic-solver-analysis.md`](docs/logic-solver-analysis.md). |
-| [zebra-loop-player](packages/zebra-loop-player/README.md) | npm package: React components for playing a puzzle, with a pluggable engine for generating puzzles and giving hints. Other projects install it from the `player-dist` branch. |
-| [zebra-loop-web](packages/zebra-loop-web/README.md) | npm package: the demo app, a web page that generates puzzles in the browser and plays them. |
+| [zebra-loop-web](packages/zebra-loop-web/README.md) | The demo page, which generates puzzles in the browser and plays them. |
 | [lab/](lab/README.md) | The research code behind the choice of the rules. The product does not depend on it. |
 
 The crates are not on crates.io. Another project takes them from this
@@ -92,39 +91,21 @@ CARGO_TARGET_WASM32_WASIP1_RUNNER="node --no-warnings $PWD/scripts/wasi-test-run
   -p zebra-loop-solver -p zebra-loop-generator -p zebra-loop-wasm
 ```
 
-The npm packages have their own checks, to be run in `packages/zebra-loop-player`
-and in `packages/zebra-loop-web`. The web package compiles the player from its
-source, so `npm ci` comes first in both. It also depends on the WebAssembly package,
-which has to be built before that, as above:
+The demo page has its own checks. It depends on the WebAssembly package, which has to be
+built before, as above:
 
 ```bash
+cd packages/zebra-loop-web
 npm ci
 npm run lint
 npm run format:check
-npm run typecheck
-npm test
+npm run build         # with the type check
 ```
 
-In `packages/zebra-loop-web`, `npm run e2e` builds the demo and tests it in Chromium,
-which [Playwright](packages/zebra-loop-web/README.md#browser-tests) needs to be
-installed once.
-
-The player for other projects, which they install from the `player-dist` branch, is put
-together by `scripts/build-player-dist.sh` and pushed by `scripts/publish-player-dist.sh`.
-A script tests the two in a temporary directory, once `npm ci` has run in
-`packages/zebra-loop-player`:
-
-```bash
-scripts/test-player-dist.sh
-```
-
-There are three workflows. [`Rust`](.github/workflows/rust.yml) runs the checks of the
+There are two workflows. [`Rust`](.github/workflows/rust.yml) runs the checks of the
 crates, also as WebAssembly, and builds and tests the WebAssembly package.
-[`Web`](.github/workflows/web.yml) runs the checks of the npm packages, the browser tests
-and the test of the scripts. When all of the latter have passed on `main`, `Web` puts the
-demo on GitHub Pages. [`Publish player-dist`](.github/workflows/player-dist.yml) builds
-the player after a change of it on `main` and publishes the branch and a tag for the
-build. It only moves the branch forward and never moves a tag.
+[`Web`](.github/workflows/web.yml) tests that package too and runs the checks of the demo
+page. When they have passed on `main`, it puts the page on GitHub Pages.
 
 ## License
 
