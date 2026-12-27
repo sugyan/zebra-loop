@@ -239,8 +239,8 @@ fn a_long_search_is_given_up() {
     assert_eq!(found.nodes, MAX_NODES);
 }
 
-/// The limit decides between an answer and none, so it is part of what the functions
-/// promise.
+/// The limit decides between an answer and none, so the README names it and this
+/// test holds it there.
 #[test]
 fn the_limit_is_where_the_readme_says() {
     for ((nodes, compact), answer) in [

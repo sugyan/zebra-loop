@@ -54,8 +54,8 @@ puzzle can take half a second to make, and a search that is given up some second
 ## What a site can rely on
 
 A site may store the puzzles and solutions that these functions return, hand them in
-again later and compare them with what the functions return then. For that, three things
-stay as they are at every later commit of `main`:
+again and compare them with what the functions return. For that it can rely on two
+things, the first for as long as it builds the package from one commit:
 
 - **A solution has one text.** `JSON.stringify` of a parsed `solution` is
   `{"n":…,"lines":[…]}`, with every side that the loop crosses once and in ascending
@@ -71,36 +71,44 @@ stay as they are at every later commit of `main`:
   generator**, here and natively with the default parameters. `version` in the result of
   `generate_puzzle` goes up whenever they would give another puzzle. A later version of
   the generator does not make the puzzles of an earlier one again, so a site that keeps
-  puzzles stores what
-  `generate_puzzle` returned and not the seed alone: the puzzle with its solution, its
-  difficulty and the version, see
+  puzzles stores what `generate_puzzle` returned and not the seed alone: the puzzle with
+  its solution, its difficulty and the version, see
   [Versions](../zebra-loop-generator/README.md#versions). Before it hands out puzzles by
   their seeds, it should know [what seeds
   share](../zebra-loop-generator/README.md#what-seeds-share): one seed often has the same
   loop at several difficulties, small boards repeat, and a few puzzles show no clue.
-- **What was stored is read again.** Every later commit takes the JSON of a `puzzle`, a
-  `solution` and a `board` in the forms [shown below](#puzzles-solutions-boards), with
-  the same meaning, and returns puzzles and solutions in them. The tests of
-  [`zebra-loop-core`](../zebra-loop-core/tests/serde.rs) pin the forms. The functions
-  here take and return JSON only. The
-  [compact form](../zebra-loop-core/README.md#compact-form) of a puzzle, which stays as
-  well, is read and written by `zebra-loop-core` in Rust and by
-  [`zebra-loop-player`](../../packages/zebra-loop-player/README.md#the-compact-form) in
-  JavaScript.
 
-Nothing else about the format is promised to stay, such as the fields of a hint, and no
-number tells of a change of it. A changed shape of a result shows in
-[`tests/data/wire.json`](tests/data/wire.json), which has a call for every shape: a site
-compares the file of the two commits before it takes a later one. With another version
-of the generator the calls of `generate_puzzle` and `generator_version` differ there as
-well: the version always, the puzzles often. The messages of the errors are not promised
-either and are not in that file, so a site does not tell errors apart by their words.
+The format itself is not frozen. There is no release yet, and a later commit may change
+the shape of what a function returns or the JSON of a `puzzle`, a `solution` and a
+`board` ([shown below](#puzzles-solutions-boards)). The text of a solution that a site
+has stored may then differ from the text that the functions write. No version number
+goes up with such a change. It shows in [`tests/data/wire.json`](tests/data/wire.json),
+which has a call for every shape of a result, with its arguments: a site compares the
+file of the two commits before it takes a later one. With another version of the
+generator the calls of `generate_puzzle` and `generator_version` differ there as well:
+the version always, the puzzles often.
 
-Which hint a board gets is not promised, nor the difficulty that `rate_puzzle` finds for
-a stored puzzle, which is why a site stores the difficulty with it. Neither need show in
-that file, which has a few boards only. A change of the difficulties goes with a new
+What the functions accept need not show in that file. A later commit could refuse a
+field that a form does not have, or a puzzle whose ids are not in ascending order, and
+the file would be the same. The tests of
+[`zebra-loop-core`](../zebra-loop-core/tests/serde.rs) pin what is read, so a site that
+hands in what it has stored compares that file as well. The messages of the errors may
+change too and are not in `wire.json`, so a site does not tell errors apart by their
+words.
+
+Which hint a board gets may change as well, and so may the difficulty that `rate_puzzle`
+finds for a stored puzzle, which is why a site stores the difficulty with it. So may the
+sizes that `generate_puzzle` makes and [the limit](#the-limit-of-solve_puzzle) after
+which `solve_puzzle` answers `unknown`. None of these need show in `wire.json`, which has
+a few boards only. A change of the difficulties goes with a new
 [version of the generator](../zebra-loop-generator/README.md#versions), which makes its
 puzzles by the same techniques; a change of the hints need not.
+
+The functions here take and return JSON only. The
+[compact form](../zebra-loop-core/README.md#compact-form) of a puzzle is read and written
+by `zebra-loop-core` in Rust and by
+[`zebra-loop-player`](../../packages/zebra-loop-player/README.md#the-compact-form) in
+JavaScript.
 
 ## Wire format
 
