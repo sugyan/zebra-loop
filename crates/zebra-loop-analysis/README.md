@@ -8,8 +8,8 @@ generator works with.
 
 The output of `report` is the generated part of
 [docs/logic-solver-analysis.md](../../docs/logic-solver-analysis.md), which also says what
-the numbers mean. The tables in the README of the generator come from `terrains`, `cost`,
-`spread`, `variety` and `bands`.
+the numbers mean. The tables in the README of the generator that have a command beside
+them come from `terrains`, `cost`, `spread`, `variety` and `bands`.
 
 ## Subcommands
 
@@ -47,8 +47,9 @@ for every difficulty:
 - `spread -n <SIZES> [--seeds <K>]`: how much the puzzles of one difficulty differ.
 - `variety -n <SIZES> [--seeds <K>]`: how many seeds have the same solution at several
   difficulties (one row for each size), and how many different puzzles and how many
-  different solutions the seeds give. A puzzle that misses its difficulty, as happens at
-  sizes 4 and 5, is counted under the one that was asked for.
+  different solutions the seeds give; a turned or mirrored solution counts as another
+  one. A puzzle that misses its difficulty, as happens at sizes 4 and 5, is counted
+  under the one that was asked for.
 - `bands -n <SIZES> [--seeds <K>] [--filter band,steps,rounds]`: what it costs to keep only
   puzzles with some number of bottlenecks.
 

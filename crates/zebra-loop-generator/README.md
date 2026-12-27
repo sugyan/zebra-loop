@@ -531,15 +531,19 @@ and loop. Seeds with the same solution, in percent:
 
 Such puzzles still differ in their walls and counts, as their difficulties ask. But who
 has solved one of them knows the loop of the other. Puzzles of one size that go to the
-same people, on one day for example, need a seed each.
+same people, on one day for example, need a seed each. A page that has one number in its
+address for all difficulties makes a seed for each from it: five times the number plus
+the place of the difficulty, say. A call without a difficulty returns the puzzle of its
+first attempt, which has the loop of every difficulty that the seed finds at its first
+attempt.
 
 **Small boards repeat.** Different seeds can give the very same puzzle: `zebra-loop
 generate -n 6 --difficulty hard` prints one puzzle for `--seed 16` and for `--seed 89`.
 Others give one puzzle turned or mirrored, and others again different puzzles with one
 solution, as `--seed 22` and `--seed 56` do with `-n 6 --difficulty easy`. The table has
 how many different puzzles the 1000 seeds give, how many are left when the eight images of
-a puzzle count as one, how many different solutions the puzzles have, and how many of the
-1000 puzzles have no clue, or two at most:
+a puzzle count as one, how many different solutions the puzzles have, a turned or mirrored
+one counting as another, and how many of the 1000 puzzles have no clue, or two at most:
 
 | n | Difficulty | different puzzles | up to turning and mirroring | different solutions | no clue | two clues at most |
 |---:|---|---:|---:|---:|---:|---:|
@@ -572,9 +576,10 @@ a puzzle count as one, how many different solutions the puzzles have, and how ma
 From size 7 on, nearly every seed has a puzzle of its own, but not every one: 10,000 seeds
 give 9977 different medium 7×7 puzzles (`variety -n 7 --seeds 10000`). A program that must
 not show a puzzle twice compares the
-[compact forms](../zebra-loop-core/README.md#compact-form), whatever the size. That finds
-the very same puzzle only: a turned or mirrored one has another compact form, and one with
-the same loop and other clues is found by comparing the solutions. The boards of size 4
+[compact forms](../zebra-loop-core/README.md#compact-form) or the JSON texts of the
+puzzles, whatever the size. That finds the very same puzzle only: a turned or mirrored one
+has another text, and one with the same loop and other clues is found by comparing the
+solutions. The boards of size 4
 and 5 have far fewer puzzles: the 1000 seeds give 76 different easy 4×4 puzzles, 15
 without the turned and mirrored ones (`variety -n 4 --seeds 1000`).
 
@@ -603,12 +608,18 @@ seed, difficulty or terrain is written in another way, and none that the files n
 
 The crate makes the puzzles of its own version only; nothing in it makes those of an
 earlier one again. So a seed stands for a puzzle only as long as the version stays, and a
-program that has to show a puzzle again later stores the puzzle, with its version: as
-JSON, or in the [compact form](../zebra-loop-core/README.md#compact-form), which has 73
-characters for a 10×10 puzzle and which `Puzzle::to_compact` and `zebra-loop generate
---format compact` write. `generate_puzzle` of
-[`zebra-loop-wasm`](../zebra-loop-wasm/README.md) and `zebra-loop generate --format json`
-give the version with every puzzle, and `zebra-loop --version` prints it.
+program that has to show a puzzle again later stores the puzzle and not its seed alone: as
+the JSON of the `Puzzle`, or in the
+[compact form](../zebra-loop-core/README.md#compact-form), which has 73 characters for a
+10×10 puzzle and which `Puzzle::to_compact` and `zebra-loop generate --format compact`
+write. Both hold the puzzle and nothing else. A program that checks finished boards or
+asks for hints stores the solution with it, and one that shows the difficulty stores
+that too: a later version of the techniques can rate the same puzzle otherwise. Who keeps
+the seed as well keeps the version with it: only the two together say which puzzle the
+seed stood for. `generate_puzzle` of [`zebra-loop-wasm`](../zebra-loop-wasm/README.md)
+and `zebra-loop generate --format json` give the version with every puzzle, and
+`zebra-loop --version` prints it. A Rust program takes the constant: the JSON of
+`Generated` does not have it.
 
 Files of other crates hold puzzles of seeds too, and their tests fail after a change of
 the generator until they are written again:
@@ -620,11 +631,18 @@ example of `generate_puzzle` in its README,
 of [`zebra-loop-analysis`](../zebra-loop-analysis/README.md#regenerating-the-document) the
 small runs in its `tests/data` and the lists of puzzles in
 [docs/logic-solver-analysis.md](../../docs/logic-solver-analysis.md). Each README says
-how, and for the small runs the comments above their tests. The browser tests of
-[`zebra-loop-web`](../../packages/zebra-loop-web/README.md) open puzzles by their seeds,
-and those that look for something on a board need other seeds then. No test reads the
-tables of this file or the numbers in its text: they are made again with the commands
-beside them. Only the seeds that it names are held, in `tests/promises.rs`.
+how, and for the small runs the comments above their tests. Some tests name a seed for
+what its puzzle is like and may need another one then, among them the browser tests of
+[`zebra-loop-web`](../../packages/zebra-loop-web/README.md) that look for something on a
+board, a test of `zebra-loop-wasm` that wants a puzzle on which the search is long, and
+one of `zebra-loop-analysis` that takes a technique away from a puzzle.
+`zebra-loop-analysis` also goes through the steps of an attempt in code of its own
+(`src/puzzles.rs`, `src/terrains.rs`), which has to be changed with the method.
+
+No test reads the tables of this file or the numbers in its text. A table with a command
+beside it is made again with that command; the table of
+[crowded terrain](#crowded-terrain) has none. Only the seeds that the text names are held
+by a test, in `tests/promises.rs`.
 
 ## Tests
 
