@@ -368,7 +368,9 @@ draws crosses of its own, for example on the free sides of a cell that has two l
 hands them in with the crosses of the player: without those of that example, the first
 hints would only repeat them. It leaves out its crosses on sides that are lines of the
 solution. Such a cross can only follow from a wrong mark of the player, and that mark is
-the mistake that the hint should name, not a cross that the player never made.
+the mistake that the hint should name, not a cross that the player never made. A cross
+that the player made is handed in wherever it stands, so the program keeps its own
+crosses apart from those of the player.
 
 ## Cost
 
