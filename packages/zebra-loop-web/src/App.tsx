@@ -1,52 +1,37 @@
+import init, { generate_puzzle, next_hint } from "zebra-loop-wasm";
 import {
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type CSSProperties,
-} from "react";
-import {
+  PUZZLE_SIZES,
   PuzzleApp,
-  type Difficulty,
-  type ZebraLoopEngine,
-} from "zebra-loop-player";
-import { Notice } from "./Notice";
-import {
-  dropFromUrl,
-  linkFromUrl,
-  putPuzzleInUrl,
-  putVersionInUrl,
-  takePuzzleFromUrl,
-} from "./url";
-import "zebra-loop-player/styles.css";
+  normalizeDifficultyParam,
+  parseSeed,
+  wasmEngine,
+  type PuzzleRequest,
+} from "puzzle-players/zebra-loop";
+import "puzzle-players/zebra-loop/styles.css";
 
-/** What the page says around the app. */
-const TEXTS = {
-  noPuzzle: "This link does not lead to a puzzle.",
-  otherVersion:
-    "The generator has changed since this link was made, so this may be a different puzzle.",
-  close: "Close",
-};
+const engine = wasmEngine(async () => {
+  await init();
+  return { generate_puzzle, next_hint };
+});
 
-/** The engine of the page, which also knows the version of its generator. */
-export interface AppEngine extends ZebraLoopEngine {
-  generatorVersion(): Promise<number>;
+/** The puzzle that the page's URL asks for, if any. */
+function requestFromUrl(): PuzzleRequest | null {
+  const params = new URLSearchParams(window.location.search);
+  const n = PUZZLE_SIZES.find((size) => String(size) === params.get("n"));
+  const seed = parseSeed(params.get("seed") ?? "");
+  if (n === undefined || seed === null) return null;
+  const difficulty = normalizeDifficultyParam(params.get("difficulty"));
+  return { n, seed, difficulty };
 }
 
-/** What there is to say about the link that the page was opened with. */
-type LinkNotice =
-  /** It speaks of a puzzle, but names none. */
-  | "noPuzzle"
-  /**
-   * Its puzzle is on the screen, but it is from another version of the
-   * generator than this one.
-   */
-  | "otherVersion";
+/** Makes the URL that of the puzzle on the screen, or of the form. */
+function putInUrl(params: Record<string, string>) {
+  const url = new URL(window.location.href);
+  url.search = new URLSearchParams(params).toString();
+  window.history.replaceState(null, "", url);
+}
 
-/**
- * The storage of this tab, which a reload leaves as it is. To read it throws
- * where the browser blocks it; the game is then not kept.
- */
+/** Where the marks outlive a reload, unless the browser blocks it. */
 function tabStorage(): Storage | undefined {
   try {
     return window.sessionStorage;
@@ -55,126 +40,23 @@ function tabStorage(): Storage | undefined {
   }
 }
 
+const initialRequest = requestFromUrl();
+const storage = tabStorage();
+
 /**
- * The web page around `<PuzzleApp>`. It brings the storage for the game, keeps
- * the parameters of the puzzle in the URL, and says what there is to say about
- * the link that led here.
+ * The player of Zebra Loop with the engine of this repository. The puzzle's
+ * parameters are in the URL, so a link leads to the same puzzle.
  */
-function App({ engine }: { engine: AppEngine }) {
-  const [storage] = useState(tabStorage);
-  const [link] = useState(linkFromUrl);
-  const [notice, setNotice] = useState<LinkNotice | null>(
-    !link.request &&
-      (link.invalid.length > 0 ||
-        Object.values(link.parts).some((part) => part !== undefined))
-      ? "noPuzzle"
-      : null,
-  );
-  const [noticeHeight, setNoticeHeight] = useState(0);
-  // Changes whenever another puzzle, or none, is on the screen.
-  const turnRef = useRef(0);
-
-  useEffect(() => {
-    if (link.invalid.length > 0) dropFromUrl(link.invalid);
-  }, [link]);
-
-  // The engine as the app gets it. A puzzle that it has made for a request that
-  // is still wanted comes on the screen, be it that of the link, of which
-  // `onGenerated` does not tell, or one of the form.
-  const appEngine = useMemo<ZebraLoopEngine>(() => {
-    const onShown = async (
-      n: number,
-      seed: bigint,
-      difficulty?: Difficulty,
-    ) => {
-      const turn = ++turnRef.current;
-      setNotice(null);
-      const { request } = link;
-      if (
-        link.version === null ||
-        request?.n !== n ||
-        request.seed !== seed ||
-        request.difficulty !== difficulty
-      ) {
-        return;
-      }
-      const version = await engine.generatorVersion().catch(() => null);
-      if (version === null || turn !== turnRef.current) return;
-      if (String(version) === link.version) return;
-      setNotice("otherVersion");
-      // From now on the URL is for the puzzle that is shown.
-      putVersionInUrl(version);
-    };
-    return {
-      generatePuzzle: async (n, seed, difficulty, options) => {
-        const made = await engine.generatePuzzle(n, seed, difficulty, options);
-        if (!options?.signal?.aborted) void onShown(n, seed, difficulty);
-        return made;
-      },
-      requestHint: (...asked) => engine.requestHint(...asked),
-      randomSeed: () => engine.randomSeed(),
-    };
-  }, [engine, link]);
-
-  const onGenerated = async (
-    n: number,
-    seed: string,
-    difficulty: Difficulty,
-  ) => {
-    putPuzzleInUrl(n, seed, difficulty);
-    const turn = turnRef.current;
-    const version = await engine.generatorVersion().catch(() => null);
-    if (version !== null && turn === turnRef.current) putVersionInUrl(version);
-  };
-
-  const onCleared = () => {
-    turnRef.current++;
-    setNotice(null);
-    takePuzzleFromUrl();
-  };
-
+export default function App() {
   return (
-    <div
-      className="mx-auto max-w-6xl px-2 [--zebra-player-max-height:calc(100svh-0.75rem-var(--notice-height))]"
-      style={{ "--notice-height": `${noticeHeight}px` } as CSSProperties}
-    >
-      {/* The player gets the height of the window but for the space here. */}
-      <main className="pt-2 pb-1">
-        {notice && (
-          <Notice onHeight={setNoticeHeight}>
-            <p
-              role="status"
-              className={
-                notice === "noPuzzle"
-                  ? "px-3 py-1 text-center text-sm"
-                  : "py-1 pl-3 text-xs"
-              }
-            >
-              {TEXTS[notice]}
-            </p>
-            {notice === "otherVersion" && (
-              <button
-                type="button"
-                aria-label={TEXTS.close}
-                onClick={() => setNotice(null)}
-                className="size-10 shrink-0 cursor-pointer touch-manipulation text-xl"
-              >
-                <span aria-hidden="true">×</span>
-              </button>
-            )}
-          </Notice>
-        )}
-        <PuzzleApp
-          engine={appEngine}
-          initialRequest={link.request}
-          initialForm={link.parts}
-          storage={storage}
-          onGenerated={onGenerated}
-          onCleared={onCleared}
-        />
-      </main>
-    </div>
+    <PuzzleApp
+      engine={engine}
+      initialRequest={initialRequest}
+      storage={storage}
+      onGenerated={(n, seed, difficulty) =>
+        putInUrl({ n: String(n), seed, difficulty })
+      }
+      onCleared={() => putInUrl({})}
+    />
   );
 }
-
-export default App;

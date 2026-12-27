@@ -8,21 +8,16 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "format:check": "prettier --check .",
-    "typecheck": "tsc -b",
-    "test": "vitest run",
-    "e2e": "playwright test",
     "preview": "vite preview"
   },
   "dependencies": {
+    "puzzle-players": "github:sugyan/rizume#players-6e6cee15",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "zebra-loop-player": "file:../zebra-loop-player",
     "zebra-loop-wasm": "file:../../crates/zebra-loop-wasm/pkg"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@playwright/test": "1.63.0",
-    "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^24.12.0",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
@@ -31,12 +26,9 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.8",
     "globals": "^17.15.1",
-    "happy-dom": "^21.0.4",
     "prettier": "^3.10.3",
-    "tailwindcss": "^4.3.5",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.77.0",
-    "vite": "^8.4.5",
-    "vitest": "^5.1.2"
+    "vite": "^8.4.5"
   }
 }
