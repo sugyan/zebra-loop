@@ -36,7 +36,10 @@ zebra-loop-generator = { git = "https://github.com/sugyan/zebra-loop", rev = "<c
 ```
 
 `zebra-loop-core` has the types of a puzzle, a solution and a difficulty, and
-the feature `serde` gives them their JSON forms.
+the feature `serde` gives them their JSON forms. A site that also uses the
+[WebAssembly package](crates/zebra-loop-wasm/README.md#building) builds it from
+a checkout of the same commit, so that a seed gives the same puzzle on both
+sides: `GENERATOR_VERSION` and `generator_version()` tell whether they agree.
 
 ## Development
 
