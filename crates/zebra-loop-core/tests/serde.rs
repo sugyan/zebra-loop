@@ -19,6 +19,11 @@ fn a_puzzle_has_the_documented_json() {
     let puzzle = Puzzle::from_ids(8, &[3, 50], &[12, 77], &vertical, &horizontal).unwrap();
     assert_eq!(serde_json::to_string(&puzzle).unwrap(), PUZZLE);
     assert_eq!(serde_json::from_str::<Puzzle>(PUZZLE).unwrap(), puzzle);
+    // The same puzzle, read from a text with its ids and its fields in another order.
+    let shuffled = r#"{"horizontal":[2,6,4,null,null,null,4],"vertical":[4,null,6,null,2,8,null],"walls":[77,12],"black":[50,3],"n":8}"#;
+    let same: Puzzle = serde_json::from_str(shuffled).unwrap();
+    assert_eq!(same, puzzle);
+    assert_eq!(serde_json::to_string(&same).unwrap(), PUZZLE);
 }
 
 #[test]
@@ -38,10 +43,23 @@ fn a_solution_has_the_documented_json() {
 #[test]
 fn marks_have_the_documented_json() {
     let puzzle: Puzzle = serde_json::from_str(PUZZLE).unwrap();
-    let text = r#"{"lines":[0,8],"crosses":[5]}"#;
+    let text = r#"{"lines":[0,8],"crosses":[5,9]}"#;
     let marks: Marks = serde_json::from_str(text).unwrap();
     let board = Board::from_marks(&puzzle, &marks).unwrap();
     assert_eq!(serde_json::to_string(&board.marks()).unwrap(), text);
+    // The same marks, read from a text with their ids and their fields in another order.
+    let shuffled = r#"{"crosses":[9,5],"lines":[8,0]}"#;
+    let same: Marks = serde_json::from_str(shuffled).unwrap();
+    let same = Board::from_marks(&puzzle, &same).unwrap();
+    assert_eq!(same, board);
+    assert_eq!(serde_json::to_string(&same.marks()).unwrap(), text);
+    // A cross on a given is read and not written: side 12 carries a wall.
+    let with_given: Marks = serde_json::from_str(r#"{"lines":[0,8],"crosses":[5,9,12]}"#).unwrap();
+    let same = Board::from_marks(&puzzle, &with_given).unwrap();
+    assert_eq!(same, board);
+    assert_eq!(serde_json::to_string(&same.marks()).unwrap(), text);
+    let line_on_given: Marks = serde_json::from_str(r#"{"lines":[0,8,12],"crosses":[]}"#).unwrap();
+    assert!(Board::from_marks(&puzzle, &line_on_given).is_err());
 }
 
 #[test]

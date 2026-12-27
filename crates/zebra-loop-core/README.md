@@ -153,7 +153,8 @@ errors.
 [`tests/data/compact.json`](tests/data/compact.json) has test vectors for other
 implementations: an array of `{ "compact": …, "puzzle": … }` with the puzzle in its
 serde form. A test compares it with what the code gives. A difference means that puzzles
-shared before could no longer be read, which takes a new version of the form. After a
+shared or stored before could no longer be read. So `z1` stays as it is and every later
+version of the crate reads it; a change of the form takes a new version of it. After a
 change of the vectors themselves, this writes the file again:
 
 ```bash
@@ -178,7 +179,7 @@ cargo run -p zebra-loop-core --features serde --example compact_vectors \
   { "n": 3, "lines": [0, 1, 4, 5, 6, 8, 9, 11] }    // the sides that the loop crosses
 
   // Marks
-  { "lines": [0, 8], "crosses": [5] }               // sides; the givens are not listed
+  { "lines": [0, 8], "crosses": [5] }               // sides, as `Board::marks` gives them
 
   // Mark, of a single side
   "line"                                            // or "unknown", "cross"
@@ -190,8 +191,9 @@ cargo run -p zebra-loop-core --features serde --example compact_vectors \
   "easy"                                            // or "medium", "hard", "expert", "master"
   ```
 
-  Ids are written in ascending order; they are read in any order, but not twice.
-  Deserializing makes the same checks as the constructors. The forms with fields are read
+  The ids of a puzzle and of a solution are written in ascending order; they are read in
+  any order, but not twice. Deserializing makes the same checks as the constructors. The
+  forms with fields are read
   from objects only, not from arrays with the fields by position. So they are meant for
   formats with named fields, such as JSON. A format that writes a struct as a sequence
   (postcard, MessagePack without names) or has a struct syntax of its own (RON) can write
@@ -199,14 +201,25 @@ cargo run -p zebra-loop-core --features serde --example compact_vectors \
   there, but fields that a form does not have are ignored: a misspelt key beside the right
   ones goes unnoticed. A `Solution` does not say which cells are black: they are those
   without a line, and `Solution::satisfies` tells whether they are those of a puzzle. A
-  `Board` needs its puzzle to be read, so its marks travel as `Marks` (`Board::marks`,
-  `Board::from_marks`). A `Line` is read with any index, for it does not know its board.
+  `Board` needs its puzzle to be read, so its marks travel as `Marks`. `Board::marks`
+  gives them in ascending order and without the givens. `Board::from_marks` takes them in
+  any order, each side once; a cross on a given is accepted there and changes nothing, and
+  a line on one is an error. `Marks` by themselves are two lists that are written as they
+  are. A `Line` is read with any index, for it does not know its board.
 
   A solution has one JSON text. `serde_json::to_string` writes `n` and then `lines`,
   without spaces, and in `lines` every side that the loop crosses once, in ascending
   order. So two solutions are the same loop exactly when their texts are equal, and a
-  program may store the text and compare it with a later one: every later version writes
-  the same text. `a_solution_has_the_documented_json` in
+  program may store the text and compare it with a later one: every later version of the
+  crate writes the same text. `a_solution_has_the_documented_json` in
   [`tests/serde.rs`](tests/serde.rs) pins it. It is the text that is compared: what
   parses it and writes it again, such as a `serde_json::Value` or a JSON column of a
-  database, can write the fields in another order.
+  database, can put the fields in another order or spaces between them. A program that
+  cannot keep the text compares the values: two `Solution`s are equal exactly when they
+  are the same loop.
+
+  A puzzle has one JSON text as well, without spaces, with the fields in the order above
+  and its ids ascending: `a_puzzle_has_the_documented_json` pins it. Two puzzles are equal
+  exactly when their texts are, and what is said of keeping the text of a solution holds
+  for it too. Every later version of the crate reads the JSON of a puzzle, a solution and
+  marks in these forms, and writes the same text for a puzzle.
