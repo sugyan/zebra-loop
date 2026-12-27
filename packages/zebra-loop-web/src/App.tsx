@@ -29,6 +29,9 @@ function requestFromUrl(): PuzzleRequest | null {
   const seed = parseSeed(params.get("seed") ?? "");
   if (n === undefined || seed === null) return null;
   const difficulty = normalizeDifficultyParam(params.get("difficulty"));
+  // Without its difficulty the seed would give another puzzle than the link
+  // was made for.
+  if (params.has("difficulty") && difficulty === undefined) return null;
   return { n, seed, difficulty };
 }
 
