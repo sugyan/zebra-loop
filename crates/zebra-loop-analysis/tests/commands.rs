@@ -39,6 +39,7 @@ fn the_same_arguments_print_the_same_bytes() {
         "texture-scan -n 6 -d hard --samples 15 --markdown --reference 77",
         "bottleneck -n 8 -d expert 0 1 2",
         "spread -n 6 --seeds 5",
+        "variety -n 5,6 --seeds 10",
         "report -n 4,6 --samples 4",
     ] {
         let first = stdout(args);
@@ -63,6 +64,61 @@ fn a_small_spread_is_the_pinned_one() {
         assert_eq!(line, expected);
     }
     assert_eq!(spread, SMALL_SPREAD);
+}
+
+/// What a small run of `variety` printed when it was last looked at. The 4×4 board is in
+/// it for its repeated puzzles and for its seeds with one solution at all difficulties,
+/// which larger boards do not have among so few seeds. To write it again after a change
+/// that is meant to be:
+///
+/// ```text
+/// cargo run --release -p zebra-loop-analysis -- variety -n 4,6,7 --seeds 12 \
+///     > crates/zebra-loop-analysis/tests/data/variety.md
+/// ```
+const SMALL_VARIETY: &str = include_str!("data/variety.md");
+
+#[test]
+fn a_small_variety_is_the_pinned_one() {
+    let variety = stdout("variety -n 4,6,7 --seeds 12");
+    for (line, expected) in variety.lines().zip(SMALL_VARIETY.lines()) {
+        assert_eq!(line, expected);
+    }
+    assert_eq!(variety, SMALL_VARIETY);
+}
+
+/// Two cells of the tables of `variety`, worked out again from the generator. On the 4×4
+/// board some seeds give the same puzzle.
+#[test]
+fn variety_counts_what_the_generator_gives() {
+    use std::collections::HashSet;
+    use zebra_loop_core::Difficulty::{self, Easy, Hard, Medium};
+    use zebra_loop_generator::{Generated, Params, generate};
+
+    let made = |n, difficulty: Difficulty| -> Vec<Generated> {
+        (0..20)
+            .map(|seed| generate(n, seed, Some(difficulty), &Params::default()).unwrap())
+            .collect()
+    };
+    let variety = stdout("variety -n 4,8 --seeds 20");
+    // The cell after `start` in the first row that starts so. The table with a row for
+    // each size is the first one.
+    let cell = |start: &str| {
+        let row = variety.lines().find_map(|row| row.strip_prefix(start));
+        let cells = row.unwrap_or_else(|| panic!("no row {start}"));
+        cells.split('|').next().unwrap().trim().to_string()
+    };
+
+    let (easy, hard) = (made(8, Easy), made(8, Hard));
+    let pairs = easy.iter().zip(&hard);
+    let same = pairs.filter(|(easy, hard)| easy.solution == hard.solution);
+    let same = same.count();
+    assert!(0 < same && same < 20, "{same}");
+    assert_eq!(cell("| 8 |"), format!("{:.1}", 5.0 * same as f64));
+
+    let medium = made(4, Medium);
+    let different: HashSet<_> = medium.iter().map(|found| &found.puzzle).collect();
+    assert!(different.len() < 20);
+    assert_eq!(cell("| 4 | medium |"), different.len().to_string());
 }
 
 /// These print times too, so only their tables are looked at.
@@ -178,6 +234,8 @@ fn what_cannot_be_done_is_said() {
             "without a sign and without leading zeros",
         ),
         ("target-yield -n 6 -d hard --samples 0", 2, "0 is not in"),
+        ("variety -n 6,13 --seeds 2", 2, "not in 4..=12"),
+        ("variety -n 6 --seeds 0", 2, "0 is not in"),
         (
             "explain -n 8 --seed 1 --terrain rocks-3",
             1,

@@ -22,6 +22,7 @@ mod stats;
 mod symmetry;
 mod terrains;
 mod texture;
+mod variety;
 mod yields;
 
 use std::error::Error;
@@ -248,6 +249,14 @@ enum Command {
         sizes: Sizes,
     },
 
+    /// Measure what the seeds of one size share: the same solution at several
+    /// difficulties, and the same puzzle, turned and mirrored copies too, from different
+    /// seeds
+    Variety {
+        #[command(flatten)]
+        sizes: Sizes,
+    },
+
     /// Measure what it costs to keep only puzzles with some number of bottlenecks
     Bands {
         #[command(flatten)]
@@ -356,6 +365,7 @@ fn run(command: Command, out: &mut dyn Write) -> Result {
         } => terrains::terrains(out, n, difficulty, seeds),
         Command::Cost { sizes } => cost::cost(out, &sizes.n, sizes.seeds),
         Command::Spread { sizes } => spread::spread(out, &sizes.n, sizes.seeds),
+        Command::Variety { sizes } => variety::variety(out, &sizes.n, sizes.seeds),
         Command::Bands { sizes, filter } => cost::bands(out, &sizes.n, sizes.seeds, &filter),
         Command::Report {
             n,
