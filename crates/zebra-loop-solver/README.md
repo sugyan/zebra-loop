@@ -365,11 +365,10 @@ and a board of another puzzle are errors.
 
 The board is everything that the player sees marked, whoever marked it. A program that
 draws crosses of its own, for example on the free sides of a cell that has two lines,
-hands them in with the crosses of the player. Without them the first hints would only
-repeat those crosses, and the numbers of a reason would count sides as open that the
-player sees crossed. One such cross is left out: a cross on a side that is a line of the
-solution. It can only come from a wrong line in its cell, and the line is the mistake
-that the hint should name, not a cross that the player never made.
+hands them in with the crosses of the player: without those of that example, the first
+hints would only repeat them. It leaves out its crosses on sides that are lines of the
+solution. Such a cross can only follow from a wrong mark of the player, and that mark is
+the mistake that the hint should name, not a cross that the player never made.
 
 ## Cost
 
