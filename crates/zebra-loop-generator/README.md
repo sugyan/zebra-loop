@@ -634,10 +634,9 @@ of [`zebra-loop-analysis`](../zebra-loop-analysis/README.md#regenerating-the-doc
 small runs in its `tests/data` and the lists of puzzles in
 [docs/logic-solver-analysis.md](../../docs/logic-solver-analysis.md). Each README says
 how, and for the small runs the comments above their tests. Some tests name a seed for
-what its puzzle is like and may need another one then, among them the browser tests of
-[`zebra-loop-web`](../../packages/zebra-loop-web/README.md) that look for something on a
-board, a test of `zebra-loop-wasm` that wants a puzzle on which the search is long, and
-one of `zebra-loop-analysis` that takes a technique away from a puzzle.
+what its puzzle is like and may need another one then, among them a test of
+`zebra-loop-wasm` that wants a puzzle on which the search is long, and one of
+`zebra-loop-analysis` that takes a technique away from a puzzle.
 `zebra-loop-analysis` also goes through the steps of an attempt in code of its own
 (`src/puzzles.rs`, `src/terrains.rs`), which has to be changed with the method.
 
