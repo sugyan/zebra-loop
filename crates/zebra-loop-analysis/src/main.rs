@@ -19,6 +19,7 @@ mod puzzles;
 mod report;
 mod spread;
 mod stats;
+mod symmetry;
 mod terrains;
 mod texture;
 mod yields;

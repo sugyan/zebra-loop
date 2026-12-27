@@ -2,41 +2,14 @@
 
 use std::io::Write;
 
-use zebra_loop_core::{Difficulty, Grid, Line, Puzzle, SideId};
+use zebra_loop_core::Difficulty;
 use zebra_loop_generator::{Params, bottlenecks};
 use zebra_loop_solver::logic::LADDER;
 
 use crate::Result;
 use crate::puzzles::{Way, exact, rated};
 use crate::stats::{five_numbers, mean, median, percentile, share};
-
-/// The puzzle with rows and columns exchanged. It is as hard for a person.
-fn transposed(puzzle: &Puzzle) -> Puzzle {
-    let grid: Grid = puzzle.grid();
-    let turn = |cell| {
-        let (r, c) = grid.cell_rc(cell);
-        grid.cell(c, r)
-    };
-    let black = (0..grid.n_cells()).map(|cell| puzzle.is_black(turn(cell)));
-    let wall = |side: SideId| {
-        let (a, b) = grid.side_cells(side);
-        let side = grid.side_between(turn(a), turn(b));
-        puzzle.has_wall(side.expect("neighbours stay neighbours"))
-    };
-    let count = |line: Line| {
-        puzzle.count(Line {
-            vertical: !line.vertical,
-            ..line
-        })
-    };
-    Puzzle::new(
-        grid.n(),
-        black.collect(),
-        (0..grid.n_sides()).map(wall).collect(),
-        grid.lines().map(count).collect(),
-    )
-    .expect("the clues are those of a puzzle")
-}
+use crate::symmetry::transposed;
 
 pub fn spread(out: &mut dyn Write, sizes: &[usize], seeds: u64) -> Result {
     writeln!(
@@ -113,17 +86,6 @@ mod tests {
     use zebra_loop_solver::logic::bottleneck::{Sweep, compute_bottlenecks};
 
     use super::*;
-
-    #[test]
-    fn a_transposed_puzzle_is_the_same_twice_over() {
-        let puzzles = rated(7, 4, None, &Params::default()).unwrap();
-        for puzzle in puzzles.iter().map(|puzzle| &puzzle.found.puzzle) {
-            let turned = transposed(puzzle);
-            assert_ne!(&turned, puzzle);
-            assert_eq!(&transposed(&turned), puzzle);
-            assert_eq!(turned.n_open(), puzzle.n_open());
-        }
-    }
 
     /// The rounds of a puzzle do not depend on where the solver looks first. The top steps
     /// of its trace do.
