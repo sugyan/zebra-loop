@@ -236,7 +236,7 @@ const game = actions.reduce(gameReducer, createInitialState(puzzle, solution));
 
 A game that began with an `initialBoard` is rebuilt from `createInitialState(puzzle, solution, initialBoard)`.
 
-`game` also has `completed`, and in `wrong` what the last Check found. A stored play leads to the same game in every later version, see [What a host can rely on](#what-a-host-can-rely-on).
+`game` also has `completed`, and in `wrong` what the last Check found. A stored play leads to the same game for as long as the host stays at one build of the package, see [What a host can rely on](#what-a-host-can-rely-on).
 
 ### The board alone
 
@@ -330,14 +330,16 @@ try {
 
 ### What a host can rely on
 
-A host may store solutions, boards and the actions of a play, and compare them later. For that, this stays as it is in every later version:
+A host may store solutions, boards and the actions of a play, and compare them. For as long as it stays at one build of the package, it can rely on this:
 
 - **A solution has one JSON text.** It is `{"n":…,"lines":[…]}`, without spaces, with the ids of `lines` ascending and each there once. So two solutions are the same loop exactly when their texts are equal. The Rust crates write it so, which `a_solution_has_the_documented_json` in [`crates/zebra-loop-core/tests/serde.rs`](../../crates/zebra-loop-core/tests/serde.rs) pins. The player makes no solutions: what it hands on is the object that the host gave it. A completed board has the lines of the solution, so that `JSON.stringify({ n: puzzle.n, lines: board.lines })` is that text again.
 - **A board has one text as well.** `boardOf`, `onBoardChange` and what `requestHint` of the engine gets have the ids of `lines` and `crosses` ascending, and `decodePuzzle` has those of `black` and `walls` so. [`src/canonical.test.tsx`](src/canonical.test.tsx) pins it. A board in another order is read all the same.
-- **A stored play leads to the same game.** The actions that `onAction` reported, reduced with `gameReducer` from `createInitialState(puzzle, solution, initialBoard)`, give the same marks, the same `wrong` and the same `completed` after each of them. What an action means does not change; there may be new ones. [`src/state/golden-plays.test.ts`](src/state/golden-plays.test.ts) replays stored plays that use every action.
+- **A stored play leads to the same game.** The actions that `onAction` reported, reduced with `gameReducer` from `createInitialState(puzzle, solution, initialBoard)`, give the same marks, the same `wrong` and the same `completed` after each of them. [`src/state/golden-plays.json`](src/state/golden-plays.json) has stored plays that use every action, with the game after each step, and [`golden-plays.test.ts`](src/state/golden-plays.test.ts) replays them. So a change of what an action means shows in that file, as far as one of its plays meets it.
 - **The forms of puzzle, solution and board are those of the Rust crates.** They are pinned there in `crates/zebra-loop-core/tests/serde.rs`, and the compact form in [`tests/data/compact.json`](../../crates/zebra-loop-core/tests/data/compact.json), which [`src/utils/encoding.test.ts`](src/utils/encoding.test.ts) reads too.
 
-Not promised is the shape of `GameState` beyond `puzzle`, `solution`, `marks`, `wrong` and `completed`: it may grow, so store the actions or the board and not the state. The order in which a play reports what it does, such as the cells of a stroke, is part of the play and is not sorted.
+Of `GameState`, only `puzzle`, `solution`, `marks`, `wrong` and `completed` are meant for a host, so store the actions or the board and not the state. The order in which a play reports what it does, such as the cells of a stroke, is part of the play and is not sorted.
+
+None of this is frozen. The package has no release yet, and a later build may change a form or what an action means. A change of a form shows in the tests and data files named above, and so does nearly every change of what an action means. So a host that has stored something keeps the tag of its build until it has compared these files with those of the later one.
 
 ## Engine
 

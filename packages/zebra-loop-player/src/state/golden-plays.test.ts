@@ -12,9 +12,10 @@ import golden from "./golden-plays.json";
 
 /*
  * Plays as a host has stored them, with what the board showed after each
- * action. They hold for every later version: a stored play has to lead to the
- * same game. So nothing in the file is ever changed. A new kind of action, or
- * a new variant of one, gets steps of its own.
+ * action. A stored play has to lead to the same game, so a step of the file
+ * changes only when what an action means is changed on purpose: a play that a
+ * host stored before may lead to another game then. A new kind of action, or a
+ * new variant of one, gets steps of its own.
  */
 
 interface Play {
