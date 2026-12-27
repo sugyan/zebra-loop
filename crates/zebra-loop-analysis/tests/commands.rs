@@ -86,8 +86,9 @@ fn a_small_variety_is_the_pinned_one() {
     assert_eq!(variety, SMALL_VARIETY);
 }
 
-/// Two cells of the tables of `variety`, worked out again from the generator. On the 4×4
-/// board some seeds give the same puzzle.
+/// Three cells of the tables of `variety`, worked out again from the generator. On the 4×4
+/// board some seeds give the same puzzle, and some give different puzzles with the same
+/// solution.
 #[test]
 fn variety_counts_what_the_generator_gives() {
     use std::collections::HashSet;
@@ -100,12 +101,12 @@ fn variety_counts_what_the_generator_gives() {
             .collect()
     };
     let variety = stdout("variety -n 4,8 --seeds 20");
-    // The cell after `start` in the first row that starts so. The table with a row for
-    // each size is the first one.
-    let cell = |start: &str| {
+    // A cell of the first row that starts with `start`, the one after `start` being number 0.
+    // The table with a row for each size is the first one.
+    let cell = |start: &str, number: usize| {
         let row = variety.lines().find_map(|row| row.strip_prefix(start));
         let cells = row.unwrap_or_else(|| panic!("no row {start}"));
-        cells.split('|').next().unwrap().trim().to_string()
+        cells.split('|').nth(number).unwrap().trim().to_string()
     };
 
     let (easy, hard) = (made(8, Easy), made(8, Hard));
@@ -113,12 +114,15 @@ fn variety_counts_what_the_generator_gives() {
     let same = pairs.filter(|(easy, hard)| easy.solution == hard.solution);
     let same = same.count();
     assert!(0 < same && same < 20, "{same}");
-    assert_eq!(cell("| 8 |"), format!("{:.1}", 5.0 * same as f64));
+    assert_eq!(cell("| 8 |", 0), format!("{:.1}", 5.0 * same as f64));
 
     let medium = made(4, Medium);
     let different: HashSet<_> = medium.iter().map(|found| &found.puzzle).collect();
     assert!(different.len() < 20);
-    assert_eq!(cell("| 4 | medium |"), different.len().to_string());
+    assert_eq!(cell("| 4 | medium |", 0), different.len().to_string());
+    let solutions: HashSet<_> = medium.iter().map(|found| &found.solution).collect();
+    assert!(solutions.len() < different.len());
+    assert_eq!(cell("| 4 | medium |", 2), solutions.len().to_string());
 }
 
 /// These print times too, so only their tables are looked at.

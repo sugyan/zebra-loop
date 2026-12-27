@@ -250,8 +250,8 @@ enum Command {
     },
 
     /// Measure what the seeds of one size share: the same solution at several
-    /// difficulties, and the same puzzle, turned and mirrored copies too, from different
-    /// seeds
+    /// difficulties, and the same puzzle, turned and mirrored copies too, or the same
+    /// solution from different seeds
     Variety {
         #[command(flatten)]
         sizes: Sizes,

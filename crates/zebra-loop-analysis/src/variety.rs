@@ -1,7 +1,8 @@
 //! What the seeds of one size share: one seed at several difficulties, and different seeds
 //! at one difficulty.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashSet};
+use std::hash::Hash;
 use std::io::Write;
 
 use zebra_loop_core::{Difficulty, Puzzle};
@@ -36,19 +37,24 @@ impl Shared {
     }
 }
 
-/// How many different puzzles there are in a list, and how many with hardly a clue.
+/// How many different puzzles and solutions there are in a list, and how many puzzles with
+/// hardly a clue.
 #[derive(Debug, PartialEq, Eq)]
 struct Kinds {
     different: usize,
     /// The same, with turned and mirrored copies counted as one.
     up_to_symmetry: usize,
+    /// Different solutions of the puzzles: loops with their black cells. Turned and mirrored
+    /// copies count as different.
+    solutions: usize,
     no_clue: usize,
     /// Those without a clue included.
     two_clues_at_most: usize,
 }
 
 impl Kinds {
-    fn among(puzzles: &[Puzzle]) -> Kinds {
+    /// Counts the puzzles and their solutions, `solutions` having one for each puzzle.
+    fn among<T: Eq + Hash>(puzzles: &[Puzzle], solutions: &[T]) -> Kinds {
         let clues = |puzzle: &Puzzle| puzzle.counts().count() + puzzle.walls().count();
         let with_at_most = |most| puzzles.iter().filter(|p| clues(p) <= most).count();
         let forms: BTreeSet<String> = puzzles.iter().map(Puzzle::to_compact).collect();
@@ -56,6 +62,7 @@ impl Kinds {
         Kinds {
             different: forms.len(),
             up_to_symmetry: canonical.len(),
+            solutions: solutions.iter().collect::<HashSet<_>>().len(),
             no_clue: with_at_most(0),
             two_clues_at_most: with_at_most(2),
         }
@@ -76,11 +83,15 @@ pub fn variety(out: &mut dyn Write, sizes: &[usize], seeds: u64) -> Result {
                 .into_iter()
                 .map(|found| (found.puzzle, found.solution))
                 .unzip();
+            let kinds = Kinds::among(&puzzles, &of_these);
             *solutions = of_these;
-            let kinds = Kinds::among(&puzzles);
             kinds_rows.push(format!(
-                "| {n} | {difficulty} | {} | {} | {} | {} |",
-                kinds.different, kinds.up_to_symmetry, kinds.no_clue, kinds.two_clues_at_most,
+                "| {n} | {difficulty} | {} | {} | {} | {} | {} |",
+                kinds.different,
+                kinds.up_to_symmetry,
+                kinds.solutions,
+                kinds.no_clue,
+                kinds.two_clues_at_most,
             ));
         }
         let shared = Shared::among(&solutions);
@@ -108,10 +119,10 @@ pub fn variety(out: &mut dyn Write, sizes: &[usize], seeds: u64) -> Result {
     writeln!(out, "\nDifferent seeds at one difficulty\n")?;
     writeln!(
         out,
-        "| n | Difficulty | different puzzles | up to turning and mirroring | no clue \
-         | two clues at most |"
+        "| n | Difficulty | different puzzles | up to turning and mirroring \
+         | different solutions | no clue | two clues at most |"
     )?;
-    writeln!(out, "|---:|---|---:|---:|---:|---:|")?;
+    writeln!(out, "|---:|---|---:|---:|---:|---:|---:|")?;
     for row in kinds_rows {
         writeln!(out, "{row}")?;
     }
@@ -148,8 +159,9 @@ mod tests {
         Puzzle::from_ids(4, &[], walls, &vertical, &[None; 3]).unwrap()
     }
 
+    /// The counts that have nothing to do with the solutions.
     fn kinds(puzzles: &[Puzzle]) -> [usize; 4] {
-        let kinds = Kinds::among(puzzles);
+        let kinds = Kinds::among(puzzles, &vec![(); puzzles.len()]);
         [
             kinds.different,
             kinds.up_to_symmetry,
@@ -167,6 +179,24 @@ mod tests {
         assert_eq!(kinds(&[one.clone(), mirrored(&one)]), [2, 1, 0, 0]);
         assert_eq!(kinds(&[transposed(&one), one.clone()]), [2, 1, 0, 0]);
         assert_eq!(kinds(&[one.clone(), other, one]), [2, 2, 0, 0]);
+    }
+
+    #[test]
+    fn a_solution_of_several_puzzles_counts_once() {
+        let one = puzzle(&[0, 1, 5], [None; 3]);
+        let other = puzzle(&[0, 1, 6], [None; 3]);
+        // The puzzles have the solutions of these letters.
+        let counts = |puzzles: &[&Puzzle], solutions: &str| {
+            let puzzles: Vec<Puzzle> = puzzles.iter().copied().cloned().collect();
+            let kinds = Kinds::among(&puzzles, solutions.as_bytes());
+            [kinds.different, kinds.solutions]
+        };
+        assert_eq!(counts(&[&one], "a"), [1, 1]);
+        assert_eq!(counts(&[&one, &one], "aa"), [1, 1]);
+        assert_eq!(counts(&[&one, &other], "aa"), [2, 1]);
+        assert_eq!(counts(&[&one, &other], "ab"), [2, 2]);
+        assert_eq!(counts(&[&one, &other, &one], "aba"), [2, 2]);
+        assert_eq!(counts(&[&one, &other, &mirrored(&one)], "aab"), [3, 2]);
     }
 
     #[test]

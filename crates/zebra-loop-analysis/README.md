@@ -46,9 +46,9 @@ for every difficulty:
 - `cost -n <SIZES> [--seeds <K>]`: attempts, times and memory of a call.
 - `spread -n <SIZES> [--seeds <K>]`: how much the puzzles of one difficulty differ.
 - `variety -n <SIZES> [--seeds <K>]`: how many seeds have the same solution at several
-  difficulties (one row for each size), and how many different puzzles the seeds give. A
-  puzzle that misses its difficulty, as happens at sizes 4 and 5, is counted under the
-  one that was asked for.
+  difficulties (one row for each size), and how many different puzzles and how many
+  different solutions the seeds give. A puzzle that misses its difficulty, as happens at
+  sizes 4 and 5, is counted under the one that was asked for.
 - `bands -n <SIZES> [--seeds <K>] [--filter band,steps,rounds]`: what it costs to keep only
   puzzles with some number of bottlenecks.
 
@@ -114,5 +114,5 @@ are tested in `zebra-loop-solver`, on boards of two independent halves and again
 implementation. `tests/commands.rs` runs the program: every command twice, for the same
 bytes, a small `spread` and a small `variety` against pinned ones
 ([`tests/data/spread.md`](tests/data/spread.md),
-[`tests/data/variety.md`](tests/data/variety.md)), two numbers of `variety` against the
+[`tests/data/variety.md`](tests/data/variety.md)), three numbers of `variety` against the
 generator itself, and what it says to arguments that make no sense.
