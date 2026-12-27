@@ -40,6 +40,23 @@ the feature `serde` gives them their JSON forms. A site that also uses the
 a checkout of the same commit, so that a seed gives the same puzzle on both
 sides: `GENERATOR_VERSION` and `generator_version()` tell whether they agree.
 
+There is no release yet, and nothing is frozen: the JSON forms, the compact
+form of a puzzle and what the WebAssembly functions return may still change
+from one commit to another, and so may the puzzles that the seeds give. A
+project that keeps what the crates wrote looks at what has changed before it
+takes a later commit. Tests pin the forms, so a change of one shows in their
+files: [`serde.rs`](crates/zebra-loop-core/tests/serde.rs) and
+[`compact.json`](crates/zebra-loop-core/tests/data/compact.json) of
+`zebra-loop-core` for a puzzle, a solution, a board and a difficulty,
+[`serde.rs`](crates/zebra-loop-generator/tests/serde.rs) of
+`zebra-loop-generator` for the result and the parameters of the generator, and
+[`wire.json`](crates/zebra-loop-wasm/tests/data/wire.json) of
+`zebra-loop-wasm` for the shape of what its functions return. What
+`zebra-loop` prints as JSON is pinned by the
+[tests of `zebra-loop-cli`](crates/zebra-loop-cli/README.md#tests). Other
+puzzles for the seeds show in a higher
+[`GENERATOR_VERSION`](crates/zebra-loop-generator/README.md#versions).
+
 ## Development
 
 ```bash

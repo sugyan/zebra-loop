@@ -612,12 +612,14 @@ program that has to show a puzzle again later stores the puzzle and not its seed
 the JSON of the `Puzzle`, or in the
 [compact form](../zebra-loop-core/README.md#compact-form), which has 73 characters for a
 10×10 puzzle and which `Puzzle::to_compact` and `zebra-loop generate --format compact`
-write. Both hold the puzzle and nothing else. A program that checks finished boards or
-asks for hints stores the solution with it, and one that shows the difficulty stores
-that too: a later version of the techniques can rate the same puzzle otherwise. Who keeps
-the seed as well keeps the version with it: only the two together say which puzzle the
-seed stood for. `generate_puzzle` of [`zebra-loop-wasm`](../zebra-loop-wasm/README.md)
-and `zebra-loop generate --format json` give the version with every puzzle, and
+write. Both hold the puzzle and nothing else, and neither is frozen yet:
+[`zebra-loop-core`](../zebra-loop-core/README.md) names the tests that pin them, where a
+change of them shows. A program that checks finished boards or asks for hints stores the
+solution with it, and one that shows the difficulty stores that too: a later version of
+the techniques can rate the same puzzle otherwise. Who keeps the seed as well keeps the
+version with it: only the two together say which puzzle the seed stood for.
+`generate_puzzle` of [`zebra-loop-wasm`](../zebra-loop-wasm/README.md) and
+`zebra-loop generate --format json` give the version with every puzzle, and
 `zebra-loop --version` prints it. A Rust program takes the constant: the JSON of
 `Generated` does not have it.
 

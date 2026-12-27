@@ -99,6 +99,11 @@ fn a_grid_line_has_the_documented_json() {
 
 #[test]
 fn difficulties_have_the_documented_json() {
+    // The names are written out: a level that is renamed everywhere passes the loop.
+    assert_eq!(
+        serde_json::to_string(&Difficulty::ALL).unwrap(),
+        r#"["easy","medium","hard","expert","master"]"#
+    );
     for level in Difficulty::ALL {
         let text = serde_json::to_string(&level).unwrap();
         assert_eq!(text, format!("\"{level}\""));
@@ -273,9 +278,10 @@ fn vectors_file() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/compact.json")
 }
 
-/// The file is what the code produces. A difference means that puzzles shared
-/// before could no longer be read: that needs a new version of the form. After a
-/// change of the vectors themselves, write the file again with the example
+/// The file is what the code produces. A `compact` that differs beside the same
+/// `puzzle` means that puzzles shared before could no longer be read: that needs
+/// a new version of the form. A difference in a `puzzle` alone is a change of the
+/// JSON. After any change that is meant, write the file again with the example
 /// `compact_vectors`.
 #[test]
 fn compact_vectors_are_what_the_code_produces() {

@@ -79,7 +79,7 @@ the sides of black cells. They are crosses from the start and stay so.
 
 `Solution::cycle` runs clockwise from the first open cell in reading order.
 
-A seed gives the same random numbers in every version: the tests pin them.
+A seed gives the same random numbers on every platform, and tests pin them.
 
 ## Art
 
@@ -152,10 +152,13 @@ errors.
 
 [`tests/data/compact.json`](tests/data/compact.json) has test vectors for other
 implementations: an array of `{ "compact": …, "puzzle": … }` with the puzzle in its
-serde form. A test compares it with what the code gives. A difference means that puzzles
-shared or stored before could no longer be read. So `z1` stays as it is and every later
-version of the crate reads it; a change of the form takes a new version of it. After a
-change of the vectors themselves, this writes the file again:
+serde form. A test compares it with what the code gives. If a `compact` differs beside
+the same `puzzle`, puzzles that were shared or stored in this form before could no
+longer be read. Such a change takes a new version of the form in place of `z1`; whether
+the crate goes on reading `z1` beside it is not promised. If a `puzzle` alone differs,
+that is a change of the JSON, and the compact form is as it was. If both differ, the
+vector may be another puzzle, as after a change of the random numbers. After any change
+that is meant, this writes the file again:
 
 ```bash
 cargo run -p zebra-loop-core --features serde --example compact_vectors \
@@ -210,16 +213,19 @@ cargo run -p zebra-loop-core --features serde --example compact_vectors \
   A solution has one JSON text. `serde_json::to_string` writes `n` and then `lines`,
   without spaces, and in `lines` every side that the loop crosses once, in ascending
   order. So two solutions are the same loop exactly when their texts are equal, and a
-  program may store the text and compare it with a later one: every later version of the
-  crate writes the same text. `a_solution_has_the_documented_json` in
-  [`tests/serde.rs`](tests/serde.rs) pins it. It is the text that is compared: what
-  parses it and writes it again, such as a `serde_json::Value` or a JSON column of a
-  database, can put the fields in another order or spaces between them. A program that
-  cannot keep the text compares the values: two `Solution`s are equal exactly when they
-  are the same loop.
+  program may store the text and compare it with another one.
+  `a_solution_has_the_documented_json` in [`tests/serde.rs`](tests/serde.rs) pins it. It
+  is the text that is compared: what parses it and writes it again, such as a
+  `serde_json::Value` or a JSON column of a database, can put the fields in another order
+  or spaces between them. A program that cannot keep the text compares the values: two
+  `Solution`s are equal exactly when they are the same loop.
 
   A puzzle has one JSON text as well, without spaces, with the fields in the order above
   and its ids ascending: `a_puzzle_has_the_documented_json` pins it. Two puzzles are equal
   exactly when their texts are, and what is said of keeping the text of a solution holds
-  for it too. Every later version of the crate reads the JSON of a puzzle, a solution and
-  marks in these forms, and writes the same text for a puzzle.
+  for it too.
+
+  None of these forms is frozen. There is no release yet, and a later commit may change a
+  form or a text; the tests of [`tests/serde.rs`](tests/serde.rs) change with it. So a
+  program that has stored such texts looks at what has changed in that file before it
+  takes a later commit.
