@@ -10,8 +10,24 @@ import {
 } from "puzzle-players/zebra-loop";
 import "puzzle-players/zebra-loop/styles.css";
 
+let loading: Promise<unknown> | undefined;
+
+/** Fetches the WebAssembly once. After a failure the next call tries again. */
+function load(): Promise<unknown> {
+  loading ??= init().catch((error: unknown) => {
+    loading = undefined;
+    throw error;
+  });
+  return loading;
+}
+
+// The page starts the fetch as it opens, so that the WebAssembly is mostly
+// there when somebody presses Generate. A failure here is silent: the next
+// puzzle fetches again and reports a failure of its own.
+load().catch(() => undefined);
+
 const wasm = wasmEngine(async () => {
-  await init();
+  await load();
   return { generate_puzzle, next_hint };
 });
 
