@@ -150,6 +150,20 @@ fn different_seeds_give_different_puzzles() {
     }
 }
 
+/// The seeds that the README names under "What seeds share".
+#[test]
+fn the_seeds_of_the_readme_share_what_it_says() {
+    let hard = |seed| generated(6, seed, Some(Difficulty::Hard), &Params::default());
+    assert!(hard(16).exact);
+    assert_eq!(hard(16).puzzle, hard(89).puzzle);
+
+    let bare = generated(6, 0, Some(Difficulty::Expert), &Params::default());
+    assert!(bare.exact);
+    let puzzle = bare.puzzle;
+    assert_eq!(puzzle.counts().count() + puzzle.walls().count(), 0);
+    assert!(puzzle.black_cells().count() > 0);
+}
+
 /// More attempts never change what the earlier ones gave, and `attempts` says which
 /// one the result is from or that all were used up.
 #[test]
