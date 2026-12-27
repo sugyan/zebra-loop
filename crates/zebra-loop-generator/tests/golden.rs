@@ -1,7 +1,7 @@
 //! Puzzles of fixed seeds: in `tests/data/golden.txt` on given terrains, with their
 //! solutions, and in `tests/data/auto.txt` what the default parameters give. And the
-//! check that keeps both files from being written again with other puzzles for the same
-//! arguments under the same generator version.
+//! check of the command that writes both files again: under the same generator version, a
+//! puzzle that stays in a file may not become another one.
 
 mod common;
 
@@ -76,8 +76,10 @@ fn golden() -> String {
 #
 # cargo test -p zebra-loop-generator --test golden -- --ignored
 #
-# It refuses as long as a puzzle of the file has changed and the constant has not.
-# Puzzles may be added and taken out under the same version, but not all at once.
+# It refuses as long as a puzzle that the file has before and after has changed and the
+# constant has not. Puzzles may be added and taken out under the same version, but not
+# all at once. One that is taken out, or whose size, seed, difficulty or terrain is
+# written in another way, is not compared.
 #
 # One record per puzzle: size, seed, difficulty and terrain that were asked for, the
 # attempts it took, the difficulty of the puzzle and its compact form, then the art of
@@ -453,15 +455,19 @@ fn a_file_without_a_version_or_with_a_higher_one_is_not_replaced() {
             "{error}"
         );
         assert!(error.ends_with("Bring back that line first."), "{error}");
-        assert!(may_replace("a.txt", OLD, old).is_err(), "{old}");
+        assert_eq!(
+            may_replace("a.txt", OLD, old).unwrap_err(),
+            "a.txt: the first line of the new text names no generator version.",
+            "{old}"
+        );
     }
-    let higher = with(OLD, "generator version 1", "generator version 2");
-    let error = may_replace("a.txt", &higher, OLD).unwrap_err();
-    assert!(
-        error.starts_with("a.txt: its puzzles are of generator version 2"),
-        "{error}"
+    let higher = with(OLD, "generator version 1", "generator version 3");
+    assert_eq!(
+        may_replace("a.txt", &higher, OLD).unwrap_err(),
+        "a.txt: its puzzles are of generator version 3, but the new ones of 1. The version \
+         never goes down. Raise GENERATOR_VERSION in src/lib.rs to 3 at least, or bring back \
+         the file of version 1, then run the command again."
     );
-    assert!(error.contains("Raise GENERATOR_VERSION"), "{error}");
 }
 
 #[test]
@@ -495,16 +501,25 @@ fn one_changed_character_in_any_record_of_the_pinned_files_is_noticed() {
     }
 }
 
-/// Not on WebAssembly, where a test can only write to the directory of the crate.
+/// An empty directory for the files of one test, which removes it at its end. The name
+/// has the id of the process, so that two runs at once do not share it.
 #[cfg(not(target_family = "wasm"))]
-#[test]
-fn either_all_files_are_written_or_none() {
-    let directory = Path::new(env!("CARGO_TARGET_TMPDIR")).join("golden");
+fn scratch(name: &str) -> std::path::PathBuf {
+    let name = format!("{name}-{}", std::process::id());
+    let directory = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
     match std::fs::remove_dir_all(&directory) {
         Err(error) if error.kind() != ErrorKind::NotFound => panic!("{error}"),
         _ => {}
     }
     std::fs::create_dir_all(&directory).expect("the directory can be made");
+    directory
+}
+
+/// Not on WebAssembly, where a test can only write to the directory of the crate.
+#[cfg(not(target_family = "wasm"))]
+#[test]
+fn either_all_files_are_written_or_none() {
+    let directory = scratch("golden");
     let files = || {
         ["a.txt", "b.txt"].map(|name| {
             std::fs::read_to_string(directory.join(name)).expect("the file has been written")
@@ -545,6 +560,7 @@ fn either_all_files_are_written_or_none() {
     assert!(error.starts_with("no file was written\nb.txt: "), "{error}");
     let left = std::fs::read(directory.join("b.txt")).expect("the file is still there");
     assert_eq!(left, unreadable);
+    std::fs::remove_dir_all(&directory).expect("the directory can be removed");
 }
 
 /// The command itself, on copies of the two files. They are copies of what the code gives,
@@ -552,12 +568,7 @@ fn either_all_files_are_written_or_none() {
 #[cfg(not(target_family = "wasm"))]
 #[test]
 fn the_command_refuses_changed_puzzles_and_writes_the_others() {
-    let directory = Path::new(env!("CARGO_TARGET_TMPDIR")).join("golden-command");
-    match std::fs::remove_dir_all(&directory) {
-        Err(error) if error.kind() != ErrorKind::NotFound => panic!("{error}"),
-        _ => {}
-    }
-    std::fs::create_dir_all(&directory).expect("the directory can be made");
+    let directory = scratch("golden-command");
     let put = |name: &str, text: &str| {
         std::fs::write(directory.join(name), text).expect("the file can be written");
     };
@@ -577,14 +588,15 @@ fn the_command_refuses_changed_puzzles_and_writes_the_others() {
         format!("{}{}", &text[..record], &text[end..])
     };
 
+    // The file that is not refused lacks a record, so that writing it would show.
     for (golden, auto, refused) in [
         (
             changed(&GOLDEN),
-            AUTO.clone(),
+            shorter(&AUTO),
             "golden.txt: records that changed",
         ),
         (
-            GOLDEN.clone(),
+            shorter(&GOLDEN),
             changed(&AUTO),
             "auto.txt: records that changed",
         ),
@@ -608,6 +620,7 @@ fn the_command_refuses_changed_puzzles_and_writes_the_others() {
         [read("golden.txt"), read("auto.txt")],
         [GOLDEN.clone(), AUTO.clone()]
     );
+    std::fs::remove_dir_all(&directory).expect("the directory can be removed");
 }
 
 /// # Panics
