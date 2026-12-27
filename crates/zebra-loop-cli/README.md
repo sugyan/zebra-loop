@@ -17,6 +17,14 @@ zebra-loop <subcommand> [args]
 `zebra-loop help <subcommand>` lists the arguments. The examples below are real runs;
 `puzzle.txt` and `beyond.txt` are in [`tests/data`](tests/data).
 
+`zebra-loop --version`, or `-V`, prints the version of the package and the
+[version of the generator](../zebra-loop-generator/README.md#versions):
+
+```console
+$ zebra-loop --version
+zebra-loop 0.1.0 (generator version 1)
+```
+
 ## `generate`
 
 ```bash
@@ -283,7 +291,8 @@ The message of an error goes to standard error and starts with `error:`.
 | 6 | The puzzle has exactly one solution, but the techniques do not reach it (`solve --logic`, `rate`). |
 
 A message or a note that cannot be written to standard error changes nothing else: the
-output and the code are the same.
+output and the code are the same. The help and the version that were asked for end with
+code 0 even if they cannot be written.
 
 A reader that closes the pipe before it has read everything, as `head` does, is no error.
 The program notices when it writes. It ends there without a message and with code 0,
@@ -298,6 +307,7 @@ to 6. `rate` and `hint` search with the default limit of `solve`.
 - `tests/generate.rs`, `tests/solve.rs`, `tests/rate.rs`, `tests/hint.rs`: the binary
   against the libraries, for every command, format and exit code. Following the hints
   from an empty board on ends in the solution.
+- `tests/version.rs`: the line of `--version`.
 - `tests/session.rs`: everything that the commands print for one puzzle, pinned in
   `tests/data/session.txt`, and the examples of this file. If the output changes on
   purpose, `cargo test -p zebra-loop-cli --test session -- --ignored` writes both again.

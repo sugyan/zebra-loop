@@ -1,17 +1,25 @@
 //! The arguments of the command line.
 
 use std::path::PathBuf;
+use std::sync::LazyLock;
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use zebra_loop_core::{Difficulty, SideId};
-use zebra_loop_generator::{GenerateError, SIZES, Terrain};
+use zebra_loop_generator::{GENERATOR_VERSION, GenerateError, SIZES, Terrain};
 
 /// How many nodes the exact search visits if `--limit` does not say otherwise.
 pub const DEFAULT_LIMIT: u64 = 20_000;
 
+/// What `--version` prints after the name: the version of the package, and that of the
+/// generator, which has to stay the same for a seed to give the same puzzle.
+static VERSION: LazyLock<String> = LazyLock::new(|| {
+    let package = env!("CARGO_PKG_VERSION");
+    format!("{package} (generator version {GENERATOR_VERSION})")
+});
+
 /// Zebra Loop puzzle generator and solver
 #[derive(Parser)]
-#[command(name = "zebra-loop")]
+#[command(name = "zebra-loop", version = VERSION.as_str())]
 pub struct Cli {
     #[command(subcommand)]
     pub command: Command,
