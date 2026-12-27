@@ -157,6 +157,11 @@ fn the_seeds_of_the_readme_share_what_it_says() {
     assert!(hard(16).exact);
     assert_eq!(hard(16).puzzle, hard(89).puzzle);
 
+    let easy = |seed| generated(6, seed, Some(Difficulty::Easy), &Params::default());
+    assert!(easy(22).exact && easy(56).exact);
+    assert_eq!(easy(22).solution, easy(56).solution);
+    assert_ne!(easy(22).puzzle, easy(56).puzzle);
+
     let bare = generated(6, 0, Some(Difficulty::Expert), &Params::default());
     assert!(bare.exact);
     let puzzle = bare.puzzle;

@@ -35,6 +35,9 @@ attempt does, there is none to return, and the error is `NoLoop`. `exact` speaks
 difficulty only: with a [band](#how-even-a-difficulty-is) it can be true in both cases, for
 a puzzle outside the band.
 
+A program that hands out puzzles by their seeds should know [what seeds
+share](#what-seeds-share), and what a [version](#versions) is before it stores one.
+
 ## Method
 
 Each attempt has a random number generator of its own, `Rng64::new(sub_seed(seed,
@@ -515,8 +518,8 @@ the seeds 0 to 999 with the default parameters:
 **One seed often has the same solution at several difficulties.** An attempt draws its
 black cells and its loop before the difficulty plays a part, see [Method](#method). So
 calls that differ in the difficulty alone try the same boards with the same loops in the
-same order, and those that stop at the same attempt return the same board and loop. Seeds
-with the same solution, in percent:
+same order, and those that find their difficulty at the same attempt return the same board
+and loop. Seeds with the same solution, in percent:
 
 | n | easy and hard | two or more of the five | all five |
 |---:|---:|---:|---:|
@@ -532,43 +535,48 @@ same people, on one day for example, need a seed each.
 
 **Small boards repeat.** Different seeds can give the very same puzzle: `zebra-loop
 generate -n 6 --difficulty hard` prints one puzzle for `--seed 16` and for `--seed 89`.
-Others give one puzzle turned or mirrored. The table has how many different puzzles the
-1000 seeds give, how many are left when the eight images of a puzzle count as one, and how
-many of the 1000 puzzles have no clue, or two at most:
+Others give one puzzle turned or mirrored, and others again different puzzles with one
+solution, as `--seed 22` and `--seed 56` do with `-n 6 --difficulty easy`. The table has
+how many different puzzles the 1000 seeds give, how many are left when the eight images of
+a puzzle count as one, how many different solutions the puzzles have, and how many of the
+1000 puzzles have no clue, or two at most:
 
-| n | Difficulty | different puzzles | up to turning and mirroring | no clue | two clues at most |
-|---:|---|---:|---:|---:|---:|
-| 6 | easy | 990 | 948 | 8 | 151 |
-| 6 | medium | 971 | 830 | 1 | 101 |
-| 6 | hard | 989 | 916 | 0 | 66 |
-| 6 | expert | 985 | 843 | 2 | 43 |
-| 6 | master | 967 | 821 | 0 | 13 |
-| 7 | easy | 1000 | 1000 | 0 | 27 |
-| 7 | medium | 1000 | 1000 | 3 | 28 |
-| 7 | hard | 1000 | 1000 | 0 | 17 |
-| 7 | expert | 999 | 999 | 2 | 16 |
-| 7 | master | 1000 | 1000 | 0 | 1 |
-| 8 | easy | 1000 | 1000 | 0 | 1 |
-| 8 | medium | 1000 | 1000 | 0 | 0 |
-| 8 | hard | 1000 | 1000 | 0 | 1 |
-| 8 | expert | 1000 | 1000 | 0 | 2 |
-| 8 | master | 1000 | 1000 | 0 | 0 |
-| 9 | easy | 1000 | 1000 | 0 | 1 |
-| 9 | medium | 1000 | 1000 | 0 | 0 |
-| 9 | hard | 1000 | 1000 | 0 | 1 |
-| 9 | expert | 1000 | 1000 | 0 | 2 |
-| 9 | master | 1000 | 1000 | 0 | 0 |
-| 10 | easy | 1000 | 1000 | 0 | 0 |
-| 10 | medium | 1000 | 1000 | 0 | 1 |
-| 10 | hard | 1000 | 1000 | 0 | 0 |
-| 10 | expert | 1000 | 1000 | 0 | 0 |
-| 10 | master | 1000 | 1000 | 0 | 0 |
+| n | Difficulty | different puzzles | up to turning and mirroring | different solutions | no clue | two clues at most |
+|---:|---|---:|---:|---:|---:|---:|
+| 6 | easy | 990 | 948 | 931 | 8 | 151 |
+| 6 | medium | 971 | 830 | 859 | 1 | 101 |
+| 6 | hard | 989 | 916 | 887 | 0 | 66 |
+| 6 | expert | 985 | 843 | 806 | 2 | 43 |
+| 6 | master | 967 | 821 | 783 | 0 | 13 |
+| 7 | easy | 1000 | 1000 | 997 | 0 | 27 |
+| 7 | medium | 1000 | 1000 | 999 | 3 | 28 |
+| 7 | hard | 1000 | 1000 | 999 | 0 | 17 |
+| 7 | expert | 999 | 999 | 998 | 2 | 16 |
+| 7 | master | 1000 | 1000 | 1000 | 0 | 1 |
+| 8 | easy | 1000 | 1000 | 1000 | 0 | 1 |
+| 8 | medium | 1000 | 1000 | 1000 | 0 | 0 |
+| 8 | hard | 1000 | 1000 | 1000 | 0 | 1 |
+| 8 | expert | 1000 | 1000 | 1000 | 0 | 2 |
+| 8 | master | 1000 | 1000 | 1000 | 0 | 0 |
+| 9 | easy | 1000 | 1000 | 1000 | 0 | 1 |
+| 9 | medium | 1000 | 1000 | 1000 | 0 | 0 |
+| 9 | hard | 1000 | 1000 | 1000 | 0 | 1 |
+| 9 | expert | 1000 | 1000 | 1000 | 0 | 2 |
+| 9 | master | 1000 | 1000 | 1000 | 0 | 0 |
+| 10 | easy | 1000 | 1000 | 1000 | 0 | 0 |
+| 10 | medium | 1000 | 1000 | 1000 | 0 | 1 |
+| 10 | hard | 1000 | 1000 | 1000 | 0 | 0 |
+| 10 | expert | 1000 | 1000 | 1000 | 0 | 0 |
+| 10 | master | 1000 | 1000 | 1000 | 0 | 0 |
 
-From size 7 on, nearly every seed has a puzzle of its own. On a 6×6 board, a program that
-must not show a puzzle twice compares the
-[compact forms](../zebra-loop-core/README.md#compact-form). The boards of size 4 and 5
-have far fewer puzzles: the 1000 seeds give 76 different easy 4×4 puzzles, 15 without the
-turned and mirrored ones.
+From size 7 on, nearly every seed has a puzzle of its own, but not every one: 10,000 seeds
+give 9977 different medium 7×7 puzzles (`variety -n 7 --seeds 10000`). A program that must
+not show a puzzle twice compares the
+[compact forms](../zebra-loop-core/README.md#compact-form), whatever the size. That finds
+the very same puzzle only: a turned or mirrored one has another compact form, and one with
+the same loop and other clues is found by comparing the solutions. The boards of size 4
+and 5 have far fewer puzzles: the 1000 seeds give 76 different easy 4×4 puzzles, 15
+without the turned and mirrored ones (`variety -n 4 --seeds 1000`).
 
 **A few puzzles show no clue.** Where the techniques find the loop from the black cells
 alone, every wall and every count goes, and the puzzle is a board with black cells and
@@ -576,8 +584,9 @@ nothing else, like that of `zebra-loop generate -n 6 --seed 0 --difficulty exper
 one solution and its difficulty, as every puzzle has, but nothing on it says what the
 numbers are for. Such puzzles are rare from size 6 on: none is among these seeds from
 size 8 on, and one among the 20,000 puzzles of the seeds 0 to 3999 of size 8 (`variety
--n 8 --seeds 4000`). Of the 1000 easy 4×4 puzzles, 161 are such. A program that wants none
-counts the walls and counts of a puzzle and takes another seed for one without.
+-n 8 --seeds 4000`). Of the 1000 easy 4×4 puzzles, 161 are such, by the run of size 4
+above. A program that wants none counts the walls and counts of a puzzle and takes
+another seed for one without.
 
 ## Versions
 
@@ -587,21 +596,25 @@ without a difficulty uses the whole ladder, so it changes with every technique t
 added. [`tests/data/auto.txt`](tests/data/auto.txt) pins what the default parameters give
 for 48 seeds of every size, [`tests/data/golden.txt`](tests/data/golden.txt) the puzzles of
 some seeds on given terrains, with their solutions. The header of the latter says how to
-write both again. That command refuses as long as a puzzle of the files has changed and
-the constant has not.
+write both again. That command refuses as long as a puzzle that the files have before and
+after has changed and the constant has not. It compares nothing else: not a puzzle that
+is taken out in the same step, or whose size, seed, difficulty or terrain is written in
+another way, and none that the files never had.
 
 The crate makes the puzzles of its own version only; nothing in it makes those of an
 earlier one again. So a seed stands for a puzzle only as long as the version stays, and a
-program that has to show a puzzle again later stores the puzzle, with its version: the
-[compact form](../zebra-loop-core/README.md#compact-form) of a 10×10 puzzle has 73
-characters. `generate_puzzle` of [`zebra-loop-wasm`](../zebra-loop-wasm/README.md) and
-`zebra-loop generate --format json` give the version with every puzzle, and
-`zebra-loop --version` prints it.
+program that has to show a puzzle again later stores the puzzle, with its version: as
+JSON, or in the [compact form](../zebra-loop-core/README.md#compact-form), which has 73
+characters for a 10×10 puzzle and which `Puzzle::to_compact` and `zebra-loop generate
+--format compact` write. `generate_puzzle` of
+[`zebra-loop-wasm`](../zebra-loop-wasm/README.md) and `zebra-loop generate --format json`
+give the version with every puzzle, and `zebra-loop --version` prints it.
 
 Files of other crates hold puzzles of seeds too, and their tests fail after a change of
 the generator until they are written again:
 [`wire.json`](../zebra-loop-wasm/tests/data/wire.json) of
-[`zebra-loop-wasm`](../zebra-loop-wasm/README.md#when-the-format-changes),
+[`zebra-loop-wasm`](../zebra-loop-wasm/README.md#when-the-format-changes) with the
+example of `generate_puzzle` in its README,
 [`session.txt`](../zebra-loop-cli/tests/data/session.txt) of
 [`zebra-loop-cli`](../zebra-loop-cli/README.md#tests) with the examples of its README, and
 of [`zebra-loop-analysis`](../zebra-loop-analysis/README.md#regenerating-the-document) the
@@ -609,7 +622,9 @@ small runs in its `tests/data` and the lists of puzzles in
 [docs/logic-solver-analysis.md](../../docs/logic-solver-analysis.md). Each README says
 how, and for the small runs the comments above their tests. The browser tests of
 [`zebra-loop-web`](../../packages/zebra-loop-web/README.md) open puzzles by their seeds,
-and those that look for something on a board need other seeds then.
+and those that look for something on a board need other seeds then. No test reads the
+tables of this file or the numbers in its text: they are made again with the commands
+beside them. Only the seeds that it names are held, in `tests/promises.rs`.
 
 ## Tests
 
