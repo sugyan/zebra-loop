@@ -71,8 +71,8 @@ pub fn rate_puzzle(
     Ok(to_json(&api::rate_puzzle(&puzzle)))
 }
 
-/// The version of the generator as JSON text, a number. A seed gives the same
-/// puzzle for as long as it stays the same.
+/// The version of the generator as JSON text, a number. The same size, seed and
+/// difficulty give the same puzzle for as long as it stays the same.
 #[wasm_bindgen]
 pub fn generator_version() -> String {
     to_json(&api::generator_version())

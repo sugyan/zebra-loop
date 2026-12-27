@@ -26,7 +26,7 @@ const hint = JSON.parse(
 | `next_hint(puzzle, solution, board)` | `{ kind, ... }`: what helps a player who has made these marks, see the [solver](../zebra-loop-solver/README.md#hints). |
 | `solve_puzzle(puzzle)` | `{ status, solution? }`: the solution of a puzzle that comes without one, from a link say. |
 | `rate_puzzle(puzzle)` | `{ difficulty }`: the lowest difficulty whose techniques solve the puzzle, or `null`. |
-| `generator_version()` | A number. A seed gives the same puzzle for as long as it stays the same. |
+| `generator_version()` | A number. The same size, seed and difficulty give the same puzzle for as long as it stays the same. |
 
 - `puzzle`, `solution` and `board` are strings of JSON, the result of `JSON.stringify`.
   Every result is a string of JSON, for `JSON.parse`; that of `generator_version` too.
@@ -55,7 +55,7 @@ puzzle can take half a second to make, and a search that is given up some second
 
 A site may store the puzzles and solutions that these functions return, hand them in
 again later and compare them with what the functions return then. For that, three things
-stay as they are in every later version:
+stay as they are at every later commit of `main`:
 
 - **A solution has one text.** `JSON.stringify` of a parsed `solution` is
   `{"n":…,"lines":[…]}`, with every side that the loop crosses once and in ascending
@@ -65,26 +65,42 @@ stay as they are in every later version:
   solution, so `JSON.stringify({ n, lines: [...lines].sort((a, b) => a - b) })` is that
   text again; `sort()` without a function would order the numbers as text. It is
   compared as text: what parses it and writes it again, such as a JSON column of a
-  database, can write the fields in another order.
+  database, can put the fields in another order or spaces between them. A site keeps it
+  as text, or compares `n` and the numbers of `lines` after parsing.
 - **The same size, seed and difficulty give one puzzle for each version of the
   generator**, here and natively with the default parameters. `version` in the result of
-  `generate_puzzle` goes up whenever they would give another puzzle. A later version does
-  not make the puzzles of an earlier one again, so a site that keeps puzzles stores the
-  puzzle and its version and not the seed alone, see
+  `generate_puzzle` goes up whenever they would give another puzzle. A later version of
+  the generator does not make the puzzles of an earlier one again, so a site that keeps
+  puzzles stores what
+  `generate_puzzle` returned and not the seed alone: the puzzle with its solution, its
+  difficulty and the version, see
   [Versions](../zebra-loop-generator/README.md#versions). Before it hands out puzzles by
   their seeds, it should know [what seeds
   share](../zebra-loop-generator/README.md#what-seeds-share): one seed often has the same
   loop at several difficulties, small boards repeat, and a few puzzles show no clue.
-- **What was stored is read again.** Every later version takes the JSON of a `puzzle`, a
+- **What was stored is read again.** Every later commit takes the JSON of a `puzzle`, a
   `solution` and a `board` in the forms [shown below](#puzzles-solutions-boards), with
   the same meaning, and returns puzzles and solutions in them. The tests of
-  [`zebra-loop-core`](../zebra-loop-core/tests/serde.rs) pin the forms.
+  [`zebra-loop-core`](../zebra-loop-core/tests/serde.rs) pin the forms. The functions
+  here take and return JSON only. The
+  [compact form](../zebra-loop-core/README.md#compact-form) of a puzzle, which stays as
+  well, is read and written by `zebra-loop-core` in Rust and by
+  [`zebra-loop-player`](../../packages/zebra-loop-player/README.md#the-compact-form) in
+  JavaScript.
 
-Nothing else about the format is promised to stay, such as the fields of a hint or the
-messages of the errors. No number tells of such a change. It shows in
-[`tests/data/wire.json`](tests/data/wire.json), which has a call for every shape of a
-result: a site compares the file of the two commits before it takes a later one. With
-another version of the generator the puzzles in that file differ too.
+Nothing else about the format is promised to stay, such as the fields of a hint, and no
+number tells of a change of it. A changed shape of a result shows in
+[`tests/data/wire.json`](tests/data/wire.json), which has a call for every shape: a site
+compares the file of the two commits before it takes a later one. With another version
+of the generator the calls of `generate_puzzle` and `generator_version` differ there as
+well: the version always, the puzzles often. The messages of the errors are not promised
+either and are not in that file, so a site does not tell errors apart by their words.
+
+Which hint a board gets is not promised, nor the difficulty that `rate_puzzle` finds for
+a stored puzzle, which is why a site stores the difficulty with it. Neither need show in
+that file, which has a few boards only. A change of the difficulties goes with a new
+[version of the generator](../zebra-loop-generator/README.md#versions), which makes its
+puzzles by the same techniques; a change of the hints need not.
 
 ## Wire format
 
@@ -109,8 +125,10 @@ and all lists of cells and sides are ascending unless it says otherwise.
 ### Puzzles, solutions, boards
 
 An item of the ladder; a puzzle, whose `vertical` and `horizontal` hold the count or `null`
-per grid line; its solution, the sides that the loop crosses; and the marks of a player,
-which can be listed in any order when they are handed in, each side once:
+per grid line; its solution, whose `lines` are the sides that the loop crosses; and the
+marks of a player: in `lines` the sides where the player has drawn the loop, in `crosses`
+those that the player has ruled out with a cross. They can be listed in any order when
+they are handed in, each side once:
 
 ```json
 [
@@ -182,8 +200,9 @@ The `kind` of a hint is `"solved"`, `"mistakes"` with the sides that are marked 
 
 `board` is everything that the player sees marked, each side once. A page that draws
 crosses of its own hands them in among the `crosses`, but for those on sides that the
-solution has as lines: see [Hints](../zebra-loop-solver/README.md#hints). A cross on a
-wall or on a side of a black cell may be listed or left out.
+solution has as lines: see [Hints](../zebra-loop-solver/README.md#hints). A cross that
+the player made goes in wherever it stands. A cross on a wall or on a side of a black
+cell may be listed or left out.
 
 The other reasons follow. What the fields mean is documented at `Reason` in
 [`zebra-loop-solver`](../zebra-loop-solver/README.md#steps-and-reasons). A `chain` is in
