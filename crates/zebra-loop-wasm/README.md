@@ -248,11 +248,11 @@ rustup target add wasm32-unknown-unknown
 wasm-pack build --target web crates/zebra-loop-wasm
 ```
 
-makes the npm package in `pkg/`, which git ignores. The module has 354 kB, 149 kB
+makes the npm package in `pkg/`, which git ignores. The module has about 350 kB, 150 kB
 gzipped. It carries no debug information, although the release profile of the workspace
 keeps some for native profiles: `wasm-bindgen` leaves it out of what it writes, and the
 script in `tests/node` checks that. `wasm-opt`, which `wasm-pack` runs at the end, takes the
-module from 510 kB to its size. Optimizing for size would save another fifth and make
+module from about 500 kB to its size. Optimizing for size would save another fifth and make
 everything about half as slow again. A single codegen unit would save 5%, and 6% together
 with link-time optimization, which saves nothing alone. None of them is turned on.
 
