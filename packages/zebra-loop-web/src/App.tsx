@@ -6,13 +6,21 @@ import {
   parseSeed,
   wasmEngine,
   type PuzzleRequest,
+  type ZebraLoopEngine,
 } from "puzzle-players/zebra-loop";
 import "puzzle-players/zebra-loop/styles.css";
 
-const engine = wasmEngine(async () => {
+const wasm = wasmEngine(async () => {
   await init();
   return { generate_puzzle, next_hint };
 });
+
+const engine: ZebraLoopEngine = {
+  ...wasm,
+  // The seed is shown under the puzzle and is in its link. One of at most nine
+  // digits can be read out and written down, one of up to twenty hardly.
+  randomSeed: () => wasm.randomSeed() % 1_000_000_000n,
+};
 
 /** The puzzle that the page's URL asks for, if any. */
 function requestFromUrl(): PuzzleRequest | null {
