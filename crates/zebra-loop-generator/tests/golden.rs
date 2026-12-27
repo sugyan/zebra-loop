@@ -1,11 +1,15 @@
 //! Puzzles of fixed seeds: in `tests/data/golden.txt` on given terrains, with their
-//! solutions, and in `tests/data/auto.txt` what the default parameters give.
+//! solutions, and in `tests/data/auto.txt` what the default parameters give. And the
+//! check that keeps both files from being written again with other puzzles for the same
+//! arguments under the same generator version.
 
 mod common;
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
+use std::io::ErrorKind;
 use std::path::Path;
+use std::sync::LazyLock;
 
 use common::{generated, params};
 use zebra_loop_core::Difficulty::{self, Easy, Expert, Hard, Master, Medium};
@@ -67,10 +71,13 @@ fn golden() -> String {
 # Puzzles of generator version {GENERATOR_VERSION}. Read by tests/golden.rs.
 #
 # A seed that is stored somewhere has to give the same puzzle for as long as
-# GENERATOR_VERSION stays the same. So if this file has to change, that constant has
-# to go up. Then write the file again:
+# GENERATOR_VERSION stays the same. So if a puzzle of this file has to change, that
+# constant has to go up first. Then this writes the file again:
 #
 # cargo test -p zebra-loop-generator --test golden -- --ignored
+#
+# It refuses as long as a puzzle of the file has changed and the constant has not.
+# Puzzles may be added and taken out under the same version, but not all at once.
 #
 # One record per puzzle: size, seed, difficulty and terrain that were asked for, the
 # attempts it took, the difficulty of the puzzle and its compact form, then the art of
@@ -154,10 +161,121 @@ fn auto() -> String {
     text
 }
 
+/// The two files as they are in the repository.
+const PINNED_GOLDEN: &str = include_str!("data/golden.txt");
+const PINNED_AUTO: &str = include_str!("data/auto.txt");
+
+/// The two files as the code gives them, made once for all tests.
+static GOLDEN: LazyLock<String> = LazyLock::new(golden);
+static AUTO: LazyLock<String> = LazyLock::new(auto);
+
+/// How many changed puzzles an error names. It counts the others.
+const NAMED: usize = 5;
+
+/// The generator version that the first line of a pinned file names.
+fn version(text: &str) -> Option<u32> {
+    let (_, rest) = text.lines().next()?.split_once("generator version ")?;
+    let end = rest.find(|c: char| !c.is_ascii_digit());
+    rest[..end.unwrap_or(rest.len())].parse().ok()
+}
+
+/// The records of a pinned file: what was asked for, and what it gave. The art of a
+/// solution is left out, since it follows from the puzzle.
+fn records(text: &str) -> impl Iterator<Item = (&str, &str)> {
+    text.lines()
+        .filter(|line| !line.starts_with('#'))
+        .filter_map(|line| line.split_once(" -> "))
+}
+
+/// Whether the text `new` may take the place of `old` in the pinned file `name`: under a
+/// higher version always, under the same one if no record that both have gives another
+/// puzzle, number of attempts or difficulty. Records that only one of them has are not
+/// compared, so the two need a record in common, or `old` none at all: otherwise a change
+/// of what is asked for, or of how it is written, would get everything past the check.
+/// The error says what to do.
+fn may_replace(name: &str, old: &str, new: &str) -> Result<(), String> {
+    let Some(old_version) = version(old) else {
+        return Err(format!(
+            "{name}: its first line names no generator version, so nobody can tell whether \
+             its puzzles may change. Bring back that line first."
+        ));
+    };
+    let Some(new_version) = version(new) else {
+        return Err(format!(
+            "{name}: the first line of the new text names no generator version."
+        ));
+    };
+    if old_version < new_version {
+        return Ok(());
+    }
+    if old_version > new_version {
+        return Err(format!(
+            "{name}: its puzzles are of generator version {old_version}, but the new ones of \
+             {new_version}. The version never goes down. Raise GENERATOR_VERSION in src/lib.rs \
+             to {old_version} at least, or bring back the file of version {new_version}, then \
+             run the command again."
+        ));
+    }
+    let new: BTreeMap<&str, &str> = records(new).collect();
+    if records(old).next().is_some() && !records(old).any(|(key, _)| new.contains_key(key)) {
+        return Err(format!(
+            "{name}: none of its records is in the new text, so nothing says whether the \
+             puzzles of generator version {old_version} are still the same. Keep some of them. \
+             If they have changed, raise GENERATOR_VERSION in src/lib.rs. Then run the command \
+             again."
+        ));
+    }
+    let changed: Vec<String> = records(old)
+        .filter(|(key, value)| new.get(key).is_some_and(|new| new != value))
+        .map(|(key, _)| format!("`{key}`"))
+        .collect();
+    if changed.is_empty() {
+        return Ok(());
+    }
+    let mut keys = changed[..changed.len().min(NAMED)].join(", ");
+    if changed.len() > NAMED {
+        write!(keys, " and {} more", changed.len() - NAMED)
+            .expect("writing to a string does not fail");
+    }
+    Err(format!(
+        "{name}: records that changed under generator version {old_version}: {keys}. A seed \
+         that is stored somewhere may give another puzzle now. Raise GENERATOR_VERSION in \
+         src/lib.rs, then run the command again."
+    ))
+}
+
+/// Writes the texts to the files of these names, if every file that exists
+/// [may be replaced](may_replace). If one may not, or cannot be read, none is written, and
+/// the error says so and has a line for each of them. A write that fails leaves the files
+/// before it written.
+fn replace(directory: &Path, files: &[(&str, &str)]) -> Result<(), String> {
+    let mut errors = Vec::new();
+    for &(name, new) in files {
+        match std::fs::read_to_string(directory.join(name)) {
+            Ok(old) => errors.extend(may_replace(name, &old, new).err()),
+            Err(error) if error.kind() == ErrorKind::NotFound => {}
+            Err(error) => errors.push(format!("{name}: {error}")),
+        }
+    }
+    if !errors.is_empty() {
+        return Err(format!("no file was written\n{}", errors.join("\n")));
+    }
+    for &(name, new) in files {
+        std::fs::write(directory.join(name), new).map_err(|error| format!("{name}: {error}"))?;
+    }
+    Ok(())
+}
+
+/// Writes what the code gives to the two pinned files in `directory`, if it
+/// [may replace](replace) them.
+fn write_pinned(directory: &Path) -> Result<(), String> {
+    replace(directory, &[("golden.txt", &GOLDEN), ("auto.txt", &AUTO)])
+}
+
 #[test]
 fn seeds_give_the_pinned_puzzles_with_the_default_parameters() {
-    let pinned = include_str!("data/auto.txt");
-    let auto = auto();
+    let pinned = PINNED_AUTO;
+    let auto = AUTO.as_str();
     for (found, expected) in auto.lines().zip(pinned.lines()) {
         assert_eq!(found, expected);
     }
@@ -166,8 +284,8 @@ fn seeds_give_the_pinned_puzzles_with_the_default_parameters() {
 
 #[test]
 fn seeds_give_the_pinned_puzzles() {
-    let pinned = include_str!("data/golden.txt");
-    let golden = golden();
+    let pinned = PINNED_GOLDEN;
+    let golden = GOLDEN.as_str();
     for (found, expected) in golden.split("\n\n").zip(pinned.split("\n\n")) {
         assert_eq!(found, expected);
     }
@@ -195,11 +313,311 @@ fn the_cases_cover_sizes_difficulties_and_terrains() {
     }
 }
 
+/// A file in the form of `golden.txt`, of generator version 1.
+const OLD: &str = "\
+# Puzzles of generator version 1. Read by a test.
+#
+# 4 9 easy open -> no record, but a comment.
+
+4 0 easy auto -> 1 easy z1.4.AAA
+  +---+
+  | ┌ |
+
+4 1 easy open -> 2 easy z1.4.BBB
+  +---+
+  | ─ |
+
+4 1 hard open -> 3 hard z1.4.CCC
+  +---+
+  | └ |
+";
+
+/// `text` with `from`, which it has once, replaced by `to`.
+fn with(text: &str, from: &str, to: &str) -> String {
+    assert_eq!(text.matches(from).count(), 1, "{from}");
+    text.replace(from, to)
+}
+
+/// A file in the form of `auto.txt` with `number` records, all with the same value.
+fn many(number: usize, value: &str) -> String {
+    let mut text = String::from("# Puzzles of generator version 1.\n\n");
+    for seed in 0..number {
+        writeln!(text, "8 {seed} any -> {value}").expect("writing to a string does not fail");
+    }
+    text
+}
+
+#[test]
+fn a_file_may_be_replaced_by_itself() {
+    assert_eq!(may_replace("a.txt", OLD, OLD), Ok(()));
+}
+
+#[test]
+fn a_record_may_not_change_under_the_same_version() {
+    for (from, to) in [
+        ("2 easy z1.4.BBB", "2 easy z1.4.BBC"),
+        ("2 easy z1.4.BBB", "4 easy z1.4.BBB"),
+        ("2 easy z1.4.BBB", "2 medium z1.4.BBB"),
+    ] {
+        let new = with(OLD, from, to);
+        assert_eq!(
+            may_replace("a.txt", OLD, &new).unwrap_err(),
+            "a.txt: records that changed under generator version 1: `4 1 easy open`. A seed \
+             that is stored somewhere may give another puzzle now. Raise GENERATOR_VERSION in \
+             src/lib.rs, then run the command again."
+        );
+        let raised = with(&new, "generator version 1", "generator version 2");
+        assert_eq!(may_replace("a.txt", OLD, &raised), Ok(()));
+        // As numbers: 10 comes after 9.
+        let nine = with(OLD, "generator version 1", "generator version 9");
+        let ten = with(&new, "generator version 1", "generator version 10");
+        assert_eq!(may_replace("a.txt", &nine, &ten), Ok(()));
+    }
+}
+
+#[test]
+fn an_error_names_the_first_changed_records_and_counts_the_others() {
+    let error = |n| may_replace("a.txt", &many(n, "1 easy A"), &many(n, "1 easy B"));
+    let five = "`8 0 any`, `8 1 any`, `8 2 any`, `8 3 any`, `8 4 any`";
+    let all = error(5).unwrap_err();
+    assert!(all.contains(&format!("version 1: {five}. A seed")), "{all}");
+    let some = error(12).unwrap_err();
+    assert!(
+        some.contains(&format!("version 1: {five} and 7 more. A seed")),
+        "{some}"
+    );
+}
+
+#[test]
+fn records_may_be_added_taken_out_and_exchanged_under_the_same_version() {
+    let first = "4 0 easy auto -> 1 easy z1.4.AAA\n  +---+\n  | ┌ |\n\n";
+    let second = "4 1 easy open -> 2 easy z1.4.BBB\n  +---+\n  | ─ |\n\n";
+    let shorter = with(OLD, second, "");
+    assert_eq!(may_replace("a.txt", OLD, &shorter), Ok(()));
+    assert_eq!(may_replace("a.txt", &shorter, OLD), Ok(()));
+    let exchanged = with(
+        OLD,
+        &format!("{first}{second}"),
+        &format!("{second}{first}"),
+    );
+    assert_eq!(may_replace("a.txt", OLD, &exchanged), Ok(()));
+}
+
+#[test]
+fn files_without_a_record_in_common_are_not_compared_but_refused() {
+    // Every record changed, and every key written in another way.
+    let renamed = OLD
+        .replace(" open -> ", " free -> ")
+        .replace(" auto -> ", " any -> ");
+    let other = renamed.replace("z1.4.", "z1.4.X");
+    for new in [&renamed, &other] {
+        let error = may_replace("a.txt", OLD, new).unwrap_err();
+        assert!(
+            error.starts_with("a.txt: none of its records is in the new text"),
+            "{error}"
+        );
+        assert!(error.contains("Keep some of them."), "{error}");
+        assert!(error.contains("raise GENERATOR_VERSION"), "{error}");
+        let raised = with(new, "generator version 1", "generator version 2");
+        assert_eq!(may_replace("a.txt", OLD, &raised), Ok(()));
+    }
+    // One record in common is enough, and a file without records is replaced by anything.
+    let one = with(&renamed, "4 1 hard free -> ", "4 1 hard open -> ");
+    assert_eq!(may_replace("a.txt", OLD, &one), Ok(()));
+    let header = "# Puzzles of generator version 1.\n";
+    assert_eq!(may_replace("a.txt", header, &other), Ok(()));
+    assert!(may_replace("a.txt", OLD, header).is_err());
+}
+
+#[test]
+fn the_art_and_the_comments_are_not_compared() {
+    let art = with(OLD, "| ─ |", "| │ |");
+    assert_eq!(may_replace("a.txt", OLD, &art), Ok(()));
+    let comment = with(OLD, "-> no record", "-> still no record");
+    assert_eq!(may_replace("a.txt", OLD, &comment), Ok(()));
+}
+
+#[test]
+fn a_file_without_a_version_or_with_a_higher_one_is_not_replaced() {
+    // The version has to be in the first line.
+    for old in [
+        "",
+        "4 0 easy auto -> 1 easy z1.4.AAA\n",
+        &with(OLD, "generator version 1", "generator"),
+        &with(OLD, "generator version 1", "generator version one"),
+        &format!("#\n{OLD}"),
+    ] {
+        let error = may_replace("a.txt", old, OLD).unwrap_err();
+        assert!(
+            error.starts_with("a.txt: its first line names no generator version"),
+            "{error}"
+        );
+        assert!(error.ends_with("Bring back that line first."), "{error}");
+        assert!(may_replace("a.txt", OLD, old).is_err(), "{old}");
+    }
+    let higher = with(OLD, "generator version 1", "generator version 2");
+    let error = may_replace("a.txt", &higher, OLD).unwrap_err();
+    assert!(
+        error.starts_with("a.txt: its puzzles are of generator version 2"),
+        "{error}"
+    );
+    assert!(error.contains("Raise GENERATOR_VERSION"), "{error}");
+}
+
+#[test]
+fn the_pinned_files_may_be_replaced_by_what_the_code_gives() {
+    assert_eq!(may_replace("golden.txt", PINNED_GOLDEN, &GOLDEN), Ok(()));
+    assert_eq!(may_replace("auto.txt", PINNED_AUTO, &AUTO), Ok(()));
+}
+
+/// The new text is the file itself, so that this holds for a changed generator too.
+#[test]
+fn one_changed_character_in_any_record_of_the_pinned_files_is_noticed() {
+    let auto_records = SIZES.count() * AUTO_SEEDS as usize;
+    for (name, pinned, number) in [
+        ("golden.txt", PINNED_GOLDEN, CASES.len()),
+        ("auto.txt", PINNED_AUTO, auto_records),
+    ] {
+        let lines: Vec<&str> = pinned
+            .lines()
+            .filter(|line| line.contains(" -> "))
+            .collect();
+        assert_eq!(lines.len(), number, "{name}");
+        for line in lines {
+            let (key, _) = line.split_once(" -> ").expect("the line has an arrow");
+            let last = if line.ends_with('A') { "B" } else { "A" };
+            let changed = format!("{}{last}\n", &line[..line.len() - 1]);
+            let old = with(pinned, &format!("{line}\n"), &changed);
+            let error = may_replace(name, &old, pinned).unwrap_err();
+            assert!(error.starts_with(&format!("{name}: ")), "{error}");
+            assert!(error.contains(&format!(": `{key}`. ")), "{error}");
+        }
+    }
+}
+
+/// Not on WebAssembly, where a test can only write to the directory of the crate.
+#[cfg(not(target_family = "wasm"))]
+#[test]
+fn either_all_files_are_written_or_none() {
+    let directory = Path::new(env!("CARGO_TARGET_TMPDIR")).join("golden");
+    match std::fs::remove_dir_all(&directory) {
+        Err(error) if error.kind() != ErrorKind::NotFound => panic!("{error}"),
+        _ => {}
+    }
+    std::fs::create_dir_all(&directory).expect("the directory can be made");
+    let files = || {
+        ["a.txt", "b.txt"].map(|name| {
+            std::fs::read_to_string(directory.join(name)).expect("the file has been written")
+        })
+    };
+    let changed = with(OLD, "z1.4.BBB", "z1.4.BBC");
+    let raised = with(&changed, "generator version 1", "generator version 2");
+    let shorter = with(OLD, "4 0 easy auto -> 1 easy z1.4.AAA\n", "");
+
+    // Files that do not exist are written.
+    assert_eq!(
+        replace(&directory, &[("a.txt", OLD), ("b.txt", OLD)]),
+        Ok(())
+    );
+    assert_eq!(files(), [OLD, OLD]);
+    // One that may not be replaced keeps the other from being written.
+    for (a, b, refused) in [
+        (&changed, &shorter, &["a.txt"][..]),
+        (&shorter, &changed, &["b.txt"]),
+        (&changed, &changed, &["a.txt", "b.txt"]),
+    ] {
+        let error = replace(&directory, &[("a.txt", a), ("b.txt", b)]).unwrap_err();
+        let mut lines = error.lines();
+        assert_eq!(lines.next(), Some("no file was written"));
+        let names: Vec<&str> = lines.map(|line| &line[..5]).collect();
+        assert_eq!(names, refused, "{error}");
+        assert_eq!(files(), [OLD, OLD]);
+    }
+    assert_eq!(
+        replace(&directory, &[("a.txt", &raised), ("b.txt", &shorter)]),
+        Ok(())
+    );
+    assert_eq!(files(), [raised.as_str(), shorter.as_str()]);
+    // A file that is there but cannot be read is not taken for one that is missing.
+    let unreadable = [b'#', 0xff, b'\n'];
+    std::fs::write(directory.join("b.txt"), unreadable).expect("the file can be written");
+    let error = replace(&directory, &[("a.txt", &raised), ("b.txt", &shorter)]).unwrap_err();
+    assert!(error.starts_with("no file was written\nb.txt: "), "{error}");
+    let left = std::fs::read(directory.join("b.txt")).expect("the file is still there");
+    assert_eq!(left, unreadable);
+}
+
+/// The command itself, on copies of the two files. They are copies of what the code gives,
+/// so that this holds for a changed generator too.
+#[cfg(not(target_family = "wasm"))]
+#[test]
+fn the_command_refuses_changed_puzzles_and_writes_the_others() {
+    let directory = Path::new(env!("CARGO_TARGET_TMPDIR")).join("golden-command");
+    match std::fs::remove_dir_all(&directory) {
+        Err(error) if error.kind() != ErrorKind::NotFound => panic!("{error}"),
+        _ => {}
+    }
+    std::fs::create_dir_all(&directory).expect("the directory can be made");
+    let put = |name: &str, text: &str| {
+        std::fs::write(directory.join(name), text).expect("the file can be written");
+    };
+    let read = |name: &str| {
+        std::fs::read_to_string(directory.join(name)).expect("the file has been written")
+    };
+    // The last record of each file, with another puzzle.
+    let changed = |text: &str| {
+        let text = text.trim_end_matches('\n');
+        let line = text.rfind(" -> ").expect("the file has a record");
+        let end = line + text[line..].find('\n').unwrap_or(text.len() - line);
+        format!("{}X{}\n", &text[..end], &text[end..])
+    };
+    let shorter = |text: &str| {
+        let record = text.rfind("\n8 0 ").expect("the file has this record");
+        let end = record + 1 + text[record + 1..].find('\n').expect("the line ends");
+        format!("{}{}", &text[..record], &text[end..])
+    };
+
+    for (golden, auto, refused) in [
+        (
+            changed(&GOLDEN),
+            AUTO.clone(),
+            "golden.txt: records that changed",
+        ),
+        (
+            GOLDEN.clone(),
+            changed(&AUTO),
+            "auto.txt: records that changed",
+        ),
+    ] {
+        put("golden.txt", &golden);
+        put("auto.txt", &auto);
+        let error = write_pinned(&directory).unwrap_err();
+        let lines: Vec<&str> = error.lines().collect();
+        assert_eq!(lines.len(), 2, "{error}");
+        assert_eq!(lines[0], "no file was written");
+        assert!(lines[1].starts_with(refused), "{error}");
+        assert_eq!([read("golden.txt"), read("auto.txt")], [golden, auto]);
+    }
+    // Files that lack a record are written again, whole.
+    put("golden.txt", &shorter(&GOLDEN));
+    put("auto.txt", &shorter(&AUTO));
+    assert_ne!(read("golden.txt"), *GOLDEN);
+    assert_ne!(read("auto.txt"), *AUTO);
+    assert_eq!(write_pinned(&directory), Ok(()));
+    assert_eq!(
+        [read("golden.txt"), read("auto.txt")],
+        [GOLDEN.clone(), AUTO.clone()]
+    );
+}
+
+/// # Panics
+/// If a file [may not be replaced](may_replace); both stay as they were then. Or if one
+/// cannot be read or written.
 #[test]
 #[ignore = "writes tests/data/golden.txt and tests/data/auto.txt"]
 fn write_the_pinned_puzzles() {
     let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data");
-    for (name, text) in [("golden.txt", golden()), ("auto.txt", auto())] {
-        std::fs::write(data.join(name), text).expect("the file can be written");
+    if let Err(errors) = write_pinned(&data) {
+        panic!("{errors}");
     }
 }

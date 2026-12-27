@@ -1,10 +1,13 @@
 # Puzzles of generator version 1. Read by tests/golden.rs.
 #
 # A seed that is stored somewhere has to give the same puzzle for as long as
-# GENERATOR_VERSION stays the same. So if this file has to change, that constant has
-# to go up. Then write the file again:
+# GENERATOR_VERSION stays the same. So if a puzzle of this file has to change, that
+# constant has to go up first. Then this writes the file again:
 #
 # cargo test -p zebra-loop-generator --test golden -- --ignored
+#
+# It refuses as long as a puzzle of the file has changed and the constant has not.
+# Puzzles may be added and taken out under the same version, but not all at once.
 #
 # One record per puzzle: size, seed, difficulty and terrain that were asked for, the
 # attempts it took, the difficulty of the puzzle and its compact form, then the art of
