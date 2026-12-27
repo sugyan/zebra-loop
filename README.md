@@ -88,7 +88,8 @@ scripts/test-player-dist.sh
 ```
 
 There are three workflows. [`Rust`](.github/workflows/rust.yml) runs the checks of the
-crates, and [`Web`](.github/workflows/web.yml) those of the packages, the browser tests
+crates, also as WebAssembly, and builds and tests the WebAssembly package.
+[`Web`](.github/workflows/web.yml) runs the checks of the npm packages, the browser tests
 and the test of the scripts. When all of the latter have passed on `main`, `Web` puts the
 demo on GitHub Pages. [`Publish player-dist`](.github/workflows/player-dist.yml) builds
 the player after a change of it on `main` and publishes the branch and a tag for the
