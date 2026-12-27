@@ -166,6 +166,10 @@ The `kind` of a hint is `"solved"`, `"mistakes"` with the sides that are marked 
 ]
 ```
 
+`board` is everything that the player sees marked. A page that draws crosses of its own
+hands them in among the `crosses`, but for one that the solution has as a line: see
+[Hints](../zebra-loop-solver/README.md#hints).
+
 The other reasons follow. What the fields mean is documented at `Reason` in
 [`zebra-loop-solver`](../zebra-loop-solver/README.md#steps-and-reasons). A `chain` is in
 the order of its lines. `case` is `"reached"` or `"needs-all"`; at `at_dark` and `at_light`

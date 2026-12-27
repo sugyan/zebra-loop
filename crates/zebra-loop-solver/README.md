@@ -363,6 +363,14 @@ The first of these that applies is the hint:
 Who follows the hints comes to the solution from any board. A solution of another puzzle
 and a board of another puzzle are errors.
 
+The board is everything that the player sees marked, whoever marked it. A program that
+draws crosses of its own, for example on the free sides of a cell that has two lines,
+hands them in with the crosses of the player. Without them the first hints would only
+repeat those crosses, and the numbers of a reason would count sides as open that the
+player sees crossed. One such cross is left out: a cross on a side that is a line of the
+solution. It can only come from a wrong line in its cell, and the line is the mistake
+that the hint should name, not a cross that the player never made.
+
 ## Cost
 
 Release build, one thread of an x86-64 machine: mean / median / maximum in microseconds
