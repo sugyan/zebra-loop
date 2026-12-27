@@ -99,6 +99,11 @@ fn a_grid_line_has_the_documented_json() {
 
 #[test]
 fn difficulties_have_the_documented_json() {
+    // The names are written out: a level that is renamed everywhere passes the loop.
+    assert_eq!(
+        serde_json::to_string(&Difficulty::ALL).unwrap(),
+        r#"["easy","medium","hard","expert","master"]"#
+    );
     for level in Difficulty::ALL {
         let text = serde_json::to_string(&level).unwrap();
         assert_eq!(text, format!("\"{level}\""));
