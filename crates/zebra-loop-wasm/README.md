@@ -45,7 +45,7 @@ const hint = JSON.parse(
   | `unknown difficulty "Easy": expected …` | The names are in lower case. |
   | `wrong difficulty: expected a string` | It is no string, and not `undefined` or `null` either. |
   | `wrong puzzle: expected JSON text, …`, and so for `solution` and `board` | It is not a string but the value itself, which has to go through `JSON.stringify`. |
-  | `wrong puzzle: …`, `wrong solution: …`, `wrong board: …` | The text is not JSON, or not the form shown below, or what it says is not possible: an odd count, lines that are not one loop, a mark on a wall. |
+  | `wrong puzzle: …`, `wrong solution: …`, `wrong board: …` | The text is not JSON, or not the form shown below, or what it says is not possible: an odd count, lines that are not one loop, a line on a wall, a side that is marked twice. |
   | `no hint: the solution does not solve the puzzle` | The two do not belong together. |
 
 The functions are synchronous. A page calls them from a Web Worker, since a large
@@ -53,24 +53,38 @@ puzzle can take half a second to make, and a search that is given up some second
 
 ## What a site can rely on
 
-A site may store what these functions return and compare it with what they return later.
-For that, two things stay as they are in every later version:
+A site may store the puzzles and solutions that these functions return, hand them in
+again later and compare them with what the functions return then. For that, three things
+stay as they are in every later version:
 
 - **A solution has one text.** `JSON.stringify` of a parsed `solution` is
   `{"n":…,"lines":[…]}`, with every side that the loop crosses once and in ascending
   order: the text that the Rust crates write natively, see
   [`zebra-loop-core`](../zebra-loop-core/README.md#features). Two solutions are the same
   loop exactly when their texts are equal. A finished board has the lines of the
-  solution, so `JSON.stringify({ n, lines })` with its lines in ascending order is that
-  text again.
-- **A seed gives one puzzle for each version of the generator**, here and natively.
-  `version` in the result of `generate_puzzle` goes up whenever a seed would give another
-  puzzle. A later version does not make the puzzles of an earlier one again, so a site
-  that keeps puzzles stores the puzzle and its version and not the seed alone, see
-  [Versions](../zebra-loop-generator/README.md#versions).
+  solution, so `JSON.stringify({ n, lines: [...lines].sort((a, b) => a - b) })` is that
+  text again; `sort()` without a function would order the numbers as text. It is
+  compared as text: what parses it and writes it again, such as a JSON column of a
+  database, can write the fields in another order.
+- **The same size, seed and difficulty give one puzzle for each version of the
+  generator**, here and natively with the default parameters. `version` in the result of
+  `generate_puzzle` goes up whenever they would give another puzzle. A later version does
+  not make the puzzles of an earlier one again, so a site that keeps puzzles stores the
+  puzzle and its version and not the seed alone, see
+  [Versions](../zebra-loop-generator/README.md#versions). Before it hands out puzzles by
+  their seeds, it should know [what seeds
+  share](../zebra-loop-generator/README.md#what-seeds-share): one seed often has the same
+  loop at several difficulties, small boards repeat, and a few puzzles show no clue.
+- **What was stored is read again.** Every later version takes the JSON of a `puzzle`, a
+  `solution` and a `board` in the forms [shown below](#puzzles-solutions-boards), with
+  the same meaning, and returns puzzles and solutions in them. The tests of
+  [`zebra-loop-core`](../zebra-loop-core/tests/serde.rs) pin the forms.
 
-Nothing else about the format is promised to stay. [When the format
-changes](#when-the-format-changes) says how a change of it shows.
+Nothing else about the format is promised to stay, such as the fields of a hint or the
+messages of the errors. No number tells of such a change. It shows in
+[`tests/data/wire.json`](tests/data/wire.json), which has a call for every shape of a
+result: a site compares the file of the two commits before it takes a later one. With
+another version of the generator the puzzles in that file differ too.
 
 ## Wire format
 
@@ -96,7 +110,7 @@ and all lists of cells and sides are ascending unless it says otherwise.
 
 An item of the ladder; a puzzle, whose `vertical` and `horizontal` hold the count or `null`
 per grid line; its solution, the sides that the loop crosses; and the marks of a player,
-which can be listed in any order when they are handed in:
+which can be listed in any order when they are handed in, each side once:
 
 ```json
 [
@@ -166,9 +180,10 @@ The `kind` of a hint is `"solved"`, `"mistakes"` with the sides that are marked 
 ]
 ```
 
-`board` is everything that the player sees marked. A page that draws crosses of its own
-hands them in among the `crosses`, but for one that the solution has as a line: see
-[Hints](../zebra-loop-solver/README.md#hints).
+`board` is everything that the player sees marked, each side once. A page that draws
+crosses of its own hands them in among the `crosses`, but for those on sides that the
+solution has as lines: see [Hints](../zebra-loop-solver/README.md#hints). A cross on a
+wall or on a side of a black cell may be listed or left out.
 
 The other reasons follow. What the fields mean is documented at `Reason` in
 [`zebra-loop-solver`](../zebra-loop-solver/README.md#steps-and-reasons). A `chain` is in
@@ -236,6 +251,10 @@ this writes the file again:
 ```bash
 cargo run -p zebra-loop-wasm --example wire > crates/zebra-loop-wasm/tests/data/wire.json
 ```
+
+The JSON blocks of this file are quoted from that one and are changed by hand:
+`the_readme_quotes_the_file` names the first item that is no longer in it. The example of
+`generate_puzzle` has the version of the generator, so it changes with every new one.
 
 A new technique, hint, status or variant of a reason needs a call that shows it, or another
 test fails. The calls are listed in `tests/support/mod.rs`; a hint is given there by a
