@@ -201,3 +201,10 @@ cargo run -p zebra-loop-core --features serde --example compact_vectors \
   without a line, and `Solution::satisfies` tells whether they are those of a puzzle. A
   `Board` needs its puzzle to be read, so its marks travel as `Marks` (`Board::marks`,
   `Board::from_marks`). A `Line` is read with any index, for it does not know its board.
+
+  A solution has one JSON text. `serde_json::to_string` writes `n` and then `lines`,
+  without spaces, and in `lines` every side that the loop crosses once, in ascending
+  order. So two solutions are the same loop exactly when their texts are equal, and a
+  program may store the text and compare it with a later one: every later version writes
+  the same text. `a_solution_has_the_documented_json` in
+  [`tests/serde.rs`](tests/serde.rs) pins it.

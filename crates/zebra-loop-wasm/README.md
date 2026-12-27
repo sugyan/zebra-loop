@@ -51,6 +51,27 @@ const hint = JSON.parse(
 The functions are synchronous. A page calls them from a Web Worker, since a large
 puzzle can take half a second to make, and a search that is given up some seconds.
 
+## What a site can rely on
+
+A site may store what these functions return and compare it with what they return later.
+For that, two things stay as they are in every later version:
+
+- **A solution has one text.** `JSON.stringify` of a parsed `solution` is
+  `{"n":…,"lines":[…]}`, with every side that the loop crosses once and in ascending
+  order: the text that the Rust crates write natively, see
+  [`zebra-loop-core`](../zebra-loop-core/README.md#features). Two solutions are the same
+  loop exactly when their texts are equal. A finished board has the lines of the
+  solution, so `JSON.stringify({ n, lines })` with its lines in ascending order is that
+  text again.
+- **A seed gives one puzzle for each version of the generator**, here and natively.
+  `version` in the result of `generate_puzzle` goes up whenever a seed would give another
+  puzzle. A later version does not make the puzzles of an earlier one again, so a site
+  that keeps puzzles stores the puzzle and its version and not the seed alone, see
+  [Versions](../zebra-loop-generator/README.md#versions).
+
+Nothing else about the format is promised to stay. [When the format
+changes](#when-the-format-changes) says how a change of it shows.
+
 ## Wire format
 
 [`tests/data/wire.json`](tests/data/wire.json) is the golden file of the format, for other
