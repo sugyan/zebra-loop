@@ -278,9 +278,10 @@ fn vectors_file() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/compact.json")
 }
 
-/// The file is what the code produces. A difference means that puzzles shared
-/// before could no longer be read: that needs a new version of the form. After a
-/// change of the vectors themselves, write the file again with the example
+/// The file is what the code produces. A `compact` that differs beside the same
+/// `puzzle` means that puzzles shared before could no longer be read: that needs
+/// a new version of the form. A difference in a `puzzle` alone is a change of the
+/// JSON. After any change that is meant, write the file again with the example
 /// `compact_vectors`.
 #[test]
 fn compact_vectors_are_what_the_code_produces() {

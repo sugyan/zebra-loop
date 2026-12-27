@@ -129,8 +129,8 @@ mod tests {
         std::array::from_fn(|_| rng.next_u64())
     }
 
-    // The pinned values must never change: a seed has to give the same puzzle in
-    // every version of the project.
+    // The values are pinned: with other numbers nearly every seed would give
+    // another puzzle, which takes a higher `GENERATOR_VERSION` of the generator.
 
     #[test]
     fn streams_are_pinned() {
