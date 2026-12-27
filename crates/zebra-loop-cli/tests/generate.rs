@@ -5,7 +5,7 @@ mod common;
 use common::{command, run};
 use serde_json::Value;
 use zebra_loop_core::{Difficulty, Puzzle};
-use zebra_loop_generator::{Generated, Params, Terrain, generate};
+use zebra_loop_generator::{GENERATOR_VERSION, Generated, Params, Terrain, generate};
 
 /// Arguments, and what the library gives for the same request.
 fn cases() -> Vec<(Vec<&'static str>, Generated)> {
@@ -45,6 +45,11 @@ fn cases() -> Vec<(Vec<&'static str>, Generated)> {
         .collect()
 }
 
+/// The end of the JSON: the version is its last key.
+fn version_at_the_end() -> String {
+    format!(",\"version\":{GENERATOR_VERSION}}}\n")
+}
+
 fn run_with(args: &[&str], more: &[&str]) -> common::Run {
     run(&[&["generate"], args, more].concat(), "")
 }
@@ -60,12 +65,19 @@ fn every_format_gives_the_puzzle_of_the_generator() {
             assert_eq!(run.stderr, format!("difficulty: {}\n", found.difficulty));
             assert_eq!(run.ok(), art, "{args:?}");
         }
-        assert_eq!(run_with(&args, &["--format", "compact"]).ok(), compact);
+        let run = run_with(&args, &["--format", "compact"]);
+        assert_eq!(run.stderr, format!("difficulty: {}\n", found.difficulty));
+        assert_eq!(run.ok(), compact);
 
-        let json = run_with(&args, &["--format", "json"]).ok();
+        let run = run_with(&args, &["--format", "json"]);
+        assert_eq!(run.stderr, format!("difficulty: {}\n", found.difficulty));
+        let json = run.ok();
         let mut expected = serde_json::to_value(&found).unwrap();
-        expected.as_object_mut().unwrap().remove("solution");
+        let keys = expected.as_object_mut().unwrap();
+        keys.remove("solution");
+        keys.insert("version".to_string(), GENERATOR_VERSION.into());
         assert_eq!(serde_json::from_str::<Value>(&json).unwrap(), expected);
+        assert!(json.ends_with(&version_at_the_end()), "{json}");
         assert_eq!(json.lines().count(), 1);
     }
 }
@@ -78,9 +90,11 @@ fn the_solution_is_printed_on_request() {
         assert_eq!(with("art"), format!("{}\n{solution}", found.puzzle));
         let compact = found.puzzle.to_compact();
         assert_eq!(with("compact"), format!("{compact}\n{solution}"));
-        // This is the serde form of the generator, whole and in the same order.
+        // This is the serde form of the generator, whole and in the same order, and then
+        // the version.
         let json = serde_json::to_string(&found).unwrap();
-        assert_eq!(with("json"), format!("{json}\n"));
+        let fields = json.strip_suffix('}').unwrap();
+        assert_eq!(with("json"), format!("{fields}{}", version_at_the_end()));
     }
 }
 
@@ -100,6 +114,7 @@ fn a_difficulty_that_is_not_reached_is_reported() {
     assert_eq!(run.ok(), format!("{}\n", found.puzzle));
     let json: Value = serde_json::from_str(&run_with(&args, &["--format", "json"]).ok()).unwrap();
     assert_eq!(json["exact"], false);
+    assert_eq!(json["version"], GENERATOR_VERSION);
 }
 
 #[test]
@@ -114,6 +129,9 @@ fn a_seed_is_drawn_and_printed_if_none_is_given() {
         seeds.push(seed);
     }
     assert!(seeds[0] != seeds[1] && seeds[1] != seeds[2]);
+    // The JSON of a seed that was drawn has the version too.
+    let json = run_with(&["-n", "5", "--format", "json"], &[]).ok();
+    assert!(json.ends_with(&version_at_the_end()), "{json}");
 }
 
 #[test]

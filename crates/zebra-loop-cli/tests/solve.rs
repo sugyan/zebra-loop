@@ -77,6 +77,8 @@ fn whatever_generate_prints_can_be_read() {
                 ];
                 let args = args.concat();
                 let printed = run(&args, "").ok();
+                // Only the JSON has the version of the generator, which is skipped.
+                assert_eq!(printed.contains("version"), format == "json", "{args:?}");
                 let json = run(
                     &["generate", "-n", n, "--seed", "5", "--format", "json"],
                     "",

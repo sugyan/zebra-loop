@@ -5,7 +5,7 @@ use std::io::Write;
 
 use serde::Serialize;
 use zebra_loop_core::{Difficulty, Puzzle, Solution};
-use zebra_loop_generator::Params;
+use zebra_loop_generator::{GENERATOR_VERSION, Params};
 
 use super::write_json;
 use crate::args::{BoardFormat, GenerateArgs};
@@ -13,7 +13,7 @@ use crate::error::CliError;
 use crate::say;
 
 /// The serde form of the generator's `Generated`, where the solution may be left
-/// out.
+/// out, and after it the version of the generator.
 #[derive(Serialize)]
 struct GeneratedForm<'a> {
     puzzle: &'a Puzzle,
@@ -22,6 +22,7 @@ struct GeneratedForm<'a> {
     difficulty: Difficulty,
     exact: bool,
     attempts: u32,
+    version: u32,
 }
 
 pub fn generate(args: &GenerateArgs, out: &mut impl Write) -> Result<(), CliError> {
@@ -55,6 +56,7 @@ pub fn generate(args: &GenerateArgs, out: &mut impl Write) -> Result<(), CliErro
                     difficulty: found.difficulty,
                     exact: found.exact,
                     attempts: found.attempts,
+                    version: GENERATOR_VERSION,
                 },
             );
         }

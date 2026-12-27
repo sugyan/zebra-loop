@@ -49,6 +49,12 @@ zebra-loop generate [-n <SIZE>] [--seed <SEED>] [--difficulty <LEVEL>]
   [compact form](../zebra-loop-core/README.md#compact-form) or as [JSON](#json).
 - `--solution`: also print the solution, as art after a blank line or in the JSON.
 
+The JSON has the
+[version of the generator](../zebra-loop-generator/README.md#versions) as `version`. Who
+stores a seed has to store that number with it: the seed gives the same puzzle only for as
+long as the number stays the same. The other formats do not have it; there
+`zebra-loop --version` tells it.
+
 ```console
 $ zebra-loop generate -n 5 --seed 95 --difficulty hard
 difficulty: hard
@@ -270,7 +276,7 @@ and hints those of [zebra-loop-solver](../zebra-loop-solver/README.md#features).
 
 | Command | Value |
 |---|---|
-| `generate` | `{ "puzzle", "difficulty", "exact", "attempts" }`, and `"solution"` after the puzzle with `--solution`: the form of the generator's `Generated`. |
+| `generate` | `{ "puzzle", "difficulty", "exact", "attempts", "version" }`, and `"solution"` after the puzzle with `--solution`: the form of the generator's `Generated`, and then the [version of the generator](../zebra-loop-generator/README.md#versions), to be stored with a seed. |
 | `solve` | The solution. |
 | `solve --logic` | The solver's `Trace`: steps, outcome, difficulty, counts and marks. |
 | `rate` | `{ "difficulty", "counts" }` of that trace. The difficulty is `null` if the techniques do not solve the puzzle. |
