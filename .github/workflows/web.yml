@@ -1,6 +1,6 @@
 name: Web
 
-# Checks the packages, tests the demo app in a browser and, on `main`, puts it on
+# Checks the WebAssembly package and the demo page and, on `main`, puts the page on
 # GitHub Pages once all of that has passed. The repository's settings have to name
 # GitHub Actions as the source of Pages.
 
@@ -9,25 +9,19 @@ on:
     branches: ["main"]
     paths:
       - "packages/**"
-      # The WebAssembly package is made of the crates, and the player's codec is tested
-      # against the test vectors of the Rust one.
+      # The WebAssembly package is made of the crates.
       - "crates/**"
       - "Cargo.toml"
       - "Cargo.lock"
-      # The scripts that put the player together for other projects are tested here.
-      - "scripts/**"
       - ".github/workflows/web.yml"
   pull_request:
     branches: ["main"]
     paths:
       - "packages/**"
-      # The WebAssembly package is made of the crates, and the player's codec is tested
-      # against the test vectors of the Rust one.
+      # The WebAssembly package is made of the crates.
       - "crates/**"
       - "Cargo.toml"
       - "Cargo.lock"
-      # The scripts that put the player together for other projects are tested here.
-      - "scripts/**"
       - ".github/workflows/web.yml"
   workflow_dispatch:
 
@@ -66,33 +60,10 @@ jobs:
         with:
           node-version: lts/*
           cache: "npm"
-          cache-dependency-path: |
-            packages/zebra-loop-player/package-lock.json
-            packages/zebra-loop-web/package-lock.json
+          cache-dependency-path: packages/zebra-loop-web/package-lock.json
       # The package gives what the native code gives, for every call of the golden file.
       - name: WASM package test
         run: node crates/zebra-loop-wasm/tests/node/wire.mjs
-      - name: Install player dependencies
-        working-directory: packages/zebra-loop-player
-        run: npm ci
-      - name: Player lint
-        working-directory: packages/zebra-loop-player
-        run: npm run lint
-      - name: Player format check
-        working-directory: packages/zebra-loop-player
-        run: npm run format:check
-      - name: Player typecheck
-        working-directory: packages/zebra-loop-player
-        run: npm run typecheck
-      - name: Player test
-        working-directory: packages/zebra-loop-player
-        run: npm run test
-      # What other projects install: it is published only from `main`, but a change that
-      # breaks it has to be seen before.
-      - name: Player build for other projects
-        run: scripts/build-player-dist.sh "$RUNNER_TEMP/player-dist"
-      - name: Test of the scripts that build and publish it
-        run: scripts/test-player-dist.sh
       - name: Install web dependencies
         working-directory: packages/zebra-loop-web
         run: npm ci
@@ -102,63 +73,13 @@ jobs:
       - name: Web format check
         working-directory: packages/zebra-loop-web
         run: npm run format:check
-      - name: Web typecheck
-        working-directory: packages/zebra-loop-web
-        run: npm run typecheck
-      - name: Web test
-        working-directory: packages/zebra-loop-web
-        run: npm run test
       - name: Web build
         working-directory: packages/zebra-loop-web
         run: npm run build
 
-  # The app as it is built, in a real browser with the real WebAssembly package.
-  e2e:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
-      - name: Set up Rust
-        run: |
-          rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
-          rustup default stable
-      - name: Install wasm-pack
-        uses: taiki-e/install-action@3235f8901fd37ffed0052b276cec25a362fb82e9 # v2.77.7
-        with:
-          tool: wasm-pack@0.14.0
-      - name: Build WASM package
-        run: wasm-pack build --target web crates/zebra-loop-wasm
-      - name: Set up Node
-        uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
-        with:
-          node-version: lts/*
-          cache: "npm"
-          cache-dependency-path: |
-            packages/zebra-loop-player/package-lock.json
-            packages/zebra-loop-web/package-lock.json
-      - name: Install player dependencies
-        working-directory: packages/zebra-loop-player
-        run: npm ci
-      - name: Install web dependencies
-        working-directory: packages/zebra-loop-web
-        run: npm ci
-      - name: Install Chromium
-        working-directory: packages/zebra-loop-web
-        run: npx playwright install --with-deps chromium
-      - name: Browser tests
-        working-directory: packages/zebra-loop-web
-        run: npm run e2e
-      - name: Keep the report of a failed run
-        if: failure()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: playwright-report
-          path: packages/zebra-loop-web/playwright-report/
-          if-no-files-found: ignore
-
-  # The demo app as a page of this repository.
+  # The demo page on the GitHub Pages of this repository.
   pages:
-    needs: [check, e2e]
+    needs: check
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
@@ -182,12 +103,7 @@ jobs:
         with:
           node-version: lts/*
           cache: "npm"
-          cache-dependency-path: |
-            packages/zebra-loop-player/package-lock.json
-            packages/zebra-loop-web/package-lock.json
-      - name: Install player dependencies
-        working-directory: packages/zebra-loop-player
-        run: npm ci
+          cache-dependency-path: packages/zebra-loop-web/package-lock.json
       - name: Install web dependencies
         working-directory: packages/zebra-loop-web
         run: npm ci

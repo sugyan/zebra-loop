@@ -84,9 +84,8 @@ stay as they are at every later commit of `main`:
   [`zebra-loop-core`](../zebra-loop-core/tests/serde.rs) pin the forms. The functions
   here take and return JSON only. The
   [compact form](../zebra-loop-core/README.md#compact-form) of a puzzle, which stays as
-  well, is read and written by `zebra-loop-core` in Rust and by
-  [`zebra-loop-player`](../../packages/zebra-loop-player/README.md#the-compact-form) in
-  JavaScript.
+  well, is read and written by `zebra-loop-core`, which also has test vectors for other
+  implementations.
 
 Nothing else about the format is promised to stay, such as the fields of a hint, and no
 number tells of a change of it. A changed shape of a result shows in
