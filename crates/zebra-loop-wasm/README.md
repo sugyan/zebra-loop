@@ -48,8 +48,9 @@ const hint = JSON.parse(
   | `wrong puzzle: …`, `wrong solution: …`, `wrong board: …` | The text is not JSON, or not the form shown below, or what it says is not possible: an odd count, lines that are not one loop, a line on a wall, a side that is marked twice. |
   | `no hint: the solution does not solve the puzzle` | The two do not belong together. |
 
-The functions are synchronous. A page calls them from a Web Worker, since a large
-puzzle can take half a second to make, and a search that is given up some seconds.
+The functions are synchronous: a large puzzle can take half a second to make, and a
+search that is given up some seconds. A page that must not stand still for that long
+calls them from a Web Worker.
 
 ## What a site can rely on
 
