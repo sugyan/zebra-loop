@@ -684,7 +684,8 @@ Automatic terrain without a filter and with one, 300 seeds
 
 - Two top steps or more cost up to 2.2 times the attempts at sizes 8 and 10, and 1.8 to 2.7
   times as many at size 6. Every seed still gets there within 100 attempts, but for 3% of
-  those for an expert puzzle of size 6.
+  those for an expert puzzle of size 6. With 5000 seeds it is 5% of them, and 0.5% of those
+  for a medium puzzle of that size (`bands -n 6 --seeds 5000 --filter steps`).
 - The proposed band costs more than that where many puzzles are above its upper end: up to
   2.2 times the attempts, for master puzzles of size 10. For medium and expert puzzles it is
   about the same.
