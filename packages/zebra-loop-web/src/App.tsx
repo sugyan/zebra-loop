@@ -72,7 +72,8 @@ const storage = tabStorage();
 
 /**
  * The player of Zebra Loop with the engine of this repository. The puzzle's
- * parameters are in the URL, so a link leads to the same puzzle.
+ * parameters are in the URL, so a link leads to the same puzzle as long as the
+ * generator's version stays the same.
  */
 export default function App() {
   return (
