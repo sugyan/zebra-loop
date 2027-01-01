@@ -152,9 +152,10 @@ they are handed in, each side once:
 
 `exact` tells whether `difficulty` is the one that was asked for. If it is not, all
 `attempts` have been used up. From size 7 on that does not happen in practice, and on size 6
-only for an expert puzzle, with one seed in 3000. On boards of size 5 half of the seeds have
-no expert puzzle, and a master puzzle is missing now and then; boards of size 4 have no
-medium, expert or master ones, as here:
+only for an expert puzzle, with one seed in 3000. On boards of size 5 more than half of the
+seeds have no expert puzzle, about one in 100 has no master puzzle and one in 700 no medium
+one. On boards of size 4 one seed in 50 has no hard puzzle, and none has a medium, expert or
+master one, as here:
 
 ```json
 [
@@ -322,12 +323,13 @@ prints them. The README of the generator has the
 | 11 | 4.6, 13.3 | 7.5, 23.0 | 8.0, 20.4 | 30.8, 90.4 | 46.7, 128.8 |
 | 12 | 11.4, 48.6 | 16.5, 94.9 | 16.5, 54.0 | 49.0, 146.8 | 87.1, 231.3 |
 
-`next_hint` and `rate_puzzle` were measured on puzzles of size 12, those of the seeds 0 to 99
-for each difficulty, on such a machine too. Each call was made three times and the fastest
-of them counts; the maximum is what this sample gave and not a bound. The hints are all
-those from the empty board to the solution, 76 352 of them. Half took less than 0.03 ms,
-and the longest, a long what-if in a master puzzle, took 14 ms. A rating of a master puzzle
-took 2.4 ms in the median and 6 ms at most, and those of the other difficulties took less.
+`next_hint` and `rate_puzzle` were measured on puzzles of size 12, those of the seeds 0 to
+99 for each difficulty, on such a machine too. Each call was made three times and the
+fastest of them counts; the maximum is what this sample gave and not a bound. The hints are
+all those from the empty board to the solution, 76 352 of them. Half took less than 0.03 ms,
+and the longest, a `deep-what-if` in a master puzzle, took 14 ms. A rating of a master
+puzzle took 2.4 ms in the median and 6 ms at most, and those of the other difficulties took
+less.
 
 ### The limit of `solve_puzzle`
 
