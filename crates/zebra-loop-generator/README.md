@@ -121,9 +121,10 @@ many puzzles turn out hard. With the same lists it meets the aim from size 10 up
   `max_attempts` is 100. For hard puzzles an open 6×6 board alone would meet the aim
   (98%); the list gives 91%.
 - 4×4 boards gave no medium puzzle in 25 000 attempts and few hard ones, and in 20 000
-  attempts each no expert and no master puzzle. On 5×5 boards 4 attempts in 100 give a
-  master puzzle, and fewer than one an expert puzzle: half of the calls for one end without
-  it.
+  attempts each no expert and no master puzzle. One call in 50 for a hard 4×4 puzzle ends
+  without one. On 5×5 boards 4 attempts in 100 give a master puzzle, and fewer than one in
+  100 an expert puzzle: more than half of the calls for an expert puzzle end without one,
+  one in 100 of those for a master puzzle and one in 700 of those for a medium one.
 - **On 6×6 and 7×7 boards expert and master puzzles miss the aim** too. No terrain meets it
   on 6×6 boards: open ones are the best again, with 52% and 91% within 5. None meets it for
   expert puzzles on 8×8 boards either, where open ones have 92%. `max_attempts` makes up for
@@ -342,7 +343,7 @@ and up to 0.08 s; on 12×12 boards 41 and 74 ms, and up to 0.2 s.
 
 A difficulty that never comes up costs all attempts. For expert and master on 4×4 boards
 that is 10 to 15 ms. No other size but 5×5 had such a call, which takes 20 to 30 ms there,
-and half of the calls for an expert puzzle of that size are such. If a
+and more than half of the calls for an expert puzzle of that size are such. If a
 [band](#how-even-a-difficulty-is) rules out every puzzle, 100 attempts at the cap master
 take about 0.1 s on 6×6 boards, 1 s on 8×8, 3 s on 10×10 and 10 s on 12×12 boards, with
 the terrains of `Auto`. Give fewer `max_attempts` where that matters.
@@ -456,14 +457,15 @@ of `proposed_band` and everything below are about steps.
 - Hard puzzles have more of them from size 8 up, with quartiles up to a factor of 2 apart,
   and there mostly two places or more to go on.
 - The bottlenecks of expert puzzles are colour counts of areas. There are no more of them
-  than in medium puzzles: at least a quarter of these puzzles have a single one, and the
+  than in medium puzzles, and often there is a single one: in three of five of these puzzles
+  at size 6, more than half at size 8, two of five at size 10 and a quarter at size 12. The
   upper quartile is 2 to 4 times the lower one. There is seldom only one place to go on, in
   10 to 18% of the cases; in half of them there are three or more, and many more on large
   boards.
-- The bottlenecks of master puzzles are the what-ifs, short ones and long ones. The upper
-  quartile is 2.3 to 3.3 times the lower one, and the tail is long, with up to 23 in a
-  single puzzle. In a quarter of the cases there is only one place to go on; in half of them
-  there are three or more.
+- The bottlenecks of master puzzles are the what-ifs, the short ones of `what-if` and the
+  long ones of `deep-what-if`. The upper quartile is 2.3 to 3.3 times the lower one, and the
+  tail is long, with up to 23 in a single puzzle. In a quarter of the cases there is only
+  one place to go on; in half of them there are three or more.
 - The count depends a little on the order in which the solver looks at the board. The last
   two columns compare it with that of the same puzzle with rows and columns exchanged: the
   mean difference is below 1. So a band should not be narrow.
@@ -499,10 +501,14 @@ is what they cost; `within` counts exact puzzles in the band.
 | 12 | expert | 2 to 4 | 57.3 | 93.7 | 100.0 | 100.0 | 1.33, 2.35 | 41.3, 104.2 | 70.0, 214.1 |
 | 12 | master | 4 to 8 | 39.7 | 89.0 | 100.0 | 100.0 | 1.17, 2.83 | 73.3, 164.5 | 189.1, 668.4 |
 
-A band takes about twice the attempts, for medium 6×6 boards three times. Of the calls for an
-expert puzzle of that size, 3 in 100 find none in the band. **It is off by default.** It
-would be cheap to turn on, but that the count says how long a person takes is an assumption
-that nobody has checked with players.
+A band takes about twice the attempts, for medium 6×6 boards three times. Of the calls for
+an expert puzzle of that size, 3 in 100 find none in the band with the 300 seeds of the
+table. With 5000 seeds it is 5 in 100, and 1 in 200 of the calls for a medium puzzle. On 7×7
+boards, which the table leaves out, about 1 in 100 of the calls for an expert puzzle finds
+none, and the band takes nearly three times the attempts for them
+(`bands -n 6,7 --seeds 5000`). **It is off by default.** It would be cheap to turn on, but
+that the count says how long a person takes is an assumption that nobody has checked with
+players.
 
 ## Looking at puzzles
 
@@ -615,8 +621,8 @@ puzzle, difficulty or number of attempts and the constant has not gone up. It do
 compare a record that is taken out in the same step, or whose size, seed, difficulty or
 terrain is written in another way, and none that the files never had.
 
-The crate makes the puzzles of its own version only; nothing in it makes those of an
-earlier one again. So a seed stands for a puzzle only as long as the version stays, and a
+The crate makes the puzzles of its own version only; there is no way to ask it for those
+of an earlier one. So a seed stands for a puzzle only as long as the version stays, and a
 program that has to show a puzzle again later stores the puzzle and not its seed alone: as
 the JSON of the `Puzzle`, or in the
 [compact form](../zebra-loop-core/README.md#compact-form), which has 73 characters for a
@@ -631,6 +637,20 @@ version with it: only the two together say which puzzle the seed stood for.
 `zebra-loop generate --format json` give the version with every puzzle, and
 `zebra-loop --version` prints it. A Rust program takes the constant: the JSON of
 `Generated` does not have it.
+
+What the versions changed:
+
+- **2**: a what-if makes a puzzle master, also a short one, which left it expert before.
+  With the default parameters the seeds of easy, medium and hard give the puzzles of version
+  1, and so does a call without a difficulty, which can name master where it named expert.
+  At sizes 6 to 10 two of three expert seeds give another puzzle, and of the master seeds
+  two of five on 6×6 boards and one of six on 10×10 boards. A puzzle of version 1 has the
+  difficulty that it had, unless it was expert and takes a what-if: then it is master now.
+  `bottlenecks` counts the short what-ifs of a master puzzle too, and no longer the areas of
+  one that was expert before. `proposed_band` has other bands for expert from size 11 up and
+  for master from size 9 up. So a call with a band can give another puzzle unless it asks
+  for easy, medium or hard.
+- **1**: the first version.
 
 Files of other crates hold puzzles of seeds too, and their tests fail after a change of
 the generator until they are written again:
