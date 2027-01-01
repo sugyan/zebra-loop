@@ -272,8 +272,9 @@ fn an_attempt_without_a_loop_keeps_the_puzzle_that_was_found() {
     }
 }
 
-/// The default number of attempts is enough from 5×5 boards up, for expert and master
-/// puzzles from 6×6 boards up.
+/// For these seeds the default number of attempts is enough from 5×5 boards up, for
+/// expert and master puzzles from 6×6 boards up. A few other seeds end without the
+/// difficulty that was asked for: the README has how often, under "Terrain".
 #[test]
 fn the_default_parameters_reach_every_difficulty() {
     for n in 5..=10 {

@@ -16,8 +16,8 @@ use zebra_loop_wasm::api::{
     next_hint, rate_puzzle, solve_puzzle, to_json,
 };
 
-/// A 5x5 puzzle with one solution, of the difficulty expert.
-const EXPERT: &str = "z1.5.AgAAAA.AAAAAAA.AIQhgGM";
+/// A 5x5 puzzle with one solution, of the difficulty master.
+const MASTER: &str = "z1.5.AgAAAA.AAAAAAA.AIQhgGM";
 /// A 5x5 puzzle with one solution that the ladder does not reach.
 const UNRATED: &str = "z1.5.AIAAAA.AAAAAAA.GIQAAAA";
 /// A 12x12 puzzle with one solution that takes the search 1087 nodes.
@@ -117,7 +117,7 @@ fn expected_hint(puzzle: &Puzzle, solution: &Solution, marks: &Marks) -> Hint {
 
 #[test]
 fn hints_are_those_of_the_solver() {
-    let puzzle = puzzle(EXPERT);
+    let puzzle = puzzle(MASTER);
     let solution = unique_solution(&puzzle).unwrap();
 
     let fresh = Marks::default();
@@ -164,7 +164,7 @@ fn a_hint_where_the_solver_is_stuck_is_a_line_of_the_solution() {
 
 #[test]
 fn a_board_or_a_solution_of_another_puzzle_is_an_error() {
-    let puzzle = puzzle(EXPERT);
+    let puzzle = puzzle(MASTER);
     let solution = unique_solution(&puzzle).unwrap();
     let on = |lines: &[usize], crosses: &[usize]| {
         let marks = Marks {
@@ -204,7 +204,7 @@ fn a_board_or_a_solution_of_another_puzzle_is_an_error() {
 
 #[test]
 fn a_puzzle_is_solved_if_it_has_one_solution() {
-    for compact in [EXPERT, UNRATED, LONG] {
+    for compact in [MASTER, UNRATED, LONG] {
         let puzzle = puzzle(compact);
         let solution = unique_solution(&puzzle).unwrap();
         assert_eq!(solve_puzzle(&puzzle), SolveResult::Unique { solution });

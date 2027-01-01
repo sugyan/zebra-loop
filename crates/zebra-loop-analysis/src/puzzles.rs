@@ -183,13 +183,13 @@ mod tests {
 
     #[test]
     fn a_way_looks_around_at_each_top_step() {
-        for puzzle in rated(8, 10, Some(Difficulty::Expert), &Params::default()).unwrap() {
+        for puzzle in rated(8, 10, Some(Difficulty::Master), &Params::default()).unwrap() {
             let way = Way::along(&puzzle.found.puzzle, &puzzle.trace);
             assert_eq!(way.places.len(), puzzle.top_steps());
             assert!(way.places.iter().all(|&places| places > 0));
             let steps = |technique: Technique| way.steps[technique.position()];
-            let expert = steps(Technique::AreaColours) + steps(Technique::WhatIf);
-            assert_eq!(expert, puzzle.top_steps());
+            let master = steps(Technique::WhatIf) + steps(Technique::DeepWhatIf);
+            assert_eq!(master, puzzle.top_steps());
         }
     }
 }
