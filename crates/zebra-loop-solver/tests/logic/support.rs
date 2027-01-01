@@ -66,9 +66,8 @@ pub struct Case {
 }
 
 /// Puzzles on boards of size `n` with up to four black cells: of every eight, five
-/// are thinned under one cap each, one more under the highest, which few of the
-/// puzzles that are thinned under it need, one is thinned and lost a few clues more,
-/// and one has a few random clues.
+/// are thinned under one cap each, one more under the highest, one is thinned and lost
+/// a few clues more, and one has a few random clues.
 pub fn cases(seed: u64, n: usize, count: usize) -> Vec<Case> {
     let mut rng = Rng64::new(seed);
     (0..count)
@@ -95,11 +94,25 @@ pub fn cases(seed: u64, n: usize, count: usize) -> Vec<Case> {
         .collect()
 }
 
-/// Cases of three sizes.
+/// Cases of three sizes, and some more that are thinned under one cap. Under expert:
+/// of the puzzles that are thinned under a cap, those need it least often. And small
+/// ones under master, for their short what-ifs.
 pub fn all_cases() -> Vec<Case> {
     let mut all = cases(61, 6, 200);
     all.extend(cases(81, 8, 64));
     all.extend(cases(101, 10, 16));
+    let mut rng = Rng64::new(121);
+    let more = [
+        (Difficulty::Expert, [6, 6, 8].repeat(12)),
+        (Difficulty::Master, vec![6; 12]),
+    ];
+    for (cap, sizes) in more {
+        all.extend(sizes.into_iter().map(|n| {
+            let solution = sample_solution(n, 0, &mut rng).expect("such boards exist");
+            let puzzle = thinned(&solution, cap, &mut rng);
+            Case { puzzle, solution }
+        }));
+    }
     all
 }
 

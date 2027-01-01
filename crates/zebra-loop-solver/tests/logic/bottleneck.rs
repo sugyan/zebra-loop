@@ -185,6 +185,12 @@ const EXPERT_COUNTED: Block = Block {
     counts: [None, None, Some(6)],
 };
 
+/// Expert, with two rounds.
+const EXPERT_TWO: Block = Block {
+    walls: &[(2, 1, false), (4, 0, true), (4, 2, true)],
+    counts: [None, Some(4), Some(6)],
+};
+
 /// Master, with one round.
 const MASTER_LEFT: Block = Block {
     walls: &[(1, 0, true), (4, 1, true)],
@@ -221,8 +227,9 @@ const MASTER_TWO: Block = Block {
 /// What two halves still have in common is the row between two grid lines, which
 /// `row-count` looks at, a large area, and the way back through the other block, which
 /// can close a loop. The blocks above need none of these for their own steps, so none
-/// of them has to wait for the other half. Only [`MASTER_TWO`] has more steps in its
-/// second round if the other half is done by then, so it does not stand beside itself.
+/// of them has to wait for the other half. The two with two rounds, [`EXPERT_TWO`] and
+/// [`MASTER_TWO`], have other steps in their second round if the other half is not done
+/// by then, so neither stands beside itself.
 fn side_by_side(left: &Block, right: &Block) -> Puzzle {
     const N: usize = 9;
     let grid = Grid::new(N);
@@ -260,7 +267,7 @@ fn side_by_side(left: &Block, right: &Block) -> Puzzle {
 #[test]
 fn two_halves_share_their_rounds() {
     let medium = vec![(&MEDIUM_WALLS, 1), (&MEDIUM_COUNTED, 1)];
-    let expert = vec![(&EXPERT_WALLS, 1), (&EXPERT_COUNTED, 1)];
+    let expert = vec![(&EXPERT_WALLS, 1), (&EXPERT_COUNTED, 1), (&EXPERT_TWO, 2)];
     let master = vec![(&MASTER_LEFT, 1), (&MASTER_MIDDLE, 1), (&MASTER_TWO, 2)];
     for (top, blocks) in [
         (Difficulty::Medium, medium),
