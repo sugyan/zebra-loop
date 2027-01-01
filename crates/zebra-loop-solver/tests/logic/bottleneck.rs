@@ -174,15 +174,15 @@ const MEDIUM_COUNTED: Block = Block {
 };
 
 /// Expert, with one round.
-const EXPERT_ONE: Block = Block {
-    walls: &[(1, 2, true), (3, 1, false)],
-    counts: [None, None, Some(6)],
+const EXPERT_WALLS: Block = Block {
+    walls: &[(3, 1, true), (5, 1, true)],
+    counts: [None, None, None],
 };
 
-/// Expert, with two rounds.
-const EXPERT_TWO: Block = Block {
-    walls: &[(3, 1, true), (3, 3, false)],
-    counts: [Some(6), None, None],
+/// Expert, with one round.
+const EXPERT_COUNTED: Block = Block {
+    walls: &[(1, 2, true), (3, 1, false)],
+    counts: [None, None, Some(6)],
 };
 
 /// Master, with one round.
@@ -195,6 +195,12 @@ const MASTER_LEFT: Block = Block {
 const MASTER_MIDDLE: Block = Block {
     walls: &[(2, 1, false), (3, 1, true)],
     counts: [None, None, Some(6)],
+};
+
+/// Master, with two rounds.
+const MASTER_TWO: Block = Block {
+    walls: &[(4, 1, true)],
+    counts: [Some(6), None, Some(6)],
 };
 
 /// Two blocks side by side on a 9×9 board, the right one mirrored. Between them
@@ -215,7 +221,8 @@ const MASTER_MIDDLE: Block = Block {
 /// What two halves still have in common is the row between two grid lines, which
 /// `row-count` looks at, a large area, and the way back through the other block, which
 /// can close a loop. The blocks above need none of these for their own steps, so none
-/// of them has to wait for the other half.
+/// of them has to wait for the other half. Only [`MASTER_TWO`] has more steps in its
+/// second round if the other half is done by then, so it does not stand beside itself.
 fn side_by_side(left: &Block, right: &Block) -> Puzzle {
     const N: usize = 9;
     let grid = Grid::new(N);
@@ -252,9 +259,9 @@ fn side_by_side(left: &Block, right: &Block) -> Puzzle {
 /// with more of them, while the steps of the trace come one after the other.
 #[test]
 fn two_halves_share_their_rounds() {
-    let medium = [(&MEDIUM_WALLS, 1), (&MEDIUM_COUNTED, 1)];
-    let expert = [(&EXPERT_ONE, 1), (&EXPERT_TWO, 2)];
-    let master = [(&MASTER_LEFT, 1), (&MASTER_MIDDLE, 1)];
+    let medium = vec![(&MEDIUM_WALLS, 1), (&MEDIUM_COUNTED, 1)];
+    let expert = vec![(&EXPERT_WALLS, 1), (&EXPERT_COUNTED, 1)];
+    let master = vec![(&MASTER_LEFT, 1), (&MASTER_MIDDLE, 1), (&MASTER_TWO, 2)];
     for (top, blocks) in [
         (Difficulty::Medium, medium),
         (Difficulty::Expert, expert),
@@ -269,10 +276,13 @@ fn two_halves_share_their_rounds() {
             let is_top = |step: &Step| step.technique.difficulty() == top;
             (profile.rounds, steps.filter(is_top).count())
         };
-        for (left, left_rounds) in blocks {
+        for &(left, left_rounds) in &blocks {
             let (alone, alone_steps) = read(&side_by_side(left, &EASY));
             assert_eq!(alone.len(), left_rounds);
-            for (right, right_rounds) in blocks {
+            for &(right, right_rounds) in &blocks {
+                if left_rounds + right_rounds > 3 {
+                    continue;
+                }
                 let (other, other_steps) = read(&side_by_side(&EASY, right));
                 assert_eq!(other.len(), right_rounds);
                 let (both, steps) = read(&side_by_side(left, right));
@@ -293,7 +303,7 @@ fn two_halves_share_their_rounds() {
 /// second rests on its marks alone.
 #[test]
 fn an_exhaustive_round_takes_in_what_follows_from_its_own_steps() {
-    let puzzle = side_by_side(&EXPERT_TWO, &EASY);
+    let puzzle = side_by_side(&MASTER_TWO, &EASY);
     let [at_once, exhaustive] = SWEEPS.map(|sweep| compute_bottlenecks(&puzzle, sweep).unwrap());
     assert_eq!((at_once.bottlenecks(), at_once.buildup_rounds()), (2, 1));
     assert_eq!(exhaustive.bottlenecks(), 1);

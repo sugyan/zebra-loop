@@ -16,9 +16,9 @@
 //! exact puzzle, the median numbers of walls and counts of these puzzles, and the
 //! times. Then, for the exact puzzles again, each technique with a step in any of
 //! them: in how many of 100 puzzles it has one, its steps per puzzle as the median
-//! and, in brackets, the mean. And for the caps expert and master how many of the
-//! steps of `what-if` and `deep-what-if` took how many rounds, and the median number
-//! of marks in the reasons of each. The seeds are fixed, so only the times change from run to run.
+//! and, in brackets, the mean. And for the cap master how many of the steps of
+//! `what-if` and `deep-what-if` took how many rounds, and the median number of marks in
+//! the reasons of each. The seeds are fixed, so only the times change from run to run.
 
 use std::time::{Duration, Instant};
 

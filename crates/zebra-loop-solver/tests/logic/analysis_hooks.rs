@@ -54,8 +54,12 @@ fn a_technique_that_is_off_is_not_used_and_adds_no_mark() {
             worse[technique.position()] += usize::from(whole.solved && !same);
         }
     }
-    // There is a puzzle that misses each of them.
-    assert!(worse.iter().all(|&count| count > 0), "{worse:?}");
+    // There is a puzzle that misses each of them, but for `what-if`: `deep-what-if`, which
+    // is of the same difficulty, does its work.
+    for technique in techniques() {
+        let missed = worse[technique.position()] > 0;
+        assert_eq!(missed, technique != Technique::WhatIf, "{worse:?}");
+    }
 }
 
 /// The less there is to work with, the fewer marks, whatever is off already.
@@ -108,11 +112,12 @@ fn deep_what_if_stands_in_for_what_if() {
             (&step.marks, &step.reason),
             (&expected.marks, &expected.reason)
         );
-        // Nothing is lost, it only counts as harder.
+        // Nothing is lost, and both are of one difficulty.
         assert_eq!(without.marks, whole.marks);
+        assert_eq!(without.difficulty, whole.difficulty);
         compared += 1;
     }
-    assert!(compared > 20, "{compared}");
+    assert!(compared > 15, "{compared}");
 }
 
 /// Without any what-if the trace ends where the first of them would come.

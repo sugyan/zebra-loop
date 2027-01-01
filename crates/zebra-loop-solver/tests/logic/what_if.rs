@@ -168,10 +168,9 @@ fn the_numbers_of_a_conflict_are_those_of_the_kept_marks() {
     let mut puzzles: Vec<Puzzle> = all_cases().into_iter().map(|case| case.puzzle).collect();
     let mut rng = Rng64::new(271);
     for (n, count) in [(6, 60), (7, 40), (8, 40), (9, 10), (10, 10)] {
-        for index in 0..count {
+        for _ in 0..count {
             let solution = sample_solution(n, n % 2 + 2 * rng.index(3), &mut rng).unwrap();
-            let cap = [Difficulty::Expert, Difficulty::Master][index % 2];
-            puzzles.push(thinned(&solution, cap, &mut rng));
+            puzzles.push(thinned(&solution, Difficulty::Master, &mut rng));
         }
     }
     for puzzle in puzzles {
