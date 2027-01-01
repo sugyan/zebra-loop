@@ -5,10 +5,10 @@ mod common;
 use std::collections::HashSet;
 
 use common::{generated, params, terrains};
-use zebra_loop_core::{Difficulty, Line, Puzzle, SideId};
+use zebra_loop_core::{Board, Difficulty, Line, Mark, Puzzle, Rng64, SideId};
 use zebra_loop_generator::{Generated, Params, SIZES, Terrain, bottlenecks, proposed_band};
 use zebra_loop_solver::exact::unique_solution;
-use zebra_loop_solver::logic::{Reason, Step, rating, solvable, trace};
+use zebra_loop_solver::logic::{Hint, Reason, Step, Technique, hint, rating, solvable, trace};
 
 /// The puzzle without one wall or one count, for each of them.
 fn with_one_clue_less(puzzle: &Puzzle) -> Vec<Puzzle> {
@@ -126,6 +126,50 @@ fn every_puzzle_of_a_large_board_keeps_the_promises() {
 fn many_puzzles_keep_the_promises() {
     check_many(4..=10, 100, 5);
     check_many(11..=12, 20, 5);
+}
+
+/// A player can have come to a board in any way. As long as the marks on it are right, a
+/// hint takes no technique above the difficulty of the puzzle. So below master no hint
+/// supposes anything.
+#[test]
+fn a_hint_is_never_harder_than_the_puzzle() {
+    let mut rng = Rng64::new(31);
+    let mut of_the_own_difficulty = [0; 5];
+    for (n, seeds) in [(6, 20), (7, 10), (8, 10)] {
+        for (at, &asked) in Difficulty::ALL.iter().enumerate() {
+            for seed in 0..seeds {
+                let found = generated(n, seed, Some(asked), &Params::default());
+                let (puzzle, solution) = (&found.puzzle, &found.solution);
+                for share in [0, 1, 1, 2, 2, 3, 4] {
+                    let mut board = Board::new(puzzle);
+                    for side in 0..puzzle.grid().n_sides() {
+                        if board.get(side) == Mark::Unknown && rng.chance(share, 10) {
+                            let line = solution.has_line(side);
+                            let mark = if line { Mark::Line } else { Mark::Cross };
+                            board.set(side, mark).unwrap();
+                        }
+                    }
+                    while let Hint::Step(step) = hint(puzzle, solution, &board).unwrap() {
+                        let context = || format!("{step:?} {:?}\n{puzzle}", board.marks());
+                        let technique = step.technique;
+                        assert!(technique.difficulty() <= found.difficulty, "{}", context());
+                        let supposes =
+                            matches!(technique, Technique::WhatIf | Technique::DeepWhatIf);
+                        assert!(!supposes || asked == Difficulty::Master, "{}", context());
+                        of_the_own_difficulty[at] += usize::from(technique.difficulty() == asked);
+                        for (side, mark) in step.marks {
+                            board.set(side, mark).unwrap();
+                        }
+                    }
+                    assert!(board.is_solved_by(solution));
+                }
+            }
+        }
+    }
+    assert!(
+        of_the_own_difficulty.iter().all(|&count| count > 50),
+        "{of_the_own_difficulty:?}"
+    );
 }
 
 #[test]

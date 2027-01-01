@@ -366,8 +366,11 @@ The first of these that applies is the hint:
 3. `Step`: what `next_step` gives, with all eleven techniques;
 4. `Reveal`: one line of the solution, where no technique has a step.
 
-Who follows the hints comes to the solution from any board. A solution of another puzzle
-and a board of another puzzle are errors.
+Who follows the hints comes to the solution from any board. In a puzzle that the ladder
+solves, a `Step` is never of a technique above the difficulty of the puzzle: it comes only
+where every mark is right, and from such a board the techniques up to that difficulty still
+solve the puzzle. So no hint supposes anything in a puzzle below master. A solution of
+another puzzle and a board of another puzzle are errors.
 
 The board is everything that the player sees marked, whoever marked it. A program that
 draws crosses of its own, for example on the free sides of a cell that has two lines,
