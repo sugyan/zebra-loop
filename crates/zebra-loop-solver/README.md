@@ -266,7 +266,8 @@ no mark.
 - **`what-if`**: suppose that an open side is a line, or that it is a cross, and apply
   the first four techniques in *rounds*. If a rule is broken after at most two rounds
   (`MAX_ROUNDS`), the side has the other mark.
-- **`deep-what-if`**: the same where it takes three or four rounds (`MAX_DEEP_ROUNDS`).
+- **`deep-what-if`**: the same where it takes three or four rounds (`MAX_DEEP_ROUNDS`). The
+  two are also called a short and a long what-if.
 
 A *round* takes every step that the four techniques have on the board as it is at the
 start of the round, and then sets all their marks together. If two techniques mark one

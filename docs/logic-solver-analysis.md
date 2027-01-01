@@ -55,11 +55,12 @@ The README of the solver has them in full. Three things matter for reading the t
   are in the set, for some of the others need them to be monotone.
 - `area-colours` is tried before `what-if`. A trace has a `what-if` only where counting
   colours has come to its end; where both would do, `area-colours` gets the credit.
-- `what-if` and `deep-what-if` are one technique with two limits. They are the only ones
-  that suppose something, and both are of the difficulty master, see [Where master
+- `what-if` and `deep-what-if` are one technique with two limits: a what-if of one or two
+  rounds, called a short one here, and one of three or four rounds, a long one. They are the
+  only ones that suppose something, and both are of the difficulty master, see [Where master
   begins](#where-master-begins). If `what-if` is switched off, `deep-what-if` also takes the
-  marks that need no more than two rounds. So a puzzle without `what-if` keeps its
-  difficulty.
+  marks that need no more than two rounds. So no puzzle changes its difficulty when
+  `what-if` is switched off.
 
 ## What is measured
 
@@ -104,8 +105,10 @@ are about.
 
 *All steps at once* means the steps that are there at the start of the round. One can also
 let each technique go on from its own marks until it finds nothing more. A chain of what-ifs
-in which each needs the mark of the one before it is then one round instead of several. This
-count, with *exhaustive* rounds, is in one column below for comparison.
+in which each needs the mark of the one before it is then one round instead of several, if
+they are all short or all long: `what-if` and `deep-what-if` are two techniques here, and
+each goes on from its own marks only. This count, with *exhaustive* rounds, is in one column
+below for comparison.
 
 <!-- BEGIN GENERATED (zebra-loop-analysis report) -->
 ## Target yield
@@ -548,37 +551,37 @@ interpretation.
 6. **Expert is one technique too.** Every expert puzzle uses `area-colours`, and without it
    none is an expert puzzle any more. Most are still solved then, by a what-if, which makes
    them master puzzles, but 0.7% are not at size 6, 6% at size 8, 13% at size 10 and 27% at
-   size 12. Nearly all of them need `line-colours` as well: 89% at size 6, 92% at size 8, 96%
-   at size 10 and all at size 12. *Reading:* on small boards nearly every colour count of an
-   area could be replaced by a supposition. On large ones the counts prove things that no
-   what-if of four rounds does: at size 12, 26 of 100 master puzzles are not solved without
-   them.
+   size 12. Nearly all of them need `line-colours` as well: 89% at size 6, 92% at size 8,
+   96% at size 10 and all at size 12. *Reading:* on small boards nearly every colour count
+   of an area could be replaced by a supposition. On large ones the counts prove things that
+   no what-if of four rounds does: at size 12, 26 of 100 master puzzles are not solved
+   without them.
 
-7. **Most master puzzles take a long what-if.** `deep-what-if` is used by 64% of them at size
-   6, 77% at size 8, 84% at size 10 and 88% at size 12, and what uses it is not solved
+7. **Most master puzzles take a long what-if.** `deep-what-if` is used by 64% of them at
+   size 6, 77% at size 8, 84% at size 10 and 88% at size 12, and what uses it is not solved
    without it. The others get by with short ones. The what-ifs can nearly always do the work
    of the medium techniques: only without `row-count` some master puzzles are not solved, 20
    of 1000. They cannot do that of `line-colours`: without it 1% of the master puzzles are
    not solved at size 6, 23% at size 8, 42% at size 10 and 66% at size 12.
 
 8. **Without a target the generator drifts to both ends.** At size 6 half of the puzzles
-   come out easy, from size 8 up most are master puzzles: 60%, 75% and 87% at sizes 8, 10 and
-   12. Medium practically does not occur, with 15 of 300 at size 6 and none in 400 at sizes
-   10 and 12, and expert is rare, with 3 to 11%. *Reading:* thinning under a high cap goes on
-   until something hard is needed. Whoever wants a medium or an expert puzzle has to ask for
-   one. No puzzle of the generator is beyond the ladder, since it takes no clue away that the
-   ladder needs, so there is no column for unsolved puzzles.
+   come out easy, from size 8 up most are master puzzles: 60%, 75% and 87% at sizes 8, 10
+   and 12. Medium practically does not occur, with 15 of 300 at size 6 and none in 400 at
+   sizes 10 and 12, and expert is rare, with 3 to 11%. *Reading:* thinning under a high cap
+   goes on until something hard is needed. Whoever wants a medium or an expert puzzle has to
+   ask for one. No puzzle of the generator is beyond the ladder, since it takes no clue away
+   that the ladder needs, so there is no column for unsolved puzzles.
 
-9. **Hard and master puzzles get grindier with the size, medium and expert ones hardly.** The
-   median number of stalls at sizes 6, 8, 10 and 12 is 1, 2, 3 and 6 for hard puzzles and 1,
-   2, 3 and 5 for master ones; at size 12, 78 of 100 hard and 50 of 100 master puzzles have
-   five stalls or more. For medium and expert it goes from 1 to 2. After most stalls the
-   solver comes down to easy steps. From hard up, 4 to 28% of the stalls end in a step of a
-   difficulty in between.
+9. **Hard and master puzzles get grindier with the size, medium and expert ones hardly.**
+   The median number of stalls at sizes 6, 8, 10 and 12 is 1, 2, 3 and 6 for hard puzzles
+   and 1, 2, 3 and 5 for master ones; at size 12, 78 of 100 hard and 50 of 100 master
+   puzzles have five stalls or more. For medium and expert it goes from 1 to 2. After most
+   stalls the solver comes down to easy steps. From hard up, 4 to 28% of the stalls end in a
+   step of a difficulty in between.
 
-10. **One label covers a wide range, and master the widest.** At size 8 the hard puzzles have
-    between 1 and 7 stalls, the expert ones between 1 and 4 and the master ones between 1 and
-    10. Two in three expert puzzles and one in three master puzzles have a single one.
+10. **One label covers a wide range, and master the widest.** At size 8 the hard puzzles
+    have between 1 and 7 stalls, the expert ones between 1 and 4 and the master ones between
+    1 and 10. Two in three expert puzzles and one in three master puzzles have a single one.
 
 11. **Stalls and rounds are different things.** Seed 293 is the second grindiest hard puzzle
     of size 8, with 6 stalls and 8 top steps, but its bottleneck count is 2: `line-colours`
@@ -621,9 +624,9 @@ that need a single hard idea.
 single round exactly as often as before. Of the master puzzles many more have a single round
 then, 77% at size 8 instead of 48%. Of those with several bottlenecks it is 85% at size 6,
 55% at size 8, 39% at size 10 and 19% at size 12. For expert puzzles the difference is
-smaller, 81% at size 8 instead of 74%. *Reading:* the puzzles that it makes a difference for
+smaller, 81% at size 8 instead of 74%. *Reading:* the puzzles that come down to one round
 have several bottlenecks only because of a chain of what-ifs or of areas, one resting on the
-one before it, with nothing easier in between. Whether a person takes such a chain as one
+one before it and on nothing easier in between. Whether a person takes such a chain as one
 idea or as several is not something that these numbers can say.
 
 **What it costs to ask for more.** Calls of the generator without a filter and with one of
@@ -710,8 +713,10 @@ on the person, and the rounds only say how far the solver had to follow it. So n
 length of the what-ifs nor their number has a part in the difficulty: one short what-if
 makes a master puzzle.
 
-**Expert.** These puzzles are hard ones with larger areas to count. The median number of
-`area-colours` steps is 1 at sizes 6 and 8, 2 at size 10 and 3 at size 12.
+**Expert.** Nearly all of these puzzles are hard ones in which some areas have to be counted
+as well. Most of these areas are small: half of them have six cells or fewer, and four in
+five are rectangles. The median number of `area-colours` steps is 1 at sizes 6 and 8, 2 at
+size 10 and 2 to 3 at size 12.
 
 **Master.** The numbers are in the tables of the section [What master puzzles are made
 of](#what-master-puzzles-are-made-of). Short what-ifs are enough for 36% of these puzzles at

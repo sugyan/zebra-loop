@@ -64,7 +64,8 @@ that `terrains`, `cost` and `bands` measure. `--help` lists the options with the
 
 ## Example
 
-What becomes of expert puzzles without the counts of areas? One line for each seed, and then:
+What becomes of expert puzzles without the counts of areas? One line for each seed, and
+then:
 
 ```bash
 cargo run --release -p zebra-loop-analysis -- technique-necessity \
