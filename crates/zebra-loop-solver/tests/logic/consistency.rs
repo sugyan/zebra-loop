@@ -5,7 +5,7 @@ use zebra_loop_core::{Board, Difficulty, Mark, Puzzle, Rng64};
 use zebra_loop_solver::engine::{self, Rules, State, propagate_rounds};
 use zebra_loop_solver::exact::unique_solution;
 use zebra_loop_solver::logic::{
-    Contradiction, LADDER, MAX_DEEP_ROUNDS, MAX_ROUNDS, Outcome, Reason, Technique, Trace,
+    Contradiction, LADDER, MAX_DEEP_ROUNDS, MAX_ROUNDS, Outcome, Reason, Step, Technique, Trace,
     all_steps, next_step, rating, solvable, trace, trace_from,
 };
 
@@ -30,6 +30,21 @@ fn check_answers(puzzle: &Puzzle, trace: &Trace) {
         .map(|step| step.technique.difficulty())
         .max();
     assert_eq!(trace.difficulty, hardest.filter(|_| trace.solved));
+    // Up to expert nothing is supposed, and a master puzzle takes a what-if.
+    if trace.solved {
+        let is_what_if = |step: &Step| matches!(step.reason, Reason::WhatIf { .. });
+        let supposes = trace.steps.iter().any(is_what_if);
+        assert_eq!(
+            supposes,
+            !solvable(puzzle, Difficulty::Expert),
+            "\n{puzzle}"
+        );
+        assert_eq!(
+            supposes,
+            rating(puzzle) == Some(Difficulty::Master),
+            "\n{puzzle}"
+        );
+    }
     assert_eq!(trace.counts.len(), LADDER.len());
     for (count, rung) in trace.counts.iter().zip(&LADDER) {
         assert_eq!(count.technique, rung.technique);
@@ -40,6 +55,21 @@ fn check_answers(puzzle: &Puzzle, trace: &Trace) {
         assert_eq!(count.steps, steps.count());
         assert_eq!(trace.steps_of(rung.technique), count.steps);
     }
+}
+
+/// One short what-if makes a master puzzle, and nothing else in it is as hard.
+#[test]
+fn a_single_short_what_if_makes_a_master_puzzle() {
+    let puzzle = Puzzle::from_compact("z1.5.AgAAAA.AAAAAAA.AIQhgGM").unwrap();
+    let trace = trace(&puzzle);
+    let steps = |technique| trace.steps_of(technique);
+    assert_eq!(steps(Technique::WhatIf), 1);
+    assert_eq!(
+        steps(Technique::AreaColours) + steps(Technique::DeepWhatIf),
+        0
+    );
+    assert_eq!(rating(&puzzle), Some(Difficulty::Master));
+    assert!(!solvable(&puzzle, Difficulty::Expert));
 }
 
 #[test]

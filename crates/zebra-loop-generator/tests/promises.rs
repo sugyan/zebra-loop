@@ -8,7 +8,7 @@ use common::{generated, params, terrains};
 use zebra_loop_core::{Difficulty, Line, Puzzle, SideId};
 use zebra_loop_generator::{Generated, Params, SIZES, Terrain, bottlenecks, proposed_band};
 use zebra_loop_solver::exact::unique_solution;
-use zebra_loop_solver::logic::{rating, solvable, trace};
+use zebra_loop_solver::logic::{Reason, Step, rating, solvable, trace};
 
 /// The puzzle without one wall or one count, for each of them.
 fn with_one_clue_less(puzzle: &Puzzle) -> Vec<Puzzle> {
@@ -246,6 +246,26 @@ fn the_default_parameters_reach_every_difficulty() {
             }
         }
     }
+}
+
+/// Whoever does not want to suppose anything can take every puzzle up to expert, and a
+/// master puzzle always takes a supposition, whatever difficulty was asked for.
+#[test]
+fn master_puzzles_take_a_what_if_and_no_others_do() {
+    let mut seen = [0; 2];
+    for target in Difficulty::ALL.into_iter().map(Some).chain([None]) {
+        for (n, seeds) in [(5, 40), (6, 40), (7, 20), (8, 20), (10, 5)] {
+            for seed in 0..seeds {
+                let found = generated(n, seed, target, &Params::default());
+                let is_what_if = |step: &Step| matches!(step.reason, Reason::WhatIf { .. });
+                let supposes = trace(&found.puzzle).steps.iter().any(is_what_if);
+                let is_master = found.difficulty == Difficulty::Master;
+                assert_eq!(supposes, is_master, "{target:?} {seed}\n{}", found.puzzle);
+                seen[usize::from(supposes)] += 1;
+            }
+        }
+    }
+    assert!(seen.iter().all(|&count| count > 100), "{seen:?}");
 }
 
 /// A difficulty that a size does not have is no error.
