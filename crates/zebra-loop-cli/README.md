@@ -22,7 +22,7 @@ zebra-loop <subcommand> [args]
 
 ```console
 $ zebra-loop --version
-zebra-loop 0.1.0 (generator version 1)
+zebra-loop 0.1.0 (generator version 2)
 ```
 
 ## `generate`
@@ -240,7 +240,7 @@ ways-through    medium          2
 two-ways-in     medium          1
 line-colours    hard            2
 area-colours    expert          0
-what-if         expert          0
+what-if         master          0
 deep-what-if    master          0
 ```
 

@@ -161,7 +161,7 @@ ones, as here:
     "puzzle": { "n": 4, "black": [], "walls": [],
                 "vertical": [2, null, 2], "horizontal": [null, null, 2] },
     "solution": { "n": 4, "lines": [0, 2, 7, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 23] },
-    "difficulty": "easy", "exact": false, "attempts": 100, "version": 1
+    "difficulty": "easy", "exact": false, "attempts": 100, "version": 2
   }
 ]
 ```
@@ -180,7 +180,7 @@ ones, as here:
   { "status": "none" },
   { "status": "several" },
   { "status": "unknown" },
-  { "difficulty": "expert" },
+  { "difficulty": "master" },
   { "difficulty": null }
 ]
 ```
