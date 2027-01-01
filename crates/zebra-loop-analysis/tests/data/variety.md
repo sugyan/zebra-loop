@@ -5,8 +5,8 @@ One seed at several difficulties: seeds with the same solution there, %
 | n | easy and hard | two or more of the five | all five |
 |---:|---:|---:|---:|
 | 4 | 25.0 | 100.0 | 25.0 |
-| 6 | 16.7 | 83.3 | 0.0 |
-| 7 | 50.0 | 91.7 | 0.0 |
+| 6 | 16.7 | 75.0 | 0.0 |
+| 7 | 50.0 | 100.0 | 0.0 |
 
 Different seeds at one difficulty
 
@@ -20,11 +20,11 @@ Different seeds at one difficulty
 | 6 | easy | 12 | 12 | 12 | 0 | 2 |
 | 6 | medium | 12 | 12 | 12 | 0 | 1 |
 | 6 | hard | 12 | 12 | 12 | 0 | 0 |
-| 6 | expert | 12 | 12 | 12 | 1 | 2 |
+| 6 | expert | 12 | 12 | 11 | 1 | 2 |
 | 6 | master | 12 | 12 | 12 | 0 | 0 |
 | 7 | easy | 12 | 12 | 12 | 0 | 0 |
 | 7 | medium | 12 | 12 | 12 | 0 | 0 |
 | 7 | hard | 12 | 12 | 12 | 0 | 0 |
-| 7 | expert | 12 | 12 | 12 | 0 | 1 |
+| 7 | expert | 12 | 12 | 12 | 0 | 2 |
 | 7 | master | 12 | 12 | 12 | 0 | 0 |
 

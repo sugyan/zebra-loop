@@ -1,96 +1,100 @@
-//! What the two highest difficulties are made of.
+//! What master puzzles are made of.
 
 use std::io::Write;
 
-use zebra_loop_solver::logic::{MAX_DEEP_ROUNDS, MAX_ROUNDS, Reason, Technique, Trace};
+use zebra_loop_core::Difficulty;
+use zebra_loop_solver::logic::{MAX_DEEP_ROUNDS, Reason, Technique, Trace};
 
 use crate::Result;
 use crate::stats::{mean, percent};
 
-/// The head of the table that [`expert_row`] fills.
-pub fn write_expert_head(out: &mut dyn Write) -> Result {
+/// The head of the table that [`kinds_row`] fills.
+pub fn write_kinds_head(out: &mut dyn Write) -> Result {
     writeln!(
         out,
-        "| n | Terrain | puzzles | only `area-colours`, % | both, % | only `what-if`, % \
-         | `area-colours` steps: mean | `what-if` steps: mean |"
+        "| n | Terrain | puzzles | only `what-if`, % | both, % | only `deep-what-if`, % \
+         | `what-if` steps: mean | `deep-what-if` steps: mean |"
     )?;
     writeln!(out, "|---:|---|---:|---:|---:|---:|---:|---:|")?;
     Ok(())
 }
 
-/// Expert puzzles by the techniques of that difficulty in their traces.
-pub fn expert_row(n: usize, terrain: &str, traces: &[&Trace]) -> String {
+/// Master puzzles by the techniques of that difficulty in their traces.
+pub fn kinds_row(n: usize, terrain: &str, traces: &[&Trace]) -> String {
     if traces.is_empty() {
         return format!("| {n} | {terrain} | 0 | | | | | |");
     }
     let steps = |technique| move |trace: &&Trace| trace.steps_of(technique);
-    let areas: Vec<usize> = traces.iter().map(steps(Technique::AreaColours)).collect();
-    let what_ifs: Vec<usize> = traces.iter().map(steps(Technique::WhatIf)).collect();
+    let short: Vec<usize> = traces.iter().map(steps(Technique::WhatIf)).collect();
+    let deep: Vec<usize> = traces.iter().map(steps(Technique::DeepWhatIf)).collect();
     let among = |is: fn(usize, usize) -> bool| {
-        let pairs = areas.iter().zip(&what_ifs);
-        let count = pairs.filter(|&(&areas, &what_ifs)| is(areas, what_ifs));
+        let pairs = short.iter().zip(&deep);
+        let count = pairs.filter(|&(&short, &deep)| is(short, deep));
         percent(count.count(), traces.len())
     };
     format!(
         "| {n} | {terrain} | {} | {} | {} | {} | {:.1} | {:.1} |",
         traces.len(),
-        among(|areas, what_ifs| areas > 0 && what_ifs == 0),
-        among(|areas, what_ifs| areas > 0 && what_ifs > 0),
-        among(|areas, what_ifs| areas == 0 && what_ifs > 0),
-        mean(areas.iter().copied()),
-        mean(what_ifs.iter().copied()),
+        among(|short, deep| short > 0 && deep == 0),
+        among(|short, deep| short > 0 && deep > 0),
+        among(|short, deep| short == 0 && deep > 0),
+        mean(short.iter().copied()),
+        mean(deep.iter().copied()),
     )
 }
 
-/// The head of the table that [`master_row`] fills.
-pub fn write_master_head(out: &mut dyn Write) -> Result {
+/// The head of the table that [`rounds_row`] fills.
+pub fn write_rounds_head(out: &mut dyn Write) -> Result {
     writeln!(
         out,
         "| n | Terrain | puzzles | 1 step, % | 2 | 3 | 4 | 5 or more | steps: mean, max \
-         | steps of 3 rounds, % | of 4 rounds, % | puzzles with one of 4 rounds, % |"
+         | steps of 1 round, % | of 2 | of 3 | of 4 | puzzles with one of 4 rounds, % |"
     )?;
     writeln!(
         out,
-        "|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|"
+        "|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|"
     )?;
     Ok(())
 }
 
-/// The rounds of every `deep-what-if` of a trace.
-fn deep_rounds(trace: &Trace) -> Vec<usize> {
-    let deep = trace.steps.iter();
-    let deep = deep.filter(|step| step.technique == Technique::DeepWhatIf);
-    deep.map(|step| match &step.reason {
-        Reason::WhatIf { rounds, .. } => rounds.len(),
-        reason => unreachable!("a what-if has the reason of one, not {reason:?}"),
-    })
-    .collect()
+/// The rounds of every what-if of a trace, short or deep.
+fn rounds(trace: &Trace) -> Vec<usize> {
+    let what_ifs = trace.steps.iter();
+    let what_ifs = what_ifs.filter(|step| step.technique.difficulty() == Difficulty::Master);
+    what_ifs
+        .map(|step| match &step.reason {
+            Reason::WhatIf { rounds, .. } => rounds.len(),
+            reason => unreachable!("a what-if has the reason of one, not {reason:?}"),
+        })
+        .collect()
 }
 
-/// Master puzzles by the `deep-what-if` steps in their traces.
-pub fn master_row(n: usize, terrain: &str, traces: &[&Trace]) -> String {
+/// Master puzzles by the number of what-ifs in their traces.
+pub fn rounds_row(n: usize, terrain: &str, traces: &[&Trace]) -> String {
     if traces.is_empty() {
-        return format!("| {n} | {terrain} | 0 | | | | | | | | | |");
+        return format!("| {n} | {terrain} | 0 | | | | | | | | | | |");
     }
-    let deep: Vec<Vec<usize>> = traces.iter().map(|trace| deep_rounds(trace)).collect();
+    let what_ifs: Vec<Vec<usize>> = traces.iter().map(|trace| rounds(trace)).collect();
     let mut histogram = [0; 5];
-    for rounds in &deep {
+    for rounds in &what_ifs {
         histogram[rounds.len().clamp(1, 5) - 1] += 1;
     }
-    let rounds: Vec<usize> = deep.iter().flatten().copied().collect();
-    let of = |wanted| rounds.iter().filter(|&&rounds| rounds == wanted).count();
-    let deepest = deep.iter().filter(|r| r.contains(&MAX_DEEP_ROUNDS)).count();
+    let steps: usize = what_ifs.iter().map(Vec::len).sum();
+    let of = |wanted| {
+        let rounds = what_ifs.iter().flatten();
+        percent(rounds.filter(|&&rounds| rounds == wanted).count(), steps)
+    };
+    let deepest = what_ifs.iter().filter(|r| r.contains(&MAX_DEEP_ROUNDS));
     format!(
-        "| {n} | {terrain} | {} | {} | {:.1}, {} | {} | {} | {} |",
-        deep.len(),
+        "| {n} | {terrain} | {} | {} | {:.1}, {} | {} | {} |",
+        what_ifs.len(),
         histogram
-            .map(|count| percent(count, deep.len()))
+            .map(|count| percent(count, what_ifs.len()))
             .join(" | "),
-        mean(deep.iter().map(Vec::len)),
-        deep.iter().map(Vec::len).max().unwrap_or(0),
-        percent(of(MAX_ROUNDS + 1), rounds.len()),
-        percent(of(MAX_DEEP_ROUNDS), rounds.len()),
-        percent(deepest, deep.len()),
+        mean(what_ifs.iter().map(Vec::len)),
+        what_ifs.iter().map(Vec::len).max().unwrap_or(0),
+        [1, 2, 3, MAX_DEEP_ROUNDS].map(of).join(" | "),
+        percent(deepest.count(), what_ifs.len()),
     )
 }
 
@@ -99,10 +103,11 @@ mod tests {
     use zebra_loop_core::{Mark, Marks};
     use zebra_loop_solver::logic::{Conflict, LADDER, Outcome, Step, TechniqueCount};
 
+    use Technique::{AreaColours, DeepWhatIf, WhatIf};
+
     use super::*;
 
-    /// A trace of steps that say nothing but their technique and, for the what-ifs,
-    /// how many rounds they take.
+    /// A trace of steps that say nothing but their technique and how many rounds they take.
     fn trace_of(steps: &[(Technique, usize)]) -> Trace {
         let reason = |rounds| Reason::WhatIf {
             side: 0,
@@ -136,38 +141,38 @@ mod tests {
     }
 
     #[test]
-    fn expert_puzzles_by_their_techniques() {
-        use Technique::{AreaColours, WhatIf};
+    fn puzzles_by_their_techniques() {
         let traces = [
-            trace_of(&[(AreaColours, 0), (AreaColours, 0)]),
-            trace_of(&[(AreaColours, 0)]),
-            trace_of(&[(AreaColours, 0), (WhatIf, 1)]),
-            trace_of(&[(WhatIf, 2), (WhatIf, 0)]),
+            trace_of(&[(WhatIf, 2), (WhatIf, 1)]),
+            trace_of(&[(WhatIf, 1)]),
+            trace_of(&[(WhatIf, 1), (AreaColours, 0), (DeepWhatIf, 3)]),
+            trace_of(&[(DeepWhatIf, 4), (DeepWhatIf, 3)]),
         ];
         let traces: Vec<&Trace> = traces.iter().collect();
         assert_eq!(
-            expert_row(6, "open", &traces),
+            kinds_row(6, "open", &traces),
             "| 6 | open | 4 | 50.0 | 25.0 | 25.0 | 1.0 | 0.8 |"
         );
         assert_eq!(
-            expert_row(6, "open", &traces[..1])[..22],
+            kinds_row(6, "open", &traces[..1])[..22],
             *"| 6 | open | 1 | 100.0"
         );
     }
 
+    /// Steps of another difficulty are not among them.
     #[test]
-    fn master_puzzles_by_their_deep_steps() {
-        use Technique::{DeepWhatIf, WhatIf};
+    fn puzzles_by_their_steps_and_rounds() {
         let traces = [
-            trace_of(&[(DeepWhatIf, 3)]),
-            trace_of(&[(WhatIf, 2), (DeepWhatIf, 3), (DeepWhatIf, 4)]),
+            trace_of(&[(WhatIf, 1)]),
+            trace_of(&[(WhatIf, 2), (AreaColours, 0), (DeepWhatIf, 4)]),
             trace_of(&[(DeepWhatIf, 3); 6]),
             trace_of(&[(DeepWhatIf, 4)]),
         ];
         let traces: Vec<&Trace> = traces.iter().collect();
         assert_eq!(
-            master_row(8, "auto", &traces),
-            "| 8 | auto | 4 | 50.0 | 25.0 | 0.0 | 0.0 | 25.0 | 2.5, 6 | 80.0 | 20.0 | 50.0 |"
+            rounds_row(8, "auto", &traces),
+            "| 8 | auto | 4 | 50.0 | 25.0 | 0.0 | 0.0 | 25.0 | 2.5, 6 \
+             | 10.0 | 10.0 | 60.0 | 20.0 | 50.0 |"
         );
     }
 }

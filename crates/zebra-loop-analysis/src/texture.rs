@@ -348,17 +348,17 @@ mod tests {
     fn three_stalls() {
         let steps = [
             TwoOpenSides,
-            AreaColours,
             WhatIf,
-            WhatIf,
+            DeepWhatIf,
+            DeepWhatIf,
             FullCell,
-            AreaColours,
+            WhatIf,
             RowCount,
             LineColours,
+            DeepWhatIf,
             WhatIf,
-            AreaColours,
         ];
-        let texture = of(&steps, Some(Difficulty::Expert));
+        let texture = of(&steps, Some(Difficulty::Master));
         assert_eq!(texture.stall_lengths(), [3, 1, 2]);
         assert_eq!(texture.grind_key(), (3, 6, 3));
         let relief = [(Difficulty::Easy, 1), (Difficulty::Medium, 1)];

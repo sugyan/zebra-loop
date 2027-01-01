@@ -8,7 +8,7 @@ use zebra_loop_solver::logic::{Technique, Trace};
 
 use crate::batch::{Totals, write_ratings, write_usage};
 use crate::bottlenecks::{Counted, count_row, cross_row, write_count_head, write_cross_head};
-use crate::makeup::{expert_row, master_row, write_expert_head, write_master_head};
+use crate::makeup::{kinds_row, rounds_row, write_kinds_head, write_rounds_head};
 use crate::necessity::Tally;
 use crate::puzzles::{Rated, exact, rated};
 use crate::texture::{self, Rows, summary_row, write_extremes, write_summary_head};
@@ -24,17 +24,15 @@ const TIERS: [Difficulty; 4] = [
     Difficulty::Master,
 ];
 
-/// The sets of techniques that are switched off in turn: each one above the easy ones,
-/// and the two of expert together.
-const DISABLED: [&[Technique]; 8] = [
-    &[Technique::RowCount],
-    &[Technique::WaysThrough],
-    &[Technique::TwoWaysIn],
-    &[Technique::LineColours],
-    &[Technique::AreaColours],
-    &[Technique::WhatIf],
-    &[Technique::AreaColours, Technique::WhatIf],
-    &[Technique::DeepWhatIf],
+/// The techniques that are switched off in turn: each one above the easy ones.
+const DISABLED: [Technique; 7] = [
+    Technique::RowCount,
+    Technique::WaysThrough,
+    Technique::TwoWaysIn,
+    Technique::LineColours,
+    Technique::AreaColours,
+    Technique::WhatIf,
+    Technique::DeepWhatIf,
 ];
 
 /// The size of the puzzles that are listed by their seeds, if it is among the sizes.
@@ -89,8 +87,8 @@ struct Tables {
     textures: Vec<String>,
     counts: Vec<String>,
     cross: Vec<String>,
-    expert: Vec<String>,
-    master: Vec<String>,
+    kinds: Vec<String>,
+    rounds: Vec<String>,
 }
 
 pub fn report(out: &mut dyn Write, plan: &Plan) -> Result {
@@ -119,7 +117,7 @@ pub fn report(out: &mut dyn Write, plan: &Plan) -> Result {
         for (rows, disabled) in tables.necessity.iter_mut().zip(DISABLED) {
             let cells: Vec<String> = TIERS
                 .iter()
-                .map(|&tier| Tally::of(&auto[tier as usize], disabled).cell())
+                .map(|&tier| Tally::of(&auto[tier as usize], &[disabled]).cell())
                 .collect();
             rows.push(format!("| {n} | {} |", cells.join(" | ")));
         }
@@ -147,18 +145,14 @@ fn yield_row(label: &str, made: &[Vec<Rated>]) -> String {
     format!("| {label} | {} |", cells.collect::<Vec<_>>().join(" | "))
 }
 
-/// The rows of one size and terrain about expert and master puzzles.
+/// The rows of one size and terrain about what master puzzles are made of.
 fn add_makeup(tables: &mut Tables, n: usize, terrain: Terrain, made: &[Vec<Rated>]) {
-    let traces = |difficulty: Difficulty| -> Vec<&Trace> {
-        let puzzles = made[difficulty as usize].iter();
-        let exact = puzzles.filter(|puzzle| puzzle.found.exact);
-        exact.map(|puzzle| &puzzle.trace).collect()
-    };
+    let puzzles = made[Difficulty::Master as usize].iter();
+    let exact = puzzles.filter(|puzzle| puzzle.found.exact);
+    let traces: Vec<&Trace> = exact.map(|puzzle| &puzzle.trace).collect();
     let name = terrain.to_string();
-    let expert = expert_row(n, &name, &traces(Difficulty::Expert));
-    let master = master_row(n, &name, &traces(Difficulty::Master));
-    tables.expert.push(expert);
-    tables.master.push(master);
+    tables.kinds.push(kinds_row(n, &name, &traces));
+    tables.rounds.push(rounds_row(n, &name, &traces));
 }
 
 fn write(
@@ -199,14 +193,12 @@ fn write(
     writeln!(
         out,
         "The puzzles of the table of target yield that reached the difficulty (automatic \
-         terrain),\nsolved again with techniques switched off. Each cell shows `used / harder / \
-         unsolvable`:\nhow many puzzles have a step of a technique that is switched off in their \
-         trace, how many\nare still solved but take a harder technique, and how many are not \
-         solved any more.\n"
+         terrain),\nsolved again with one technique switched off. Each cell shows `used / harder \
+         / unsolvable`:\nhow many puzzles have a step of it in their trace, how many are still \
+         solved but take a\nharder technique, and how many are not solved any more.\n"
     )?;
     for (disabled, rows) in DISABLED.iter().zip(&tables.necessity) {
-        let ids: Vec<String> = disabled.iter().map(|t| format!("`{t}`")).collect();
-        writeln!(out, "### Without {}\n", ids.join(" and "))?;
+        writeln!(out, "### Without `{disabled}`\n")?;
         writeln!(out, "| n | {} |", tiers.join(" | "))?;
         writeln!(out, "|---:|{}", "---:|".repeat(tiers.len()))?;
         write_rows(out, rows)?;
@@ -270,22 +262,20 @@ fn write(
     write_cross_head(out)?;
     write_rows(out, &tables.cross)?;
 
-    writeln!(out, "## What expert and master puzzles are made of\n")?;
+    writeln!(out, "## What master puzzles are made of\n")?;
     writeln!(
         out,
         "The puzzles of the tables of target yield that reached the difficulty, on the open and \
-         on\nthe automatic terrain. Expert puzzles by the techniques of that difficulty in their \
-         trace:\n"
+         on\nthe automatic terrain, by the two techniques of that difficulty in their trace:\n"
     )?;
-    write_expert_head(out)?;
-    write_rows(out, &tables.expert)?;
+    write_kinds_head(out)?;
+    write_rows(out, &tables.kinds)?;
     writeln!(
         out,
-        "Master puzzles by the number of `deep-what-if` steps in their trace, and how many \
-         rounds\nthese steps take:\n"
+        "And by the number of steps of both together, and how many rounds these steps take:\n"
     )?;
-    write_master_head(out)?;
-    for row in &tables.master {
+    write_rounds_head(out)?;
+    for row in &tables.rounds {
         writeln!(out, "{row}")?;
     }
     Ok(())

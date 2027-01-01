@@ -169,15 +169,15 @@ fn a_puzzle_is_that_of_the_generator() {
     assert_eq!(number(&texture, "forced stalls (bursts):"), stalls);
 }
 
-/// Without `what-if`, an expert puzzle that needs it is a master puzzle, or none.
+/// Without `area-colours`, an expert puzzle is a master puzzle, or none.
 #[test]
 fn a_technique_can_be_taken_away_from_a_puzzle() {
     let args = "explain -n 6 --seed 3 --difficulty expert";
     let whole = stdout(args);
-    let without = stdout(&format!("{args} --disable what-if"));
-    assert!(whole.contains(". [what-if]") && whole.contains("difficulty: expert"));
-    assert!(!without.contains(". [what-if]") && without.contains("difficulty: master"));
-    assert!(without.contains("disable=[what-if]"));
+    let without = stdout(&format!("{args} --disable area-colours"));
+    assert!(whole.contains(". [area-colours]") && whole.contains("difficulty: expert"));
+    assert!(!without.contains(". [area-colours]") && without.contains("difficulty: master"));
+    assert!(without.contains("disable=[area-colours]"));
     assert!(without.contains("with every technique: expert"));
 }
 
@@ -187,8 +187,7 @@ fn a_scan_counts_what_it_lists() {
     let (on_target, missed) = (number(&scan, "on target:"), number(&scan, "missed:"));
     assert_eq!(on_target + missed, 12);
     assert!(on_target > 0 && missed > 0);
-    let necessity =
-        stdout("technique-necessity -n 5 -d expert -s 12 -m 10 --disable what-if,area-colours");
+    let necessity = stdout("technique-necessity -n 5 -d expert -s 12 -m 10 --disable area-colours");
     assert_eq!(number(&necessity, "puzzles tested:"), on_target);
     assert_eq!(number(&necessity, "used a disabled one:"), on_target);
 }
