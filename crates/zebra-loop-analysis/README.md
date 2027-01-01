@@ -3,8 +3,8 @@
 Development-only tools that measure what the [generator](../zebra-loop-generator/README.md)
 and the logic solver of [`zebra-loop-solver`](../zebra-loop-solver/README.md) do. They are
 there to answer questions like "how often do we get a master puzzle on a 6×6 board?" or
-"what happens to expert puzzles without `what-if`?", and to choose the numbers that the
-generator works with.
+"what happens to expert puzzles without `area-colours`?", and to choose the numbers that
+the generator works with.
 
 The output of `report` is the generated part of
 [docs/logic-solver-analysis.md](../../docs/logic-solver-analysis.md), which also says what
@@ -64,26 +64,27 @@ that `terrains`, `cost` and `bands` measure. `--help` lists the options with the
 
 ## Example
 
-What becomes of expert puzzles without the short what-ifs? One line for each seed, and then:
+What becomes of expert puzzles without the counts of areas? One line for each seed, and then:
 
 ```bash
 cargo run --release -p zebra-loop-analysis -- technique-necessity \
-  -n 8 --difficulty expert --samples 200 --disable what-if
+  -n 8 --difficulty expert --samples 200 --disable area-colours
 ```
 
 ```text
-=== Summary (n=8, target=expert, terrain=auto, samples=200, disable=[what-if]) ===
+=== Summary (n=8, target=expert, terrain=auto, samples=200, disable=[area-colours]) ===
   missed the difficulty: 0
   puzzles tested:        200
-  used a disabled one:   130
-  still solved, same:    70
+  used a disabled one:   200
+  still solved, same:    0
   still solved, easier:  0
-  still solved, harder:  130
-  became unsolvable:     0
+  still solved, harder:  186
+  became unsolvable:     14
 ```
 
-A puzzle that uses `what-if` always turns into a master puzzle: `deep-what-if`, which may
-take more rounds, stands in for it.
+Every one of them uses `area-colours`, the only technique of that difficulty. Without it
+most turn into master puzzles, where a what-if stands in for it. The others are not solved
+at all: the counts show things there that no what-if of four rounds does.
 
 ## Regenerating the document
 

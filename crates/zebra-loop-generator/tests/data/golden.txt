@@ -1,4 +1,4 @@
-# Puzzles of generator version 1. Read by tests/golden.rs.
+# Puzzles of generator version 2. Read by tests/golden.rs.
 #
 # A seed that is stored somewhere has to give the same puzzle for as long as
 # GENERATOR_VERSION stays the same. So if a puzzle of this file has to change, that
@@ -159,34 +159,34 @@
   | └   ┘   └   ┘   └   ┘ |
   +---+---+---+---+---+---+
 
-6 4 expert auto -> 2 expert z1.6.AAAAQBA.AAAAAAAAAAA.GMAhAGMQAA
+6 7 expert auto -> 6 expert z1.6.ggAIABA.AAAAAAAAAAA.AAYAAAIAAA
   +---+---+---+---+---+---+
-  | ┌   ┐   ┌   ┐   ┌   ┐ |
+  | #   ┌   ─   ─   ─   ┐ |
   +   +   +   +   +   +   +
-  | │   └   ┘   │   │   │ |
+  | #   │   ┌   ─   ┐   │ |
   +   +   +   +   +   +   +
-  | └   ─   ┐   │   │   │ |
+  | ┌   ┘   └   ┐   └   ┘ |
   +   +   +   +   +   +   +
-  | ┌   ─   ┘   └   ┘   │ |
+  | └   ┐   #   └   ─   ┐ |
   +   +   +   +   +   +   +
-  | │   #   ┌   ┐   ┌   ┘ |
+  | ┌   ┘   ┌   ┐   ┌   ┘ |
   +   +   +   +   +   +   +
   | └   ─   ┘   └   ┘   # |
   +---+---+---+---+---+---+
 
-6 5 expert scattered-2 -> 9 expert z1.6.BAAEAAA.AAAAAAAAAAA.GQAgAAAAAA
+6 4 expert scattered-2 -> 1 expert z1.6.ASAAAAA.AAAAAAAEAAA.EAAADAAQwA
   +---+---+---+---+---+---+
-  | ┌   ─   ┐   ┌   ┐   # |
+  | ┌   ─   ┐   ┌   ─   ┐ |
   +   +   +   +   +   +   +
-  | │   ┌   ┘   │   └   ┐ |
+  | │   #   └   ┘   #   │ |
   +   +   +   +   +   +   +
-  | │   └   ─   ┘   ┌   ┘ |
+  | │   ┌   ─   ─   ┐   │ |
   +   +   +   +   +   +   +
-  | └   ─   ┐   #   └   ┐ |
+  | │   └   ─   ┐   └   ┘ |
   +   +   +   +   +   +   +
-  | ┌   ─   ┘   ┌   ┐   │ |
+  | │   ┌   ┐   └   ─   ┐ |
   +   +   +   +   +   +   +
-  | └   ─   ─   ┘   └   ┘ |
+  | └   ┘   └   ─   ─   ┘ |
   +---+---+---+---+---+---+
 
 6 6 master open -> 6 master z1.6.AAAAAAA.AAAAAAAAAAA.GQAAAAIQwA
@@ -204,19 +204,19 @@
   | └   ─   ─   ┘   └   ┘ |
   +---+---+---+---+---+---+
 
-6 12 master rocks-4 -> 11 master z1.6.AAAggwA.AAAAACAAAAA.AMABjAIQAA
+6 12 master rocks-4 -> 4 master z1.6.DDAAAAA.AAAAAAAAAAA.GAQxAEAAAA
   +---+---+---+---+---+---+
-  | ┌   ┐   ┌   ─   ─   ┐ |
+  | ┌   ─   ─   ┐   #   # |
   +   +   +   +   +   +   +
-  | │   └   ┘   ┌   ┐   │ |
+  | └   ─   ┐   │   #   # |
   +   +   +   +   +   +   +
-  | └   ─   ┐   │   └   ┘ |
+  | ┌   ─   ┘   └   ─   ┐ |
   +   +   +   +   +   +   +
-  | #   ┌   ┘   └   ─   ┐ |
+  | │   ┌   ─   ─   ┐   │ |
   +   +   +   +   +   +   +
-  | #   └   ┐   ┌   ┐   │ |
+  | │   └   ┐   ┌   ┘   │ |
   +   +   +   +   +   +   +
-  | #   #   └   ┘   └   ┘ |
+  | └   ─   ┘   └   ─   ┘ |
   +---+---+---+---+---+---+
 
 7 0 easy scattered-5 -> 1 easy z1.7.IAABAAIBgA.AAAAAAAAAAAAAAA.IAAwDAAABgA
@@ -384,7 +384,7 @@
   | └   ─   ─   ─   ─   ┘   └   ┘ |
   +---+---+---+---+---+---+---+---+
 
-8 5 expert rocks-6 -> 1 expert z1.8.AACAgOCAAAA.AAAJAAAAAAAAAAAAAAA.AAABkIMYxgAA
+8 5 expert rocks-6 -> 1 expert z1.8.AACAgOCAAAA.AAAJAAAAAAAAAAAAAAA.AAABkIAYxiAA
   +---+---+---+---+---+---+---+---+
   | ┌   ─   ┐   ┌   ─   ─   ─   ┐ |
   +   +   +   +   +   +   +   +   +
@@ -403,42 +403,42 @@
   | └   ─   ─   ─   ─   ─   ─   ┘ |
   +---+---+---+---+---+---+---+---+
 
-8 6 expert open -> 1 expert z1.8.AAAAAAAAAAA.AAAAAkCQAAAAAAAAAAA.KQhAEAMABDAA
+8 6 expert open -> 4 expert z1.8.AAAAAAAAAAA.AAAAAAAAAAAgAACAAAg.AAYgDGMBBjGQ
   +---+---+---+---+---+---+---+---+
-  | ┌   ─   ─   ─   ┐   ┌   ─   ┐ |
+  | ┌   ─   ─   ┐   ┌   ─   ─   ┐ |
   +   +   +   +   +   +   +   +   +
-  | └   ─   ─   ┐   │   └   ┐   │ |
+  | │   ┌   ─   ┘   │   ┌   ┐   │ |
   +   +   +   +   +   +   +   +   +
-  | ┌   ─   ─   ┘   └   ─   ┘   │ |
+  | │   │   ┌   ┐   └   ┘   │   │ |
   +   +   +   +   +   +   +   +   +
-  | └   ─   ┐   ┌   ─   ─   ─   ┘ |
+  | │   └   ┘   │   ┌   ─   ┘   │ |
   +   +   +   +   +   +   +   +   +
-  | ┌   ─   ┘   └   ─   ┐   ┌   ┐ |
+  | └   ─   ┐   │   └   ┐   ┌   ┘ |
   +   +   +   +   +   +   +   +   +
-  | └   ┐   ┌   ─   ─   ┘   │   │ |
+  | ┌   ─   ┘   │   ┌   ┘   └   ┐ |
   +   +   +   +   +   +   +   +   +
-  | ┌   ┘   └   ─   ─   ─   ┘   │ |
+  | │   ┌   ┐   └   ┘   ┌   ┐   │ |
   +   +   +   +   +   +   +   +   +
-  | └   ─   ─   ─   ─   ─   ─   ┘ |
+  | └   ┘   └   ─   ─   ┘   └   ┘ |
   +---+---+---+---+---+---+---+---+
 
-8 7 master scattered-4 -> 13 master z1.8.gQAAgAABAAA.AAAAAAAEAAAAAAAAAAA.AMYwEAAQyCAM
+8 7 master scattered-4 -> 3 master z1.8.AAAAEAAAADg.AAAAAAAAABAAAAAAAAA.AAYxiGQACEAA
   +---+---+---+---+---+---+---+---+
-  | #   ┌   ┐   ┌   ┐   ┌   ┐   # |
+  | ┌   ┐   ┌   ─   ─   ┐   ┌   ┐ |
   +   +   +   +   +   +   +   +   +
-  | ┌   ┘   └   ┘   └   ┘   └   ┐ |
+  | │   │   └   ─   ┐   │   │   │ |
   +   +   +   +   +   +   +   +   +
-  | └   ┐   ┌   ─   ─   ─   ┐   │ |
+  | │   └   ─   ─   ┘   │   │   │ |
   +   +   +   +   +   +   +   +   +
-  | #   │   │   ┌   ┐   ┌   ┘   │ |
+  | │   ┌   ┐   #   ┌   ┘   │   │ |
   +   +   +   +   +   +   +   +   +
-  | ┌   ┘   └   ┘   │   └   ─   ┘ |
+  | │   │   └   ┐   │   ┌   ┘   │ |
   +   +   +   +   +   +   +   +   +
-  | │   ┌   ─   ┐   │   ┌   ┐   # |
+  | │   └   ┐   │   └   ┘   ┌   ┘ |
   +   +   +   +   +   +   +   +   +
-  | │   └   ┐   │   └   ┘   └   ┐ |
+  | │   ┌   ┘   └   ─   ┐   └   ┐ |
   +   +   +   +   +   +   +   +   +
-  | └   ─   ┘   └   ─   ─   ─   ┘ |
+  | └   ┘   #   #   #   └   ─   ┘ |
   +---+---+---+---+---+---+---+---+
 
 8 8 master auto -> 1 master z1.8.AAAAAAAAAAA.AAAEACAIIAAAAAACIAA.GAAyAAIYiAGM
@@ -661,7 +661,7 @@
    | └   ─   ─   ─   ┘   └   ─   ┘   └   ┘ |
    +---+---+---+---+---+---+---+---+---+---+
 
-10 6 expert auto -> 2 expert z1.10.gAACAAAEAABAAAAAAA.AAAAAAgAAAAAAAgAAAAAAAAAAAgCAAA.KAAADAABADIMYxkA
+10 6 expert auto -> 2 expert z1.10.gAACAAAEAABAAAAAAA.AAAAAAgAAAAAAAgAAAAAAAAAAAgCAAA.KABADAABADIMYxkA
    +---+---+---+---+---+---+---+---+---+---+
    | #   ┌   ┐   ┌   ┐   ┌   ─   ─   ─   ┐ |
    +   +   +   +   +   +   +   +   +   +   +
@@ -707,27 +707,27 @@
    | └   ─   ─   ┘   #   #   └   ┘   └   ┘ |
    +---+---+---+---+---+---+---+---+---+---+
 
-10 8 master open -> 2 master z1.10.AAAAAAAAAAAAAAAAAA.EAAAAIARAYAAAAQAAAQAEAAAAAAAAAA.AUgxlGQoCCAQZQDA
+10 8 master open -> 1 master z1.10.AAAAAAAAAAAAAAAAAA.AAAAAAAAAAAAAAAAAAAAAAIAgAAAgAA.EMgCEAAZhiIUAwEA
    +---+---+---+---+---+---+---+---+---+---+
-   | ┌   ─   ─   ┐   ┌   ─   ┐   ┌   ─   ┐ |
+   | ┌   ┐   ┌   ┐   ┌   ┐   ┌   ┐   ┌   ┐ |
    +   +   +   +   +   +   +   +   +   +   +
-   | └   ─   ┐   │   │   ┌   ┘   │   ┌   ┘ |
+   | │   │   │   └   ┘   └   ┘   └   ┘   │ |
    +   +   +   +   +   +   +   +   +   +   +
-   | ┌   ─   ┘   └   ┘   └   ─   ┘   └   ┐ |
+   | │   └   ┘   ┌   ─   ─   ─   ─   ─   ┘ |
    +   +   +   +   +   +   +   +   +   +   +
-   | │   ┌   ─   ─   ─   ┐   ┌   ─   ─   ┘ |
+   | │   ┌   ─   ┘   ┌   ─   ─   ┐   ┌   ┐ |
    +   +   +   +   +   +   +   +   +   +   +
-   | │   └   ─   ┐   ┌   ┘   └   ┐   ┌   ┐ |
+   | │   │   ┌   ─   ┘   ┌   ┐   │   │   │ |
    +   +   +   +   +   +   +   +   +   +   +
-   | └   ─   ┐   │   └   ─   ┐   └   ┘   │ |
+   | │   │   │   ┌   ─   ┘   │   │   │   │ |
    +   +   +   +   +   +   +   +   +   +   +
-   | ┌   ┐   │   └   ┐   ┌   ┘   ┌   ┐   │ |
+   | │   └   ┘   └   ─   ┐   └   ┘   │   │ |
    +   +   +   +   +   +   +   +   +   +   +
-   | │   │   └   ┐   │   └   ┐   │   └   ┘ |
+   | │   ┌   ─   ─   ┐   │   ┌   ─   ┘   │ |
    +   +   +   +   +   +   +   +   +   +   +
-   | │   └   ─   ┘   │   ┌   ┘   └   ─   ┐ |
+   | │   │   ┌   ─   ┘   └   ┘   ┌   ┐   │ |
    +   +   +   +   +   +   +   +   +   +   +
-   | └   ─   ─   ─   ┘   └   ─   ─   ─   ┘ |
+   | └   ┘   └   ─   ─   ─   ─   ┘   └   ┘ |
    +---+---+---+---+---+---+---+---+---+---+
 
 12 0 hard auto -> 1 hard z1.12.EAAAAGAAAAAAIAAABAAAAgAA.AAAAAAAAAAAAgACAABAAAAAAAAAACAAKAAAAAAAAAAAA.GIAwAKAZCFIQxDAGApQ

@@ -41,11 +41,9 @@ pub fn proposed_band(n: usize, difficulty: Difficulty) -> Option<RangeInclusive<
     match (difficulty, n) {
         (_, ..=5) => None,
         (Difficulty::Easy, _) => None,
-        (Difficulty::Medium, _) => Some(2..=4),
-        (Difficulty::Hard, ..=8) => Some(2..=4),
-        (Difficulty::Hard, 9..=10) => Some(3..=6),
-        (Difficulty::Hard, _) => Some(4..=8),
-        (Difficulty::Expert | Difficulty::Master, ..=10) => Some(2..=4),
-        (Difficulty::Expert | Difficulty::Master, _) => Some(3..=6),
+        (Difficulty::Medium | Difficulty::Expert, _) => Some(2..=4),
+        (Difficulty::Hard | Difficulty::Master, ..=8) => Some(2..=4),
+        (Difficulty::Hard | Difficulty::Master, 9..=10) => Some(3..=6),
+        (Difficulty::Hard | Difficulty::Master, _) => Some(4..=8),
     }
 }

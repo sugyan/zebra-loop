@@ -70,6 +70,10 @@ pub struct Rung {
 
 /// Every technique, from the first one to try to the last one. The difficulty
 /// never falls along the ladder.
+///
+/// The two that suppose a mark, `what-if` and `deep-what-if`, are of the difficulty
+/// `Master`. So up to `Expert` every step of a puzzle follows from the board as it is,
+/// and a puzzle that takes a supposition is a master puzzle, however short it is.
 pub const LADDER: [Rung; 11] = [
     rung(Technique::FullCell, "full-cell", Difficulty::Easy),
     rung(Technique::TwoOpenSides, "two-open-sides", Difficulty::Easy),
@@ -80,7 +84,7 @@ pub const LADDER: [Rung; 11] = [
     rung(Technique::TwoWaysIn, "two-ways-in", Difficulty::Medium),
     rung(Technique::LineColours, "line-colours", Difficulty::Hard),
     rung(Technique::AreaColours, "area-colours", Difficulty::Expert),
-    rung(Technique::WhatIf, "what-if", Difficulty::Expert),
+    rung(Technique::WhatIf, "what-if", Difficulty::Master),
     rung(Technique::DeepWhatIf, "deep-what-if", Difficulty::Master),
 ];
 

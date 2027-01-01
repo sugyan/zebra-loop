@@ -278,19 +278,17 @@ fn the_proposed_bands_end_at_twice_their_start() {
 fn the_proposed_bands_are_these() {
     use Difficulty::{Easy, Expert, Hard, Master, Medium};
     for n in SIZES {
+        let wider_on_large_boards = match n {
+            ..=8 => 2..=4,
+            9 | 10 => 3..=6,
+            _ => 4..=8,
+        };
         for (difficulty, expected) in [
             (Easy, None),
             (Medium, Some(2..=4)),
-            (
-                Hard,
-                Some(match n {
-                    ..=8 => 2..=4,
-                    9 | 10 => 3..=6,
-                    _ => 4..=8,
-                }),
-            ),
-            (Expert, Some(if n <= 10 { 2..=4 } else { 3..=6 })),
-            (Master, Some(if n <= 10 { 2..=4 } else { 3..=6 })),
+            (Hard, Some(wider_on_large_boards.clone())),
+            (Expert, Some(2..=4)),
+            (Master, Some(wider_on_large_boards)),
         ] {
             let expected = expected.filter(|_| n >= 6);
             assert_eq!(proposed_band(n, difficulty), expected, "{n} {difficulty}");
