@@ -151,9 +151,10 @@ they are handed in, each side once:
 ### `generate_puzzle`
 
 `exact` tells whether `difficulty` is the one that was asked for. If it is not, all
-`attempts` have been used up. From size 6 on that does not happen in practice; expert and
-master puzzles are rare on boards of size 5, and boards of size 4 have none and no medium
-ones, as here:
+`attempts` have been used up. From size 7 on that does not happen in practice, and on size 6
+only for an expert puzzle, with one seed in 3000. On boards of size 5 half of the seeds have
+no expert puzzle, and a master puzzle is missing now and then; boards of size 4 have no
+medium, expert or master ones, as here:
 
 ```json
 [
@@ -313,20 +314,20 @@ prints them. The README of the generator has the
 
 | n | easy | medium | hard | expert | master |
 |---:|---:|---:|---:|---:|---:|
-| 6 | 0.3, 0.9 | 2.0, 12.6 | 1.0, 7.4 | 3.5, 25.8 | 6.6, 68.0 |
-| 7 | 0.5, 2.0 | 2.4, 14.7 | 1.0, 6.2 | 5.7, 36.8 | 11.4, 68.1 |
-| 8 | 1.2, 1.8 | 2.5, 13.0 | 1.8, 6.9 | 9.6, 28.8 | 15.1, 77.6 |
-| 9 | 2.3, 6.4 | 3.6, 23.3 | 3.0, 5.7 | 12.8, 53.3 | 21.5, 84.9 |
-| 10 | 2.5, 10.3 | 4.3, 17.8 | 4.5, 15.1 | 21.2, 88.1 | 36.8, 157.2 |
-| 11 | 4.6, 13.7 | 7.9, 32.4 | 8.5, 28.3 | 39.0, 121.0 | 55.9, 217.4 |
-| 12 | 16.4, 80.8 | 17.7, 97.9 | 17.3, 67.8 | 63.0, 178.4 | 116.7, 465.5 |
+| 6 | 0.3, 0.4 | 1.8, 11.1 | 0.9, 5.8 | 5.4, 46.2 | 4.5, 24.2 |
+| 7 | 0.5, 0.6 | 2.2, 12.3 | 1.0, 6.3 | 8.1, 48.1 | 6.9, 30.3 |
+| 8 | 0.9, 1.2 | 2.4, 8.9 | 1.7, 5.6 | 8.3, 77.3 | 10.9, 33.5 |
+| 9 | 1.4, 2.3 | 2.8, 19.3 | 2.7, 5.2 | 13.3, 79.2 | 16.4, 40.3 |
+| 10 | 2.5, 6.2 | 4.3, 17.7 | 4.3, 11.4 | 17.4, 76.0 | 28.4, 100.5 |
+| 11 | 4.6, 13.3 | 7.5, 23.0 | 8.0, 20.4 | 30.8, 90.4 | 46.7, 128.8 |
+| 12 | 11.4, 48.6 | 16.5, 94.9 | 16.5, 54.0 | 49.0, 146.8 | 87.1, 231.3 |
 
 `next_hint` and `rate_puzzle` were measured on puzzles of size 12, those of the seeds 0 to 99
 for each difficulty, on such a machine too. Each call was made three times and the fastest
 of them counts; the maximum is what this sample gave and not a bound. The hints are all
-those from the empty board to the solution, 76 593 of them. Half took less than 0.04 ms,
-and the longest, a what-if in a master puzzle, took 19 ms. A rating of a master puzzle took
-3.4 ms in the median and 9 ms at most, and those of the other difficulties took less.
+those from the empty board to the solution, 76 352 of them. Half took less than 0.03 ms,
+and the longest, a long what-if in a master puzzle, took 14 ms. A rating of a master puzzle
+took 2.4 ms in the median and 6 ms at most, and those of the other difficulties took less.
 
 ### The limit of `solve_puzzle`
 
