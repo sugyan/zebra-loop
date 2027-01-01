@@ -70,8 +70,8 @@ things, the first for as long as it builds the package from one commit:
   as text, or compares `n` and the numbers of `lines` after parsing.
 - **The same size, seed and difficulty give one puzzle for each version of the
   generator**, here and natively with the default parameters. `version` in the result of
-  `generate_puzzle` goes up whenever they would give another puzzle. A later version of
-  the generator does not make the puzzles of an earlier one again, so a site that keeps
+  `generate_puzzle` goes up whenever they would give another puzzle. There is no way to ask
+  a later version of the generator for the puzzles of an earlier one, so a site that keeps
   puzzles stores what `generate_puzzle` returned and not the seed alone: the puzzle with
   its solution, its difficulty and the version, see
   [Versions](../zebra-loop-generator/README.md#versions). Before it hands out puzzles by
