@@ -44,12 +44,12 @@ page.on("response", (response) => {
     problems.push(`${response.status()}: ${response.url()}`);
 });
 
-// A button by its name. The button in a hint turns from "Show why" into "Apply"
-// and takes no press for a moment after that: it is found once it takes one.
+// A button by its name. The button in a hint turns from "Next" into "Apply" and
+// takes no press for a moment after that: it is found once it takes one.
 const button = (name) =>
   page
     .getByRole("button", { name, exact: true })
-    .and(page.locator(":not([data-settling])"));
+    .and(page.locator(":not([data-settling] *)"));
 const board = (n) =>
   page.getByRole("application", { name: `Board, ${n}×${n}`, exact: true });
 
@@ -57,8 +57,9 @@ try {
   // The form makes a puzzle of the size and the difficulty that were chosen.
   // The seed that the page draws is short, and the address is the puzzle's.
   await page.goto(home);
-  await page.getByLabel("Size").selectOption("8");
-  await page.getByLabel("Difficulty").selectOption("hard");
+  await button("Choose size and difficulty").click();
+  await page.getByRole("radio", { name: "8×8", exact: true }).check();
+  await page.getByRole("radio", { name: "Hard", exact: true }).check();
   await button("Generate").click();
   await board(8).waitFor();
   const drawn = await page.getByText(/^Seed: \d{1,9}$/).textContent();
@@ -81,11 +82,13 @@ try {
     problems.push("the board is not whole in the window");
 
   // A hint names a place, gives its reason and puts its marks on the board.
-  await button("Undo").and(page.locator(":disabled")).waitFor();
+  const undo = (disabled) =>
+    page.getByRole("button", { name: "Undo", exact: true, disabled }).waitFor();
+  await undo(true);
   await button("Hint").click();
-  await button("Show why").click();
+  await button("Next").click();
   await button("Apply").click();
-  await button("Undo").and(page.locator(":enabled")).waitFor();
+  await undo(false);
 
   // A link that cannot be read leads to the form.
   await page.goto(`${home}?n=8&seed=77&difficulty=none`);

@@ -81,8 +81,9 @@ export default function App() {
       engine={engine}
       initialRequest={initialRequest}
       storage={storage}
+      // A puzzle of any difficulty has none in its link.
       onGenerated={(n, seed, difficulty) =>
-        putInUrl({ n: String(n), seed, difficulty })
+        putInUrl({ n: String(n), seed, ...(difficulty && { difficulty }) })
       }
       onCleared={() => putInUrl({})}
     />

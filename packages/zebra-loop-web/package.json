@@ -12,7 +12,7 @@
     "smoke": "node smoke.mjs"
   },
   "dependencies": {
-    "puzzle-players": "github:sugyan/rizume#players-6e6cee15",
+    "puzzle-players": "github:sugyan/rizume#players-798f45a4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "zebra-loop-wasm": "file:../../crates/zebra-loop-wasm/pkg"
